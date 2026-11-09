@@ -1,0 +1,31 @@
+{
+  "measuredAt": "2026-11-07T23:25:56.819Z",
+  "gzip": "gzip 1.12",
+  "route": "#app/home",
+  "files": [
+    {
+      "file": "/",
+      "raw": 742,
+      "gz": 466
+    },
+    {
+      "file": "/assets/app.css",
+      "raw": 77787,
+      "gz": 12093
+    },
+    {
+      "file": "/assets/app.js",
+      "raw": 660938,
+      "gz": 190262
+    }
+  ],
+  "total": {
+    "raw": 739467,
+    "gz": 202821
+  },
+  "baseline1C": {
+    "raw": 444492,
+    "gz": 114813
+  },
+  "verdict": "OK (≤225 kB)"
+}

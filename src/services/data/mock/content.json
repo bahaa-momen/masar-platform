@@ -1,0 +1,133 @@
+{
+  "student": {
+    "fullName": { "ar": "ليان أحمد", "en": "Layan Ahmad" },
+    "university": { "ar": "جامعة تجريبية للعلوم", "en": "Demo University of Sciences" },
+    "major": { "ar": "علم الحاسوب", "en": "Computer Science" },
+    "year": 2
+  },
+  "semester": { "name": { "ar": "الفصل الأول 2026/2027", "en": "First semester 2026/2027" }, "startsOn": "2026-09-05", "endsOn": "2027-01-14" },
+  "motivation": { "ar": "خطوة صغيرة كل يوم أفضل من سهر ليلة الامتحان.", "en": "A small step every day beats a sleepless night before the exam." },
+  "specializations": [
+    { "id": "sp-cs", "name": { "ar": "علم الحاسوب", "en": "Computer Science" } },
+    { "id": "sp-ma", "name": { "ar": "الرياضيات", "en": "Mathematics" } },
+    { "id": "sp-ge", "name": { "ar": "متطلبات الجامعة", "en": "University requirements" } }
+  ],
+  "courses": [
+    { "id": "c-cs201", "code": "DEMO-CS201", "spec": "sp-cs", "credits": 3, "tone": "brand", "progress": 0.62, "grade": { "gpa4": 3.7, "pct100": 88.5 },
+      "name": { "ar": "هياكل البيانات", "en": "Data Structures" },
+      "instructors": [{ "ar": "د. سلمى ناصر", "en": "Dr. Salma Nasser" }, { "ar": "أ. كريم يوسف", "en": "Mr. Karim Yousef" }],
+      "topics": { "ar": ["المصفوفات والقوائم", "المكدّس والطابور", "القوائم المترابطة", "الأشجار الثنائية", "أشجار البحث", "الجداول المبعثرة", "الرسوم البيانية", "خوارزميات الترتيب"],
+                  "en": ["Arrays and lists", "Stacks and queues", "Linked lists", "Binary trees", "Search trees", "Hash tables", "Graphs", "Sorting algorithms"] } },
+    { "id": "c-cs221", "code": "DEMO-CS221", "spec": "sp-cs", "credits": 3, "tone": "gold", "progress": 0.55, "grade": { "gpa4": 3.3, "pct100": 84.0 },
+      "name": { "ar": "قواعد البيانات", "en": "Databases" },
+      "instructors": [{ "ar": "د. هالة منصور", "en": "Dr. Hala Mansour" }],
+      "topics": { "ar": ["النموذج العلائقي", "الجبر العلائقي", "لغة SQL الأساسية", "الربط بين الجداول", "التطبيع", "الفهارس", "المعاملات", "تصميم المخطط"],
+                  "en": ["The relational model", "Relational algebra", "SQL basics", "Joins", "Normalisation", "Indexes", "Transactions", "Schema design"] } },
+    { "id": "c-ma203", "code": "DEMO-MA203", "spec": "sp-ma", "credits": 3, "tone": "success", "progress": 0.48, "grade": { "gpa4": 3.0, "pct100": 79.5 },
+      "name": { "ar": "الجبر الخطي", "en": "Linear Algebra" },
+      "instructors": [{ "ar": "د. سامر عودة", "en": "Dr. Samer Odeh" }, { "ar": "أ. رنا خليل", "en": "Ms. Rana Khalil" }],
+      "topics": { "ar": ["أنظمة المعادلات", "المصفوفات", "المحدِّدات", "الفضاءات المتجهة", "الأساس والبعد", "التحويلات الخطية", "القيم الذاتية", "التعامد"],
+                  "en": ["Systems of equations", "Matrices", "Determinants", "Vector spaces", "Basis and dimension", "Linear maps", "Eigenvalues", "Orthogonality"] } },
+    { "id": "c-ma215", "code": "DEMO-MA215", "spec": "sp-ma", "credits": 3, "tone": "warning", "progress": 0.51, "grade": { "gpa4": 3.3, "pct100": 83.0 },
+      "name": { "ar": "الإحصاء والاحتمالات", "en": "Probability and Statistics" },
+      "instructors": [{ "ar": "د. باسل حمدان", "en": "Dr. Basel Hamdan" }],
+      "topics": { "ar": ["الإحصاء الوصفي", "مبادئ الاحتمال", "المتغيرات العشوائية", "التوزيعات المتقطعة", "التوزيع الطبيعي", "التقدير", "اختبار الفرضيات", "الانحدار"],
+                  "en": ["Descriptive statistics", "Probability basics", "Random variables", "Discrete distributions", "The normal distribution", "Estimation", "Hypothesis testing", "Regression"] } },
+    { "id": "c-cs250", "code": "DEMO-CS250", "spec": "sp-cs", "credits": 3, "tone": "danger", "progress": 0.37, "grade": { "gpa4": 2.7, "pct100": 74.0 },
+      "name": { "ar": "شبكات الحاسوب", "en": "Computer Networks" },
+      "instructors": [{ "ar": "أ. ميس عيسى", "en": "Ms. Mais Issa" }],
+      "topics": { "ar": ["طبقات الشبكة", "الطبقة الفيزيائية", "طبقة ربط البيانات", "عناوين IP", "التوجيه", "بروتوكول TCP", "بروتوكول HTTP", "أمن الشبكات"],
+                  "en": ["Network layers", "The physical layer", "The data-link layer", "IP addressing", "Routing", "TCP", "HTTP", "Network security"] } },
+    { "id": "c-ge110", "code": "DEMO-GE110", "spec": "sp-ge", "credits": 2, "tone": "neutral", "progress": 0.7, "grade": { "gpa4": 3.7, "pct100": 90.0 },
+      "name": { "ar": "مهارات الكتابة الأكاديمية", "en": "Academic Writing Skills" },
+      "instructors": [{ "ar": "أ. نور سعيد", "en": "Ms. Nour Saeed" }],
+      "topics": { "ar": ["بنية الفقرة", "الاقتباس والتوثيق", "كتابة الملخص", "المقال الحجاجي", "مراجعة المسودة", "التقرير العلمي", "العرض الشفهي", "أخلاقيات الكتابة"],
+                  "en": ["Paragraph structure", "Quoting and citation", "Writing a summary", "The argumentative essay", "Revising a draft", "The lab report", "Oral presentation", "Writing ethics"] } }
+  ],
+  "timetable": [
+    { "course": "c-cs201", "weekday": 0, "start": "08:00", "end": "09:30", "room": "B-101", "kind": "lecture" },
+    { "course": "c-cs201", "weekday": 2, "start": "08:00", "end": "09:30", "room": "B-101", "kind": "lecture" },
+    { "course": "c-cs201", "weekday": 4, "start": "08:00", "end": "09:30", "room": "Lab-3", "kind": "lab" },
+    { "course": "c-cs221", "weekday": 6, "start": "10:00", "end": "11:30", "room": "B-204", "kind": "lecture" },
+    { "course": "c-cs221", "weekday": 1, "start": "10:00", "end": "11:30", "room": "B-204", "kind": "lecture" },
+    { "course": "c-cs221", "weekday": 3, "start": "12:00", "end": "14:00", "room": "Lab-1", "kind": "lab" },
+    { "course": "c-ma203", "weekday": 0, "start": "10:00", "end": "11:30", "room": "A-12", "kind": "lecture" },
+    { "course": "c-ma203", "weekday": 2, "start": "10:00", "end": "11:30", "room": "A-12", "kind": "lecture" },
+    { "course": "c-ma203", "weekday": 4, "start": "10:00", "end": "11:30", "room": "A-15", "kind": "tutorial" },
+    { "course": "c-ma215", "weekday": 6, "start": "12:00", "end": "13:30", "room": "A-20", "kind": "lecture" },
+    { "course": "c-ma215", "weekday": 1, "start": "12:00", "end": "13:30", "room": "A-20", "kind": "lecture" },
+    { "course": "c-ma215", "weekday": 3, "start": "10:00", "end": "11:30", "room": "A-20", "kind": "tutorial" },
+    { "course": "c-cs250", "weekday": 0, "start": "13:00", "end": "14:30", "room": "B-310", "kind": "lecture" },
+    { "course": "c-cs250", "weekday": 2, "start": "11:00", "end": "12:30", "room": "B-310", "kind": "lecture" },
+    { "course": "c-cs250", "weekday": 4, "start": "13:00", "end": "14:30", "room": "Lab-2", "kind": "lab" },
+    { "course": "c-ge110", "weekday": 6, "start": "08:30", "end": "09:30", "room": "C-5", "kind": "lecture" },
+    { "course": "c-ge110", "weekday": 1, "start": "08:30", "end": "09:30", "room": "C-5", "kind": "lecture" },
+    { "course": "c-ge110", "weekday": 3, "start": "08:30", "end": "09:30", "room": "C-5", "kind": "lecture" }
+  ],
+  "tasks": [
+    { "course": "c-cs201", "days": -3, "time": "23:59", "priority": "high", "status": "open", "title": { "ar": "حل تمارين القوائم المترابطة", "en": "Linked-list exercises" } },
+    { "course": "c-ma203", "days": -2, "time": "20:00", "priority": "high", "status": "open", "title": { "ar": "واجب المحدِّدات", "en": "Determinants homework" } },
+    { "course": "c-cs250", "days": -1, "time": "18:00", "priority": "medium", "status": "open", "title": { "ar": "تقرير مختبر العنونة", "en": "Addressing lab report" } },
+    { "course": "c-ge110", "days": -1, "time": "12:00", "priority": "low", "status": "open", "title": { "ar": "مسودة الملخص الأول", "en": "First summary draft" } },
+    { "course": "c-cs221", "days": -4, "time": "23:59", "priority": "medium", "status": "done", "title": { "ar": "تمارين الجبر العلائقي", "en": "Relational algebra exercises" } },
+    { "course": "c-ma215", "days": -5, "time": "23:59", "priority": "medium", "status": "done", "title": { "ar": "ورقة الإحصاء الوصفي", "en": "Descriptive statistics sheet" } },
+    { "course": "c-cs201", "days": -6, "time": "23:59", "priority": "low", "status": "done", "title": { "ar": "قراءة فصل المكدّس", "en": "Read the stacks chapter" } },
+    { "course": null, "days": -2, "time": "09:00", "priority": "low", "status": "done", "title": { "ar": "تحديث الجدول الشخصي", "en": "Update my personal schedule" } },
+    { "course": "c-cs201", "days": 0, "time": "23:59", "priority": "high", "status": "open", "title": { "ar": "تسليم مشروع المكدّس", "en": "Submit the stack project" } },
+    { "course": "c-ma215", "days": 0, "time": "17:00", "priority": "medium", "status": "open", "title": { "ar": "مراجعة المتغيرات العشوائية", "en": "Review random variables" } },
+    { "course": "c-cs221", "days": 1, "time": "23:59", "priority": "high", "status": "open", "title": { "ar": "استعلامات SQL — الواجب 3", "en": "SQL queries — homework 3" } },
+    { "course": "c-ma203", "days": 1, "time": "20:00", "priority": "medium", "status": "open", "title": { "ar": "التحضير لاختبار المصفوفات القصير", "en": "Prepare for the matrices quiz" } },
+    { "course": "c-cs250", "days": 2, "time": "23:59", "priority": "medium", "status": "open", "title": { "ar": "قراءة فصل التوجيه", "en": "Read the routing chapter" } },
+    { "course": "c-ge110", "days": 2, "time": "12:00", "priority": "low", "status": "open", "title": { "ar": "قائمة مراجع المقال", "en": "Essay reference list" } },
+    { "course": "c-cs201", "days": 3, "time": "23:59", "priority": "medium", "status": "open", "title": { "ar": "تمارين الأشجار الثنائية", "en": "Binary tree exercises" } },
+    { "course": "c-ma215", "days": 4, "time": "23:59", "priority": "high", "status": "open", "title": { "ar": "واجب التوزيعات المتقطعة", "en": "Discrete distributions homework" } },
+    { "course": "c-cs221", "days": 5, "time": "23:59", "priority": "medium", "status": "open", "title": { "ar": "مخطط قاعدة بيانات المكتبة", "en": "Library database schema" } },
+    { "course": null, "days": 5, "time": "10:00", "priority": "low", "status": "open", "recurring": "weekly", "title": { "ar": "مراجعة أسبوعية للملاحظات", "en": "Weekly notes review" } },
+    { "course": "c-cs250", "days": 6, "time": "18:00", "priority": "medium", "status": "open", "title": { "ar": "تحضير مختبر TCP", "en": "Prepare the TCP lab" } },
+    { "course": "c-ma203", "days": 7, "time": "20:00", "priority": "medium", "status": "open", "recurring": "weekly", "title": { "ar": "حل تمارين الكتاب الأسبوعية", "en": "Weekly textbook exercises" } },
+    { "course": "c-ge110", "days": 8, "time": "12:00", "priority": "medium", "status": "open", "title": { "ar": "المسودة الأولى للمقال", "en": "First essay draft" } },
+    { "course": "c-cs201", "days": 10, "time": "23:59", "priority": "low", "status": "open", "title": { "ar": "ملخص الجداول المبعثرة", "en": "Hash tables summary" } },
+    { "course": "c-ma215", "days": 12, "time": "23:59", "priority": "low", "status": "open", "title": { "ar": "مشروع التحليل الإحصائي — الفكرة", "en": "Statistics project — proposal" } },
+    { "course": "c-cs221", "days": 14, "time": "23:59", "priority": "medium", "status": "open", "title": { "ar": "تمارين التطبيع", "en": "Normalisation exercises" } },
+    { "course": "c-cs250", "days": 16, "time": "23:59", "priority": "low", "status": "open", "title": { "ar": "عرض بروتوكول HTTP", "en": "HTTP presentation" } }
+  ],
+  "exams": [
+    { "course": "c-ma203", "days": 2, "time": "10:00", "kind": "quiz", "duration": 30, "room": "A-12", "weight": 10, "readiness": 0.55, "title": { "ar": "اختبار قصير: المصفوفات", "en": "Quiz: matrices" } },
+    { "course": "c-ma215", "days": 4, "time": "12:00", "kind": "quiz", "duration": 30, "room": "A-20", "weight": 10, "readiness": 0.4, "title": { "ar": "اختبار قصير: الاحتمالات", "en": "Quiz: probability" } },
+    { "course": "c-cs201", "days": 6, "time": "08:00", "kind": "midterm", "duration": 90, "room": "Hall-1", "weight": 25, "readiness": 0.6, "title": { "ar": "الامتحان النصفي", "en": "Midterm exam" } },
+    { "course": "c-cs221", "days": 9, "time": "10:00", "kind": "midterm", "duration": 90, "room": "Hall-2", "weight": 25, "readiness": 0.35, "title": { "ar": "الامتحان النصفي", "en": "Midterm exam" } },
+    { "course": "c-cs250", "days": 13, "time": "13:00", "kind": "midterm", "duration": 90, "room": "Hall-1", "weight": 30, "readiness": 0.2, "title": { "ar": "الامتحان النصفي", "en": "Midterm exam" } },
+    { "course": "c-ge110", "days": 20, "time": "08:30", "kind": "project", "duration": 60, "room": "C-5", "weight": 20, "readiness": 0.3, "title": { "ar": "تسليم المقال وعرضه", "en": "Essay submission and talk" } }
+  ],
+  "gradeItems": [
+    { "course": "c-cs201", "weight": 10, "score": 9, "max": 10, "title": { "ar": "اختبار قصير 1", "en": "Quiz 1" } },
+    { "course": "c-cs201", "weight": 15, "score": 13, "max": 15, "title": { "ar": "المشروع الأول", "en": "Project 1" } },
+    { "course": "c-cs201", "weight": 25, "score": null, "max": 25, "title": { "ar": "الامتحان النصفي", "en": "Midterm" } },
+    { "course": "c-cs221", "weight": 10, "score": 8, "max": 10, "title": { "ar": "اختبار قصير 1", "en": "Quiz 1" } },
+    { "course": "c-cs221", "weight": 10, "score": 8.5, "max": 10, "title": { "ar": "واجبات", "en": "Homework" } },
+    { "course": "c-ma203", "weight": 10, "score": 7.5, "max": 10, "title": { "ar": "واجبات", "en": "Homework" } },
+    { "course": "c-ma215", "weight": 10, "score": 8, "max": 10, "title": { "ar": "واجبات", "en": "Homework" } },
+    { "course": "c-cs250", "weight": 10, "score": 7, "max": 10, "title": { "ar": "تقارير المختبر", "en": "Lab reports" } },
+    { "course": "c-ge110", "weight": 20, "score": 18, "max": 20, "title": { "ar": "الملخصات", "en": "Summaries" } }
+  ],
+  "gpa": { "gpa4": { "semester": 3.42, "cumulative": 3.31 }, "pct100": { "semester": 84.5, "cumulative": 82.9 } },
+  "notes": [
+    { "course": "c-cs201", "days": -2, "title": { "ar": "ملاحظات القوائم المترابطة", "en": "Linked-list notes" }, "excerpt": { "ar": "المؤشر الأخير يجب أن يشير إلى لا شيء.", "en": "The last pointer must point to nothing." } },
+    { "course": "c-ma203", "days": -1, "title": { "ar": "قواعد المحدِّدات", "en": "Determinant rules" }, "excerpt": { "ar": "تبديل صفين يغيّر الإشارة.", "en": "Swapping two rows flips the sign." } },
+    { "course": "c-cs221", "days": -5, "title": { "ar": "أنواع الربط", "en": "Kinds of joins" }, "excerpt": { "ar": "الربط الداخلي يعيد الصفوف المتطابقة فقط.", "en": "An inner join returns only matching rows." } }
+  ],
+  "notifications": [
+    { "kind": "task", "hours": -2, "read": false, "title": { "ar": "مهمة متأخرة: حل تمارين القوائم المترابطة", "en": "Overdue task: linked-list exercises" } },
+    { "kind": "exam", "hours": -5, "read": false, "title": { "ar": "اختبار قصير في الجبر الخطي بعد يومين", "en": "Linear algebra quiz in two days" } },
+    { "kind": "lecture", "hours": -20, "read": true, "title": { "ar": "فاتتك محاضرة في شبكات الحاسوب", "en": "You missed a Computer Networks lecture" } },
+    { "kind": "system", "hours": -48, "read": true, "title": { "ar": "مرحباً بك في المعاينة التجريبية", "en": "Welcome to the preview" } }
+  ],
+  "warnings": [
+    { "course": "c-cs250", "title": { "ar": "تراجع في متابعة شبكات الحاسوب", "en": "Falling behind in Computer Networks" }, "evidence": { "ar": "محاضرتان فائتتان غير مراجَعتين، والامتحان النصفي بعد أسبوعين (مثال تجريبي).", "en": "Two missed lectures not caught up, and the midterm is in two weeks (sample)." } }
+  ],
+  "fileTemplates": [
+    { "suffix": "slides", "kind": "slides", "ext": "pdf", "size": 2400000, "tags": ["summary"] },
+    { "suffix": "notes", "kind": "pdf", "ext": "pdf", "size": 850000, "tags": ["review"] },
+    { "suffix": "recording", "kind": "video", "ext": "mp4", "size": 184000000, "tags": [] }
+  ]
+}

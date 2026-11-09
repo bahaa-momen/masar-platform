@@ -1,0 +1,227 @@
+[
+  {
+    "name": "Signed out: #app shows the gate with a sign-in link, no academic text and zero data calls",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Gate for \"pending\": no app navigation, no academic text, zero data calls, link to #account",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Gate for \"suspended\": no app navigation, no academic text, zero data calls, link to #account",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Gate for \"locked\": no app navigation, no academic text, zero data calls, link to #account",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Active: sample sign-in lands in the shell with sample-data strip, 18 sections in 5 groups, title and one h1",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Every section renders one h1, its own title and no console errors (Arabic and English)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Planned sections show their phase, a planned notice and no action buttons",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Unknown app path shows the in-app not-found page; navigation moves focus to the page title",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Responsive: desktop sidebar, tablet folded sidebar with accessible names, mobile bottom bar with 5 items; no horizontal overflow",
+    "ok": true,
+    "detail": "wide, desktop, laptop, tablet, tablet-768, mobile, mobile-360, mobile-320"
+  },
+  {
+    "name": "Mobile \"More\" sheet lists all 18 sections, closes with Esc and returns focus",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Search (Ctrl+K) finds sample data only, Esc closes",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Quick add (A-1): the form validates; Save is reachable but unavailable with the preview reason; nothing is sent",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Notifications bell lists labelled sample notifications and states nothing is sent",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Theme toggle and language switch work inside the app",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Read-only (D-04a): banner with time left in local time; write controls give the read-only reason",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Expiring: the \"ends soon\" banner is shown",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Access ends while the app is open: switching the session to locked removes all academic content",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Simulated loading error shows an error state with retry; turning it off recovers",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Dashboard: 9 widgets in the D-22 default order; computed widgets carry the sample badge and \"how is it calculated\"",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Dashboard at the A-2 reference (Tue 10:15 Hebron): today = 3 lectures (done / now / next), 4 overdue tasks, Hijri date 1448, mark-done unavailable",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Dashboard customisation (D-23): hide, reorder and reset; everything returns to default after reload",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Dashboard: new-student (empty) data shows empty states and no sample academic records",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Dashboard follows the reference clock: Friday 13 Nov has no lectures; loading state shows with the long delay",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Courses: 6 course cards in 3 specialisations; card opens the course page with 7 tabs; tabs follow the URL",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Lectures: status filters with counts; filtered rows match; change-status buttons are unavailable",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Timetable: 18 slots in the week grid; the MA203/CS250 Tuesday conflict is flagged; slot details dialog; day view with Friday always present",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Timetable follows the week start: Saturday, Sunday or Monday first",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Calendar: month grid of whole weeks with Hijri numbers; week view; prev/next/today navigation by URL",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Tasks: filters (open 21, overdue 4, done 4) and course filter; overdue rows are marked for screen readers; edits unavailable",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Exams: 6 upcoming exams sorted by date with countdown, readiness and a link to the course files",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Study and planning pages have no horizontal overflow on mobile and keep one h1",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Course tabs live in the URL: switching pushes history, Back returns to the previous tab",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Courses search and sort; tasks search",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Calendar day view; each day number opens its day",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Dashboard customisation is announced to screen readers",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Non-exposure (signedOut) × all 26 patterns: no academic text in DOM, title or aria-live; zero data calls; Back shows nothing cached",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Non-exposure (pending) × all 26 patterns: no academic text in DOM, title or aria-live; zero data calls; Back shows nothing cached",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Non-exposure (suspended) × all 26 patterns: no academic text in DOM, title or aria-live; zero data calls; Back shows nothing cached",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Non-exposure (locked) × all 26 patterns: no academic text in DOM, title or aria-live; zero data calls; Back shows nothing cached",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Active → locked while a slow load is in flight: no academic text after the first render of the locked state",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "My space: session-only note; theme, digits, week start and time zone apply instantly; own motivation line shows on the dashboard; all gone after reload",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Settings and privacy explain the preview and the local-files principle; deletion unavailable with a reason",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Subscription summary reads the 1C session (state, expiry in local time) and links to #account",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "#app/gallery renders without a session and without academic data",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "P-1/P-2/P-5: a full app session makes only same-origin GET requests without a body and stores nothing",
+    "ok": true,
+    "detail": "/ /assets/app.css /assets/app.js"
+  }
+]

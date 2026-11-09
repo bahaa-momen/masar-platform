@@ -1,0 +1,338 @@
+{
+  "ar:#": {
+    "title": "مسار — نظامك الأكاديمي الشخصي",
+    "html": "a76917d637e11752",
+    "focus": "H1#page-title",
+    "dir": "rtl",
+    "lang": "ar"
+  },
+  "ar:#subscribe": {
+    "title": "الاشتراك والتواصل — مسار",
+    "html": "cb67308ed0e7d8d2",
+    "focus": "H1#page-title",
+    "dir": "rtl",
+    "lang": "ar"
+  },
+  "ar:#about": {
+    "title": "مسار — نظامك الأكاديمي الشخصي",
+    "html": "a76917d637e11752",
+    "focus": "H2#about-title",
+    "dir": "rtl",
+    "lang": "ar"
+  },
+  "ar:#benefits": {
+    "title": "مسار — نظامك الأكاديمي الشخصي",
+    "html": "a76917d637e11752",
+    "focus": "H2#benefits-title",
+    "dir": "rtl",
+    "lang": "ar"
+  },
+  "ar:#features": {
+    "title": "مسار — نظامك الأكاديمي الشخصي",
+    "html": "a76917d637e11752",
+    "focus": "H2#features-title",
+    "dir": "rtl",
+    "lang": "ar"
+  },
+  "ar:#tour": {
+    "title": "مسار — نظامك الأكاديمي الشخصي",
+    "html": "a76917d637e11752",
+    "focus": "H2#tour-title",
+    "dir": "rtl",
+    "lang": "ar"
+  },
+  "ar:#how": {
+    "title": "مسار — نظامك الأكاديمي الشخصي",
+    "html": "a76917d637e11752",
+    "focus": "H2#how-title",
+    "dir": "rtl",
+    "lang": "ar"
+  },
+  "ar:#data-privacy": {
+    "title": "مسار — نظامك الأكاديمي الشخصي",
+    "html": "a76917d637e11752",
+    "focus": "H2#data-privacy-title",
+    "dir": "rtl",
+    "lang": "ar"
+  },
+  "ar:#pricing-info": {
+    "title": "مسار — نظامك الأكاديمي الشخصي",
+    "html": "a76917d637e11752",
+    "focus": "H2#pricing-info-title",
+    "dir": "rtl",
+    "lang": "ar"
+  },
+  "ar:#faq": {
+    "title": "مسار — نظامك الأكاديمي الشخصي",
+    "html": "a76917d637e11752",
+    "focus": "H2#faq-title",
+    "dir": "rtl",
+    "lang": "ar"
+  },
+  "ar:#login": {
+    "title": "تسجيل الدخول — مسار",
+    "html": "9325ec6ea0dde991",
+    "focus": "H1#page-title",
+    "dir": "rtl",
+    "lang": "ar"
+  },
+  "ar:#register": {
+    "title": "إنشاء حساب — مسار",
+    "html": "2b9c9d0f23684320",
+    "focus": "H1#page-title",
+    "dir": "rtl",
+    "lang": "ar"
+  },
+  "ar:#forgot-password": {
+    "title": "استعادة كلمة المرور — مسار",
+    "html": "54c6f4abac23e2b7",
+    "focus": "H1#page-title",
+    "dir": "rtl",
+    "lang": "ar"
+  },
+  "ar:#account": {
+    "title": "حالة الحساب — مسار",
+    "html": "e5f48a08db30aaaa",
+    "focus": "H1#page-title",
+    "dir": "rtl",
+    "lang": "ar"
+  },
+  "ar:#privacy": {
+    "title": "سياسة الخصوصية — مسار",
+    "html": "df65b3191f93f176",
+    "focus": "H1#page-title",
+    "dir": "rtl",
+    "lang": "ar"
+  },
+  "ar:#terms": {
+    "title": "شروط الاستخدام — مسار",
+    "html": "319a7c95c02a47dd",
+    "focus": "H1#page-title",
+    "dir": "rtl",
+    "lang": "ar"
+  },
+  "ar:#design-system": {
+    "title": "نظام التصميم — مسار",
+    "html": "5a944f002e430c7c",
+    "focus": "MAIN#main",
+    "dir": "rtl",
+    "lang": "ar"
+  },
+  "ar:#no-such-page": {
+    "title": "الصفحة غير موجودة — مسار",
+    "html": "5ab23057e20d6dfe",
+    "focus": "H1#page-title",
+    "dir": "rtl",
+    "lang": "ar"
+  },
+  "ar:#account@active": {
+    "title": "حالة الحساب — مسار",
+    "html": "5eaed38cda47f7bd",
+    "focus": "H1#page-title",
+    "dir": "rtl",
+    "lang": "ar"
+  },
+  "ar:#account@expiring": {
+    "title": "حالة الحساب — مسار",
+    "html": "816c407c92e5568e",
+    "focus": "H1#page-title",
+    "dir": "rtl",
+    "lang": "ar"
+  },
+  "ar:#account@pending": {
+    "title": "حالة الحساب — مسار",
+    "html": "d99d18b864367755",
+    "focus": "H1#page-title",
+    "dir": "rtl",
+    "lang": "ar"
+  },
+  "ar:#account@suspended": {
+    "title": "حالة الحساب — مسار",
+    "html": "1ed55c5c79ca2349",
+    "focus": "H1#page-title",
+    "dir": "rtl",
+    "lang": "ar"
+  },
+  "ar:#account@readOnly": {
+    "title": "حالة الحساب — مسار",
+    "html": "0d9418b93a79d364",
+    "focus": "H1#page-title",
+    "dir": "rtl",
+    "lang": "ar"
+  },
+  "ar:#account@locked": {
+    "title": "حالة الحساب — مسار",
+    "html": "99747c0ff3b8cdd5",
+    "focus": "H1#page-title",
+    "dir": "rtl",
+    "lang": "ar"
+  },
+  "en:#": {
+    "title": "Masar — your personal academic system",
+    "html": "70db07e72c7a66f4",
+    "focus": "H1#page-title",
+    "dir": "ltr",
+    "lang": "en"
+  },
+  "en:#subscribe": {
+    "title": "Subscription & contact — Masar",
+    "html": "ae7ca338334473d3",
+    "focus": "H1#page-title",
+    "dir": "ltr",
+    "lang": "en"
+  },
+  "en:#about": {
+    "title": "Masar — your personal academic system",
+    "html": "70db07e72c7a66f4",
+    "focus": "H2#about-title",
+    "dir": "ltr",
+    "lang": "en"
+  },
+  "en:#benefits": {
+    "title": "Masar — your personal academic system",
+    "html": "70db07e72c7a66f4",
+    "focus": "H2#benefits-title",
+    "dir": "ltr",
+    "lang": "en"
+  },
+  "en:#features": {
+    "title": "Masar — your personal academic system",
+    "html": "70db07e72c7a66f4",
+    "focus": "H2#features-title",
+    "dir": "ltr",
+    "lang": "en"
+  },
+  "en:#tour": {
+    "title": "Masar — your personal academic system",
+    "html": "70db07e72c7a66f4",
+    "focus": "H2#tour-title",
+    "dir": "ltr",
+    "lang": "en"
+  },
+  "en:#how": {
+    "title": "Masar — your personal academic system",
+    "html": "70db07e72c7a66f4",
+    "focus": "H2#how-title",
+    "dir": "ltr",
+    "lang": "en"
+  },
+  "en:#data-privacy": {
+    "title": "Masar — your personal academic system",
+    "html": "70db07e72c7a66f4",
+    "focus": "H2#data-privacy-title",
+    "dir": "ltr",
+    "lang": "en"
+  },
+  "en:#pricing-info": {
+    "title": "Masar — your personal academic system",
+    "html": "70db07e72c7a66f4",
+    "focus": "H2#pricing-info-title",
+    "dir": "ltr",
+    "lang": "en"
+  },
+  "en:#faq": {
+    "title": "Masar — your personal academic system",
+    "html": "70db07e72c7a66f4",
+    "focus": "H2#faq-title",
+    "dir": "ltr",
+    "lang": "en"
+  },
+  "en:#login": {
+    "title": "Log in — Masar",
+    "html": "64c1efe7f6c20468",
+    "focus": "H1#page-title",
+    "dir": "ltr",
+    "lang": "en"
+  },
+  "en:#register": {
+    "title": "Create account — Masar",
+    "html": "c7c1c75ec8caf729",
+    "focus": "H1#page-title",
+    "dir": "ltr",
+    "lang": "en"
+  },
+  "en:#forgot-password": {
+    "title": "Reset password — Masar",
+    "html": "2e12ab8964acbb9f",
+    "focus": "H1#page-title",
+    "dir": "ltr",
+    "lang": "en"
+  },
+  "en:#account": {
+    "title": "Account status — Masar",
+    "html": "49507558f3631394",
+    "focus": "H1#page-title",
+    "dir": "ltr",
+    "lang": "en"
+  },
+  "en:#privacy": {
+    "title": "Privacy policy — Masar",
+    "html": "eaa4b73963782be7",
+    "focus": "H1#page-title",
+    "dir": "ltr",
+    "lang": "en"
+  },
+  "en:#terms": {
+    "title": "Terms of use — Masar",
+    "html": "f6fe0e5a24ac7b35",
+    "focus": "H1#page-title",
+    "dir": "ltr",
+    "lang": "en"
+  },
+  "en:#design-system": {
+    "title": "Design system — Masar",
+    "html": "032f5280b3f3261b",
+    "focus": "MAIN#main",
+    "dir": "ltr",
+    "lang": "en"
+  },
+  "en:#no-such-page": {
+    "title": "Page not found — Masar",
+    "html": "5272b5524ebef2b8",
+    "focus": "H1#page-title",
+    "dir": "ltr",
+    "lang": "en"
+  },
+  "en:#account@active": {
+    "title": "Account status — Masar",
+    "html": "e0d9417e5907165b",
+    "focus": "H1#page-title",
+    "dir": "ltr",
+    "lang": "en"
+  },
+  "en:#account@expiring": {
+    "title": "Account status — Masar",
+    "html": "8f38d973c50ff49d",
+    "focus": "H1#page-title",
+    "dir": "ltr",
+    "lang": "en"
+  },
+  "en:#account@pending": {
+    "title": "Account status — Masar",
+    "html": "f3b19c1c050b72ac",
+    "focus": "H1#page-title",
+    "dir": "ltr",
+    "lang": "en"
+  },
+  "en:#account@suspended": {
+    "title": "Account status — Masar",
+    "html": "c7d2e1db7313274c",
+    "focus": "H1#page-title",
+    "dir": "ltr",
+    "lang": "en"
+  },
+  "en:#account@readOnly": {
+    "title": "Account status — Masar",
+    "html": "7162d7fcc9f46dee",
+    "focus": "H1#page-title",
+    "dir": "ltr",
+    "lang": "en"
+  },
+  "en:#account@locked": {
+    "title": "Account status — Masar",
+    "html": "71aaa9d531e466cc",
+    "focus": "H1#page-title",
+    "dir": "ltr",
+    "lang": "en"
+  }
+}

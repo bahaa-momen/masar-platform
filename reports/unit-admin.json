@@ -1,0 +1,422 @@
+[
+  {
+    "name": "PERM-1: owner holds every key except the pending D-05 one",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "PERM-2: admin has the ✅ keys of the matrix",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "PERM-3: admin never has owner-only keys",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "PERM-4: admin has no contact.manage by default (⚙️)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "PERM-5: a supervisor with no grants only changes own availability",
+    "ok": true,
+    "detail": "got [\"contact.own\"], expected [\"contact.own\"]"
+  },
+  {
+    "name": "PERM-6: grants extend a supervisor",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "PERM-7: a grant of an owner-only key is ignored",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "PERM-8: a deny removes a default key",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "PERM-9: a deactivated account has no permission",
+    "ok": true,
+    "detail": "got 0, expected 0"
+  },
+  {
+    "name": "PERM-10: a student can do nothing",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "PERM-11: supervisor cannot be granted contact.manage (admin only ⚙️)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "PERM-12: every action maps to a known key",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "ACT-0: the sample covers every action type",
+    "ok": true,
+    "detail": "got [], expected []"
+  },
+  {
+    "name": "ACT-1: a student is refused every action",
+    "ok": true,
+    "detail": "got 24, expected 24"
+  },
+  {
+    "name": "ACT-2: a supervisor without grants may only change own availability",
+    "ok": true,
+    "detail": "got [\"contact.availability\"], expected [\"contact.availability\"]"
+  },
+  {
+    "name": "ACT-3: the owner can run every action",
+    "ok": true,
+    "detail": "got 24, expected 24"
+  },
+  {
+    "name": "ACT-4: admin is refused exactly the owner-only and ⚙️ actions (and someone else's availability)",
+    "ok": true,
+    "detail": "got [\"contact.availability\",\"contact.message\",\"contact.update\",\"settings.update\",\"staff.active\",\"staff.create\",\"staff.permissions\",\"student.delete\"], expected [\"contact.availability\",\"contact.message\",\"contact.update\",\"settings.update\",\"staff.active\",\"staff.create\",\"staff.permissions\",\"student.delete\"]"
+  },
+  {
+    "name": "ACT-5: unknown action types are rejected",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "ACT-6: reduce never mutates its input",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AUD-1: every successful action appends exactly one audit entry (student.create: two, account + subscription)",
+    "ok": true,
+    "detail": "[2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]"
+  },
+  {
+    "name": "AUD-2: deleting a student keeps every earlier audit entry and adds one",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AUD-3: entries record actor, action, target and before/after",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AUD-4: opening a student file is logged as admin access",
+    "ok": true,
+    "detail": "got [\"student.open\"], expected [\"student.open\"]"
+  },
+  {
+    "name": "AUD-5: no action type touches the audit log by name",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "D04-1: more than 7 days left → active",
+    "ok": true,
+    "detail": "got \"active\", expected \"active\""
+  },
+  {
+    "name": "D04-2: 7 days left → expiring",
+    "ok": true,
+    "detail": "got \"expiring\", expected \"expiring\""
+  },
+  {
+    "name": "D04-3: 1 ms after expiry → readOnly",
+    "ok": true,
+    "detail": "got \"readOnly\", expected \"readOnly\""
+  },
+  {
+    "name": "D04-4: 71 h 59 m after expiry → readOnly",
+    "ok": true,
+    "detail": "got \"readOnly\", expected \"readOnly\""
+  },
+  {
+    "name": "D04-5: exactly 72 h after expiry → locked",
+    "ok": true,
+    "detail": "got \"locked\", expected \"locked\""
+  },
+  {
+    "name": "D04-6: suspended/deactivated/pending keep their stored state",
+    "ok": true,
+    "detail": "got [\"suspended\",\"deactivated\",\"pending\"], expected [\"suspended\",\"deactivated\",\"pending\"]"
+  },
+  {
+    "name": "D04-7: same 72 h constant as lib/access (D-04c, not a setting)",
+    "ok": true,
+    "detail": "got 259200000, expected 259200000"
+  },
+  {
+    "name": "D04-8: the seed covers every state",
+    "ok": true,
+    "detail": "got [\"active\",\"deactivated\",\"expiring\",\"locked\",\"pending\",\"readOnly\",\"suspended\"], expected [\"active\",\"deactivated\",\"expiring\",\"locked\",\"pending\",\"readOnly\",\"suspended\"]"
+  },
+  {
+    "name": "SUB-1: renewing an expired subscription starts from now",
+    "ok": true,
+    "detail": "got \"2026-12-10T08:00:00.000Z\", expected \"2026-12-10T08:00:00.000Z\""
+  },
+  {
+    "name": "SUB-2: renewal restores full access (D-04)",
+    "ok": true,
+    "detail": "got \"active\", expected \"active\""
+  },
+  {
+    "name": "SUB-3: renewing an active subscription continues from its end",
+    "ok": true,
+    "detail": "got \"2027-04-24T08:00:00.000Z\", expected \"2027-04-24T08:00:00.000Z\""
+  },
+  {
+    "name": "SUB-4: extension adds days to the current end (even a past one)",
+    "ok": true,
+    "detail": "got \"2026-11-07T08:00:00.000Z\", expected \"2026-11-07T08:00:00.000Z\""
+  },
+  {
+    "name": "SUB-5: activating a pending subscription starts it now and activates the account",
+    "ok": true,
+    "detail": "got [\"active\",\"2027-02-08T08:00:00.000Z\",\"active\"], expected [\"active\",\"2027-02-08T08:00:00.000Z\",\"active\"]"
+  },
+  {
+    "name": "SUB-6: re-activating a suspended subscription keeps its remaining time",
+    "ok": true,
+    "detail": "got \"2026-11-22T08:00:00.000Z\", expected \"2026-11-22T08:00:00.000Z\""
+  },
+  {
+    "name": "SUB-7: D-11 — any duration from 1 to 3650 days",
+    "ok": true,
+    "detail": "got [\"invalid\",\"invalid\",\"invalid\",null], expected [\"invalid\",\"invalid\",\"invalid\",null]"
+  },
+  {
+    "name": "SUB-8: wrong-state actions are refused",
+    "ok": true,
+    "detail": "got [\"state\",\"state\",\"state\"], expected [\"state\",\"state\",\"state\"]"
+  },
+  {
+    "name": "SUB-9: after deactivation a new subscription can be created",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "SUB-10: only one live subscription per student",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "SUB-11: every change writes a subscription_event with old/new end",
+    "ok": true,
+    "detail": "got [[\"renew\",true,\"stf-owner\"]], expected [[\"renew\",true,\"stf-owner\"]]"
+  },
+  {
+    "name": "SUB-12: a supervisor granted renew can renew but not suspend",
+    "ok": true,
+    "detail": "got [null,\"forbidden\"], expected [null,\"forbidden\"]"
+  },
+  {
+    "name": "STU-1: required/invalid fields are reported by field",
+    "ok": true,
+    "detail": "got [\"invalid\",\"email\",\"phone\"], expected [\"invalid\",\"email\",\"phone\"]"
+  },
+  {
+    "name": "STU-2: duplicate email is refused (case-insensitive)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "STU-3: the new card records who created it and when",
+    "ok": true,
+    "detail": "got [\"stf-owner\",\"2026-11-10T08:00:00.000Z\",\"+970599123456\",\"active\"], expected [\"stf-owner\",\"2026-11-10T08:00:00.000Z\",\"+970599123456\",\"active\"]"
+  },
+  {
+    "name": "STU-4: the new student gets an active subscription when asked",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "STU-5: activating on creation needs subscriptions.manage too",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "STU-6: deletion removes the account, its subscriptions, tickets, messages and feedback",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "STU-7: deletion needs the exact email (second confirmation)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "STU-8: deletion is owner-only",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "STU-9: the 1C session account cannot be deleted, nor its subscription suspended/deactivated",
+    "ok": true,
+    "detail": "got [\"linked\",\"linked\",\"linked\"], expected [\"linked\",\"linked\",\"linked\"]"
+  },
+  {
+    "name": "STU-10: suspend then reactivate",
+    "ok": true,
+    "detail": "got [\"suspended\",\"active\"], expected [\"suspended\",\"active\"]"
+  },
+  {
+    "name": "SUP-1: an internal note keeps the status and is flagged internal",
+    "ok": true,
+    "detail": "got [\"open\",true,\"ticket.note\"], expected [\"open\",true,\"ticket.note\"]"
+  },
+  {
+    "name": "SUP-2: a public reply sets \"waiting for student\"",
+    "ok": true,
+    "detail": "got \"pending\", expected \"pending\""
+  },
+  {
+    "name": "SUP-3: closed tickets take no reply",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "SUP-4: tickets go only to active staff who can reply",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "FB-1: feedback status changes and stays private",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "STF-1: owner-only and D-05 keys cannot be granted",
+    "ok": true,
+    "detail": "got [\"invalid\",\"invalid\",\"invalid\",\"invalid\"], expected [\"invalid\",\"invalid\",\"invalid\",\"invalid\"]"
+  },
+  {
+    "name": "STF-2: grant and deny of the same key is refused",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "STF-3: the owner cannot be restricted or deactivated",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "STF-4: deactivating staff clears their ticket assignments",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "STF-5: grants and denies take effect at once",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "CON-1: an own-availability change by a supervisor on someone else is refused",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "CON-2: WhatsApp numbers are validated and stored without \"+\"",
+    "ok": true,
+    "detail": "got [\"invalid\",\"970599123456\"], expected [\"invalid\",\"970599123456\"]"
+  },
+  {
+    "name": "SET-1: reminder days are 1–5 unique values in 1..30, stored descending",
+    "ok": true,
+    "detail": "got [\"invalid\",\"invalid\",[7,3,1]], expected [\"invalid\",\"invalid\",[7,3,1]]"
+  },
+  {
+    "name": "SET-2: an empty platform name means \"use the default\"",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "SET-3: there is no setting for the read-only period (D-04c)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "SEED-1: student cards hold account fields only (§5.3) — no courses/notes/files/grades",
+    "ok": true,
+    "detail": "id,name,email,phone,status,suspensionReason,createdAt,createdBy,responsible,storageMb,lastActiveAt"
+  },
+  {
+    "name": "SEED-2: no invented WhatsApp numbers",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "SEED-3: sample emails use the reserved .example domain",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "SEED-4: the audit log starts empty for each session",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "SEED-5: every referenced staff/student id exists",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "SEED-6: the seed does not reuse the 1D sample-student name (sentinel)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "NAV-1: #admin parses as the admin route",
+    "ok": true,
+    "detail": "got \"admin\", expected \"admin\""
+  },
+  {
+    "name": "NAV-2: nested admin paths stay on the admin route",
+    "ok": true,
+    "detail": "got \"admin\", expected \"admin\""
+  },
+  {
+    "name": "NAV-3: parseAdminHash",
+    "ok": true,
+    "detail": "got [null,{\"section\":\"students\",\"id\":null},{\"section\":\"support\",\"id\":\"tk-1\"},null], expected [null,{\"section\":\"students\",\"id\":null},{\"section\":\"support\",\"id\":\"tk-1\"},null]"
+  },
+  {
+    "name": "NAV-4: #app routes are unaffected",
+    "ok": true,
+    "detail": "got [\"app\",\"account\",\"home\"], expected [\"app\",\"account\",\"home\"]"
+  },
+  {
+    "name": "NAV-5: the exceptional-access section waits for D-05",
+    "ok": true,
+    "detail": "got [[\"access\",\"D-05\"]], expected [[\"access\",\"D-05\"]]"
+  },
+  {
+    "name": "I18N-ar: every dynamic admin key exists",
+    "ok": true,
+    "detail": "got [], expected []"
+  },
+  {
+    "name": "I18N-en: every dynamic admin key exists",
+    "ok": true,
+    "detail": "got [], expected []"
+  },
+  {
+    "name": "LOAD-1: 500 renewals over 5,014 students stay fast (54 ms < 3000 ms) and log 500 audit entries",
+    "ok": true,
+    "detail": "54.418177 ms"
+  },
+  {
+    "name": "LOAD-2: D-04 view of 5,014 subscriptions (2.7 ms < 100 ms)",
+    "ok": true,
+    "detail": ""
+  }
+]

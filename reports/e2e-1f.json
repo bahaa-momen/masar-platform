@@ -1,0 +1,47 @@
+[
+  {
+    "name": "QA-01: R-1F-01 — no timetable slot line overflows its box at six widths, in Arabic and English",
+    "ok": true,
+    "detail": "12 combinations, 18 slots each"
+  },
+  {
+    "name": "QA-02: every route renders in both languages with one h1, the right dir/lang and no console errors",
+    "ok": true,
+    "detail": "24 routes × 2 languages"
+  },
+  {
+    "name": "QA-03: full journey — public site → sign-in → student app → admin renews → account page; admin data survives leaving #admin",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "QA-04: escaping — markup typed into names, replies and notes is shown as text, never as HTML",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "QA-05: external links open in a new tab with rel=noopener; no request leaves the preview except the font stylesheet",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "QA-06: performance — every admin and student section renders within 300 ms of navigation",
+    "ok": true,
+    "detail": "median 22 ms, max 33 ms over 26 routes"
+  },
+  {
+    "name": "QA-07: memory — cycling through every section five times does not keep growing the JS heap",
+    "ok": true,
+    "detail": "heap 5.1 → 5.7 MB after 4 more cycles"
+  },
+  {
+    "name": "QA-08: keyboard — the admin dashboard is usable without a mouse (skip link, act-as, navigation, dialogs)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "QA-09: the 1C account states still gate the student app after admin actions (D-04 regression)",
+    "ok": true,
+    "detail": "readOnly, locked, suspended, pending"
+  }
+]

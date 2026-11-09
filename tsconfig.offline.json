@@ -1,0 +1,9 @@
+{
+  "//": "Used only in the offline build environment where @types/react cannot be installed. Uses a minimal stand-in for React's types. With a normal `npm install`, use tsconfig.json (official types).",
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": [],
+    "typeRoots": []
+  },
+  "include": ["src", "types-offline"]
+}

@@ -1,0 +1,91 @@
+{
+  "changed": [
+    {
+      "f": "CHANGELOG.md",
+      "ok": true,
+      "why": "insert-only doc: all original lines kept in order"
+    },
+    {
+      "f": "README.md",
+      "ok": true,
+      "why": "insert-only doc: all original lines kept in order"
+    },
+    {
+      "f": "package.json",
+      "ok": true,
+      "why": "only approved positions changed"
+    },
+    {
+      "f": "scripts/static-checks.mjs",
+      "ok": true,
+      "why": "only approved positions changed"
+    },
+    {
+      "f": "src/config/routes.ts",
+      "ok": true,
+      "why": "only approved positions changed"
+    },
+    {
+      "f": "src/features/app/app.css",
+      "ok": true,
+      "why": "only approved positions changed"
+    },
+    {
+      "f": "src/features/app/pages/Timetable.tsx",
+      "ok": true,
+      "why": "only approved positions changed"
+    },
+    {
+      "f": "src/i18n/ar.json",
+      "ok": true,
+      "why": "only approved positions changed"
+    },
+    {
+      "f": "src/i18n/en.json",
+      "ok": true,
+      "why": "only approved positions changed"
+    },
+    {
+      "f": "src/preview/PreviewApp.tsx",
+      "ok": true,
+      "why": "only approved positions changed"
+    },
+    {
+      "f": "src/preview/router.ts",
+      "ok": true,
+      "why": "only approved positions changed"
+    }
+  ],
+  "added": [
+    "docs/decision-update-2026-11-08-1E-1F-delivery.md",
+    "docs/diff-1E-1F.patch",
+    "docs/files-1E-1F.md",
+    "docs/manual-checklist-1E-1F.md",
+    "docs/phase1-final-report.md",
+    "docs/test-report-1E.md",
+    "docs/test-report-1F.md",
+    "src/features/admin/AdminApp.tsx",
+    "src/features/admin/admin.css",
+    "src/features/admin/model.ts",
+    "src/features/admin/nav.ts",
+    "src/features/admin/pages/Audit.tsx",
+    "src/features/admin/pages/Contact.tsx",
+    "src/features/admin/pages/Feedback.tsx",
+    "src/features/admin/pages/Misc.tsx",
+    "src/features/admin/pages/Overview.tsx",
+    "src/features/admin/pages/Settings.tsx",
+    "src/features/admin/pages/Staff.tsx",
+    "src/features/admin/pages/Students.tsx",
+    "src/features/admin/pages/Subscriptions.tsx",
+    "src/features/admin/pages/Support.tsx",
+    "src/features/admin/pages/index.tsx",
+    "src/features/admin/seed.json",
+    "src/features/admin/seed.ts",
+    "src/features/admin/store.tsx",
+    "src/features/admin/ui.tsx",
+    "tests/diff-allowlist-1e.mjs",
+    "tests/e2e-1f.mjs",
+    "tests/e2e-admin.mjs",
+    "tests/unit-admin.mjs"
+  ]
+}

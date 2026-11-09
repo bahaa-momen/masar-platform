@@ -1,0 +1,53 @@
+/**
+ * Authentication contract used by every account screen. Phase 1C ships an
+ * in-memory simulation (mockAuth.ts); Phase 2 implements the same interface
+ * with Supabase Auth, so pages do not change.
+ */
+export type AccountStatus = 'pending' | 'active' | 'suspended';
+
+export interface AuthUser {
+  id: string;
+  fullName: string;
+  email: string;
+  /** Optional WhatsApp number in international format (D-18). */
+  phone: string | null;
+}
+
+export interface Session {
+  user: AuthUser;
+  accountStatus: AccountStatus;
+  /** Shown to the student only if a supervisor recorded one. */
+  suspensionReason: string | null;
+  /** ISO-8601 UTC. null when there is no subscription yet. */
+  subscriptionExpiresAt: string | null;
+}
+
+export type AuthErrorCode = 'invalid_credentials' | 'network';
+
+export class AuthError extends Error {
+  readonly code: AuthErrorCode;
+  constructor(code: AuthErrorCode) {
+    super(code);
+    this.code = code;
+  }
+}
+
+export interface SignUpInput {
+  fullName: string;
+  email: string;
+  password: string;
+  phone: string | null;
+  acceptedTerms: boolean;
+}
+
+export interface AuthService {
+  getSession(): Session | null;
+  onChange(listener: (session: Session | null) => void): () => void;
+  /** Rejects with AuthError('invalid_credentials') without saying whether the email exists. */
+  signIn(email: string, password: string): Promise<Session>;
+  /** Self sign-up always ends in a pending account (D-03). */
+  signUp(input: SignUpInput): Promise<Session>;
+  /** Resolves the same way whether or not the email is registered. */
+  requestPasswordReset(email: string): Promise<void>;
+  signOut(): Promise<void>;
+}

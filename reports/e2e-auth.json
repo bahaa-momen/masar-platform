@@ -1,0 +1,87 @@
+[
+  {
+    "name": "Every account route renders one h1, a title, the \"simulated\" badge and note, and no console errors",
+    "ok": true,
+    "detail": "#login, #register, #forgot-password, #account"
+  },
+  {
+    "name": "Login validation: empty submit flags both fields, focuses the first, links each message to its field; bad email message",
+    "ok": true,
+    "detail": "messages: \"هذا الحقل مطلوب.\" / \"هذا الحقل مطلوب.\""
+  },
+  {
+    "name": "Wrong credentials: one generic message that is identical for any email and never says whether the account exists",
+    "ok": true,
+    "detail": "تعذّر تسجيل الدخول —  — تحقّق من البريد الإلكتروني وكلمة المرور ثم أعد المحاولة."
+  },
+  {
+    "name": "Double submit is blocked: two fast clicks make exactly one simulated request",
+    "ok": true,
+    "detail": "طلبات محاكاة نُفّذت: 1; network error shown with retry advice"
+  },
+  {
+    "name": "Each login outcome opens the right screen (active, ends soon, pending, suspended, read-only, locked)",
+    "ok": true,
+    "detail": "active, expiring, pending, suspended, readOnly, locked"
+  },
+  {
+    "name": "Register (D-18): validation for every field, optional phone, then \"pending activation\" — never the app",
+    "ok": true,
+    "detail": "messages:  أدخل الرقم بالصيغة الدولية مع |  يجب أن تحتوي على حروف وأرقام  |  يجب ألا يقل عن 8 أحرف."
+  },
+  {
+    "name": "Forgot password: same neutral confirmation for any email, and says nothing is actually sent",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Read-only (first 72 h, D-04/D-04a): countdown and end time, export works as a labelled simulation, add/edit/delete unavailable with a reason",
+    "ok": true,
+    "detail": "الوقت المتبقي قبل إيقاف الوصول: 51 ساعة و59 دقيقة; export: \"محاكاة: لا توجد بيانات حقيقية ولا تصدير فعلي في هذه المعاينة…\""
+  },
+  {
+    "name": "Locked after 72 h (D-04b): status + renew + language/appearance + deletion request only — no content, no export",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Suspended (admin, separate from expiry): reason, contact supervisor, language/appearance only",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Simulation panel: apply to current session switches screens; \"invalid\"/\"network\" cannot be applied and say why; sign-out clears the session",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "English / LTR on every account screen: no Arabic left over",
+    "ok": true,
+    "detail": "4 pages + 6 account states clean"
+  },
+  {
+    "name": "Numerals (١٢٣) and Hijri calendar apply to the countdown and dates",
+    "ok": true,
+    "detail": "الوقت المتبقي قبل إيقاف الوصول: ٥١ ساعة و٥٩ دقيقة"
+  },
+  {
+    "name": "Responsive: login, register, read-only and locked at 360/768/1280/1920 in Arabic and English — no horizontal scrolling",
+    "ok": true,
+    "detail": "32 combinations, screenshots at 360 and 1280"
+  },
+  {
+    "name": "No real services: no external requests and nothing written to browser storage during a full flow",
+    "ok": true,
+    "detail": "session is in memory only (gone after reload)"
+  },
+  {
+    "name": "Accessibility and keyboard on login and register: one h1, no skipped levels, every control named; Tab order follows the form",
+    "ok": true,
+    "detail": "login Tab order: email → password → ui-input-toggle → #forgot-password → ui-btn"
+  },
+  {
+    "name": "Restricted shell (audit fix 6.1): suspended and locked show no navigation, no public links and no extra settings; other states keep the full site shell",
+    "ok": true,
+    "detail": "suspended: acct-reason, acct-contact, acct-display | locked: acct-dates, acct-contact, acct-display, acct-delete; read-only/active/pending keep the full shell"
+  }
+]

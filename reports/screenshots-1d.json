@@ -1,0 +1,32 @@
+[
+  {
+    "name": "Visual set ar/light/1280px: 20 screens, no console errors, no horizontal overflow",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Visual set ar/dark/1280px: 20 screens, no console errors, no horizontal overflow",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Visual set en/light/1280px: 20 screens, no console errors, no horizontal overflow",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Visual set en/dark/1280px: 20 screens, no console errors, no horizontal overflow",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Visual set ar/light/390px: 20 screens, no console errors, no horizontal overflow",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Visual set en/dark/390px: 20 screens, no console errors, no horizontal overflow",
+    "ok": true,
+    "detail": ""
+  }
+]

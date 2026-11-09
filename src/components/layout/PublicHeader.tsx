@@ -1,0 +1,98 @@
+import { useEffect, useId, useRef, useState } from 'react';
+import type { KeyboardEvent } from 'react';
+import { useApp } from '../../i18n/I18nProvider';
+import { Logo } from '../brand/Logo';
+import { IconButton } from '../ui';
+import { AppLink, ButtonLink } from '../navigation';
+import type { HomeSection, RouteName } from '../../config/routes';
+
+const NAV: Array<{ to: RouteName | HomeSection; key: string }> = [
+  { to: 'features', key: 'features' },
+  { to: 'tour', key: 'tour' },
+  { to: 'subscribe', key: 'subscribe' },
+  { to: 'faq', key: 'faq' },
+];
+
+/** Public site header: logo, primary nav, language + theme toggles, auth entry points. Collapses to a disclosure menu on small screens. */
+export function PublicHeader({ current, restricted = false }: { current: RouteName | 'notFound'; restricted?: boolean }) {
+  const { t, settings, update, resolvedTheme } = useApp();
+  const [open, setOpen] = useState(false);
+  const menuId = useId();
+  const panel = useRef<HTMLDivElement | null>(null);
+  const toggle = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => { setOpen(false); }, [current]);
+  useEffect(() => {
+    if (!open) return;
+    panel.current?.querySelector<HTMLElement>('a, button')?.focus();
+    const onHash = () => setOpen(false);
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, [open]);
+
+  const closeAndReturn = () => { setOpen(false); toggle.current?.focus(); };
+  const onPanelKey = (e: KeyboardEvent<HTMLDivElement>) => { if (e.key === 'Escape') { e.preventDefault(); closeAndReturn(); } };
+
+  const otherLang = settings.language === 'ar' ? 'en' : 'ar';
+  const navLinks = (cls: string) => NAV.map((n) => (
+    <li key={n.key}><AppLink to={n.to} className={cls} current={current === n.to}>{t(`public.nav.${n.key}`)}</AppLink></li>
+  ));
+
+  if (restricted) {
+    // Suspended / locked accounts: brand only — no links, menus or extra controls.
+    return (
+      <header className="pub-header pub-header--restricted">
+        <div className="pub-header__inner">
+          <span className="pub-header__logo"><Logo size={38} /></span>
+        </div>
+      </header>
+    );
+  }
+
+  return (
+    <header className="pub-header">
+      <div className="pub-header__inner">
+        <AppLink to="home" className="pub-header__logo" aria-label={t('public.nav.home')}><Logo size={38} /></AppLink>
+        <nav className="pub-header__nav" aria-label={t('public.nav.label')}>
+          <ul>{navLinks('pub-header__link')}</ul>
+        </nav>
+        <div className="pub-header__tools">
+          <button
+            type="button"
+            className="pub-lang"
+            lang={otherLang}
+            aria-label={t('public.header.langSwitchLabel')}
+            onClick={() => update({ language: otherLang })}
+          >
+            {t('public.header.langSwitch')}
+          </button>
+          <IconButton
+            icon={resolvedTheme === 'dark' ? 'sun' : 'moon'}
+            label={resolvedTheme === 'dark' ? t('public.header.toLight') : t('public.header.toDark')}
+            onClick={() => update({ themeMode: resolvedTheme === 'dark' ? 'light' : 'dark' })}
+          />
+          <ButtonLink to="login" variant="ghost" className="pub-header__auth">{t('public.header.login')}</ButtonLink>
+          <ButtonLink to="register" variant="primary" className="pub-header__auth">{t('public.header.register')}</ButtonLink>
+          <IconButton
+            ref={toggle}
+            className="pub-header__menu-btn"
+            icon={open ? 'x' : 'menu'}
+            label={open ? t('public.header.closeMenu') : t('public.header.openMenu')}
+            aria-expanded={open}
+            aria-controls={menuId}
+            onClick={() => setOpen((o) => !o)}
+          />
+        </div>
+      </div>
+      <div id={menuId} ref={panel} className="pub-header__panel" hidden={!open} onKeyDown={onPanelKey}>
+        <nav aria-label={t('public.nav.label')}>
+          <ul>{navLinks('pub-header__panel-link')}</ul>
+        </nav>
+        <div className="pub-header__panel-auth">
+          <ButtonLink to="login" fullWidth>{t('public.header.login')}</ButtonLink>
+          <ButtonLink to="register" variant="primary" fullWidth>{t('public.header.register')}</ButtonLink>
+        </div>
+      </div>
+    </header>
+  );
+}

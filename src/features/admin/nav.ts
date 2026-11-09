@@ -1,0 +1,40 @@
+import type { IconName } from '../../components/icons/Icon';
+import type { PermKey } from './model';
+
+export type AdminSectionId = 'overview' | 'students' | 'subscriptions' | 'support' | 'feedback' | 'staff' | 'contact' | 'audit' | 'settings' | 'access';
+
+export interface AdminSection {
+  id: AdminSectionId;
+  icon: IconName;
+  /** Permission needed to open the section (Phase 0 §2.3). */
+  perm: PermKey;
+  /** Shown locked for everyone until a pending decision is approved. */
+  pending?: string;
+}
+
+export const ADMIN_SECTIONS: AdminSection[] = [
+  { id: 'overview', icon: 'chart', perm: 'reports.view' },
+  { id: 'students', icon: 'users', perm: 'users.view' },
+  { id: 'subscriptions', icon: 'ticket', perm: 'subscriptions.view' },
+  { id: 'support', icon: 'help', perm: 'tickets.view' },
+  { id: 'feedback', icon: 'star', perm: 'feedback.view' },
+  { id: 'staff', icon: 'shield', perm: 'staff.manage' },
+  { id: 'contact', icon: 'chat', perm: 'contact.own' },
+  { id: 'audit', icon: 'log', perm: 'audit.view' },
+  { id: 'settings', icon: 'settings', perm: 'settings.manage' },
+  { id: 'access', icon: 'lock', perm: 'access.exceptional', pending: 'D-05' },
+];
+
+export const adminSection = (id: string) => ADMIN_SECTIONS.find((s) => s.id === id) ?? null;
+export const adminHref = (section: AdminSectionId, id?: string) => `#admin/${section}${id ? `/${encodeURIComponent(id)}` : ''}`;
+
+export interface AdminPath { section: string; id: string | null }
+
+/** '#admin/students/stu-1' → { section: 'students', id: 'stu-1' }; bare '#admin' → null (redirect). */
+export function parseAdminHash(hash: string): AdminPath | null {
+  const m = /^#admin\/([^/?#]+)(?:\/([^/?#]+))?\/?$/.exec(hash);
+  if (!m) return null;
+  let id: string | null = null;
+  try { id = m[2] ? decodeURIComponent(m[2]) : null; } catch { id = m[2] ?? null; }
+  return { section: m[1], id };
+}

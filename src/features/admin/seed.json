@@ -1,0 +1,811 @@
+{
+ "note": "Fictional sample data for the Phase 1E preview. Not real people. Dates are offsets in days from the moment the preview opens.",
+ "staff": [
+  {
+   "id": "stf-owner",
+   "role": "owner",
+   "name": {
+    "ar": "نور الهدى سالم",
+    "en": "Nour Salem"
+   },
+   "email": "owner@staff.example",
+   "hours": {
+    "ar": "الأحد–الخميس ٩–٥",
+    "en": "Sun–Thu 9–5"
+   },
+   "available": true,
+   "grants": [],
+   "denies": [],
+   "createdDays": -200
+  },
+  {
+   "id": "stf-admin",
+   "role": "admin",
+   "name": {
+    "ar": "كريم يوسف",
+    "en": "Karim Yousef"
+   },
+   "email": "karim@staff.example",
+   "hours": {
+    "ar": "الأحد–الخميس ١٠–٦",
+    "en": "Sun–Thu 10–6"
+   },
+   "available": true,
+   "grants": [],
+   "denies": [],
+   "createdDays": -150
+  },
+  {
+   "id": "stf-sup-support",
+   "role": "supervisor",
+   "name": {
+    "ar": "سلمى خليل",
+    "en": "Salma Khalil"
+   },
+   "email": "salma@staff.example",
+   "hours": {
+    "ar": "السبت–الأربعاء ١٢–٨",
+    "en": "Sat–Wed 12–8"
+   },
+   "available": true,
+   "grants": [
+    "tickets.view",
+    "tickets.reply",
+    "feedback.view"
+   ],
+   "denies": [],
+   "createdDays": -90
+  },
+  {
+   "id": "stf-sup-subs",
+   "role": "supervisor",
+   "name": {
+    "ar": "عمر حداد",
+    "en": "Omar Haddad"
+   },
+   "email": "omar@staff.example",
+   "hours": {
+    "ar": "الأحد–الخميس ٩–٣",
+    "en": "Sun–Thu 9–3"
+   },
+   "available": false,
+   "grants": [
+    "users.view",
+    "users.create",
+    "subscriptions.view",
+    "subscriptions.renew",
+    "reports.view"
+   ],
+   "denies": [],
+   "createdDays": -60
+  },
+  {
+   "id": "stf-sup-new",
+   "role": "supervisor",
+   "name": {
+    "ar": "هالة منصور",
+    "en": "Hala Mansour"
+   },
+   "email": "hala@staff.example",
+   "hours": {
+    "ar": "",
+    "en": ""
+   },
+   "available": false,
+   "grants": [],
+   "denies": [],
+   "createdDays": -5
+  }
+ ],
+ "students": [
+  {
+   "id": "stu-s01",
+   "name": {
+    "ar": "لين مراد",
+    "en": "Leen Murad"
+   },
+   "email": "leen@student.example",
+   "phone": null,
+   "status": "active",
+   "suspensionReason": null,
+   "createdDays": -30,
+   "createdBy": "stf-owner",
+   "responsible": "stf-admin",
+   "storageMb": 120,
+   "lastActiveDays": -0.1
+  },
+  {
+   "id": "stu-s02",
+   "name": {
+    "ar": "يزن العلي",
+    "en": "Yazan Al-Ali"
+   },
+   "email": "yazan@student.example",
+   "phone": null,
+   "status": "active",
+   "suspensionReason": null,
+   "createdDays": -39,
+   "createdBy": "stf-admin",
+   "responsible": "stf-sup-subs",
+   "storageMb": 48,
+   "lastActiveDays": -1
+  },
+  {
+   "id": "stu-s03",
+   "name": {
+    "ar": "رهف ناصر",
+    "en": "Rahaf Nasser"
+   },
+   "email": "rahaf@student.example",
+   "phone": null,
+   "status": "active",
+   "suspensionReason": null,
+   "createdDays": -48,
+   "createdBy": "stf-admin",
+   "responsible": null,
+   "storageMb": 310,
+   "lastActiveDays": -2
+  },
+  {
+   "id": "stu-s04",
+   "name": {
+    "ar": "آدم قاسم",
+    "en": "Adam Qasem"
+   },
+   "email": "adam@student.example",
+   "phone": null,
+   "status": "active",
+   "suspensionReason": null,
+   "createdDays": -57,
+   "createdBy": "stf-sup-subs",
+   "responsible": "stf-admin",
+   "storageMb": 15,
+   "lastActiveDays": -3
+  },
+  {
+   "id": "stu-s05",
+   "name": {
+    "ar": "جنى عيسى",
+    "en": "Jana Issa"
+   },
+   "email": "jana@student.example",
+   "phone": null,
+   "status": "active",
+   "suspensionReason": null,
+   "createdDays": -66,
+   "createdBy": "stf-owner",
+   "responsible": "stf-sup-subs",
+   "storageMb": 0,
+   "lastActiveDays": -7
+  },
+  {
+   "id": "stu-s06",
+   "name": {
+    "ar": "مالك شحادة",
+    "en": "Malek Shehadeh"
+   },
+   "email": "malek@student.example",
+   "phone": null,
+   "status": "pending",
+   "suspensionReason": null,
+   "createdDays": -75,
+   "createdBy": "stf-admin",
+   "responsible": null,
+   "storageMb": 0,
+   "lastActiveDays": null
+  },
+  {
+   "id": "stu-s07",
+   "name": {
+    "ar": "تالا عودة",
+    "en": "Tala Odeh"
+   },
+   "email": "tala@student.example",
+   "phone": null,
+   "status": "pending",
+   "suspensionReason": null,
+   "createdDays": -84,
+   "createdBy": "stf-sup-subs",
+   "responsible": "stf-admin",
+   "storageMb": 0,
+   "lastActiveDays": null
+  },
+  {
+   "id": "stu-s08",
+   "name": {
+    "ar": "زيد حمدان",
+    "en": "Zaid Hamdan"
+   },
+   "email": "zaid@student.example",
+   "phone": null,
+   "status": "suspended",
+   "suspensionReason": {
+    "ar": "طلب مراجعة بيانات الحساب",
+    "en": "Account details under review"
+   },
+   "createdDays": -93,
+   "createdBy": "stf-owner",
+   "responsible": "stf-sup-subs",
+   "storageMb": 220,
+   "lastActiveDays": -9
+  },
+  {
+   "id": "stu-s09",
+   "name": {
+    "ar": "سارة البرغوثي",
+    "en": "Sara Barghouthi"
+   },
+   "email": "sara@student.example",
+   "phone": null,
+   "status": "active",
+   "suspensionReason": null,
+   "createdDays": -102,
+   "createdBy": "stf-admin",
+   "responsible": null,
+   "storageMb": 560,
+   "lastActiveDays": -0.5
+  },
+  {
+   "id": "stu-s10",
+   "name": {
+    "ar": "حمزة عابد",
+    "en": "Hamza Abed"
+   },
+   "email": "hamza@student.example",
+   "phone": null,
+   "status": "active",
+   "suspensionReason": null,
+   "createdDays": -111,
+   "createdBy": "stf-admin",
+   "responsible": "stf-admin",
+   "storageMb": 75,
+   "lastActiveDays": -4
+  },
+  {
+   "id": "stu-s11",
+   "name": {
+    "ar": "دانة صالح",
+    "en": "Dana Saleh"
+   },
+   "email": "dana@student.example",
+   "phone": null,
+   "status": "active",
+   "suspensionReason": null,
+   "createdDays": -120,
+   "createdBy": "stf-owner",
+   "responsible": "stf-sup-subs",
+   "storageMb": 5,
+   "lastActiveDays": -30
+  },
+  {
+   "id": "stu-s12",
+   "name": {
+    "ar": "عبد الله زيدان",
+    "en": "Abdullah Zidan"
+   },
+   "email": "abdullah@student.example",
+   "phone": null,
+   "status": "active",
+   "suspensionReason": null,
+   "createdDays": -129,
+   "createdBy": "stf-sup-subs",
+   "responsible": null,
+   "storageMb": 190,
+   "lastActiveDays": -1.5
+  },
+  {
+   "id": "stu-s13",
+   "name": {
+    "ar": "ميار جابر",
+    "en": "Mayar Jaber"
+   },
+   "email": "mayar@student.example",
+   "phone": null,
+   "status": "active",
+   "suspensionReason": null,
+   "createdDays": -138,
+   "createdBy": "stf-admin",
+   "responsible": "stf-admin",
+   "storageMb": 40,
+   "lastActiveDays": -0.2
+  },
+  {
+   "id": "stu-s14",
+   "name": {
+    "ar": "قصي نمر",
+    "en": "Qusai Nimer"
+   },
+   "email": "qusai@student.example",
+   "phone": null,
+   "status": "active",
+   "suspensionReason": null,
+   "createdDays": -147,
+   "createdBy": "stf-owner",
+   "responsible": "stf-sup-subs",
+   "storageMb": 12,
+   "lastActiveDays": -2
+  }
+ ],
+ "subscriptions": [
+  {
+   "id": "sub-s01",
+   "studentId": "stu-s01",
+   "status": "active",
+   "expiresDays": 45,
+   "durationDays": 120,
+   "managedBy": "stf-owner",
+   "adminNotes": {
+    "ar": "دفع نقدًا في المكتب",
+    "en": "Paid in cash at the office"
+   },
+   "createdDays": -30
+  },
+  {
+   "id": "sub-s02",
+   "studentId": "stu-s02",
+   "status": "active",
+   "expiresDays": 5,
+   "durationDays": 30,
+   "managedBy": "stf-admin",
+   "adminNotes": {
+    "ar": "",
+    "en": ""
+   },
+   "createdDays": -39
+  },
+  {
+   "id": "sub-s03",
+   "studentId": "stu-s03",
+   "status": "active",
+   "expiresDays": 2,
+   "durationDays": 30,
+   "managedBy": "stf-admin",
+   "adminNotes": {
+    "ar": "",
+    "en": ""
+   },
+   "createdDays": -48
+  },
+  {
+   "id": "sub-s04",
+   "studentId": "stu-s04",
+   "status": "active",
+   "expiresDays": -1,
+   "durationDays": 30,
+   "managedBy": "stf-sup-subs",
+   "adminNotes": {
+    "ar": "",
+    "en": ""
+   },
+   "createdDays": -57
+  },
+  {
+   "id": "sub-s05",
+   "studentId": "stu-s05",
+   "status": "active",
+   "expiresDays": -6,
+   "durationDays": 90,
+   "managedBy": "stf-owner",
+   "adminNotes": {
+    "ar": "",
+    "en": ""
+   },
+   "createdDays": -66
+  },
+  {
+   "id": "sub-s06",
+   "studentId": "stu-s06",
+   "status": "pending",
+   "expiresDays": null,
+   "durationDays": 30,
+   "managedBy": "stf-admin",
+   "adminNotes": {
+    "ar": "",
+    "en": ""
+   },
+   "createdDays": -75
+  },
+  {
+   "id": "sub-s07",
+   "studentId": "stu-s07",
+   "status": "pending",
+   "expiresDays": null,
+   "durationDays": 120,
+   "managedBy": "stf-sup-subs",
+   "adminNotes": {
+    "ar": "",
+    "en": ""
+   },
+   "createdDays": -84
+  },
+  {
+   "id": "sub-s08",
+   "studentId": "stu-s08",
+   "status": "active",
+   "expiresDays": 20,
+   "durationDays": 120,
+   "managedBy": "stf-owner",
+   "adminNotes": {
+    "ar": "",
+    "en": ""
+   },
+   "createdDays": -93
+  },
+  {
+   "id": "sub-s09",
+   "studentId": "stu-s09",
+   "status": "active",
+   "expiresDays": 150,
+   "durationDays": 365,
+   "managedBy": "stf-admin",
+   "adminNotes": {
+    "ar": "",
+    "en": ""
+   },
+   "createdDays": -102
+  },
+  {
+   "id": "sub-s10",
+   "studentId": "stu-s10",
+   "status": "suspended",
+   "expiresDays": 12,
+   "durationDays": 90,
+   "managedBy": "stf-admin",
+   "adminNotes": {
+    "ar": "",
+    "en": ""
+   },
+   "createdDays": -111
+  },
+  {
+   "id": "sub-s11",
+   "studentId": "stu-s11",
+   "status": "deactivated",
+   "expiresDays": -40,
+   "durationDays": 30,
+   "managedBy": "stf-owner",
+   "adminNotes": {
+    "ar": "",
+    "en": ""
+   },
+   "createdDays": -120
+  },
+  {
+   "id": "sub-s12",
+   "studentId": "stu-s12",
+   "status": "active",
+   "expiresDays": 88,
+   "durationDays": 120,
+   "managedBy": "stf-sup-subs",
+   "adminNotes": {
+    "ar": "",
+    "en": ""
+   },
+   "createdDays": -129
+  },
+  {
+   "id": "sub-s13",
+   "studentId": "stu-s13",
+   "status": "active",
+   "expiresDays": 0.4,
+   "durationDays": 30,
+   "managedBy": "stf-admin",
+   "adminNotes": {
+    "ar": "",
+    "en": ""
+   },
+   "createdDays": -138
+  },
+  {
+   "id": "sub-s14",
+   "studentId": "stu-s14",
+   "status": "active",
+   "expiresDays": 200,
+   "durationDays": 365,
+   "managedBy": "stf-owner",
+   "adminNotes": {
+    "ar": "",
+    "en": ""
+   },
+   "createdDays": -147
+  }
+ ],
+ "tickets": [
+  {
+   "id": "tk-1",
+   "studentId": "stu-s02",
+   "subject": {
+    "ar": "لا أستطيع فتح ملف المحاضرة",
+    "en": "Can't open a lecture file"
+   },
+   "status": "open",
+   "assignedTo": null,
+   "createdDays": -0.3,
+   "msgs": [
+    [
+     "student",
+     {
+      "ar": "يظهر لي خطأ عند فتح ملف PDF الخاص بالمحاضرة الثالثة.",
+      "en": "I get an error when opening the PDF for lecture three."
+     },
+     false,
+     -0.3
+    ]
+   ]
+  },
+  {
+   "id": "tk-2",
+   "studentId": "stu-s04",
+   "subject": {
+    "ar": "متى ينتهي اشتراكي؟",
+    "en": "When does my subscription end?"
+   },
+   "status": "pending",
+   "assignedTo": "stf-sup-support",
+   "createdDays": -2,
+   "msgs": [
+    [
+     "student",
+     {
+      "ar": "انتهى اشتراكي أمس، هل يمكن التجديد اليوم؟",
+      "en": "My subscription ended yesterday, can I renew today?"
+     },
+     false,
+     -2
+    ],
+    [
+     "staff:stf-sup-support",
+     {
+      "ar": "نعم، تواصل معنا عبر واتساب وسنجدده فورًا.",
+      "en": "Yes, message us on WhatsApp and we'll renew it right away."
+     },
+     false,
+     -1.8
+    ],
+    [
+     "staff:stf-sup-support",
+     {
+      "ar": "الطالب في فترة القراءة فقط (٧٢ ساعة).",
+      "en": "Student is in the 72-hour read-only window."
+     },
+     true,
+     -1.7
+    ]
+   ]
+  },
+  {
+   "id": "tk-3",
+   "studentId": "stu-s09",
+   "subject": {
+    "ar": "اقتراح: ترتيب المواد حسب اللون",
+    "en": "Suggestion: sort courses by colour"
+   },
+   "status": "resolved",
+   "assignedTo": "stf-admin",
+   "createdDays": -6,
+   "msgs": [
+    [
+     "student",
+     {
+      "ar": "هل يمكن ترتيب المواد حسب اللون؟",
+      "en": "Could courses be sorted by colour?"
+     },
+     false,
+     -6
+    ],
+    [
+     "staff:stf-admin",
+     {
+      "ar": "شكرًا، أضفنا الاقتراح إلى قائمة الملاحظات.",
+      "en": "Thanks, we added it to the feedback list."
+     },
+     false,
+     -5
+    ]
+   ]
+  },
+  {
+   "id": "tk-4",
+   "studentId": "stu-s12",
+   "subject": {
+    "ar": "تغيير البريد الإلكتروني",
+    "en": "Change my email address"
+   },
+   "status": "open",
+   "assignedTo": "stf-admin",
+   "createdDays": -1,
+   "msgs": [
+    [
+     "student",
+     {
+      "ar": "أرغب في تغيير بريدي المسجّل.",
+      "en": "I'd like to change my registered email."
+     },
+     false,
+     -1
+    ]
+   ]
+  },
+  {
+   "id": "tk-5",
+   "studentId": "stu-s05",
+   "subject": {
+    "ar": "لا أرى ملاحظاتي",
+    "en": "I can't see my notes"
+   },
+   "status": "open",
+   "assignedTo": null,
+   "createdDays": -0.1,
+   "msgs": [
+    [
+     "student",
+     {
+      "ar": "بعد انتهاء الاشتراك لم أعد أرى ملاحظاتي، هل حُذفت؟",
+      "en": "Since my subscription ended I can't see my notes. Were they deleted?"
+     },
+     false,
+     -0.1
+    ]
+   ]
+  },
+  {
+   "id": "tk-6",
+   "studentId": "stu-s01",
+   "subject": {
+    "ar": "شكر",
+    "en": "Thank you"
+   },
+   "status": "closed",
+   "assignedTo": "stf-owner",
+   "createdDays": -20,
+   "msgs": [
+    [
+     "student",
+     {
+      "ar": "شكرًا على المساعدة!",
+      "en": "Thanks for the help!"
+     },
+     false,
+     -20
+    ]
+   ]
+  }
+ ],
+ "feedback": [
+  {
+   "id": "fb-1",
+   "studentId": "stu-s01",
+   "type": "rating",
+   "rating": 5,
+   "body": {
+    "ar": "الجدول الأسبوعي ممتاز.",
+    "en": "The weekly timetable is great."
+   },
+   "status": "new",
+   "days": -0.5
+  },
+  {
+   "id": "fb-2",
+   "studentId": "stu-s03",
+   "type": "suggestion",
+   "rating": null,
+   "body": {
+    "ar": "أتمنى تذكيرًا قبل الامتحان بيومين.",
+    "en": "I'd like a reminder two days before an exam."
+   },
+   "status": "new",
+   "days": -1
+  },
+  {
+   "id": "fb-3",
+   "studentId": "stu-s08",
+   "type": "bug",
+   "rating": null,
+   "body": {
+    "ar": "الخط يصغر جدًا في الجوال.",
+    "en": "The font gets very small on my phone."
+   },
+   "status": "reviewed",
+   "days": -3
+  },
+  {
+   "id": "fb-4",
+   "studentId": "stu-s09",
+   "type": "feature",
+   "rating": null,
+   "body": {
+    "ar": "ربط التقويم مع تقويم الجوال.",
+    "en": "Sync the calendar with my phone calendar."
+   },
+   "status": "planned",
+   "days": -8
+  },
+  {
+   "id": "fb-5",
+   "studentId": "stu-s12",
+   "type": "rating",
+   "rating": 4,
+   "body": {
+    "ar": "سهل الاستخدام.",
+    "en": "Easy to use."
+   },
+   "status": "reviewed",
+   "days": -10
+  },
+  {
+   "id": "fb-6",
+   "studentId": "stu-s02",
+   "type": "suggestion",
+   "rating": null,
+   "body": {
+    "ar": "وضع ليلي أغمق.",
+    "en": "A darker night mode."
+   },
+   "status": "done",
+   "days": -25
+  },
+  {
+   "id": "fb-7",
+   "studentId": "stu-s14",
+   "type": "bug",
+   "rating": null,
+   "body": {
+    "ar": "زر الحفظ لا يظهر أحيانًا.",
+    "en": "The save button sometimes doesn't show."
+   },
+   "status": "new",
+   "days": -0.2
+  },
+  {
+   "id": "fb-8",
+   "studentId": "stu-s07",
+   "type": "rating",
+   "rating": 3,
+   "body": {
+    "ar": "جيد لكن أريد ميزات أكثر.",
+    "en": "Good, but I want more features."
+   },
+   "status": "archived",
+   "days": -40
+  }
+ ],
+ "featureUsage": [
+  {
+   "key": "timetable",
+   "count": 412
+  },
+  {
+   "key": "tasks",
+   "count": 355
+  },
+  {
+   "key": "calendar",
+   "count": 288
+  },
+  {
+   "key": "library",
+   "count": 164
+  },
+  {
+   "key": "grades",
+   "count": 97
+  },
+  {
+   "key": "space",
+   "count": 73
+  }
+ ],
+ "settings": {
+  "platformName": null,
+  "reminderDays": [
+   7,
+   3,
+   1
+  ],
+  "storageQuotaMb": null,
+  "openingMessage": {
+   "ar": "مرحبًا، أرغب في الاشتراك في المنصة.",
+   "en": "Hello, I'd like to subscribe to the platform."
+  }
+ }
+}

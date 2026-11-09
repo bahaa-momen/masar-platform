@@ -1,0 +1,128 @@
+{
+  "changed": [
+    {
+      "f": "CHANGELOG.md",
+      "ok": true,
+      "why": "insert-only doc: all original lines kept in order"
+    },
+    {
+      "f": "README.md",
+      "ok": true,
+      "why": "insert-only doc: all original lines kept in order"
+    },
+    {
+      "f": "package.json",
+      "ok": true,
+      "why": "only approved positions changed"
+    },
+    {
+      "f": "scripts/build.mjs",
+      "ok": true,
+      "why": "only approved positions changed"
+    },
+    {
+      "f": "scripts/static-checks.mjs",
+      "ok": true,
+      "why": "only approved positions changed"
+    },
+    {
+      "f": "src/config/routes.ts",
+      "ok": true,
+      "why": "only approved positions changed"
+    },
+    {
+      "f": "src/i18n/ar.json",
+      "ok": true,
+      "why": "only approved positions changed"
+    },
+    {
+      "f": "src/i18n/en.json",
+      "ok": true,
+      "why": "only approved positions changed"
+    },
+    {
+      "f": "src/preview/PreviewApp.tsx",
+      "ok": true,
+      "why": "only approved positions changed"
+    },
+    {
+      "f": "src/preview/router.ts",
+      "ok": true,
+      "why": "only approved positions changed"
+    }
+  ],
+  "added": [
+    "docs/decision-update-2026-11-07-1D-delivery.md",
+    "docs/decision-update-2026-11-07-1D-previews.md",
+    "docs/diff-1D.patch",
+    "docs/manual-checklist-1D.md",
+    "docs/test-report-1D.md",
+    "src/features/app/AppGallery.tsx",
+    "src/features/app/Gate.tsx",
+    "src/features/app/RoutedTabs.tsx",
+    "src/features/app/StudentApp.tsx",
+    "src/features/app/app.css",
+    "src/features/app/common.tsx",
+    "src/features/app/files/LocalFileOpener.tsx",
+    "src/features/app/files/LocalViewer.tsx",
+    "src/features/app/files/pdf.ts",
+    "src/features/app/files/session.ts",
+    "src/features/app/nav.ts",
+    "src/features/app/pages/Calendar.tsx",
+    "src/features/app/pages/Courses.tsx",
+    "src/features/app/pages/Exams.tsx",
+    "src/features/app/pages/Home.tsx",
+    "src/features/app/pages/Lectures.tsx",
+    "src/features/app/pages/Library.tsx",
+    "src/features/app/pages/Mine.tsx",
+    "src/features/app/pages/Performance.tsx",
+    "src/features/app/pages/Placeholders.tsx",
+    "src/features/app/pages/Tasks.tsx",
+    "src/features/app/pages/Timetable.tsx",
+    "src/features/app/pages/index.tsx",
+    "src/features/app/pages/items.tsx",
+    "src/features/app/shell/AppShell.tsx",
+    "src/features/app/shell/NotificationsPopover.tsx",
+    "src/features/app/shell/QuickAdd.tsx",
+    "src/features/app/shell/SearchDialog.tsx",
+    "src/features/app/shell/StudentSimPanel.tsx",
+    "src/features/app/state.tsx",
+    "src/features/app/useStudy.ts",
+    "src/features/app/when.ts",
+    "src/lib/clock.tsx",
+    "src/lib/conflicts.ts",
+    "src/lib/tz.ts",
+    "src/services/data/DataGate.tsx",
+    "src/services/data/mock/buildMockData.ts",
+    "src/services/data/mock/content.json",
+    "src/services/data/mock/mockRepositories.ts",
+    "src/services/data/repositories.ts",
+    "src/services/data/types.ts",
+    "tests/diff-allowlist.mjs",
+    "tests/e2e-student-files.mjs",
+    "tests/e2e-student.mjs",
+    "tests/fixtures/1d/broken.pdf",
+    "tests/fixtures/1d/cjk.pdf",
+    "tests/fixtures/1d/clip.mkv",
+    "tests/fixtures/1d/clip.mp4",
+    "tests/fixtures/1d/doc3.pdf",
+    "tests/fixtures/1d/evil.svg",
+    "tests/fixtures/1d/make-fixtures.sh",
+    "tests/fixtures/1d/make_images_pdfs.py",
+    "tests/fixtures/1d/notes.docx",
+    "tests/fixtures/1d/pic.jpg",
+    "tests/fixtures/1d/pic.png",
+    "tests/fixtures/1d/protected.pdf",
+    "tests/fixtures/1d/subs.srt",
+    "tests/fixtures/1d/subs.vtt",
+    "tests/fixtures/1d/صورة-تجريبية.png",
+    "tests/g1-paired.sh",
+    "tests/g1-snapshots.mjs",
+    "tests/measure-charset.mjs",
+    "tests/measure-d27.mjs",
+    "tests/measure-local-files.mjs",
+    "tests/screenshots-1d.mjs",
+    "tests/student-harness.mjs",
+    "tests/unit-student.mjs"
+  ]
+}

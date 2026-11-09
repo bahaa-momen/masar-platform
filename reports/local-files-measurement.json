@@ -1,0 +1,46 @@
+{
+  "measuredAt": "2026-11-07T21:57:56.256Z",
+  "environment": "headless Chrome (Playwright) in the build sandbox, desktop class; phones not measured",
+  "rows": [
+    {
+      "file": "video-100MB.mp4",
+      "kind": "video",
+      "bytes": 69500406,
+      "firstDisplayMs": 73,
+      "jsHeapDeltaMB": 0.3,
+      "problem": null
+    },
+    {
+      "file": "image-12MP.jpg",
+      "kind": "image",
+      "bytes": 11651532,
+      "firstDisplayMs": 39,
+      "jsHeapDeltaMB": 0.3,
+      "problem": null
+    },
+    {
+      "file": "image-50MP.jpg",
+      "kind": "image",
+      "bytes": 33407095,
+      "firstDisplayMs": 25,
+      "jsHeapDeltaMB": 0.2,
+      "problem": null
+    },
+    {
+      "file": "pdf-300pages.pdf",
+      "kind": "pdf",
+      "bytes": 242827,
+      "firstDisplayMs": 209,
+      "jsHeapDeltaMB": 0.6,
+      "problem": null
+    },
+    {
+      "file": "pdf-images-50MB.pdf",
+      "kind": "pdf",
+      "bytes": 64548157,
+      "firstDisplayMs": 857,
+      "jsHeapDeltaMB": -0.1,
+      "problem": null
+    }
+  ]
+}

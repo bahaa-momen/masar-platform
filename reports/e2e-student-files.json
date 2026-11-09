@@ -1,0 +1,112 @@
+[
+  {
+    "name": "Library (A-5): root → spec → course → instructor → lecture by URL; disclosure buttons with aria-expanded; aria-current; breadcrumb",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Library keyboard: Tab reaches the disclosure button, Enter toggles it (no arrow keys needed)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Library search, tags and favourites filter the sample entries; details show metadata only (AT-F12)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Progress (D-20): academic indicators only, decorative chart has a table alternative; Grades (§6.4): \"3.42 / 4.00\", no letter grades, switch to \"84.5 / 100\"",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "No PDF.js request before the first PDF is chosen (images and video open without it)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AT-F01 + AT-F15: MP4 plays, duration shown, speed changes, .vtt subtitles; after pause and after the end the video can play again (URL kept while open)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AT-F02: PNG, JPEG and SVG show; zoom (buttons and keys), rotate, fit work; the SVG script does not run",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AT-F03: 3-page PDF — page count, next/previous/go-to, zoom, text layer, links only after a warning",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AT-F04: .mkv and .docx get \"not supported\" — no empty player; protected PDF and damaged PDF get their own messages",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AT-F05 + AT-F06: over the provisional warn size → warning with continue/cancel; a file changed after choosing → \"no longer available\" + choose again; over the refuse size → polite refusal",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AT-F07: zero live URLs after close, after replacing the file, after leaving the library, after D-04 locks, after sign-out; revoked URL is unreadable",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AT-F09: cancelling the file chooser changes nothing and shows no error",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AT-F10: the viewer is a dialog named after the file, traps focus, Esc closes and focus returns to \"Open a file\"",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AT-F11: Arabic and Latin file names are isolated (no reordering); both languages, both themes and 360/768/1280/1920 have no horizontal overflow",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AT-F12: no \"upload\" word or button anywhere in #app",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AT-F13: a file dropped outside the zone changes nothing; dropped on the zone it opens in the viewer",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AT-F14: viewing works during the read-only period, with the banner shown",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "OF-1: first PDF while offline → \"the reader needs a connection the first time\", no fake view, no request carries file data",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "OF-2 / OF-3 / OF-4 + P-1 positive control: reader loaded → offline still shows a PDF; a PDF needing a not-yet-loaded resource is never claimed complete; back online it renders and only GETs resources",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "P-1…P-6: full scenario over every type (open, play, navigate, close) — same-origin GETs without body only; no sentinel, file name, size or blob: in any request; storage empty; console clean",
+    "ok": true,
+    "detail": "8 requests; PDF.js files: /assets/pdfjs/pdf.min.js, /assets/pdfjs/pdf.worker.min.js, /assets/pdfjs/cmaps/UniJIS-UCS2-H.bcmap, /assets/pdfjs/cmaps/Adobe-Japan1-UCS2.bcmap"
+  },
+  {
+    "name": "P-7 (separate): Google Fonts requests are GET without a body and carry no file data",
+    "ok": true,
+    "detail": "1 font request(s): fonts.googleapis.com"
+  },
+  {
+    "name": "R-05 environment check (preview tools): blob: images and workers work here; PDF reader mode is reported",
+    "ok": true,
+    "detail": "عرض صورة من رابط مؤقت (blob:): يعمل | تشغيل عامل في الخلفية: يعمل | وضع قارئ PDF: مع عامل منفصل"
+  }
+]

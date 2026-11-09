@@ -1,0 +1,44 @@
+/* Base styles. Logical properties only (inline/block), so RTL and LTR both work. */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; min-block-size: 100%; }
+body {
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: var(--text-md);
+  line-height: var(--leading-body);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+h1, h2, h3, h4 { font-family: var(--font-display); line-height: var(--leading-tight); margin: 0; text-wrap: balance; color: var(--color-ink); }
+h1 { font-size: var(--text-2xl); font-weight: var(--weight-bold); }
+h2 { font-size: var(--text-xl); font-weight: var(--weight-semibold); }
+h3 { font-size: var(--text-lg); font-weight: var(--weight-semibold); }
+p { margin: 0; }
+a { color: var(--color-brand); text-underline-offset: 3px; }
+a:hover { color: var(--color-brand-hover); }
+button, input, select, textarea { font: inherit; color: inherit; }
+img, svg { max-inline-size: 100%; }
+code { font-family: var(--font-mono); font-size: 0.9em; direction: ltr; unicode-bidi: isolate; }
+
+:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: var(--radius-sm); }
+
+.visually-hidden {
+  position: absolute !important; inline-size: 1px; block-size: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap; margin: -1px; padding: 0; border: 0;
+}
+.skip-link {
+  position: absolute; inset-inline-start: var(--space-4); inset-block-start: calc(-1 * var(--space-10));
+  background: var(--color-brand); color: var(--color-on-brand); padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-sm); z-index: 100; text-decoration: none;
+}
+.skip-link:focus { inset-block-start: var(--space-4); color: var(--color-on-brand); }
+
+/* Icons that point in a reading direction mirror in RTL (class set by <Icon> from the language state). */
+.icon-mirrored { transform: scaleX(-1); }
+
+.num { font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}

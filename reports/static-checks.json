@@ -1,0 +1,66 @@
+[
+  {
+    "name": "No raw colours outside styles/tokens.css",
+    "failures": []
+  },
+  {
+    "name": "No physical left/right CSS (logical properties only)",
+    "failures": []
+  },
+  {
+    "name": "No hardcoded Arabic text in TS/TSX (all text in i18n files)",
+    "failures": []
+  },
+  {
+    "name": "ar.json and en.json have the same keys",
+    "failures": []
+  },
+  {
+    "name": "Every literal i18n key used in code exists",
+    "failures": []
+  },
+  {
+    "name": "Brand name only in config",
+    "failures": []
+  },
+  {
+    "name": "No network/storage APIs or backend SDKs in src (simulation stays in memory)",
+    "failures": []
+  },
+  {
+    "name": "1D: student data contracts have no write methods",
+    "failures": []
+  },
+  {
+    "name": "1D: no eval, new Function or raw HTML injection in src",
+    "failures": []
+  },
+  {
+    "name": "1D: mock data imported only inside services/data",
+    "failures": []
+  },
+  {
+    "name": "1D: URL.createObjectURL only in features/app/files/",
+    "failures": []
+  },
+  {
+    "name": "1D: no FormData, postMessage or form action in src",
+    "failures": []
+  },
+  {
+    "name": "1D: no upload wording in student.* texts",
+    "failures": []
+  },
+  {
+    "name": "1D: no CDN or absolute URLs in the student app code",
+    "failures": []
+  },
+  {
+    "name": "1E: admin code does not import the academic data layer or student pages",
+    "failures": []
+  },
+  {
+    "name": "1E: audit log is append-only in the admin model",
+    "failures": []
+  }
+]

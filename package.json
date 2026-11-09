@@ -1,0 +1,32 @@
+{
+  "name": "university-life-platform-phase1",
+  "version": "0.5.0-1f",
+  "private": true,
+  "description": "Phase 1 (1A–1F) — design system, public site, account screens, student app and admin dashboard as a labelled in-memory simulation. Preview only: no backend, no real data.",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "preview": "node scripts/serve.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck:offline": "tsc -p tsconfig.offline.json --noEmit",
+    "check": "node scripts/static-checks.mjs",
+    "test:student": "node tests/unit-student.mjs && node tests/e2e-student.mjs && node tests/e2e-student-files.mjs",
+    "test:admin": "node tests/unit-admin.mjs && node tests/e2e-admin.mjs",
+    "test:qa": "node tests/e2e-1f.mjs",
+    "test": "node scripts/build.mjs && node scripts/static-checks.mjs && node tests/unit.mjs && node tests/e2e.mjs && node tests/e2e-public.mjs && node tests/e2e-auth.mjs && node tests/unit-student.mjs && node tests/e2e-student.mjs && node tests/e2e-student-files.mjs && node tests/unit-admin.mjs && node tests/e2e-admin.mjs && node tests/e2e-1f.mjs && node tests/g1-snapshots.mjs",
+    "test:unit": "node tests/unit.mjs",
+    "test:auth": "node tests/e2e-auth.mjs"
+  },
+  "dependencies": {
+    "pdfjs-dist": "6.2.108",
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "esbuild": "0.28.2",
+    "playwright": "^1.50.0",
+    "typescript": "^6.0.0"
+  }
+}

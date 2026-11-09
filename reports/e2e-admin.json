@@ -1,0 +1,137 @@
+[
+  {
+    "name": "AD-01: #admin redirects to the first section, owns its title, shows the simulation strip and the server-side note (P1-18)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AD-02: owner sees every section; exceptional access is locked for everyone (D-05)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AD-03: each role sees exactly its sections (owner / admin / supervisors / new supervisor)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AD-04: direct navigation to a forbidden section shows ForbiddenState and no data",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AD-05: a bare #admin for a limited role goes to its first allowed section",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AD-06: acting as a student shows no admin section at all",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AD-07: add a student — validation, duplicate email, success, audit (who/when)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AD-08: opening a student card logs \"admin access\" and shows the account card only (§5.3)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AD-09: suspend then reactivate a student account (with reason)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AD-10: permanent delete is owner-only with two confirmations; the audit log keeps the record",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AD-11: subscriptions — filters by D-04 state, renew a read-only one, extend, deactivate, history",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AD-12: a supervisor granted \"renew\" can renew but suspend is unavailable with a reason; the audit names them",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AD-13: support — internal note (status unchanged), public reply (waiting), assign, closed blocks replies",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AD-14: feedback — filter by type, change status; read-only for a supervisor without manage",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AD-15: staff — create a supervisor, grant support access, the new role works at once; deny for admin",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AD-16: deactivating staff locks them out and clears their tickets",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AD-17: contact — invalid number refused, valid number shows a WhatsApp preview; supervisors change only their availability",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AD-18: settings — platform name applies live across the preview; reminder days validated; 72 h is fixed",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AD-19: the audit log is read-only (no edit/delete controls) and owner-only",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AD-20: integration — a pending 1C session appears in Students; activating it opens the student app",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AD-21: integration — renewing a read-only session restores full access; suspending the account shows the suspended gate",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AD-22: no network beyond the preview files and nothing in browser storage after a full admin session",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AD-23: the in-memory state is lost on reload and can be reset",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AD-24: English and LTR; unknown admin page; Escape closes dialogs and returns focus",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AD-25: mobile (390 px) — section menu sheet, no horizontal overflow on any section",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AD-26: accessibility basics — names for controls, unique ids, one h1, labelled landmarks, dark mode",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AD-27: regression — the student app and the account page are unchanged by visiting the dashboard",
+    "ok": true,
+    "detail": ""
+  }
+]

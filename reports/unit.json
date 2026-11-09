@@ -1,0 +1,237 @@
+[
+  {
+    "name": "router: empty hash → home",
+    "ok": true,
+    "detail": "got {\"route\":\"home\",\"section\":null}, expected {\"route\":\"home\",\"section\":null}"
+  },
+  {
+    "name": "router: #subscribe → page",
+    "ok": true,
+    "detail": "got {\"route\":\"subscribe\",\"section\":null}, expected {\"route\":\"subscribe\",\"section\":null}"
+  },
+  {
+    "name": "router: #faq → home section",
+    "ok": true,
+    "detail": "got {\"route\":\"home\",\"section\":\"faq\"}, expected {\"route\":\"home\",\"section\":\"faq\"}"
+  },
+  {
+    "name": "router: #design-system → gallery",
+    "ok": true,
+    "detail": "got {\"route\":\"design-system\",\"section\":null}, expected {\"route\":\"design-system\",\"section\":null}"
+  },
+  {
+    "name": "router: unknown → notFound",
+    "ok": true,
+    "detail": "got {\"route\":\"notFound\",\"section\":null}, expected {\"route\":\"notFound\",\"section\":null}"
+  },
+  {
+    "name": "router: skip-link #main → home (not 404)",
+    "ok": true,
+    "detail": "got {\"route\":\"home\",\"section\":null}, expected {\"route\":\"home\",\"section\":null}"
+  },
+  {
+    "name": "whatsapp: valid international number",
+    "ok": true,
+    "detail": "got \"https://wa.me/962791234567?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7\", expected \"https://wa.me/962791234567?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7\""
+  },
+  {
+    "name": "whatsapp: local number with leading 0 rejected",
+    "ok": true,
+    "detail": "got null, expected null"
+  },
+  {
+    "name": "whatsapp: empty rejected",
+    "ok": true,
+    "detail": "got null, expected null"
+  },
+  {
+    "name": "whatsapp: too long rejected",
+    "ok": true,
+    "detail": "got null, expected null"
+  },
+  {
+    "name": "format: year without grouping (latn)",
+    "ok": true,
+    "detail": "got \"2026\", expected \"2026\""
+  },
+  {
+    "name": "format: year without grouping (arab)",
+    "ok": true,
+    "detail": "got \"٢٠٢٦\", expected \"٢٠٢٦\""
+  },
+  {
+    "name": "format: decimal 2 digits",
+    "ok": true,
+    "detail": "got \"3.46\", expected \"3.46\""
+  },
+  {
+    "name": "format: Hijri date has era marker",
+    "ok": true,
+    "detail": "got true, expected true"
+  },
+  {
+    "name": "validation: all errors",
+    "ok": true,
+    "detail": "got [\"email\",\"pw\",\"c\"], expected [\"email\",\"pw\",\"c\"]"
+  },
+  {
+    "name": "validation: valid input",
+    "ok": true,
+    "detail": "got {}, expected {}"
+  },
+  {
+    "name": "validation: Arabic letters + digits accepted",
+    "ok": true,
+    "detail": "got {}, expected {}"
+  },
+  {
+    "name": "validation: optional phone empty is fine",
+    "ok": true,
+    "detail": "got {}, expected {}"
+  },
+  {
+    "name": "validation: international phone with spaces accepted",
+    "ok": true,
+    "detail": "got {}, expected {}"
+  },
+  {
+    "name": "validation: local phone with leading 0 rejected",
+    "ok": true,
+    "detail": "got [\"p\"], expected [\"p\"]"
+  },
+  {
+    "name": "validation: phone with letters rejected",
+    "ok": true,
+    "detail": "got [\"p\"], expected [\"p\"]"
+  },
+  {
+    "name": "validation: phone normalised to +digits",
+    "ok": true,
+    "detail": "got \"+970591234567\", expected \"+970591234567\""
+  },
+  {
+    "name": "router: #forgot-password → page",
+    "ok": true,
+    "detail": "got {\"route\":\"forgot-password\",\"section\":null}, expected {\"route\":\"forgot-password\",\"section\":null}"
+  },
+  {
+    "name": "router: #account → page",
+    "ok": true,
+    "detail": "got {\"route\":\"account\",\"section\":null}, expected {\"route\":\"account\",\"section\":null}"
+  },
+  {
+    "name": "duration: 52 h 10 min (en)",
+    "ok": true,
+    "detail": "got \"52 hours and 10 minutes\", expected \"52 hours and 10 minutes\""
+  },
+  {
+    "name": "duration: Arabic-Indic digits",
+    "ok": true,
+    "detail": "got true, expected true"
+  },
+  {
+    "name": "duration: under a minute → 0 minutes",
+    "ok": true,
+    "detail": "got \"0 minutes\", expected \"0 minutes\""
+  },
+  {
+    "name": "D-04: window constant is exactly 72 h",
+    "ok": true,
+    "detail": "got [72,259200000], expected [72,259200000]"
+  },
+  {
+    "name": "D-04: 1 ms before expiry → full",
+    "ok": true,
+    "detail": "got \"full\", expected \"full\""
+  },
+  {
+    "name": "D-04: at the moment of expiry → readOnly",
+    "ok": true,
+    "detail": "got \"readOnly\", expected \"readOnly\""
+  },
+  {
+    "name": "D-04: readOnly rights (read + export, no write)",
+    "ok": true,
+    "detail": "got {\"canRead\":true,\"canWrite\":false,\"canExport\":true}, expected {\"canRead\":true,\"canWrite\":false,\"canExport\":true}"
+  },
+  {
+    "name": "D-04: 1 ms before 72 h → still readOnly, 1 ms left",
+    "ok": true,
+    "detail": "got {\"state\":\"readOnly\",\"msLeft\":1}, expected {\"state\":\"readOnly\",\"msLeft\":1}"
+  },
+  {
+    "name": "D-04: exactly 72 h → locked",
+    "ok": true,
+    "detail": "got \"locked\", expected \"locked\""
+  },
+  {
+    "name": "D-04: locked rights (no read, write or export)",
+    "ok": true,
+    "detail": "got {\"canRead\":false,\"canWrite\":false,\"canExport\":false}, expected {\"canRead\":false,\"canWrite\":false,\"canExport\":false}"
+  },
+  {
+    "name": "D-04: read-only end = expiry + 72 h",
+    "ok": true,
+    "detail": "got \"2026-11-04T10:00:00.000Z\", expected \"2026-11-04T10:00:00.000Z\""
+  },
+  {
+    "name": "D-04: renewal (new future expiry) restores full access",
+    "ok": true,
+    "detail": "got \"full\", expected \"full\""
+  },
+  {
+    "name": "D-04: ends within 7 days → expiringSoon",
+    "ok": true,
+    "detail": "got [true,false], expected [true,false]"
+  },
+  {
+    "name": "D-04: no subscription → no academic access",
+    "ok": true,
+    "detail": "got \"locked\", expected \"locked\""
+  },
+  {
+    "name": "screen: signed out / pending / suspended win over subscription",
+    "ok": true,
+    "detail": "got [\"signedOut\",\"pending\",\"suspended\"], expected [\"signedOut\",\"pending\",\"suspended\"]"
+  },
+  {
+    "name": "screen: active → app / readOnly / locked by time",
+    "ok": true,
+    "detail": "got [\"app\",\"readOnly\",\"locked\"], expected [\"app\",\"readOnly\",\"locked\"]"
+  },
+  {
+    "name": "mock auth: wrong credentials → generic invalid_credentials, no session",
+    "ok": true,
+    "detail": "got [\"invalid_credentials\",null], expected [\"invalid_credentials\",null]"
+  },
+  {
+    "name": "mock auth: network scenario rejects with network",
+    "ok": true,
+    "detail": "got \"network\", expected \"network\""
+  },
+  {
+    "name": "mock auth: any well-formed login accepted, state from scenario",
+    "ok": true,
+    "detail": "got [\"any@example.com\",\"readOnly\"], expected [\"any@example.com\",\"readOnly\"]"
+  },
+  {
+    "name": "mock auth: apply scenario to current session",
+    "ok": true,
+    "detail": "got \"locked\", expected \"locked\""
+  },
+  {
+    "name": "mock auth: sign-up always ends pending (D-03), keeps optional phone",
+    "ok": true,
+    "detail": "got [\"pending\",null,\"+970591234567\",\"Sara\"], expected [\"pending\",null,\"+970591234567\",\"Sara\"]"
+  },
+  {
+    "name": "mock auth: reset request resolves for any email",
+    "ok": true,
+    "detail": "got true, expected true"
+  },
+  {
+    "name": "mock auth: sign-out clears session; every request counted",
+    "ok": true,
+    "detail": "got [null,5], expected [null,5]"
+  }
+]

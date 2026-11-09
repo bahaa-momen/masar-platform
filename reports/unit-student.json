@@ -1,0 +1,262 @@
+[
+  {
+    "name": "A-2: reference in Hebron = Tuesday 10:15",
+    "ok": true,
+    "detail": "got {\"wd\":2,\"h\":10,\"min\":15,\"d\":10}, expected {\"wd\":2,\"h\":10,\"min\":15,\"d\":10}"
+  },
+  {
+    "name": "A-2: reference in Gaza = Tuesday 10:15",
+    "ok": true,
+    "detail": "got {\"wd\":2,\"h\":10,\"min\":15,\"d\":10}, expected {\"wd\":2,\"h\":10,\"min\":15,\"d\":10}"
+  },
+  {
+    "name": "A-2: reference in Amman = Tuesday 11:15",
+    "ok": true,
+    "detail": "got {\"wd\":2,\"h\":11,\"min\":15,\"d\":10}, expected {\"wd\":2,\"h\":11,\"min\":15,\"d\":10}"
+  },
+  {
+    "name": "TZ-1: Hebron offset before the October change = +180",
+    "ok": true,
+    "detail": "got 180, expected 180"
+  },
+  {
+    "name": "TZ-1: Hebron offset after the October change = +120",
+    "ok": true,
+    "detail": "got 120, expected 120"
+  },
+  {
+    "name": "TZ-1: Hebron offset before the March change = +120",
+    "ok": true,
+    "detail": "got 120, expected 120"
+  },
+  {
+    "name": "TZ-1: Hebron offset after the March change = +180",
+    "ok": true,
+    "detail": "got 180, expected 180"
+  },
+  {
+    "name": "TZ-2: wall 08:00 on 2026-11-10 in Hebron = 06:00Z",
+    "ok": true,
+    "detail": "got \"2026-11-10T06:00:00.000Z\", expected \"2026-11-10T06:00:00.000Z\""
+  },
+  {
+    "name": "TZ-2: wall 08:00 on 2026-11-10 in Amman = 05:00Z",
+    "ok": true,
+    "detail": "got \"2026-11-10T05:00:00.000Z\", expected \"2026-11-10T05:00:00.000Z\""
+  },
+  {
+    "name": "TZ-3: day key of 22:30Z on 2026-11-09 in Hebron is the next local day",
+    "ok": true,
+    "detail": "got \"2026-11-10\", expected \"2026-11-10\""
+  },
+  {
+    "name": "week: Saturday start for Tue 2026-11-10",
+    "ok": true,
+    "detail": "got \"2026-11-07\", expected \"2026-11-07\""
+  },
+  {
+    "name": "week: Sunday start for Tue 2026-11-10",
+    "ok": true,
+    "detail": "got \"2026-11-08\", expected \"2026-11-08\""
+  },
+  {
+    "name": "week: Monday start for Tue 2026-11-10",
+    "ok": true,
+    "detail": "got \"2026-11-09\", expected \"2026-11-09\""
+  },
+  {
+    "name": "week: key arithmetic across month end",
+    "ok": true,
+    "detail": "got \"2026-12-03\", expected \"2026-12-03\""
+  },
+  {
+    "name": "week: days between keys",
+    "ok": true,
+    "detail": "got 21, expected 21"
+  },
+  {
+    "name": "H-1: 2026-11-10 = 30 Jumada I 1448",
+    "ok": true,
+    "detail": "got \"30/5/1448\", expected \"30/5/1448\""
+  },
+  {
+    "name": "H-2: 2026-11-25 = 15 Jumada II 1448",
+    "ok": true,
+    "detail": "got \"15/6/1448\", expected \"15/6/1448\""
+  },
+  {
+    "name": "H-3: Hijri support is detected from resolvedOptions().calendar",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "router: #app → app",
+    "ok": true,
+    "detail": "got {\"route\":\"app\",\"section\":null}, expected {\"route\":\"app\",\"section\":null}"
+  },
+  {
+    "name": "router: #app/courses/c-cs201 → app",
+    "ok": true,
+    "detail": "got {\"route\":\"app\",\"section\":null}, expected {\"route\":\"app\",\"section\":null}"
+  },
+  {
+    "name": "router: #application stays not-found",
+    "ok": true,
+    "detail": "got {\"route\":\"notFound\",\"section\":null}, expected {\"route\":\"notFound\",\"section\":null}"
+  },
+  {
+    "name": "app path: #app → null (redirect to home)",
+    "ok": true,
+    "detail": "got null, expected null"
+  },
+  {
+    "name": "app path: nested",
+    "ok": true,
+    "detail": "got {\"section\":\"courses\",\"rest\":[\"c-cs201\",\"lectures\"]}, expected {\"section\":\"courses\",\"rest\":[\"c-cs201\",\"lectures\"]}"
+  },
+  {
+    "name": "app path: encoded segment",
+    "ok": true,
+    "detail": "got \"#app/library/sp-cs/c-cs201\", expected \"#app/library/sp-cs/c-cs201\""
+  },
+  {
+    "name": "sitemap: 5 groups, 18 sections, 5 planned",
+    "ok": true,
+    "detail": "got [5,18,5], expected [5,18,5]"
+  },
+  {
+    "name": "bottom bar: home, timetable, add, tasks, more",
+    "ok": true,
+    "detail": "got [\"home\",\"timetable\",\"add\",\"tasks\",\"more\"], expected [\"home\",\"timetable\",\"add\",\"tasks\",\"more\"]"
+  },
+  {
+    "name": "mock: deterministic for the same inputs",
+    "ok": true,
+    "detail": "got true, expected true"
+  },
+  {
+    "name": "mock: counts (courses, timetable, tasks, exams, library lectures)",
+    "ok": true,
+    "detail": "got [6,18,25,6,16], expected [6,18,25,6,16]"
+  },
+  {
+    "name": "mock: about 40 library files, metadata only",
+    "ok": true,
+    "detail": "41"
+  },
+  {
+    "name": "mock: at least 4 overdue open tasks",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "mock: 2 recurring tasks",
+    "ok": true,
+    "detail": "got 2, expected 2"
+  },
+  {
+    "name": "mock: every exam is 2..20 days ahead",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "mock: past lectures have a past status; future ones are upcoming",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "mock: lecture history covers 3 weeks before the reference",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "mock: course codes use the DEMO- sentinel",
+    "ok": true,
+    "detail": "got true, expected true"
+  },
+  {
+    "name": "mock: instructors are text with a null id (D-21)",
+    "ok": true,
+    "detail": "got true, expected true"
+  },
+  {
+    "name": "mock: same wall time in another zone moves the instant (Amman, UTC+3, 1 h earlier than Hebron in November)",
+    "ok": true,
+    "detail": "got 60, expected 60"
+  },
+  {
+    "name": "mock: before 23 Oct both zones are UTC+3, so the same wall time is the same instant",
+    "ok": true,
+    "detail": "got 0, expected 0"
+  },
+  {
+    "name": "mock: percentage scheme switches GPA sample",
+    "ok": true,
+    "detail": "got {\"semester\":84.5,\"cumulative\":82.9,\"scheme\":\"pct100\"}, expected {\"semester\":84.5,\"cumulative\":82.9,\"scheme\":\"pct100\"}"
+  },
+  {
+    "name": "mock: English texts contain no Arabic letters",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "mock: empty variant has profile but no academic records",
+    "ok": true,
+    "detail": "got [0,0,0,null], expected [0,0,0,null]"
+  },
+  {
+    "name": "conflicts: exactly the intended MA203/CS250 Tuesday overlap",
+    "ok": true,
+    "detail": "got [[\"c-ma203\",\"c-cs250\",2]], expected [[\"c-ma203\",\"c-cs250\",2]]"
+  },
+  {
+    "name": "conflicts: touching slots (end = start) do not conflict",
+    "ok": true,
+    "detail": "got 0, expected 0"
+  },
+  {
+    "name": "conflicts: same time on different days do not conflict",
+    "ok": true,
+    "detail": "got 0, expected 0"
+  },
+  {
+    "name": "lanes: overlapping slots side by side, a lone slot full width",
+    "ok": true,
+    "detail": "got [{\"lane\":0,\"of\":2},{\"lane\":1,\"of\":2},{\"lane\":0,\"of\":1}], expected [{\"lane\":0,\"of\":2},{\"lane\":1,\"of\":2},{\"lane\":0,\"of\":1}]"
+  },
+  {
+    "name": "repos: list courses while allowed",
+    "ok": true,
+    "detail": "got 6, expected 6"
+  },
+  {
+    "name": "repos: AccessDenied once reading is no longer allowed",
+    "ok": true,
+    "detail": "got true, expected true"
+  },
+  {
+    "name": "repos: simulated failure",
+    "ok": true,
+    "detail": "got true, expected true"
+  },
+  {
+    "name": "repos: test counter counts every call",
+    "ok": true,
+    "detail": "got 3, expected 3"
+  },
+  {
+    "name": "repos: no write methods on any repository",
+    "ok": true,
+    "detail": "got [], expected []"
+  },
+  {
+    "name": "D-04: 71:59 after expiry = readOnly",
+    "ok": true,
+    "detail": "got \"readOnly\", expected \"readOnly\""
+  },
+  {
+    "name": "D-04: 72:00 after expiry = locked",
+    "ok": true,
+    "detail": "got \"locked\", expected \"locked\""
+  }
+]

@@ -1,0 +1,167 @@
+import type { Change } from './ui';
+import { useEffect, useState } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
+import { useApp } from '../../i18n/I18nProvider';
+import { Icon } from '../../components/icons/Icon';
+import { Button, IconButton, Modal, Select } from '../../components/ui';
+import { ForbiddenState } from '../../components/states';
+import { LogoMark } from '../../components/brand/Logo';
+import { cx } from '../../lib/cx';
+import { txt } from './model';
+import { AdminStoreProvider, STUDENT_ACTOR, useAdmin } from './store';
+import { ADMIN_SECTIONS, adminHref, adminSection, parseAdminHash, type AdminPath, type AdminSectionId } from './nav';
+import { ADMIN_PAGES } from './pages';
+import { AdminNotFound, PendingSection } from './pages/Misc';
+import './admin.css';
+
+function useAdminPath(): AdminPath | null {
+  const [path, setPath] = useState(() => parseAdminHash(window.location.hash));
+  useEffect(() => {
+    const on = () => setPath(parseAdminHash(window.location.hash));
+    window.addEventListener('hashchange', on);
+    return () => window.removeEventListener('hashchange', on);
+  }, []);
+  return path;
+}
+
+function SideNav({ current, onNavigate }: { current: string; onNavigate?: () => void }) {
+  const { t } = useApp();
+  const { can } = useAdmin();
+  return (
+    <ul className="ad-nav__list">
+      {ADMIN_SECTIONS.map((s) => {
+        const locked = Boolean(s.pending) || !can(s.perm);
+        return (
+          <li key={s.id}>
+            <a href={adminHref(s.id)} className={cx('ad-nav__link', current === s.id && 'is-current', locked && 'is-locked')}
+              aria-current={current === s.id ? 'page' : undefined} onClick={onNavigate} data-section={s.id}
+              aria-describedby={locked ? `lock-${s.id}` : undefined}>
+              <Icon name={s.icon} size={20} />
+              <span className="ad-nav__label">{t(`admin.nav.${s.id}`)}</span>
+              {locked && <Icon name="lock" size={16} />}
+              {locked && <span id={`lock-${s.id}`} className="visually-hidden">{s.pending ? t('admin.nav.pending', { id: s.pending }) : t('admin.nav.locked')}</span>}
+            </a>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** "Act as" switcher (P1-18): labelled simulation; the real check is on the server. */
+function ActAs() {
+  const { t, settings } = useApp();
+  const { state, actorId, setActor } = useAdmin();
+  const options = [
+    ...state.staff.map((s) => ({ value: s.id, label: `${txt(s.name, settings.language)} — ${t(`admin.roles.${s.role}`)}${s.active ? '' : ` (${t('admin.staff.inactive')})`}` })),
+    { value: STUDENT_ACTOR, label: t('admin.actAs.student') },
+  ];
+  return (
+    <div className="ad-actas" data-testid="act-as">
+      <Select label={t('admin.actAs.label')} hint={t('admin.actAs.hint')} options={options} value={actorId}
+        onChange={(e: Change) => setActor(e.currentTarget.value)} />
+    </div>
+  );
+}
+
+function Shell({ current, children }: { current: string; children: ReactNode }) {
+  const { t, brandName, settings, update, resolvedTheme } = useApp();
+  const { reset } = useAdmin();
+  const [navOpen, setNavOpen] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
+  return (
+    <div className="ad-app" data-testid="admin-app">
+      <a className="skip-link" href="#main" onClick={(e: MouseEvent<HTMLAnchorElement>) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>{t('app.skip')}</a>
+      <aside className="ad-sidebar" aria-label={t('admin.shell.sidebar')}>
+        <a href={adminHref('overview')} className="ad-sidebar__brand">
+          <LogoMark size={28} />
+          <span><span className="ad-sidebar__name">{brandName}</span><span className="ad-sidebar__role">{t('admin.shell.title')}</span></span>
+        </a>
+        <nav className="ad-nav" aria-label={t('admin.shell.nav')}><SideNav current={current} /></nav>
+        <div className="ad-sidebar__foot">
+          <a href="#app/home" className="ad-sidebar__out"><Icon name="grad" size={18} />{t('admin.shell.toStudent')}</a>
+          <a href="#home" className="ad-sidebar__out"><Icon name="globe" size={18} />{t('admin.shell.toPublic')}</a>
+        </div>
+      </aside>
+      <div className="ad-main-col">
+        <header className="ad-topbar">
+          <IconButton className="ad-topbar__menu" icon="menu" label={t('admin.shell.openNav')} aria-haspopup="dialog" onClick={() => setNavOpen(true)} />
+          <p className="ad-topbar__title"><Icon name="shield" size={18} />{t('admin.shell.title')}</p>
+          <ActAs />
+          <div className="ad-topbar__actions">
+            <IconButton icon={resolvedTheme === 'dark' ? 'sun' : 'moon'} label={t(resolvedTheme === 'dark' ? 'admin.shell.toLight' : 'admin.shell.toDark')}
+              onClick={() => update({ themeMode: resolvedTheme === 'dark' ? 'light' : 'dark' })} />
+            <Button size="sm" variant="ghost" icon="globe" onClick={() => update({ language: settings.language === 'ar' ? 'en' : 'ar' })}>
+              {settings.language === 'ar' ? t('settings.lang_en') : t('settings.lang_ar')}
+            </Button>
+            <Button size="sm" variant="ghost" icon="archive" onClick={() => setResetOpen(true)}>{t('admin.shell.reset')}</Button>
+          </div>
+        </header>
+        <div className="ad-sim" role="note" data-testid="admin-sim-strip">
+          <Icon name="info" size={18} />
+          <p><strong>{t('admin.sim.title')}</strong> {t('admin.sim.body')}</p>
+        </div>
+        <main id="main" tabIndex={-1} className="ad-main">{children}</main>
+      </div>
+      <Modal open={navOpen} onClose={() => setNavOpen(false)} title={t('admin.shell.nav')}>
+        <nav className="ad-nav ad-nav--sheet" aria-label={t('admin.shell.nav')}><SideNav current={current} onNavigate={() => setNavOpen(false)} /></nav>
+      </Modal>
+      <Modal open={resetOpen} onClose={() => setResetOpen(false)} title={t('admin.shell.resetTitle')}
+        footer={<>
+          <Button variant="ghost" onClick={() => setResetOpen(false)}>{t('admin.common.cancel')}</Button>
+          <Button variant="danger" onClick={() => { reset(); setResetOpen(false); }}>{t('admin.shell.resetConfirm')}</Button>
+        </>}>
+        <p>{t('admin.shell.resetBody')}</p>
+      </Modal>
+    </div>
+  );
+}
+
+function Inner() {
+  const { t, brandName } = useApp();
+  const { can, actor, me } = useAdmin();
+  const path = useAdminPath();
+  const first = ADMIN_SECTIONS.find((s) => !s.pending && can(s.perm))?.id ?? 'overview';
+
+  useEffect(() => {
+    if (!path && /^#admin\/?$/.test(window.location.hash)) window.location.replace(adminHref(first));
+  }, [path, first]);
+
+  const section = path ? adminSection(path.section) : null;
+  useEffect(() => {
+    const what = !path ? '' : section ? t(`admin.nav.${section.id}`) : t('admin.notFound.title');
+    document.title = t('admin.titles.page', { page: what, name: brandName });
+  }, [path, section, t, brandName]);
+
+  if (!path) return null;
+
+  let node: ReactNode;
+  if (actor.kind === 'student') {
+    node = <div className="ad-page"><h1 id="page-title" tabIndex={-1} className="ad-page-head__title">{t('admin.forbidden.studentTitle')}</h1>
+      <ForbiddenState title={t('admin.forbidden.studentTitle')} description={t('admin.forbidden.studentDesc')}
+        action={<a className="ui-btn ui-btn--secondary ui-btn-link" href="#app/home"><span className="ui-btn__label">{t('admin.shell.toStudent')}</span></a>} /></div>;
+  } else if (me && !me.active) {
+    node = <div className="ad-page"><h1 id="page-title" tabIndex={-1} className="ad-page-head__title">{t('admin.forbidden.inactiveTitle')}</h1>
+      <ForbiddenState title={t('admin.forbidden.inactiveTitle')} description={t('admin.forbidden.inactiveDesc')} /></div>;
+  } else if (!section) {
+    node = <AdminNotFound />;
+  } else if (section.pending) {
+    node = <PendingSection section={section} />;
+  } else if (!can(section.perm)) {
+    node = <div className="ad-page" data-testid="forbidden"><h1 id="page-title" tabIndex={-1} className="ad-page-head__title">{t(`admin.nav.${section.id}`)}</h1>
+      <ForbiddenState title={t('admin.forbidden.title')} description={t('admin.forbidden.desc', { perm: t(`admin.perms.${section.perm}`) })}
+        action={<a className="ui-btn ui-btn--secondary ui-btn-link" href={adminHref(first)}><span className="ui-btn__label">{t('admin.forbidden.back')}</span></a>} /></div>;
+  } else {
+    node = ADMIN_PAGES[section.id as AdminSectionId](path.id);
+  }
+  return <Shell current={section?.id ?? ''}>{node}</Shell>;
+}
+
+/** Phase 1E admin dashboard (#admin/...). A labelled in-memory simulation; never touches real services. */
+export function AdminApp() {
+  return (
+    <AdminStoreProvider>
+      <Inner />
+    </AdminStoreProvider>
+  );
+}

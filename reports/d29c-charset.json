@@ -1,0 +1,14 @@
+{
+  "measuredAt": "2026-11-07T22:08:36.877Z",
+  "file": "assets/app.js",
+  "ascii": {
+    "raw": 638501,
+    "gz": 162775
+  },
+  "utf8": {
+    "raw": 536270,
+    "gz": 157981
+  },
+  "deltaRaw": -102231,
+  "deltaGz": -4794
+}

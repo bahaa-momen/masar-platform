@@ -1,0 +1,62 @@
+[
+  {
+    "name": "Page loads with zero console errors or warnings (incl. missing i18n keys and buttons without actions)",
+    "ok": true,
+    "detail": "32 interactive controls rendered"
+  },
+  {
+    "name": "Responsive at 360 / 768 / 1280 / 1920 in light and dark — no horizontal scrolling",
+    "ok": true,
+    "detail": "360/light, 360/dark, 768/light, 768/dark, 1280/light, 1280/dark, 1920/light, 1920/dark"
+  },
+  {
+    "name": "Colour contrast meets WCAG AA in 2 modes × 4 colour themes",
+    "ok": true,
+    "detail": "24 pairs × 8 combinations = 192 checks, all pass"
+  },
+  {
+    "name": "Keyboard: Tab reaches controls in order, each with a visible focus indicator; skip link first",
+    "ok": true,
+    "detail": "70 focus stops checked"
+  },
+  {
+    "name": "Dialog: focus moves inside, Tab is trapped, Esc closes, focus returns to the opener",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Tabs follow reading direction (RTL: ← = next) and Menu supports arrows/Esc",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Every form control and button has an accessible name; heading levels never skip",
+    "ok": true,
+    "detail": "67 controls named; one h1; no skipped heading levels"
+  },
+  {
+    "name": "Form: errors on empty submit with focus on first invalid field; success; simulated failure; double-click submits once",
+    "ok": true,
+    "detail": "validation, focus, success, failure state and duplicate guard all behave"
+  },
+  {
+    "name": "Switch to English: dir=ltr, lang=en, no Arabic text left except the language/numeral options",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Numerals (١٢٣) and Hijri calendar switch apply to formatted dates and numbers",
+    "ok": true,
+    "detail": "digits and Hijri era marker present"
+  },
+  {
+    "name": "Brand name is configurable from one place and updates everywhere",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Directional icons mirror in RTL and not in LTR",
+    "ok": true,
+    "detail": ""
+  }
+]
