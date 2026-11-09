@@ -13,7 +13,7 @@ import { cx } from '../../src/lib/cx';
 import { AccessProvider, useAccess } from '../../src/features/app/common';
 import { AppGate } from '../../src/features/app/Gate';
 import { AppNotFound } from '../../src/features/app/pages/Placeholders';
-import { SubscriptionPage } from '../../src/features/app/pages/Mine';
+import { ProductSubscriptionPage } from './ProductSubscriptionPage';
 import { GROUPS, appHref, parseAppHash, sectionById, type AppPath, type SectionId } from '../../src/features/app/nav';
 import { ProductPlanned, PRODUCT_LIVE } from './ProductPlanned';
 import { ProductSettingsPage } from './ProductSettingsPage';
@@ -155,7 +155,7 @@ function pageFor(path: AppPath): { id: string; node: ReactNode } {
   const s = sectionById(path.section);
   if (!s) return { id: 'notFound', node: <AppNotFound /> };
   if (s.id === 'settings') return { id: s.id, node: <ProductSettingsPage /> };
-  if (s.id === 'subscription') return { id: s.id, node: <SubscriptionPage /> };
+  if (s.id === 'subscription') return { id: s.id, node: <ProductSubscriptionPage /> };
   return { id: s.id, node: <ProductPlanned section={s} /> };
 }
 

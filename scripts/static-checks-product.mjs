@@ -84,6 +84,10 @@ check('P-13 Every public.admin_* function calls private.require (staff + AAL2 + 
 const allowed = new Set(['app/layout.tsx', 'app/page.tsx', 'app/auth/callback/page.tsx', 'app/api/admin/students/route.ts', 'app/api/admin/staff/route.ts', 'app/api/admin/staff/[id]/mfa-reset/route.ts']);
 check('P-14 Only the approved Next.js routes exist', walk('app').map((f) => f.split(path.sep).join('/')).filter((f) => !allowed.has(f)));
 
+// P-15. P2-2: the product never loads the preview's sample data, simulation panels or local-file viewers.
+check('P-15 product/ does not import sample data, simulation or preview-only modules', lines(code(product))
+  .filter(([, , l]) => /from\s+['"][^'"]*(services\/data|mockAuth|SimulationPanel|StudentSimPanel|features\/app\/files|features\/app\/pages\/(Mine|Home|Library|Courses|Lectures|Calendar|Tasks|Exams|Timetable|Performance|index)|features\/app\/StudentApp|admin\/seed|src\/preview\/(Gallery|Sections|main|PreviewApp))['"]/.test(l)).map(fmt));
+
 let failed = 0;
 for (const r of results) {
   const ok = r.failures.length === 0;
