@@ -395,6 +395,46 @@ await test('Password reset: neutral answer, e-mail link, new password works, old
   await b.ctx.close();
 });
 
+
+// ------------------------------------------------------------------ accessibility (axe-core, WCAG 2.1 A/AA)
+await test('Accessibility (axe): no serious or critical violations on the main product screens', async () => {
+  const axePath = require.resolve('axe-core/axe.min.js');
+  const screens = [['', 'landing'], ['#login', 'login'], ['#register', 'register'], ['#privacy', 'privacy']];
+  const found = [];
+  const { page, ctx } = await newPage();
+  const scan = async (pg, label) => {
+    await pg.addScriptTag({ path: axePath });
+    const r = await pg.evaluate(async () => (await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } })).violations
+      .map((v) => ({ id: v.id, impact: v.impact, n: v.nodes.length, sample: v.nodes[0]?.target?.join(' ') })));
+    r.forEach((v) => found.push({ screen: label, ...v }));
+  };
+  for (const [hash, label] of screens) { await go(page, hash); await page.waitForTimeout(400); await scan(page, label); }
+  await login(page, OWNER);
+  await page.waitForFunction(() => location.hash === '#account');
+  await go(page, '#admin');
+  await page.waitForSelector('[data-testid=mfa-code]', { timeout: 20000 });
+  await scan(page, 'mfa-challenge');
+  await page.fill('[data-testid=mfa-code]', await freshTotp(ownerSecret));
+  await page.click('[data-testid=mfa-submit]');
+  await page.waitForSelector('[data-testid=admin-app]', { timeout: 20000 });
+  await scan(page, 'admin-overview');
+  await go(page, '#admin/students');
+  await page.waitForTimeout(600);
+  await scan(page, 'admin-students');
+  await ctx.close();
+  const s2 = await newPage();
+  await login(s2.page, STUDENT, 'New-pass-2026');
+  await s2.page.waitForFunction(() => location.hash === '#account');
+  await s2.page.waitForSelector('#page-title');
+  await scan(s2.page, 'student-account-locked');
+  await s2.ctx.close();
+  fs.writeFileSync('reports/product/axe.json', JSON.stringify(found, null, 2));
+  for (const v of found) console.log(`      [${v.impact}] ${v.screen}: ${v.id} ×${v.n} (${v.sample})`);
+  const bad = found.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  assert(!bad.length, `${bad.length} serious/critical: ${[...new Set(bad.map((v) => v.id))].join(', ')}`);
+  return `${found.length} minor/moderate findings listed`;
+});
+
 // ------------------------------------------------------------------ size (D-27)
 await test('D-27: first load of the home page (JS+CSS, gzip) within the limits', async () => {
   const zlib = await import('node:zlib');
@@ -402,13 +442,21 @@ await test('D-27: first load of the home page (JS+CSS, gzip) within the limits',
   const bodies = [];
   page.on('response', async (r) => {
     const u = r.url();
-    if (u.startsWith(BASE) && /\.(js|css)(\?|$)/.test(u)) { try { bodies.push([u, (await r.body()).length, zlib.gzipSync(await r.body()).length]); } catch { /* ignore */ } }
+    if (u.startsWith(BASE) && /\.(js|css)(\?|$)/.test(u)) {
+      try {
+        const b = await r.body();
+        const txt = b.toString('utf8');
+        const tags = [['supabase', /GoTrueClient|PostgrestClient|RealtimeClient/], ['react-dom', /react-dom|__reactFiber|scheduler/], ['next', /__NEXT_|next-router|nextjs/], ['i18n', /"overview":/], ['app', /pub-banner|auth-form/], ['css', /^[@.:]/]]
+          .filter(([, re]) => re.test(txt)).map(([n]) => n).join('+');
+        bodies.push([u, b.length, zlib.gzipSync(b).length, tags]);
+      } catch { /* ignore */ }
+    }
   });
   await go(page, '');
   await page.waitForTimeout(1500);
   const gz = bodies.reduce((s, b) => s + b[2], 0) / 1024;
   fs.writeFileSync('reports/product/d27.json', JSON.stringify({ totalGzipKb: Number(gz.toFixed(1)), files: bodies }, null, 2));
-  for (const [u, raw, z] of [...bodies].sort((a, b) => b[2] - a[2]).slice(0, 12)) console.log(`      ${(z / 1024).toFixed(1).padStart(6)} kB gz  ${(raw / 1024).toFixed(1).padStart(7)} kB  ${u.replace(BASE, '')}`);
+  for (const [u, raw, z, tags] of [...bodies].sort((a, b) => b[2] - a[2]).slice(0, 12)) console.log(`      ${(z / 1024).toFixed(1).padStart(6)} kB gz  ${(raw / 1024).toFixed(1).padStart(7)} kB  ${u.replace(BASE, '')}  [${tags}]`);
   await ctx.close();
   assert(gz <= 300, `${gz.toFixed(1)} kB > 300 kB stop limit`);
   return `${gz.toFixed(1)} kB gzip${gz > 250 ? ' (above the 250 kB target)' : gz > 225 ? ' (above the 225 kB warning)' : ''}`;

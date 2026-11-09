@@ -42,7 +42,8 @@ export function formatInteger(n: number, o: Pick<FormatOptions, 'lang' | 'numera
 
 /** Duration as "52 hours and 10 minutes" in the user's language and numerals (minutes rounded down). */
 export function formatDuration(ms: number, o: Pick<FormatOptions, 'lang' | 'numerals'>): string {
-  const total = Math.max(0, Math.floor(ms / 60000));
+  // 1C audit note (fixed in Phase 2): the last minute shows "1 minute", never "0 minutes".
+  const total = ms > 0 && ms < 60000 ? 1 : Math.max(0, Math.floor(ms / 60000));
   const h = Math.floor(total / 60);
   const m = total % 60;
   const tag = localeTag(o.lang, o.numerals);
