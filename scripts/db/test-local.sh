@@ -14,4 +14,10 @@ trap 'run "$PGBIN/pg_ctl -D $DATA -m immediate stop >/dev/null"; rm -rf "$DATA"'
 PSQL="psql -h /tmp -p $PORT -U postgres -d postgres -v ON_ERROR_STOP=1 -q"
 $PSQL -f "$ROOT/supabase/tests/local/00_supabase_shim.sql"
 for f in "$ROOT"/supabase/migrations/*.sql; do $PSQL -f "$f"; done
-$PSQL -t -A -f "$ROOT/supabase/tests/rls_isolation.test.sql" | grep -v "^$"
+OUT="$DATA/out.txt"
+if $PSQL -t -A -f "$ROOT/supabase/tests/rls_isolation.test.sql" >"$OUT" 2>&1; then
+  grep -v '^$' "$OUT" | tail -1
+else
+  grep -v '^$' "$OUT" | tail -5
+  exit 1
+fi

@@ -86,13 +86,13 @@ create policy notes_update on tests.notes for update to authenticated using (own
 create policy notes_delete on tests.notes for delete to authenticated using (owner = auth.uid() and private.can_write_content());
 
 -- ---------------------------------------------------------------- 1. sign-up (D-03)
-insert into auth.users (email, raw_user_meta_data) values
-  ('owner@test.local',  '{"display_name":"Owner"}'),
-  ('alice@test.local',  '{"display_name":"Alice","whatsapp":"+970599000001"}'),
-  ('bob@test.local',    '{"display_name":"Bob","whatsapp":"not-a-number","language":"en"}'),
-  ('admin@test.local',  '{"display_name":"Admin"}'),
-  ('sup@test.local',    '{"display_name":"Sup"}'),
-  ('carol@test.local',  '{"display_name":"Carol"}');
+insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data) values
+  (gen_random_uuid(), 'owner@test.local',  '{"display_name":"Owner"}', '{}'),
+  (gen_random_uuid(), 'alice@test.local',  '{"display_name":"Alice","whatsapp":"+970599000001"}', '{}'),
+  (gen_random_uuid(), 'bob@test.local',    '{"display_name":"Bob","whatsapp":"not-a-number","language":"en"}', '{}'),
+  (gen_random_uuid(), 'admin@test.local',  '{"display_name":"Admin"}', '{}'),
+  (gen_random_uuid(), 'sup@test.local',    '{"display_name":"Sup"}', '{}'),
+  (gen_random_uuid(), 'carol@test.local',  '{"display_name":"Carol"}', '{}');
 insert into tests.ids select split_part(email, '@', 1), id from auth.users where email like '%@test.local';
 
 select tests.ok((select count(*) from public.profiles where email like '%@test.local') = 6, 'signup: a profile per new user');

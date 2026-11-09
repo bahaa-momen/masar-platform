@@ -16,10 +16,12 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
       - name: npm test
-        run: npm test 2>&1 | tee phase1-test.log
+        shell: bash
+        run: set -o pipefail; npm test 2>&1 | tee phase1-test.log
       - name: Typecheck with the official React types (first run, report only)
         continue-on-error: true
-        run: npm run typecheck 2>&1 | tee typecheck.log
+        shell: bash
+        run: set -o pipefail; npm run typecheck 2>&1 | tee typecheck.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -48,4 +50,5 @@ jobs:
           test -f supabase/config.toml || (cd /tmp && supabase init --force >/dev/null && cp /tmp/supabase/config.toml "$GITHUB_WORKSPACE/supabase/config.toml")
           supabase start -x studio,imgproxy,vector,logflare,realtime,storage-api,edge-runtime,supavisor,postgres-meta
       - name: Isolation tests
-        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -q -t -A -f supabase/tests/rls_isolation.test.sql | grep -v '^$' | tail -5
+        shell: bash
+        run: set -o pipefail; psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -q -t -A -f supabase/tests/rls_isolation.test.sql | grep -v '^$' | tail -5
