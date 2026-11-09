@@ -9,6 +9,7 @@ import type { Tone } from '../../components/ui/Display';
 import { formatDate, formatTime } from '../../lib/format';
 import { txt, type AdminAction, type PermKey, type SubView, type Text } from './model';
 import { useAdmin, type DispatchResult } from './store';
+import { useProductMode } from '../../lib/productMode';
 
 export function AdminPage({ title, description, actions, badge, children }: { title: string; description?: ReactNode; actions?: ReactNode; badge?: ReactNode; children: ReactNode }) {
   return (
@@ -90,6 +91,7 @@ export function PermButton({ perm, reason, ...rest }: ButtonProps & { perm: Perm
 
 export function SimTag() {
   const { t } = useApp();
+  if (useProductMode()) return null; // Phase 2: real data, no simulation tag
   return <Badge tone="gold">{t('admin.common.sim')}</Badge>;
 }
 

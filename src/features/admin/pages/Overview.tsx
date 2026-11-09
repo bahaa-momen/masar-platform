@@ -7,11 +7,13 @@ import { FEATURE_USAGE } from '../seed';
 import { useAdmin } from '../store';
 import { adminHref } from '../nav';
 import { AdminPage, SimTag, SubBadge, useAdminText } from '../ui';
+import { useProductMode } from '../../../lib/productMode';
 
 /** Aggregated numbers only (Phase 0 §2.3): no student content and no per-student analytics. */
 export function OverviewPage() {
   const { t, tx, when, fmt } = useAdminText();
   const { state, now, can } = useAdmin();
+  const product = useProductMode(); // Phase 2: no sample usage numbers; support is Phase 10
   const soon = Math.max(...state.settings.reminderDays);
   const views = useMemo(() => state.subscriptions.map((s) => ({ s, v: subView(s, now, soon) })), [state.subscriptions, now, soon]);
   const count = (...v: SubView[]) => views.filter((x) => v.includes(x.v)).length;
@@ -31,7 +33,7 @@ export function OverviewPage() {
   return (
     <AdminPage title={t('admin.nav.overview')} description={t('admin.overview.desc')} badge={<SimTag />}>
       <ul className="ad-stats" aria-label={t('admin.overview.statsLabel')}>
-        {stats.map((s) => (
+        {stats.filter((s) => !product || (s.id !== 'tickets' && s.id !== 'feedback')).map((s) => (
           <li key={s.id} className="ad-stat" data-stat={s.id}>
             <span className="ad-stat__label">{t(`admin.overview.stats.${s.id}`)}</span>
             <span className="ad-stat__value">{formatNumber(s.value, fmt)}</span>
@@ -51,17 +53,17 @@ export function OverviewPage() {
           ) : <EmptyState title={t('admin.overview.noRenewals')} icon="check" />}
           {can('subscriptions.view') && <a href={adminHref('subscriptions')}>{t('admin.overview.allSubs')}</a>}
         </Card>
-        <Card title={t('admin.overview.support')} headingLevel={2}>
+        {!product && <Card title={t('admin.overview.support')} headingLevel={2}>
           <p>{t('admin.overview.supportLine', { open: formatNumber(openTickets.length, fmt), none: formatNumber(unassigned, fmt) })}</p>
           {unassigned > 0 && <Badge tone="warning">{t('admin.overview.needsOwner')}</Badge>}
-        </Card>
-        <Card title={t('admin.overview.usage')} meta={t('admin.overview.usageMeta')} headingLevel={2} actions={<SimTag />}>
+        </Card>}
+        {!product && <Card title={t('admin.overview.usage')} meta={t('admin.overview.usageMeta')} headingLevel={2} actions={<SimTag />}>
           <div className="ad-stack">
             {FEATURE_USAGE.map((f) => (
               <Progress key={f.key} value={Math.round((f.count / max) * 100)} label={t(`student.nav.${f.key}`)} valueText={formatNumber(f.count, fmt)} />
             ))}
           </div>
-        </Card>
+        </Card>}
       </div>
     </AdminPage>
   );

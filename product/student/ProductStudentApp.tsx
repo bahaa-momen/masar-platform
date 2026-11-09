@@ -1,0 +1,189 @@
+import { useEffect, useState } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
+import { useApp } from '../../src/i18n/I18nProvider';
+import { useAuth } from '../../src/services/auth';
+import { Icon } from '../../src/components/icons/Icon';
+import { IconButton, Menu, Modal } from '../../src/components/ui';
+import { AccountStatusBanner } from '../../src/components/states';
+import { LogoMark } from '../../src/components/brand/Logo';
+import { accessFor, accountScreenFor } from '../../src/lib/access';
+import { formatDate, formatDuration, formatTime } from '../../src/lib/format';
+import { useNow } from '../../src/lib/useNow';
+import { cx } from '../../src/lib/cx';
+import { AccessProvider, useAccess } from '../../src/features/app/common';
+import { AppGate } from '../../src/features/app/Gate';
+import { AppNotFound } from '../../src/features/app/pages/Placeholders';
+import { SubscriptionPage } from '../../src/features/app/pages/Mine';
+import { GROUPS, appHref, parseAppHash, sectionById, type AppPath, type SectionId } from '../../src/features/app/nav';
+import { ProductPlanned, PRODUCT_LIVE } from './ProductPlanned';
+import { ProductSettingsPage } from './ProductSettingsPage';
+import '../../src/features/app/app.css';
+
+/**
+ * Phase 2 student app (P2-2): the real structure with NO sample data. Only settings (saved to the
+ * database) and the subscription summary work; every other section says which phase builds it.
+ * No search, quick add, notifications or simulation controls: they would be buttons that do nothing.
+ * The account gate (pending / suspended / locked) is the approved 1D gate, without its simulation part.
+ */
+function useAppPath(): AppPath | null {
+  const [path, setPath] = useState(() => parseAppHash(window.location.hash));
+  useEffect(() => {
+    const on = () => setPath(parseAppHash(window.location.hash));
+    window.addEventListener('hashchange', on);
+    return () => window.removeEventListener('hashchange', on);
+  }, []);
+  return path;
+}
+
+function NavLink({ id, current, onNavigate }: { id: SectionId; current: boolean; onNavigate?: () => void }) {
+  const { t } = useApp();
+  const s = sectionById(id)!;
+  return (
+    <a href={appHref(id)} className={cx('st-nav__link', current && 'is-current')} aria-current={current ? 'page' : undefined}
+      onClick={onNavigate} data-section={id}>
+      <Icon name={s.icon} size={20} />
+      <span className="st-nav__label">{t(`student.nav.${id}`)}</span>
+      {!PRODUCT_LIVE.has(id) && <span className="st-nav__soon">{t('student.nav.soon')}</span>}
+    </a>
+  );
+}
+
+function NavGroups({ current, onNavigate, idPrefix }: { current: string; onNavigate?: () => void; idPrefix: string }) {
+  const { t } = useApp();
+  return (
+    <>
+      {GROUPS.map((g) => (
+        <div key={g.id} className="st-nav__group" role="group" aria-labelledby={`${idPrefix}-${g.id}`}>
+          <p id={`${idPrefix}-${g.id}`} className="st-nav__group-title">{t(`student.groups.${g.id}`)}</p>
+          <ul className="st-nav__list">
+            {g.sections.map((s) => <li key={s.id}><NavLink id={s.id} current={current === s.id} onNavigate={onNavigate} /></li>)}
+          </ul>
+        </div>
+      ))}
+    </>
+  );
+}
+
+/** D-04 banners only (no sample-data strip: there is no sample data here). */
+function Banners() {
+  const { t, fmt } = useApp();
+  const access = useAccess();
+  if (access.state === 'readOnly' && access.readOnlyEndsAt) {
+    return (
+      <div className="st-status">
+        <AccountStatusBanner kind="readonly" title={t('student.access.readOnlyTitle')}
+          description={t('student.access.readOnlyDesc', { remaining: formatDuration(access.msLeft ?? 0, fmt), until: `${formatDate(access.readOnlyEndsAt, fmt)} ${formatTime(access.readOnlyEndsAt, fmt)}` })}
+          actions={<a className="ui-btn ui-btn--secondary ui-btn--sm ui-btn-link" href="#account"><span className="ui-btn__label">{t('student.access.renew')}</span></a>} />
+      </div>
+    );
+  }
+  if (access.state === 'full' && access.expiringSoon && access.expiresAt) {
+    return (
+      <div className="st-status">
+        <AccountStatusBanner kind="expiring" title={t('student.access.expiringTitle')}
+          description={t('student.access.expiringDesc', { date: `${formatDate(access.expiresAt, fmt)} ${formatTime(access.expiresAt, fmt)}` })}
+          actions={<a className="ui-btn ui-btn--secondary ui-btn--sm ui-btn-link" href="#account"><span className="ui-btn__label">{t('student.access.renew')}</span></a>} />
+      </div>
+    );
+  }
+  return null;
+}
+
+const BOTTOM: SectionId[] = ['home', 'timetable', 'tasks', 'settings'];
+
+function Shell({ current, children }: { current: string; children: ReactNode }) {
+  const { t, brandName, settings, update, resolvedTheme } = useApp();
+  const { service, session } = useAuth();
+  const [moreOpen, setMoreOpen] = useState(false);
+  const signOut = async () => { await service.signOut(); window.location.hash = '#login'; };
+  return (
+    <div className="st-app" data-testid="student-app" data-mode="product">
+      <a className="skip-link" href="#main" onClick={(e: MouseEvent<HTMLAnchorElement>) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>{t('app.skip')}</a>
+      <aside className="st-sidebar" aria-label={t('student.shell.sidebar')}>
+        <div className="st-sidebar__head">
+          <a href={appHref('settings')} className="st-sidebar__brand" aria-label={t('student.shell.homeLink', { name: brandName })}>
+            <LogoMark size={28} />
+            <span className="st-sidebar__name">{brandName}</span>
+          </a>
+        </div>
+        <nav className="st-nav" aria-label={t('student.shell.mainNav')}><NavGroups current={current} idPrefix="side" /></nav>
+      </aside>
+      <div className="st-main-col">
+        <header className="st-topbar">
+          <a href={appHref('settings')} className="st-topbar__brand" aria-label={t('student.shell.homeLink', { name: brandName })}><LogoMark size={26} /></a>
+          <div className="st-topbar__actions">
+            <IconButton icon={resolvedTheme === 'dark' ? 'sun' : 'moon'} label={t(resolvedTheme === 'dark' ? 'student.shell.toLight' : 'student.shell.toDark')}
+              onClick={() => update({ themeMode: resolvedTheme === 'dark' ? 'light' : 'dark' })} />
+            <Menu label={session?.user.fullName || t('student.shell.account')} icon="user" items={[
+              { id: 'sub', label: t('student.nav.subscription'), icon: 'ticket', onSelect: () => { window.location.hash = appHref('subscription'); } },
+              { id: 'set', label: t('student.nav.settings'), icon: 'settings', onSelect: () => { window.location.hash = appHref('settings'); } },
+              { id: 'acc', label: t('student.shell.accountPage'), icon: 'user', onSelect: () => { window.location.hash = '#account'; } },
+              { id: 'lang', label: settings.language === 'ar' ? t('settings.lang_en') : t('settings.lang_ar'), icon: 'globe', onSelect: () => update({ language: settings.language === 'ar' ? 'en' : 'ar' }) },
+              { id: 'out', label: t('student.shell.signOut'), icon: 'arrowBack', danger: true, onSelect: () => { void signOut(); } },
+            ]} />
+          </div>
+        </header>
+        <Banners />
+        <main id="main" tabIndex={-1} className="st-main">{children}</main>
+      </div>
+      <nav className="st-bottombar" aria-label={t('student.shell.bottomNav')}>
+        <ul>
+          {BOTTOM.map((b) => (
+            <li key={b}>
+              <a href={appHref(b)} className={cx('st-bottombar__item', current === b && 'is-current')} aria-current={current === b ? 'page' : undefined}>
+                <Icon name={sectionById(b)!.icon} size={22} /><span>{t(b === 'settings' ? 'student.nav.settings' : `student.shell.bottom.${b}`)}</span>
+              </a>
+            </li>
+          ))}
+          <li>
+            <button type="button" className="st-bottombar__item" aria-haspopup="dialog" onClick={() => setMoreOpen(true)}>
+              <Icon name="menu" size={22} /><span>{t('student.shell.more')}</span>
+            </button>
+          </li>
+        </ul>
+      </nav>
+      <Modal open={moreOpen} onClose={() => setMoreOpen(false)} title={t('student.shell.moreTitle')}>
+        <nav className="st-nav st-nav--sheet" aria-label={t('student.shell.moreTitle')}>
+          <NavGroups current={current} onNavigate={() => setMoreOpen(false)} idPrefix="more" />
+        </nav>
+      </Modal>
+    </div>
+  );
+}
+
+function pageFor(path: AppPath): { id: string; node: ReactNode } {
+  const s = sectionById(path.section);
+  if (!s) return { id: 'notFound', node: <AppNotFound /> };
+  if (s.id === 'settings') return { id: s.id, node: <ProductSettingsPage /> };
+  if (s.id === 'subscription') return { id: s.id, node: <SubscriptionPage /> };
+  return { id: s.id, node: <ProductPlanned section={s} /> };
+}
+
+export function ProductStudentApp() {
+  const { t, brandName } = useApp();
+  const { session } = useAuth();
+  const now = useNow(30000);
+  const path = useAppPath();
+
+  useEffect(() => {
+    if (!path && /^#app\/?$/.test(window.location.hash)) window.location.replace('#app/home');
+  }, [path]);
+
+  const screen = accountScreenFor(session, now);
+  const gated = screen !== 'app' && screen !== 'readOnly';
+  const page = path ? pageFor(path) : null;
+
+  useEffect(() => {
+    const what = gated ? t(`student.gate.${screen}.title`) : page?.id === 'notFound' ? t('student.notFound.title') : page ? t(`student.nav.${page.id}`) : '';
+    document.title = t('student.titles.page', { page: what, name: brandName });
+  }, [gated, screen, page?.id, t, brandName]);
+
+  if (!path || !page) return null;
+  if (screen !== 'app' && screen !== 'readOnly') return <AppGate screen={screen} />;
+  const access = accessFor(session?.subscriptionExpiresAt ? new Date(session.subscriptionExpiresAt) : null, now);
+  return (
+    <AccessProvider value={access}>
+      <Shell current={page.id}>{page.node}</Shell>
+    </AccessProvider>
+  );
+}

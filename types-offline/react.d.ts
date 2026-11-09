@@ -6,6 +6,10 @@
  */
 declare module 'react' {
   export type ReactNode = any;
+  // Phase 2 additions (offline stand-in only).
+  export type ComponentType<P = Record<string, unknown>> = (props: P) => any;
+  export function lazy<T>(load: () => Promise<{ default: T }>): T;
+  export const Suspense: (props: { fallback?: any; children?: any }) => any;
   export type ReactElement = any;
   export type Key = string | number;
   export type SetStateAction<S> = S | ((prev: S) => S);

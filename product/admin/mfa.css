@@ -1,0 +1,14 @@
+/* Phase 2 — two-step verification screens for staff (same look as the 1D account gate). */
+.mfa { min-block-size: 100vh; display: flex; justify-content: center; padding: var(--space-6) var(--space-4); background: var(--color-bg); }
+.mfa__main { inline-size: 100%; max-inline-size: 560px; display: flex; flex-direction: column; gap: var(--space-4); outline: none; }
+.mfa__brand { display: flex; align-items: center; gap: var(--space-2); font-family: var(--font-display); font-weight: var(--weight-bold); font-size: var(--text-lg); }
+.mfa__title { font-size: var(--text-2xl); outline: none; }
+.mfa__lead { color: var(--color-ink); }
+.mfa__steps { margin: 0; padding-inline-start: var(--space-5); display: flex; flex-direction: column; gap: var(--space-2); }
+.mfa__qr { align-self: center; background: var(--color-surface); border: 1px solid var(--color-line); border-radius: var(--radius-md); padding: var(--space-3); }
+.mfa__qr img { display: block; inline-size: 192px; block-size: 192px; }
+.mfa__secret-label { font-size: var(--text-sm); color: var(--color-muted); }
+.mfa__secret { font-family: var(--font-mono); font-size: var(--text-sm); word-break: break-all; background: var(--color-surface-2); border-radius: var(--radius-sm); padding: var(--space-2) var(--space-3); user-select: all; }
+.mfa__note { font-size: var(--text-sm); color: var(--color-muted); }
+.mfa__form { display: flex; flex-direction: column; gap: var(--space-3); }
+.mfa__out { display: flex; justify-content: flex-start; }

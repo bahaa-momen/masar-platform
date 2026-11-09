@@ -1,0 +1,211 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { useApp } from '../../src/i18n/I18nProvider';
+import { useToast } from '../../src/components/ui';
+import { useNow } from '../../src/lib/useNow';
+import { AdminStoreContext, type AdminStore, type DispatchResult } from '../../src/features/admin/store';
+import {
+  AdminError, can, reduce,
+  type Actor, type AdminAction, type AdminErrorCode, type AdminState, type AuditEntry, type PermKey,
+  type Staff, type StaffRole, type Student, type SubEvent, type Subscription,
+} from '../../src/features/admin/model';
+import { useAccount, useProductAuth } from '../auth/ProductAuth';
+import { adminApi } from './api';
+
+/**
+ * Phase 2 live admin store: the same AdminStore interface as the 1E simulation, on real data.
+ *
+ * - State is loaded from the tables (RLS decides what this staff member may read).
+ * - dispatch() first validates with the same pure model (model.reduce) so the page gets the same
+ *   immediate answer as in 1E, then calls the database function, which checks the permission and
+ *   AAL2 again and writes the audit entry in the same transaction. A server refusal shows an error
+ *   toast and the state is reloaded from the database, so the screen never keeps a change the
+ *   server did not accept.
+ * - Support, feedback and contact are Phase 10: those actions are refused here.
+ * - Student deletion waits for D-08: refused.
+ */
+
+type Row = Record<string, unknown>;
+const str = (v: unknown): string => (typeof v === 'string' ? v : v == null ? '' : String(v));
+const strOrNull = (v: unknown): string | null => (v == null ? null : String(v));
+
+const EMPTY: AdminState = {
+  students: [], subscriptions: [], events: [], tickets: [], messages: [], feedback: [], staff: [], audit: [],
+  settings: { platformName: null, reminderDays: [7, 3, 1], storageQuotaMb: null, openingMessage: '' }, seq: 0,
+};
+
+async function loadState(sb: SupabaseClient): Promise<AdminState> {
+  const [profiles, staff, perms, subs, events, audit, settings] = await Promise.all([
+    sb.from('profiles').select('id, display_name, email, whatsapp, status, suspension_reason, created_at, created_by, responsible'),
+    sb.from('staff_members').select('user_id, role, active, created_at'),
+    sb.from('staff_permissions').select('user_id, perm, kind'),
+    sb.from('subscriptions').select('id, student_id, status, starts_at, expires_at, duration_days, managed_by, admin_notes, created_at'),
+    sb.from('subscription_events').select('id, subscription_id, action, old_expires_at, new_expires_at, actor_id, note, at').order('at', { ascending: false }).limit(1000),
+    sb.from('audit_log').select('id, at, actor_id, action, target_kind, target_id, before, after').order('at', { ascending: false }).limit(1000),
+    sb.from('platform_settings').select('platform_name, reminder_days').maybeSingle(),
+  ]);
+  const firstError = [profiles, staff, perms, subs, events, audit, settings].find((r) => r.error);
+  if (firstError?.error) throw firstError.error;
+
+  const profileRows = (profiles.data ?? []) as Row[];
+  const byId = new Map(profileRows.map((p) => [str(p.id), p]));
+  const staffRows = (staff.data ?? []) as Row[];
+  const staffIds = new Set(staffRows.map((s) => str(s.user_id)));
+  const permRows = (perms.data ?? []) as Row[];
+
+  const staffList: Staff[] = staffRows.map((s) => {
+    const id = str(s.user_id);
+    const p = byId.get(id);
+    const mine = permRows.filter((r) => str(r.user_id) === id);
+    return {
+      id, role: str(s.role) as StaffRole, name: str(p?.display_name), email: str(p?.email),
+      // Public contact details are Phase 10 (staff_members has no contact columns yet).
+      publicName: '', whatsapp: '', hours: '', available: false,
+      grants: mine.filter((r) => r.kind === 'grant').map((r) => str(r.perm) as PermKey),
+      denies: mine.filter((r) => r.kind === 'deny').map((r) => str(r.perm) as PermKey),
+      active: Boolean(s.active), createdAt: str(s.created_at),
+    };
+  });
+
+  const students: Student[] = profileRows.filter((p) => !staffIds.has(str(p.id))).map((p) => ({
+    id: str(p.id), name: str(p.display_name), email: str(p.email), phone: strOrNull(p.whatsapp),
+    status: str(p.status) as Student['status'], suspensionReason: strOrNull(p.suspension_reason),
+    createdAt: str(p.created_at), createdBy: p.created_by ? str(p.created_by) : 'self', responsible: strOrNull(p.responsible),
+    // Storage and activity tracking start with the library (Phase 6) and Phase 10.
+    storageMb: 0, lastActiveAt: null,
+  }));
+
+  const subscriptions: Subscription[] = ((subs.data ?? []) as Row[])
+    .filter((s) => !staffIds.has(str(s.student_id)))
+    .map((s) => ({
+      id: str(s.id), studentId: str(s.student_id), status: str(s.status) as Subscription['status'],
+      startsAt: strOrNull(s.starts_at), expiresAt: strOrNull(s.expires_at), durationDays: Number(s.duration_days) || 30,
+      managedBy: strOrNull(s.managed_by), adminNotes: str(s.admin_notes), createdAt: str(s.created_at),
+    }));
+
+  const ev: SubEvent[] = ((events.data ?? []) as Row[]).map((e) => ({
+    id: str(e.id), subscriptionId: str(e.subscription_id), action: str(e.action) as SubEvent['action'],
+    oldExpiresAt: strOrNull(e.old_expires_at), newExpiresAt: strOrNull(e.new_expires_at),
+    actorId: str(e.actor_id), note: str(e.note), at: str(e.at),
+  })).reverse();
+
+  const au: AuditEntry[] = ((audit.data ?? []) as Row[]).map((a) => ({
+    id: str(a.id), at: str(a.at), actorId: str(a.actor_id), action: str(a.action),
+    targetKind: str(a.target_kind) as AuditEntry['targetKind'], targetId: str(a.target_id),
+    before: (a.before ?? null) as AuditEntry['before'], after: (a.after ?? null) as AuditEntry['after'],
+  })).reverse();
+
+  const st = (settings.data ?? null) as Row | null;
+  return {
+    ...EMPTY,
+    students, subscriptions, events: ev, staff: staffList, audit: au,
+    settings: {
+      platformName: st ? strOrNull(st.platform_name) : null,
+      reminderDays: Array.isArray(st?.reminder_days) ? (st?.reminder_days as number[]) : [7, 3, 1],
+      storageQuotaMb: null, openingMessage: '',
+    },
+  };
+}
+
+/** Database error message ("forbidden", "invalid:days", …) → the 1E error codes. */
+export function toAdminError(message: string): AdminError {
+  const [code, field] = message.split(':');
+  const map: Record<string, AdminErrorCode> = {
+    forbidden: 'forbidden', mfa_required: 'forbidden', not_found: 'notFound', invalid: 'invalid', duplicate: 'duplicate', state: 'state',
+  };
+  return new AdminError(map[code] ?? 'state', field);
+}
+
+/** Which call a dispatched action becomes. null = not available in Phase 2. */
+type Call = (sb: SupabaseClient, token: string) => Promise<{ error: { message: string } | null }>;
+function callFor(a: AdminAction): Call | null {
+  const rpc = (fn: string, args: Record<string, unknown>): Call => async (sb) => {
+    const { error } = await sb.rpc(fn, args);
+    return { error: error ? { message: error.message } : null };
+  };
+  switch (a.type) {
+    case 'student.open': return rpc('admin_open_student', { p_student: a.id });
+    case 'student.suspend': return rpc('admin_suspend_student', { p_student: a.id, p_reason: a.reason });
+    case 'student.reactivate': return rpc('admin_reactivate_student', { p_student: a.id });
+    case 'student.responsible': return rpc('admin_set_responsible', { p_student: a.id, p_staff: a.staffId });
+    case 'student.create': return (_sb, token) => adminApi(token, '/api/admin/students', {
+      name: a.name, email: a.email, phone: a.phone, responsible: a.responsible, activateDays: a.activateDays,
+    });
+    case 'sub.create': return rpc('admin_sub_create', { p_student: a.studentId, p_days: a.durationDays, p_note: a.note });
+    case 'sub.activate': return rpc('admin_sub_activate', { p_sub: a.id, p_days: a.durationDays, p_note: a.note });
+    case 'sub.renew': return rpc('admin_sub_renew', { p_sub: a.id, p_days: a.durationDays, p_note: a.note });
+    case 'sub.extend': return rpc('admin_sub_extend', { p_sub: a.id, p_days: a.days, p_note: a.note });
+    case 'sub.suspend': return rpc('admin_sub_suspend', { p_sub: a.id, p_note: a.note });
+    case 'sub.deactivate': return rpc('admin_sub_deactivate', { p_sub: a.id, p_note: a.note });
+    case 'sub.note': return rpc('admin_sub_note', { p_sub: a.id, p_note: a.note });
+    case 'staff.create': return (_sb, token) => adminApi(token, '/api/admin/staff', { name: a.name, email: a.email, role: a.role });
+    case 'staff.permissions': return rpc('admin_staff_permissions', { p_staff: a.id, p_grants: a.grants, p_denies: a.denies });
+    case 'staff.active': return rpc('admin_staff_active', { p_staff: a.id, p_active: a.active });
+    case 'settings.update': return rpc('admin_settings_update', { p_platform_name: a.platformName, p_reminder_days: a.reminderDays });
+    default: return null; // student.delete (D-08), tickets / feedback / contact (Phase 10)
+  }
+}
+
+export function LiveAdminStoreProvider({ children }: { children: ReactNode }) {
+  const { client } = useProductAuth();
+  const account = useAccount();
+  const { t } = useApp();
+  const toast = useToast();
+  const now = useNow(30000);
+  const [state, setState] = useState<AdminState>(EMPTY);
+  const [loaded, setLoaded] = useState(false);
+  const stateRef = useRef(state);
+  stateRef.current = state;
+
+  const reload = useCallback(async () => {
+    try {
+      const next = await loadState(client);
+      setState(next);
+    } catch {
+      toast.show(t('product.admin.loadError'), 'error');
+    } finally {
+      setLoaded(true);
+    }
+  }, [client, t, toast]);
+
+  useEffect(() => { void reload(); }, [reload]);
+
+  const myId = account?.userId ?? '';
+  const me = state.staff.find((s) => s.id === myId) ?? null;
+  const actor: Actor = me ? { kind: 'staff', staff: me } : { kind: 'student' };
+
+  const dispatch = useCallback((a: AdminAction): DispatchResult => {
+    const call = callFor(a);
+    if (!call) return { ok: false, error: new AdminError(a.type === 'student.delete' ? 'state' : 'forbidden') };
+    let next: AdminState;
+    try {
+      next = reduce(stateRef.current, actor, a, new Date());
+    } catch (e) {
+      if (e instanceof AdminError) return { ok: false, error: e };
+      throw e;
+    }
+    // Immediate result on screen (same as 1E); the database result follows.
+    if (a.type !== 'student.open') setState(next);
+    void (async () => {
+      const { data } = await client.auth.getSession();
+      const token = data.session?.access_token ?? '';
+      const { error } = await call(client, token);
+      if (error) toast.show(t(`admin.errors.${toAdminError(error.message).code}`), 'error');
+      if (a.type !== 'student.open' || error) await reload();
+    })();
+    return { ok: true };
+  }, [actor, client, reload, t, toast]);
+
+  const value = useMemo<AdminStore>(() => ({
+    state, now, actorId: myId, actor, me,
+    setActor: () => undefined, // no "act as" on real data
+    can: (k: PermKey) => can(actor, k),
+    dispatch,
+    reset: () => { void reload(); },
+    hasLinked: false,
+  }), [state, now, myId, actor, me, dispatch, reload]);
+
+  if (!loaded) return null;
+  return <AdminStoreContext.Provider value={value}>{children}</AdminStoreContext.Provider>;
+}

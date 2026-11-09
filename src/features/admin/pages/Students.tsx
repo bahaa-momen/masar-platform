@@ -9,6 +9,7 @@ import { LINKED_STUDENT, useAdmin, type DispatchResult } from '../store';
 import { adminHref } from '../nav';
 import { AdminPage, PermButton, PRESET_DAYS, SimTag, SubBadge, fieldError, useAdminText, useRun } from '../ui';
 import { SubActions, SubHistory } from './Subscriptions';
+import { useProductMode } from '../../../lib/productMode';
 
 const STATUS_TONE: Record<StudentStatus, 'neutral' | 'success' | 'danger'> = { pending: 'neutral', active: 'success', suspended: 'danger' };
 export function StudentStatusBadge({ status }: { status: StudentStatus }) {
@@ -59,6 +60,7 @@ function AddStudentDialog({ onClose }: { onClose: () => void }) {
 export function StudentsPage() {
   const { t, tx, day, staffName } = useAdminText();
   const { state, now } = useAdmin();
+  const product = useProductMode();
   const [q, setQ] = useState('');
   const [status, setStatus] = useState<'all' | StudentStatus>('all');
   const [adding, setAdding] = useState(false);
@@ -88,7 +90,7 @@ export function StudentsPage() {
           { key: 'created', header: t('admin.students.created'), render: (r) => `${day(r.createdAt)} · ${staffName(r.createdBy)}` },
         ]} />
       {adding && <AddStudentDialog onClose={() => setAdding(false)} />}
-      {!state.students.some((s) => s.id === LINKED_STUDENT) && (
+      {!product && !state.students.some((s) => s.id === LINKED_STUDENT) && (
         <p className="ad-small ad-muted" data-testid="linked-hint">{t('admin.students.linkedHint')} <a href="#login">{t('admin.students.linkedHintLink')}</a></p>
       )}
     </AdminPage>
@@ -148,6 +150,7 @@ function DeleteDialog({ st, onClose }: { st: Student; onClose: () => void }) {
 export function StudentDetail({ id }: { id: string }) {
   const { t, tx, when, day, staffName, fmt } = useAdminText();
   const { state, now, dispatch, actorId, can } = useAdmin();
+  const product = useProductMode(); // Phase 2: deletion waits for D-08
   const run = useRun();
   const st = state.students.find((s) => s.id === id);
   const [dialog, setDialog] = useState<'suspend' | 'delete' | 'newSub' | null>(null);
@@ -195,7 +198,7 @@ export function StudentDetail({ id }: { id: string }) {
                 ? <PermButton perm="users.suspend" variant="primary" onClick={() => run({ type: 'student.reactivate', id: st.id }, 'admin.students.reactivated', { name: tx(st.name) })} data-action="reactivate">{t('admin.students.reactivate')}</PermButton>
                 : <PermButton perm="users.suspend" variant="secondary" onClick={() => setDialog('suspend')} data-action="suspend">{t('admin.students.suspend')}</PermButton>}
               <PermButton perm="users.delete" variant="danger" icon="trash" onClick={() => setDialog('delete')} data-action="delete"
-                reason={st.linked ? t('admin.students.linkedNoDelete') : null}>{t('admin.students.delete')}</PermButton>
+                reason={product ? t('product.admin.deleteLater') : st.linked ? t('admin.students.linkedNoDelete') : null}>{t('admin.students.delete')}</PermButton>
             </div>
             <Select label={t('admin.students.responsible')} value={st.responsible ?? ''} placeholder={t('admin.common.unassigned')} options={staffOpts} name="responsible"
               disabled={!can('users.create')} disabledReason={!can('users.create') ? t('admin.perm.missing', { perm: t('admin.perms.users.create') }) : undefined}

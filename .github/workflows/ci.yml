@@ -62,3 +62,49 @@ jobs:
       - name: Isolation tests
         shell: bash
         run: set -o pipefail; psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -q -t -A -f supabase/tests/rls_isolation.test.sql | grep -v '^$' | tail -5
+
+  product:
+    name: Product (Next.js build, product checks, E2E on a real local Supabase)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: supabase/setup-cli@v1
+        with: { version: latest }
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Product static checks (P-1 … P-14)
+        run: node scripts/static-checks-product.mjs
+      - name: Start Supabase (local, throw-away) with product auth settings
+        run: |
+          test -f supabase/config.toml || (cd /tmp && rm -rf supabase && supabase init --force >/dev/null && cp /tmp/supabase/config.toml "$GITHUB_WORKSPACE/supabase/config.toml")
+          node tests/product/patch-supabase-config.mjs supabase/config.toml http://127.0.0.1:3000
+          supabase start -x studio,imgproxy,vector,logflare,realtime,storage-api,edge-runtime,supavisor,postgres-meta
+          supabase status -o env | grep -E '^[A-Z_]+=' > /tmp/sb.env
+          sed -E 's/=.*//' /tmp/sb.env
+      - name: Build (next build)
+        shell: bash
+        run: |
+          set -a; . /tmp/sb.env; set +a
+          export NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="${PUBLISHABLE_KEY:-$ANON_KEY}"
+          set -o pipefail; npm run next:build 2>&1 | tee next-build.log
+      - name: End-to-end tests against next start
+        shell: bash
+        run: |
+          set -a; . /tmp/sb.env; set +a
+          export NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="${PUBLISHABLE_KEY:-$ANON_KEY}"
+          export SUPABASE_URL="$API_URL" SUPABASE_SECRET_KEY="${SECRET_KEY:-$SERVICE_ROLE_KEY}" SITE_URL=http://127.0.0.1:3000
+          export MAIL_URL="${MAILPIT_URL:-${INBUCKET_URL:-http://127.0.0.1:54324}}"
+          npx next start -p 3000 -H 127.0.0.1 > next-server.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:3000/ >/dev/null && break; sleep 1; done
+          set -o pipefail; node tests/product/e2e-product.mjs 2>&1 | tee product-e2e.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: product-reports
+          path: |
+            next-build.log
+            next-server.log
+            product-e2e.log
+            reports/
