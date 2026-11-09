@@ -23,6 +23,8 @@ jobs:
       - if: steps.sbcli.outcome == 'failure'
         uses: supabase/setup-cli@v1
         with: { version: latest }
+      - name: CLI work folder (config.toml is generated, not stored)
+        run: test -f supabase/config.toml || (cd /tmp && rm -rf supabase && supabase init --force >/dev/null && cp /tmp/supabase/config.toml "$GITHUB_WORKSPACE/supabase/config.toml")
       - name: Check the target is the new project
         env: { SUPABASE_DB_URL: '${{ secrets.SUPABASE_DB_URL }}' }
         run: |
