@@ -1,8 +1,8 @@
 {
   "name": "university-life-platform-phase1",
-  "version": "0.5.0-1f",
+  "version": "0.6.0-2",
   "private": true,
-  "description": "Phase 1 (1A–1F) — design system, public site, account screens, student app and admin dashboard as a labelled in-memory simulation. Preview only: no backend, no real data.",
+  "description": "Phase 2 — the real product (Next.js + Supabase + Netlify): accounts, roles, staff MFA, RLS, audit log, basic subscription gate. The Phase 1 preview (src/preview, esbuild) is kept unchanged as the sample-data preview.",
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
