@@ -15,11 +15,21 @@ jobs:
         with: { node-version: 22 }
       - run: npm install --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
-      - name: npm test
+      - name: Phase 1 suite (all tests except G-1)
         shell: bash
-        run: set -o pipefail; npm test 2>&1 | tee phase1-test.log
-      - name: Typecheck with the official React types (first run, report only)
-        continue-on-error: true
+        run: set -o pipefail; npm run test:nog1 2>&1 | tee phase1-test.log
+      # G-1 paired (method from 1D, tests/g1-paired.sh): account screens show times relative to "now",
+      # so a stored baseline drifts. Take a fresh baseline from the approved Phase 1 (main) and compare at once.
+      - uses: actions/checkout@v4
+        with: { ref: main, path: _baseline }
+      - name: G-1 paired against the approved Phase 1 (main)
+        shell: bash
+        run: |
+          set -o pipefail
+          (cd _baseline && ln -s ../node_modules node_modules && node scripts/build.mjs && mkdir -p reports && node tests/g1-snapshots.mjs --baseline)
+          cp _baseline/reports/g1-baseline.json reports/g1-baseline.json
+          node scripts/build.mjs && node tests/g1-snapshots.mjs 2>&1 | tee -a phase1-test.log
+      - name: Typecheck with the official React types
         shell: bash
         run: set -o pipefail; npm run typecheck 2>&1 | tee typecheck.log
       - uses: actions/upload-artifact@v4

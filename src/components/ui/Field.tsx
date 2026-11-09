@@ -56,7 +56,7 @@ export function TextField({ label, hint, error, required, disabledReason, traili
   return (
     <FieldShell label={label} hint={hint} error={error} required={required} disabledReason={disabledReason} className={className}>
       {({ inputId, describedBy, invalid }) => (
-        <span className={cx('ui-input-wrap', trailing && 'has-trailing')}>
+        <span className={cx('ui-input-wrap', trailing ? 'has-trailing' : false)}>
           <input
             ref={ref}
             id={inputId}

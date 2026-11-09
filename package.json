@@ -15,7 +15,9 @@
     "test:qa": "node tests/e2e-1f.mjs",
     "test": "node scripts/build.mjs && node scripts/static-checks.mjs && node tests/unit.mjs && node tests/e2e.mjs && node tests/e2e-public.mjs && node tests/e2e-auth.mjs && node tests/unit-student.mjs && node tests/e2e-student.mjs && node tests/e2e-student-files.mjs && node tests/unit-admin.mjs && node tests/e2e-admin.mjs && node tests/e2e-1f.mjs && node tests/g1-snapshots.mjs",
     "test:unit": "node tests/unit.mjs",
-    "test:auth": "node tests/e2e-auth.mjs"
+    "test:auth": "node tests/e2e-auth.mjs",
+    "test:nog1": "node scripts/build.mjs && node scripts/static-checks.mjs && node tests/unit.mjs && node tests/e2e.mjs && node tests/e2e-public.mjs && node tests/e2e-auth.mjs && node tests/unit-student.mjs && node tests/e2e-student.mjs && node tests/e2e-student-files.mjs && node tests/unit-admin.mjs && node tests/e2e-admin.mjs && node tests/e2e-1f.mjs",
+    "test:db": "sh scripts/db/test-local.sh"
   },
   "dependencies": {
     "pdfjs-dist": "6.2.108",
