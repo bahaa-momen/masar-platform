@@ -4,6 +4,7 @@ import { AppLink } from '../navigation';
 import { DisplaySettings } from '../settings/DisplaySettings';
 import { formatInteger } from '../../lib/format';
 import type { HomeSection, RouteName } from '../../config/routes';
+import { useProductMode } from '../../lib/productMode';
 
 const LINKS: Array<{ to: RouteName | HomeSection; label: string }> = [
   { to: 'features', label: 'public.nav.features' },
@@ -16,6 +17,7 @@ const LINKS: Array<{ to: RouteName | HomeSection; label: string }> = [
 
 export function PublicFooter({ restricted = false }: { restricted?: boolean }) {
   const { t, fmt, brandName } = useApp();
+  const product = useProductMode(); // Phase 2: the design-system gallery stays in the preview
   const rights = <p className="pub-footer__rights">{t('public.footer.rights', { year: formatInteger(new Date().getFullYear(), fmt), name: brandName })}</p>;
   // Suspended / locked accounts: no links and no extra display settings (D-04b).
   if (restricted) return <footer className="pub-footer pub-footer--restricted">{rights}</footer>;
@@ -29,7 +31,7 @@ export function PublicFooter({ restricted = false }: { restricted?: boolean }) {
         </section>
         <nav className="pub-footer__links" aria-labelledby="ft-links">
           <h2 id="ft-links" className="pub-footer__h">{t('public.footer.links')}</h2>
-          <ul>{LINKS.map((l) => <li key={l.to}><AppLink to={l.to}>{t(l.label)}</AppLink></li>)}</ul>
+          <ul>{LINKS.filter((l) => !product || l.to !== 'design-system').map((l) => <li key={l.to}><AppLink to={l.to}>{t(l.label)}</AppLink></li>)}</ul>
         </nav>
         <section className="pub-footer__settings" aria-labelledby="ft-display">
           <h2 id="ft-display" className="pub-footer__h">{t('public.footer.display')}</h2>

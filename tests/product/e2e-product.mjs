@@ -408,6 +408,7 @@ await test('D-27: first load of the home page (JS+CSS, gzip) within the limits',
   await page.waitForTimeout(1500);
   const gz = bodies.reduce((s, b) => s + b[2], 0) / 1024;
   fs.writeFileSync('reports/product/d27.json', JSON.stringify({ totalGzipKb: Number(gz.toFixed(1)), files: bodies }, null, 2));
+  for (const [u, raw, z] of [...bodies].sort((a, b) => b[2] - a[2]).slice(0, 12)) console.log(`      ${(z / 1024).toFixed(1).padStart(6)} kB gz  ${(raw / 1024).toFixed(1).padStart(7)} kB  ${u.replace(BASE, '')}`);
   await ctx.close();
   assert(gz <= 300, `${gz.toFixed(1)} kB > 300 kB stop limit`);
   return `${gz.toFixed(1)} kB gzip${gz > 250 ? ' (above the 250 kB target)' : gz > 225 ? ' (above the 225 kB warning)' : ''}`;

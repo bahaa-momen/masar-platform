@@ -70,8 +70,13 @@ export function createSupabaseAuth(client: SupabaseClient, opts: { origin: () =>
   };
   const set = (s: Session | null, a: Account | null) => { session = s; account = a; emit(); };
 
-  async function refresh(): Promise<void> {
-    const mine = ++seq;
+  /**
+   * Re-reads the account. Several refreshes may overlap (sign-in + the auth event it fires): only the
+   * newest one writes, and every caller waits until the newest one has finished, so a caller never
+   * sees a stale or missing session.
+   */
+  let latest: Promise<void> = Promise.resolve();
+  async function load(mine: number): Promise<void> {
     const { data } = await client.auth.getSession();
     if (!data.session) { if (mine === seq) set(null, null); return; }
     const uid = data.session.user.id;
@@ -79,7 +84,7 @@ export function createSupabaseAuth(client: SupabaseClient, opts: { origin: () =>
       client.rpc('my_account'),
       client.from('profiles').select('suspension_reason').eq('id', uid).maybeSingle(),
     ]);
-    if (mine !== seq) return; // a newer refresh is running
+    if (mine !== seq) return; // a newer refresh will write
     if (acc.error || !acc.data) {
       // Signed in but the account row is unreadable: treat as signed out rather than guess a state.
       set(null, null);
@@ -90,6 +95,13 @@ export function createSupabaseAuth(client: SupabaseClient, opts: { origin: () =>
     set(toSession(a, reason), {
       userId: a.id, access: a.access, staffRole: a.staff_role, aal2: Boolean(a.aal2), permissions: a.permissions ?? [],
     });
+  }
+  async function refresh(): Promise<void> {
+    const mine = ++seq;
+    const p = load(mine);
+    latest = p;
+    await p;
+    while (mine !== seq) { const newer = latest; await newer; if (newer === latest) break; } // wait for the newest
   }
 
   // Never call Supabase inside the callback itself (it can deadlock the auth lock): defer.
