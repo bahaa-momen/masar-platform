@@ -1,0 +1,51 @@
+name: ci
+on:
+  push:
+    branches: [main, phase-2, 'phase-*']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  phase1:
+    name: Phase 1 tests (327 + 16 static checks)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: npm test
+        run: npm test 2>&1 | tee phase1-test.log
+      - name: Typecheck with the official React types (first run, report only)
+        continue-on-error: true
+        run: npm run typecheck 2>&1 | tee typecheck.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase1-logs
+          path: |
+            phase1-test.log
+            typecheck.log
+            reports/
+
+  db-local:
+    name: Database tests (plain PostgreSQL 16)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: PGBIN=/usr/lib/postgresql/16/bin sh scripts/db/test-local.sh
+
+  db-supabase:
+    name: Database tests (real Supabase stack)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with: { version: latest }
+      - name: Start Supabase (local, throw-away)
+        run: |
+          test -f supabase/config.toml || (cd /tmp && supabase init --force >/dev/null && cp /tmp/supabase/config.toml "$GITHUB_WORKSPACE/supabase/config.toml")
+          supabase start -x studio,imgproxy,vector,logflare,realtime,storage-api,edge-runtime,supavisor,postgres-meta
+      - name: Isolation tests
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -q -t -A -f supabase/tests/rls_isolation.test.sql | grep -v '^$' | tail -5
