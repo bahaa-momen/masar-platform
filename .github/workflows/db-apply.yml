@@ -1,0 +1,43 @@
+name: db-apply
+# Applies supabase/migrations to the REAL Supabase project (ekoinshudojsqghchgqb), by hand only.
+# Needs the repository secret SUPABASE_DB_URL (the "Session pooler" connection string, with the
+# database password), added by the owner in GitHub → Settings → Secrets and variables → Actions.
+# Never runs on push. The old Supabase project is never referenced here (D-13).
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type APPLY to apply the migrations to the real database'
+        required: true
+
+jobs:
+  apply:
+    if: github.event.inputs.confirm == 'APPLY'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - id: sbcli
+        uses: supabase/setup-cli@v1
+        continue-on-error: true
+        with: { version: latest }
+      - if: steps.sbcli.outcome == 'failure'
+        uses: supabase/setup-cli@v1
+        with: { version: latest }
+      - name: CLI work folder (config.toml is generated, not stored)
+        run: test -f supabase/config.toml || (cd /tmp && rm -rf supabase && supabase init --force >/dev/null && cp /tmp/supabase/config.toml "$GITHUB_WORKSPACE/supabase/config.toml")
+      - name: Check the target is the new project
+        env: { SUPABASE_DB_URL: '${{ secrets.SUPABASE_DB_URL }}' }
+        run: |
+          test -n "$SUPABASE_DB_URL" || { echo "Secret SUPABASE_DB_URL is missing"; exit 1; }
+          echo "$SUPABASE_DB_URL" | grep -q 'ekoinshudojsqghchgqb' || { echo "The connection string is not for project ekoinshudojsqghchgqb — refusing."; exit 1; }
+      - name: Pending migrations (dry run)
+        env: { SUPABASE_DB_URL: '${{ secrets.SUPABASE_DB_URL }}' }
+        run: supabase db push --db-url "$SUPABASE_DB_URL" --dry-run
+      - name: Apply
+        env: { SUPABASE_DB_URL: '${{ secrets.SUPABASE_DB_URL }}' }
+        run: supabase db push --db-url "$SUPABASE_DB_URL"
+      - name: Verify (tables with RLS, owner not created yet or created once)
+        env: { SUPABASE_DB_URL: '${{ secrets.SUPABASE_DB_URL }}' }
+        run: |
+          psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -t -A -c "select tablename || ' rls=' || rowsecurity from pg_tables where schemaname = 'public' order by 1"
+          psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -t -A -c "select 'owners=' || count(*) from public.staff_members where role = 'owner'"
