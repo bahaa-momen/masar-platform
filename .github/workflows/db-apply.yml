@@ -35,7 +35,7 @@ jobs:
         run: supabase db push --db-url "$SUPABASE_DB_URL" --dry-run
       - name: Apply
         env: { SUPABASE_DB_URL: '${{ secrets.SUPABASE_DB_URL }}' }
-        run: supabase db push --db-url "$SUPABASE_DB_URL"
+        run: supabase db push --db-url "$SUPABASE_DB_URL" --yes  # the APPLY input above is the confirmation
       - name: Verify (tables with RLS, owner not created yet or created once)
         env: { SUPABASE_DB_URL: '${{ secrets.SUPABASE_DB_URL }}' }
         run: |
