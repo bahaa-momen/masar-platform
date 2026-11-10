@@ -22,6 +22,7 @@
 .ad-sidebar__foot { margin-block-start: auto; display: flex; flex-direction: column; gap: var(--space-1); border-block-start: 1px solid var(--color-brand-hover); padding-block-start: var(--space-3); }
 .ad-sidebar__out { display: flex; align-items: center; gap: var(--space-2); color: inherit; font-size: var(--text-sm); padding: var(--space-2); border-radius: var(--radius-sm); }
 .ad-sidebar__out:hover { background: var(--color-brand-hover); }
+button.ad-sidebar__out { background: none; border: 0; font: inherit; cursor: pointer; text-align: start; inline-size: 100%; }
 .ad-nav--sheet .ad-nav__link { color: var(--color-ink); min-block-size: 44px; }
 .ad-nav--sheet .ad-nav__link:hover { background: var(--color-surface-2); }
 .ad-nav--sheet .ad-nav__link.is-current { background: var(--color-brand-soft); }

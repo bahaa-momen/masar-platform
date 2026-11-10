@@ -23,3 +23,15 @@ export function PendingSection({ section }: { section: AdminSection }) {
     </AdminPage>
   );
 }
+
+/** Phase 2: a section built in a later phase (support, feedback, contact → Phase 10). */
+export function LaterSection({ section, phase }: { section: AdminSection; phase: string }) {
+  const { t } = useAdminText();
+  return (
+    <AdminPage title={t(`admin.nav.${section.id}`)}>
+      <div data-testid="later-section">
+        <PlannedNotice title={t('admin.later.title', { n: phase })} description={t('admin.later.desc')} />
+      </div>
+    </AdminPage>
+  );
+}

@@ -60,7 +60,7 @@ eq('router: #account → page', m.parseHash('#account'), { route: 'account', sec
 // Duration formatting
 eq('duration: 52 h 10 min (en)', m.formatDuration((52 * 60 + 10) * 60000, { lang: 'en', numerals: 'latn' }), '52 hours and 10 minutes');
 eq('duration: Arabic-Indic digits', /[٠-٩]/.test(m.formatDuration(5 * 3600000, arab)), true);
-eq('duration: under a minute → 0 minutes', m.formatDuration(30000, { lang: 'en', numerals: 'latn' }), '0 minutes');
+eq('duration: under a minute → 1 minute (1C audit note, fixed in Phase 2)', m.formatDuration(30000, { lang: 'en', numerals: 'latn' }), '1 minute');
 
 // D-04 (final): exactly 72 hours of read-only after expiry, then locked
 const H = 3600 * 1000, exp = new Date('2026-11-01T10:00:00Z'), at = (ms) => new Date(exp.getTime() + ms);

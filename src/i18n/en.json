@@ -785,7 +785,8 @@
       "settings": "Platform settings",
       "access": "Exceptional access",
       "locked": "Locked for this role",
-      "pending": "Waiting for decision {id}"
+      "pending": "Waiting for decision {id}",
+      "later": "Built in phase {n}"
     },
     "perm": {
       "missing": "Unavailable: needs the “{perm}” permission."
@@ -1187,7 +1188,8 @@
         "ticket": "Ticket",
         "feedback": "Feedback",
         "staff": "Staff",
-        "settings": "Settings"
+        "settings": "Settings",
+        "account": "Account"
       },
       "actions": {
         "student": {
@@ -1196,7 +1198,8 @@
           "suspend": "Account suspended",
           "reactivate": "Account reactivated",
           "delete": "Permanently deleted",
-          "responsible": "Responsible staff changed"
+          "responsible": "Responsible staff changed",
+          "invite_resent": "Invitation re-sent"
         },
         "sub": {
           "create": "Subscription created",
@@ -1220,7 +1223,8 @@
           "create": "Staff added",
           "permissions": "Permissions changed",
           "activate": "Staff reactivated",
-          "deactivate": "Staff deactivated"
+          "deactivate": "Staff deactivated",
+          "mfa_reset": "Two-step verification reset"
         },
         "contact": {
           "update": "Contact details changed",
@@ -1229,6 +1233,12 @@
         },
         "settings": {
           "update": "Platform settings changed"
+        },
+        "account": {
+          "register": "Account created"
+        },
+        "owner": {
+          "bootstrap": "Owner set (one time)"
         }
       }
     },
@@ -1250,6 +1260,10 @@
       "twofaPending": "Waiting for decision D-09",
       "prices": "Prices",
       "pricesPending": "Waiting for decision D-11"
+    },
+    "later": {
+      "title": "Built in phase {n}",
+      "desc": "This section works on real data from Phase 10. Until then there are no buttons or sample data here."
     }
   },
   "app": {
@@ -1752,7 +1766,8 @@
       "design-system": "Design system — {name}",
       "notFound": "Page not found — {name}",
       "forgot-password": "Reset password — {name}",
-      "account": "Account status — {name}"
+      "account": "Account status — {name}",
+      "reset-password": "New password — {name}"
     }
   },
   "auth": {
@@ -1787,7 +1802,9 @@
       "invalidTitle": "Couldn't log in",
       "invalid": "Check your email and password, then try again.",
       "networkTitle": "Couldn't connect",
-      "network": "We couldn't reach the server. Check your connection and try again. Nothing was saved or lost."
+      "network": "We couldn't reach the server. Check your connection and try again. Nothing was saved or lost.",
+      "unconfirmedTitle": "E-mail not confirmed yet",
+      "unconfirmed": "Open the confirmation link we sent when you created the account, then try again."
     },
     "register": {
       "title": "Create account",
@@ -1806,7 +1823,9 @@
       "minimal": "We ask for as little data as possible; study details are added later inside the app.",
       "submit": "Create account",
       "haveAccount": "Already have an account?",
-      "login": "Log in"
+      "login": "Log in",
+      "checkTitle": "Check your e-mail",
+      "checkDesc": "We sent you a message. Open the link in it to confirm your address, then log in. Your account then stays \"pending activation\" until a supervisor activates it. If the message doesn't arrive within a few minutes, check your spam folder."
     },
     "forgot": {
       "title": "Reset your password",
@@ -1889,6 +1908,229 @@
         "none": "—",
         "expires": "Your subscription ends on {date}."
       }
+    },
+    "reset": {
+      "title": "Set a new password",
+      "lead": "Type the new password twice.",
+      "noSession": "This page opens from the e-mail link only. The link may have expired or been opened in another browser. Ask for a new one.",
+      "again": "Ask for a new link",
+      "toAccount": "To the account page",
+      "doneTitle": "Password changed",
+      "done": "Use the new password the next time you log in.",
+      "failedTitle": "Could not change the password",
+      "failed": "The link may have expired, or the password was used before or is too weak. Try again or ask for a new link.",
+      "password": "New password",
+      "confirm": "Confirm the new password",
+      "submit": "Save password"
+    }
+  },
+  "product": {
+    "meta": {
+      "description": "An Arabic platform for managing university life — test version under development."
+    },
+    "noscript": "This platform needs JavaScript enabled in the browser.",
+    "banner": "Test version under development (Phase 2). Accounts are real, but the platform is not open to students yet.",
+    "header": {
+      "account": "My account"
+    },
+    "config": {
+      "title": "The platform is not configured yet",
+      "desc": "The database connection settings are missing from this deployment. The owner must add them in the hosting settings."
+    },
+    "callback": {
+      "working": "Checking the link…",
+      "failedTitle": "The link could not be used",
+      "failed": "The link may have expired or been used already. Log in, or ask for a new password-reset link."
+    },
+    "account": {
+      "openApp": "Open the app",
+      "deleteLaterTitle": "Deletion requests are not available yet",
+      "deleteLater": "Account deletion and its waiting periods are decided later (decision D-08). Until then nothing is deleted; contact a supervisor if you want deletion."
+    },
+    "student": {
+      "planned": {
+        "note": "No buttons or sample data here. The full sample preview is on a separate link.",
+        "home": "Home: today's lectures, your tasks and upcoming exams, from your real data.",
+        "calendar": "One calendar for lectures, tasks and exams, Gregorian and Hijri.",
+        "courses": "Semesters, courses and their details.",
+        "lectures": "Lectures, their notes and review status.",
+        "library": "Your cloud library for files, plus local viewing without uploading.",
+        "timetable": "The weekly timetable with clash detection.",
+        "tasks": "Tasks and assignments, their due dates and repetition.",
+        "exams": "Exams, their dates and preparation.",
+        "progress": "Your progress in each course, without points or badges.",
+        "grades": "Grades, GPA and early warnings.",
+        "space": "Personalising your space and your home page."
+      }
+    },
+    "settings": {
+      "desc": "Your settings are saved in your account and look the same on any device you sign in from.",
+      "status": {
+        "loading": "Loading your settings…",
+        "idle": "Changes are saved automatically.",
+        "saving": "Saving…",
+        "saved": "Saved to your account."
+      },
+      "saveError": "The last change could not be saved.",
+      "retry": "Try again",
+      "displayTitle": "Language, appearance, numerals and calendar",
+      "timeTitle": "Time",
+      "privacyTitle": "Who sees what",
+      "privacy": {
+        "p1": "Your settings and study content are yours alone; the admin team and the owner cannot read them.",
+        "p2": "The admin team sees only your account card: name, e-mail, WhatsApp number if you added one and subscription state. Every time the card is opened it is logged.",
+        "p3": "An expired subscription deletes nothing."
+      },
+      "dataDesc": "Your subscription state and contact options are on the account page. Export is built in Phase 11; account deletion waits for decision D-08."
+    },
+    "admin": {
+      "loadError": "The dashboard data could not be loaded. Reload the page.",
+      "deleteLater": "Account deletion waits for decision D-08 (retention and deletion)."
+    },
+    "mfa": {
+      "pageTitle": "Two-step verification — admin dashboard",
+      "title": "Two-step verification",
+      "loading": "Loading",
+      "signedOutTitle": "Log in first",
+      "signedOut": "The admin dashboard needs you to log in with an admin-team account.",
+      "notStaff": "This page is not available for your account.",
+      "enrolTitle": "Turn on two-step verification",
+      "enrolLead": "To protect the dashboard, a code from an authenticator app on your phone is needed in addition to your password. You set this up once.",
+      "enrol1": "Open your authenticator app (e.g. Google Authenticator or Microsoft Authenticator) and tap \"Add\".",
+      "enrol2": "Scan the QR code below, or type the key by hand.",
+      "enrol3": "Type the 6-digit code the app shows.",
+      "qrAlt": "QR code to add this account to your authenticator app",
+      "manual": "Key for manual entry:",
+      "backupNote": "Add the same key to a second, backup device now (P2-7). Never share this key.",
+      "enrolSubmit": "Turn on and continue",
+      "challengeTitle": "Enter your verification code",
+      "challengeLead": "Type the 6-digit code from the authenticator app on your phone.",
+      "challengeSubmit": "Verify",
+      "code": "Verification code",
+      "codeHint": "6 digits; it changes every 30 seconds.",
+      "wrongTitle": "Incorrect code",
+      "wrong": "Check the current code in the app and that your phone's clock is correct, then try again.",
+      "lostDevice": "Lost your phone? The owner resets two-step verification for supervisors; the owner's own is reset from the Supabase dashboard.",
+      "errorTitle": "Two-step verification could not be prepared",
+      "error": "A connection error occurred. Try again shortly.",
+      "retry": "Try again"
+    },
+    "staff": {
+      "mfaReset": "Reset two-step verification",
+      "mfaResetTitle": "Reset two-step verification?",
+      "mfaResetBody": "{name} will have to set up the authenticator app again at their next sign-in. Use this only if they lost their phone, after confirming who they are. The action is recorded in the audit log.",
+      "mfaResetConfirm": "Reset",
+      "mfaResetDone": "Two-step verification was reset for {name}.",
+      "mfaResetFailed": "The reset failed."
+    },
+    "alias": {
+      "footer": "Test version under development — not open to students yet.",
+      "forgotNote": "If the address is registered, a message arrives within minutes. Check your spam folder too.",
+      "signedOut": "You are logged out.",
+      "reasonGeneric": "No detailed reason was recorded. Contact a supervisor for the reason and reactivation.",
+      "appDesc": "Your account is active.",
+      "exportNote": "Real export is built in Phase 11 and will be available during this period only.",
+      "readOnlyAppNote": "The student app opens in this mode: read only.",
+      "deleteDesc": "Deleting your account permanently is different from subscription expiry, which deletes nothing.",
+      "realClock": "Calculated with your device's clock; the server applies the same rule with its own clock.",
+      "subActions": "Activation and renewal go through a supervisor. Contact options are on the account page.",
+      "studentAddNote": "The student gets an invitation e-mail to choose a password. In this phase e-mails reach only the Supabase project team's addresses (decision P2-3).",
+      "staffServerNote": "These permissions are enforced by the server and the database, not the browser.",
+      "settingsDesc": "Owner only. Changes are saved to the database and recorded in the audit log.",
+      "studentNotFound": "You may not have permission to see it, or the link is wrong."
+    },
+    "legal": {
+      "draftTitle": "Draft — not yet reviewed by a lawyer",
+      "draft": "This is a first text describing what the platform actually does today. A lawyer will review it, and the final text is approved before launch. Do not rely on it as a final legal document.",
+      "updated": "Draft last updated: 9 November 2026.",
+      "privacy": {
+        "title": "Privacy policy (draft)",
+        "s1": {
+          "h": "Who we are",
+          "p": "{name} is a platform for managing university life for students in Palestine and Jordan, run by its owner and a small admin team. This is a test version, not open to students yet."
+        },
+        "s2": {
+          "h": "What we collect",
+          "p": "When you create an account: your name, e-mail address, password (stored hashed by the authentication provider; nobody can see it) and your WhatsApp number if you add it. Then your settings (language, appearance, calendar, time zone) and your subscription history (activations, renewals and their dates). Later, the study content you write yourself."
+        },
+        "s3": {
+          "h": "Why",
+          "p": "To run your account, activate your subscription and contact you about it, and keep your settings. We don't sell your data, show ads or use trackers."
+        },
+        "s4": {
+          "h": "Who sees your data",
+          "p": "Your study content and settings are yours alone. The admin team sees only your account card (name, e-mail, WhatsApp number, subscription state), never your courses, notes, files or grades. Every opening of your card is recorded in an audit log that cannot be edited."
+        },
+        "s5": {
+          "h": "Where it is stored",
+          "p": "With a cloud database provider (Supabase); the website is hosted by Netlify. The final data-centre location is stated here once verified, before launch."
+        },
+        "s6": {
+          "h": "Cookies",
+          "p": "We use one essential cookie to keep you signed in. No advertising or analytics cookies."
+        },
+        "s7": {
+          "h": "Retention and deletion",
+          "p": "An expired subscription deletes nothing: your data stays readable for 72 hours, then is locked until renewal. Retention periods and how to delete an account permanently are set before launch."
+        },
+        "s8": {
+          "h": "Your rights",
+          "p": "You can see and correct your data, ask for a copy (export is built in a later phase), and ask for your account to be deleted."
+        },
+        "s9": {
+          "h": "Contact and changes",
+          "p": "For questions, contact the supervisors through the options on the subscription page. We announce any significant change to this policy inside the platform before it applies."
+        }
+      },
+      "terms": {
+        "title": "Terms of use (draft)",
+        "s1": {
+          "h": "The service",
+          "p": "{name} is a tool to organise your studies: courses, lectures, tasks, exams and progress. It is under development and some sections are not built yet."
+        },
+        "s2": {
+          "h": "Your account",
+          "p": "One account per person, with correct details. You keep your password secret. The account does not open the app until a supervisor activates it."
+        },
+        "s3": {
+          "h": "Subscription and payment",
+          "p": "The admin team activates subscriptions by hand after you contact them on WhatsApp; payment happens outside the platform. Everyone gets the same features."
+        },
+        "s4": {
+          "h": "When a subscription ends",
+          "p": "Your data stays readable and exportable for 72 hours, then the content is locked and only the account status page remains. Nothing is deleted because of expiry, and renewal restores everything."
+        },
+        "s5": {
+          "h": "Acceptable use",
+          "p": "Don't use the platform for anything unlawful or harmful to others, and don't try to reach other people's data or disrupt the service."
+        },
+        "s6": {
+          "h": "Your content",
+          "p": "What you write and upload belongs to you. We use it only to provide the service to you."
+        },
+        "s7": {
+          "h": "Suspension",
+          "p": "The admin team may suspend an account that breaks these terms; its data is kept, and the reason is shown if one was recorded."
+        },
+        "s8": {
+          "h": "Availability",
+          "p": "We aim to keep the service available, but it may stop for maintenance or reasons beyond our control, especially during testing."
+        },
+        "s9": {
+          "h": "Limits of liability",
+          "p": "The platform is a helper; your study decisions are your own. The final limits of liability and the governing law are set after legal review."
+        },
+        "s10": {
+          "h": "Changes to these terms",
+          "p": "We announce any significant change inside the platform before it applies. Continuing to use the platform afterwards means you accept the changed terms."
+        }
+      }
+    },
+    "staffAccount": {
+      "title": "Admin-team account",
+      "lead": "You are signed in as {role}.",
+      "mfa": "The dashboard asks for a two-step verification code from your authenticator app.",
+      "open": "Open the dashboard"
     }
   }
 }

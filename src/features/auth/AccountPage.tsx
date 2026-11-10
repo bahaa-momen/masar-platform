@@ -12,6 +12,7 @@ import { useAuth, type Session } from '../../services/auth';
 import { ContactChannels } from '../public/ContactChannels';
 import { ActivationSteps } from '../public/sections';
 import { AuthShell } from './AuthShell';
+import { useProductMode } from '../../lib/productMode';
 
 const when = (d: Date, fmt: FormatOptions) => ({ date: formatDate(d, fmt), clock: formatTime(d, fmt) });
 
@@ -104,6 +105,7 @@ function SuspendedScreen({ session }: { session: Session }) {
 function ReadOnlyScreen({ access }: { access: Access }) {
   const { t, fmt, settings } = useApp();
   const toast = useToast();
+  const product = useProductMode(); // Phase 2: real export is Phase 11; no sample items
   const blocked = t('auth.account.readOnly.writeBlocked');
   return (
     <AuthShell title={t('auth.account.readOnly.title')} wide applyToSession>
@@ -113,7 +115,7 @@ function ReadOnlyScreen({ access }: { access: Access }) {
           <p className="acct-remaining"><strong>{t('auth.account.readOnly.remaining', { time: formatDuration(access.msLeft ?? 0, fmt) })}</strong></p>
         </>}
         actions={<>
-          <Button size="sm" icon="download" className="acct-export" onClick={() => toast.show(t('auth.account.readOnly.exportSim'), 'info')}>{t('auth.account.readOnly.export')}</Button>
+          {!product && <Button size="sm" icon="download" className="acct-export" onClick={() => toast.show(t('auth.account.readOnly.exportSim'), 'info')}>{t('auth.account.readOnly.export')}</Button>}
           <Button size="sm" variant="primary" icon="chat" onClick={() => document.getElementById('acct-contact')?.scrollIntoView({ block: 'start' })}>{t('states.renew')}</Button>
         </>} />
       <Card title={t('auth.account.subscriptionTitle')} headingLevel={2} className="acct-dates">
@@ -122,7 +124,7 @@ function ReadOnlyScreen({ access }: { access: Access }) {
         <p className="pub-muted">{t('auth.account.tz', { tz: settings.timeZone })}</p>
         <p className="pub-muted">{t('auth.account.readOnly.exportNote')}</p>
       </Card>
-      <Card title={t('auth.account.readOnly.demoTitle')} headingLevel={2} className="acct-demo" actions={<Badge tone="gold">{t('auth.account.readOnly.demoBadge')}</Badge>}>
+      {!product && <Card title={t('auth.account.readOnly.demoTitle')} headingLevel={2} className="acct-demo" actions={<Badge tone="gold">{t('auth.account.readOnly.demoBadge')}</Badge>}>
         <div className="acct-demo__bar">
           <Button size="sm" icon="plus" disabledReason={blocked}>{t('auth.account.readOnly.add')}</Button>
         </div>
@@ -138,7 +140,8 @@ function ReadOnlyScreen({ access }: { access: Access }) {
           ))}
         </ul>
         <p className="pub-muted">{t('auth.account.readOnly.appNote')}</p>
-      </Card>
+      </Card>}
+      {product && <div><ButtonLink to="app" variant="primary" icon="grad">{t('product.account.openApp')}</ButtonLink></div>}
       <div id="acct-contact"><ContactCard desc={t('auth.account.readOnly.renewDesc')} /></div>
       <SignOut />
     </AuthShell>
@@ -151,6 +154,7 @@ function LockedScreen({ access }: { access: Access }) {
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const [requested, setRequested] = useState(false);
+  const product = useProductMode(); // Phase 2: deletion waits for D-08 — no simulated request
   return (
     <AuthShell title={t('auth.account.locked.title')} wide applyToSession>
       <AccountStatusBanner kind="locked" title={t('states.lockedTitle')} description={<><p>{t('states.lockedDesc')}</p><p>{t('auth.account.locked.only')}</p></>} />
@@ -165,8 +169,10 @@ function LockedScreen({ access }: { access: Access }) {
       <DisplayCard />
       <Card title={t('auth.account.locked.deleteTitle')} headingLevel={2} className="acct-delete">
         <p>{t('auth.account.locked.deleteDesc')}</p>
-        {requested && <p className="acct-delete__done" role="status">{t('auth.account.locked.deleteRequested')}</p>}
-        <div><Button variant="danger" icon="trash" onClick={() => setOpen(true)}>{t('auth.account.locked.deleteBtn')}</Button></div>
+        {product ? <PlannedNotice title={t('product.account.deleteLaterTitle')} description={t('product.account.deleteLater')} /> : <>
+          {requested && <p className="acct-delete__done" role="status">{t('auth.account.locked.deleteRequested')}</p>}
+          <div><Button variant="danger" icon="trash" onClick={() => setOpen(true)}>{t('auth.account.locked.deleteBtn')}</Button></div>
+        </>}
       </Card>
       <Modal open={open} onClose={() => setOpen(false)} title={t('auth.account.locked.deleteModalTitle')}
         footer={<>
@@ -183,6 +189,7 @@ function LockedScreen({ access }: { access: Access }) {
 /** Active account: temporary page until the student app shell (1D). */
 function AppPlaceholder({ session, access }: { session: Session; access: Access }) {
   const { t, fmt } = useApp();
+  const product = useProductMode();
   return (
     <AuthShell title={t('auth.account.app.title')} lead={t('auth.account.app.desc')} wide applyToSession>
       {access.expiringSoon && access.expiresAt && (
@@ -197,7 +204,9 @@ function AppPlaceholder({ session, access }: { session: Session; access: Access 
         </dl>
         {access.expiresAt && <p>{t('auth.account.app.expires', { date: formatDate(access.expiresAt, fmt) })}</p>}
       </Card>
-      <PlannedNotice title={t('auth.account.app.plannedTitle')} description={t('auth.account.app.plannedDesc')} />
+      {product
+        ? <div><ButtonLink to="app" variant="primary" icon="grad">{t('product.account.openApp')}</ButtonLink></div>
+        : <PlannedNotice title={t('auth.account.app.plannedTitle')} description={t('auth.account.app.plannedDesc')} />}
       <SignOut />
     </AuthShell>
   );

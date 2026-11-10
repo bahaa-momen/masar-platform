@@ -1,0 +1,48 @@
+import { useApp } from '../../src/i18n/I18nProvider';
+import { Badge, Card } from '../../src/components/ui';
+import { useAuth } from '../../src/services/auth';
+import { formatDate, formatDuration, formatNumber, formatTime } from '../../src/lib/format';
+import { useNow } from '../../src/lib/useNow';
+import { PageHeader, useAccess } from '../../src/features/app/common';
+
+/**
+ * Same as the approved 1D subscription page (src/features/app/pages/Mine.tsx → SubscriptionPage), copied so the
+ * product does not load Mine.tsx (it pulls in the preview's simulation panel and PDF.js).
+ */
+export function ProductSubscriptionPage() {
+  const { t, fmt } = useApp();
+  const { session } = useAuth();
+  const access = useAccess();
+  const now = useNow(30000);
+  const exp = access.expiresAt;
+  const days = exp ? Math.max(0, Math.ceil((exp.getTime() - now.getTime()) / 864e5)) : null;
+  const tone = access.state === 'readOnly' ? 'warning' : access.expiringSoon ? 'gold' : 'success';
+  const stateKey = access.state === 'readOnly' ? 'readOnly' : access.expiringSoon ? 'expiring' : 'active';
+  return (
+    <div className="st-page" data-page="subscription">
+      <PageHeader title={t('student.nav.subscription')} description={t('student.sub.desc')} />
+      <div className="st-grid">
+        <Card title={t('student.sub.summary')} headingLevel={2} actions={<Badge tone={tone}>{t(`student.sub.state.${stateKey}`)}</Badge>}>
+          <dl className="st-dl" data-testid="sub-summary">
+            <dt>{t('student.sub.account')}</dt><dd>{session?.user.fullName}</dd>
+            <dt>{t('student.sub.email')}</dt><dd><bdi dir="ltr" className="st-email">{session?.user.email}</bdi></dd>
+            {exp && <><dt>{t('student.sub.expires')}</dt><dd>{formatDate(exp, fmt)} · {formatTime(exp, fmt)}</dd></>}
+            {days !== null && access.state === 'full' && <><dt>{t('student.sub.daysLeft')}</dt><dd>{formatNumber(days, fmt)}</dd></>}
+            {access.state === 'readOnly' && access.msLeft !== null && <><dt>{t('student.sub.readLeft')}</dt><dd>{formatDuration(access.msLeft, fmt)}</dd></>}
+          </dl>
+          <p className="st-small st-muted st-mt">{t('student.sub.realClock')}</p>
+        </Card>
+        <Card title={t('student.sub.actions')} headingLevel={2}>
+          <div className="st-stack">
+            <p>{t('student.sub.actionsDesc')}</p>
+            <div><a className="ui-btn ui-btn--primary ui-btn-link" href="#account" data-testid="to-account"><span className="ui-btn__label">{t('student.sub.toAccount')}</span></a></div>
+            <div><a className="ui-btn ui-btn--ghost ui-btn-link" href="#subscribe"><span className="ui-btn__label">{t('student.sub.plans')}</span></a></div>
+          </div>
+        </Card>
+        <Card title={t('student.sub.support')} headingLevel={2}>
+          <p>{t('student.sub.supportDesc')}</p>
+        </Card>
+      </div>
+    </div>
+  );
+}

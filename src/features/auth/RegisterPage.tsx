@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import { useApp } from '../../i18n/I18nProvider';
 import { Button, Checkbox, PasswordField, TextField } from '../../components/ui';
-import { ErrorState } from '../../components/states';
+import { ErrorState, SuccessState } from '../../components/states';
 import { AppLink, navigate } from '../../components/navigation';
 import { useForm } from '../../components/form/useForm';
 import { normalisePhone, rules } from '../../lib/validation';
@@ -18,6 +18,7 @@ export function RegisterPage() {
   const { t, fmt } = useApp();
   const { service } = useAuth();
   const [failed, setFailed] = useState(false);
+  const [checkEmail, setCheckEmail] = useState(false); // Phase 2: confirmation e-mail sent
   const schema = useMemo(() => ({
     fullName: [rules.required(), rules.minLength(3), rules.maxLength(80)],
     email: [rules.required(), rules.email()],
@@ -34,12 +35,24 @@ export function RegisterPage() {
   const onSubmit = f.handleSubmit(async (v) => {
     setFailed(false);
     try {
-      await service.signUp({ fullName: v.fullName, email: v.email, password: v.password, phone: normalisePhone(v.phone), acceptedTerms: v.terms === 'true' });
-      navigate('account');
+      const session = await service.signUp({ fullName: v.fullName, email: v.email, password: v.password, phone: normalisePhone(v.phone), acceptedTerms: v.terms === 'true' });
+      if (session) navigate('account');
+      else setCheckEmail(true);
     } catch {
       setFailed(true);
     }
   });
+
+  if (checkEmail) {
+    return (
+      <AuthShell title={t('auth.register.checkTitle')}
+        footer={<p><AppLink to="login">{t('auth.register.login')}</AppLink></p>}>
+        <div className="auth-form" data-testid="register-check-email">
+          <SuccessState title={t('auth.register.checkTitle')} description={t('auth.register.checkDesc')} />
+        </div>
+      </AuthShell>
+    );
+  }
 
   return (
     <AuthShell title={t('auth.register.title')} lead={t('auth.register.lead')}

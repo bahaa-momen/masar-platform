@@ -1,0 +1,23 @@
+#!/bin/sh
+# Runs the database tests on a throw-away local PostgreSQL 16 (no Supabase needed).
+# Usage: sh scripts/db/test-local.sh
+set -eu
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+PGBIN=${PGBIN:-/usr/lib/postgresql/16/bin}
+DATA=$(mktemp -d)
+PORT=${PGPORT_TEST:-54329}
+chown postgres "$DATA" 2>/dev/null || true
+run() { if [ "$(id -u)" = 0 ]; then su postgres -s /bin/sh -c "$*"; else sh -c "$*"; fi; }
+run "$PGBIN/initdb -D $DATA -U postgres -A trust >/dev/null"
+run "$PGBIN/pg_ctl -D $DATA -o '-p $PORT -k /tmp -c listen_addresses=' -l $DATA/log -w start >/dev/null"
+trap 'run "$PGBIN/pg_ctl -D $DATA -m immediate stop >/dev/null"; rm -rf "$DATA"' EXIT
+PSQL="psql -h /tmp -p $PORT -U postgres -d postgres -v ON_ERROR_STOP=1 -q"
+$PSQL -f "$ROOT/supabase/tests/local/00_supabase_shim.sql"
+for f in "$ROOT"/supabase/migrations/*.sql; do $PSQL -f "$f"; done
+OUT="$DATA/out.txt"
+if $PSQL -t -A -f "$ROOT/supabase/tests/rls_isolation.test.sql" >"$OUT" 2>&1; then
+  grep -v '^$' "$OUT" | tail -1
+else
+  grep -v '^$' "$OUT" | tail -5
+  exit 1
+fi

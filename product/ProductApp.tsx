@@ -1,0 +1,76 @@
+import { lazy, Suspense, useEffect, useRef } from 'react';
+import { useApp } from '../src/i18n/I18nProvider';
+import { PublicLayout } from '../src/components/layout';
+import { Landing } from '../src/features/public/Landing';
+import { Subscribe } from '../src/features/public/Subscribe';
+import { NotFound } from '../src/features/public/PlannedPage';
+import { LoginPage } from '../src/features/auth/LoginPage';
+import { RegisterPage } from '../src/features/auth/RegisterPage';
+import { ForgotPasswordPage } from '../src/features/auth/ForgotPasswordPage';
+import { ResetPasswordPage } from '../src/features/auth/ResetPasswordPage';
+import { AccountPage } from '../src/features/auth/AccountPage';
+import { useHashRoute } from '../src/preview/router';
+import { useAuth } from '../src/services/auth';
+import { accountScreenFor } from '../src/lib/access';
+import { useNow } from '../src/lib/useNow';
+import { LegalDraftPage } from './LegalDraftPage';
+import { StaffAccountPage } from './StaffAccountPage';
+import { useAccount } from './auth/ProductAuth';
+
+/** Code split per area (D-27): the student app and the admin dashboard load only when opened. */
+const ProductStudentApp = lazy(() => import('./student/ProductStudentApp').then((m) => ({ default: m.ProductStudentApp })));
+const AdminArea = lazy(() => import('./admin/AdminArea').then((m) => ({ default: m.AdminArea })));
+
+/**
+ * Product shell (Phase 2). Same hash routes and the same focus/scroll/title behaviour as the
+ * approved Phase 1 preview (src/preview/PreviewApp.tsx), without the design-system gallery and
+ * without any simulation. Adds the reset-password page and the real student app / admin areas.
+ */
+export function ProductApp() {
+  const { t, brandName } = useApp();
+  const { route, section, seq } = useHashRoute();
+  const { session } = useAuth();
+  const account = useAccount();
+  const now = useNow(30000);
+  const isReset = typeof window !== 'undefined' && window.location.hash === '#reset-password';
+  const screen = route === 'account' ? accountScreenFor(session, now) : null;
+  const restricted = !account?.staffRole && (screen === 'suspended' || screen === 'locked');
+  const first = useRef(true);
+
+  useEffect(() => {
+    if (isReset) document.title = t('public.titles.reset-password', { name: brandName });
+    else if (route !== 'app' && route !== 'admin') document.title = t(`public.titles.${route === 'design-system' ? 'notFound' : route}`, { name: brandName });
+  }, [route, isReset, t, brandName]);
+
+  useEffect(() => {
+    const isFirst = first.current;
+    first.current = false;
+    window.requestAnimationFrame(() => {
+      if (section) {
+        document.getElementById(section)?.scrollIntoView({ block: 'start' });
+        if (!isFirst) document.getElementById(`${section}-title`)?.focus({ preventScroll: true });
+      } else {
+        window.scrollTo(0, 0);
+        if (!isFirst) (document.getElementById('page-title') ?? document.getElementById('main'))?.focus({ preventScroll: true });
+      }
+    });
+  }, [route, section, seq]);
+
+  if (route === 'app') return <Suspense fallback={null}><ProductStudentApp /></Suspense>;
+  if (route === 'admin') return <Suspense fallback={null}><AdminArea /></Suspense>;
+
+  let page;
+  if (isReset) page = <ResetPasswordPage />;
+  else switch (route) {
+    case 'home': page = <Landing />; break;
+    case 'subscribe': page = <Subscribe />; break;
+    case 'login': page = <LoginPage />; break;
+    case 'register': page = <RegisterPage />; break;
+    case 'forgot-password': page = <ForgotPasswordPage />; break;
+    case 'account': page = session && account?.staffRole ? <StaffAccountPage role={account.staffRole} /> : <AccountPage />; break;
+    case 'privacy': page = <LegalDraftPage kind="privacy" />; break;
+    case 'terms': page = <LegalDraftPage kind="terms" />; break;
+    default: page = <NotFound />; // includes #design-system: the gallery stays in the preview only
+  }
+  return <PublicLayout current={route} restricted={restricted}>{page}</PublicLayout>;
+}

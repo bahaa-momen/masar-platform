@@ -5,6 +5,8 @@ import { Logo } from '../brand/Logo';
 import { IconButton } from '../ui';
 import { AppLink, ButtonLink } from '../navigation';
 import type { HomeSection, RouteName } from '../../config/routes';
+import { useProductMode } from '../../lib/productMode';
+import { useAuth } from '../../services/auth';
 
 const NAV: Array<{ to: RouteName | HomeSection; key: string }> = [
   { to: 'features', key: 'features' },
@@ -15,7 +17,13 @@ const NAV: Array<{ to: RouteName | HomeSection; key: string }> = [
 
 /** Public site header: logo, primary nav, language + theme toggles, auth entry points. Collapses to a disclosure menu on small screens. */
 export function PublicHeader({ current, restricted = false }: { current: RouteName | 'notFound'; restricted?: boolean }) {
-  const { t, settings, update, resolvedTheme } = useApp();
+  const { t, settings, update, resolvedTheme, brandName } = useApp();
+  const product = useProductMode();
+  // Phase 2 (axe, WCAG 2.5.3 label in name): in the product the accessible name starts with the visible text.
+  // The preview keeps the approved Phase 1 DOM (G-1).
+  const { session } = useAuth();
+  // Phase 2 (1C note): while signed in, the header offers the account instead of log in / sign up.
+  const signedIn = product && Boolean(session);
   const [open, setOpen] = useState(false);
   const menuId = useId();
   const panel = useRef<HTMLDivElement | null>(null);
@@ -52,7 +60,7 @@ export function PublicHeader({ current, restricted = false }: { current: RouteNa
   return (
     <header className="pub-header">
       <div className="pub-header__inner">
-        <AppLink to="home" className="pub-header__logo" aria-label={t('public.nav.home')}><Logo size={38} /></AppLink>
+        <AppLink to="home" className="pub-header__logo" aria-label={product ? `${brandName} ${t('app.tagline')} — ${t('public.nav.home')}` : t('public.nav.home')}><Logo size={38} /></AppLink>
         <nav className="pub-header__nav" aria-label={t('public.nav.label')}>
           <ul>{navLinks('pub-header__link')}</ul>
         </nav>
@@ -61,7 +69,7 @@ export function PublicHeader({ current, restricted = false }: { current: RouteNa
             type="button"
             className="pub-lang"
             lang={otherLang}
-            aria-label={t('public.header.langSwitchLabel')}
+            aria-label={product ? `${t('public.header.langSwitch')} — ${t('public.header.langSwitchLabel')}` : t('public.header.langSwitchLabel')}
             onClick={() => update({ language: otherLang })}
           >
             {t('public.header.langSwitch')}
@@ -71,8 +79,12 @@ export function PublicHeader({ current, restricted = false }: { current: RouteNa
             label={resolvedTheme === 'dark' ? t('public.header.toLight') : t('public.header.toDark')}
             onClick={() => update({ themeMode: resolvedTheme === 'dark' ? 'light' : 'dark' })}
           />
-          <ButtonLink to="login" variant="ghost" className="pub-header__auth">{t('public.header.login')}</ButtonLink>
-          <ButtonLink to="register" variant="primary" className="pub-header__auth">{t('public.header.register')}</ButtonLink>
+          {signedIn
+            ? <ButtonLink to="account" variant="primary" className="pub-header__auth">{t('product.header.account')}</ButtonLink>
+            : <>
+              <ButtonLink to="login" variant="ghost" className="pub-header__auth">{t('public.header.login')}</ButtonLink>
+              <ButtonLink to="register" variant="primary" className="pub-header__auth">{t('public.header.register')}</ButtonLink>
+            </>}
           <IconButton
             ref={toggle}
             className="pub-header__menu-btn"
@@ -89,8 +101,12 @@ export function PublicHeader({ current, restricted = false }: { current: RouteNa
           <ul>{navLinks('pub-header__panel-link')}</ul>
         </nav>
         <div className="pub-header__panel-auth">
-          <ButtonLink to="login" fullWidth>{t('public.header.login')}</ButtonLink>
-          <ButtonLink to="register" variant="primary" fullWidth>{t('public.header.register')}</ButtonLink>
+          {signedIn
+            ? <ButtonLink to="account" variant="primary" fullWidth>{t('product.header.account')}</ButtonLink>
+            : <>
+              <ButtonLink to="login" fullWidth>{t('public.header.login')}</ButtonLink>
+              <ButtonLink to="register" variant="primary" fullWidth>{t('public.header.register')}</ButtonLink>
+            </>}
         </div>
       </div>
     </header>

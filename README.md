@@ -1,3 +1,14 @@
+# منصة إدارة الحياة الجامعية — المرحلة 2 (المنتج الحقيقي) + معاينة المرحلة 1
+
+## المنتج (المرحلة 2): Next.js + Supabase + Netlify
+- **التشغيل:** `npm install` ← `npm run next:build` ← `npm run next:start`. يحتاج المتغيرات `NEXT_PUBLIC_SUPABASE_URL` و`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`، ولمسارات الإدارة على الخادم `SUPABASE_SECRET_KEY` (في Netlify فقط، لا في المستودع).
+- **البنية:** `app/` مسارات Next.js (الصفحة، رابط البريد، ثلاثة مسارات API للإدارة) · `product/` كود المنتج (المصادقة، بوابة التحقق بخطوتين، المتجر الحي للإدارة، تطبيق الطالب) · `src/` مكوّنات المرحلة 1 المشتركة · `supabase/migrations` بنية القاعدة وRLS والدوال.
+- **الاختبارات:** `npm test` (المرحلة 1)، `npm run check:product` (15 فحصًا)، `npm run test:db` (العزل على PostgreSQL)، واختبارات المنتج الشاملة `tests/product/e2e-product.mjs` تعمل على GitHub Actions مع Supabase محلي كامل.
+- **خطوات المالك للنشر:** `docs/phase2-owner-setup.md`. قائمة المراجعة: `docs/phase2-manual-checklist.md`. التقدم والتصميم: `docs/phase2-progress.md`.
+
+---
+
+## معاينة المرحلة 1 (كما اعتُمدت)
 # منصة إدارة الحياة الجامعية — المرحلة 1C (واجهات الحساب، محاكاة) فوق 1A و1B
 
 > الاسم «مسار» والألوان **مؤقتة** (القرار D-02). لا توجد بيانات حقيقية ولا خادم ولا قاعدة بيانات في هذه المرحلة.

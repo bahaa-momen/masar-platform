@@ -49,7 +49,11 @@ function hostTheme(): 'light' | 'dark' | null {
   return v === 'dark' || v === 'light' ? v : null;
 }
 
-export function AppProvider({ children, initial }: { children: ReactNode; initial?: Partial<AppSettings> }) {
+/**
+ * `aliases` (Phase 2): the real product points a few preview-worded keys (e.g. "in this preview…")
+ * at product wording. The preview passes none, so its texts are unchanged.
+ */
+export function AppProvider({ children, initial, aliases }: { children: ReactNode; initial?: Partial<AppSettings>; aliases?: Record<string, string> }) {
   const [settings, setSettings] = useState<AppSettings>({
     ...defaultLocale,
     themeMode: 'auto',
@@ -79,14 +83,15 @@ export function AppProvider({ children, initial }: { children: ReactNode; initia
     root.dataset.accent = settings.accent;
   }, [settings.language, settings.accent, dir, resolvedTheme]);
 
-  const t = useCallback((key: string, vars?: Record<string, string | number>) => {
+  const t = useCallback((requested: string, vars?: Record<string, string | number>) => {
+    const key = aliases?.[requested] ?? requested;
     const raw = lookup(dictionaries[settings.language], key) ?? lookup(dictionaries.ar, key);
     if (raw === undefined) {
       console.warn(`[i18n] missing key: ${key}`);
       return key;
     }
     return vars ? raw.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? `{${k}}`)) : raw;
-  }, [settings.language]);
+  }, [settings.language, aliases]);
 
   const update = useCallback((patch: Partial<AppSettings>) => setSettings((s) => ({ ...s, ...patch })), []);
 

@@ -15,7 +15,7 @@ export type DispatchResult = { ok: true } | { ok: false; error: AdminError };
 
 interface LinkedExtra { responsible: string | null; adminNotes: Text; createdAt: string }
 
-interface AdminStore {
+export interface AdminStore {
   /** State including the 1C session account (when signed in). */
   state: AdminState;
   now: Date;
@@ -30,6 +30,8 @@ interface AdminStore {
 }
 
 const Ctx = createContext<AdminStore | null>(null);
+/** Phase 2: the live store (product/admin/liveStore.tsx) provides the same interface through this context. */
+export const AdminStoreContext = Ctx;
 
 /**
  * Keeps the dashboard state for the lifetime of the page (memory only), so leaving #admin for the student

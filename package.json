@@ -1,8 +1,8 @@
 {
   "name": "university-life-platform-phase1",
-  "version": "0.5.0-1f",
+  "version": "0.6.0-2",
   "private": true,
-  "description": "Phase 1 (1A–1F) — design system, public site, account screens, student app and admin dashboard as a labelled in-memory simulation. Preview only: no backend, no real data.",
+  "description": "Phase 2 — the real product (Next.js + Supabase + Netlify): accounts, roles, staff MFA, RLS, audit log, basic subscription gate. The Phase 1 preview (src/preview, esbuild) is kept unchanged as the sample-data preview.",
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
@@ -15,18 +15,36 @@
     "test:qa": "node tests/e2e-1f.mjs",
     "test": "node scripts/build.mjs && node scripts/static-checks.mjs && node tests/unit.mjs && node tests/e2e.mjs && node tests/e2e-public.mjs && node tests/e2e-auth.mjs && node tests/unit-student.mjs && node tests/e2e-student.mjs && node tests/e2e-student-files.mjs && node tests/unit-admin.mjs && node tests/e2e-admin.mjs && node tests/e2e-1f.mjs && node tests/g1-snapshots.mjs",
     "test:unit": "node tests/unit.mjs",
-    "test:auth": "node tests/e2e-auth.mjs"
+    "test:auth": "node tests/e2e-auth.mjs",
+    "test:nog1": "node scripts/build.mjs && node scripts/static-checks.mjs && node tests/unit.mjs && node tests/e2e.mjs && node tests/e2e-public.mjs && node tests/e2e-auth.mjs && node tests/unit-student.mjs && node tests/e2e-student.mjs && node tests/e2e-student-files.mjs && node tests/unit-admin.mjs && node tests/e2e-admin.mjs && node tests/e2e-1f.mjs",
+    "test:db": "sh scripts/db/test-local.sh",
+    "next:dev": "next dev -p 3000",
+    "next:build": "next build",
+    "next:start": "next start -p 3000",
+    "check:product": "node scripts/static-checks-product.mjs",
+    "test:product": "node tests/product/e2e-product.mjs"
   },
   "dependencies": {
     "pdfjs-dist": "6.2.108",
     "react": "19.2.8",
-    "react-dom": "19.2.8"
+    "react-dom": "19.2.8",
+    "next": "^16.4.1",
+    "@supabase/supabase-js": "^2.50.0",
+    "@supabase/ssr": ">=0.7.0 <1.0.0",
+    "@fontsource/ibm-plex-sans-arabic": "^5.0.0",
+    "@fontsource/readex-pro": "^5.0.0",
+    "server-only": "^0.0.1"
   },
   "devDependencies": {
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "esbuild": "0.28.2",
     "playwright": "^1.50.0",
-    "typescript": "^6.0.0"
+    "typescript": "^6.0.0",
+    "@types/node": "^22.0.0",
+    "axe-core": "^4.10.0"
+  },
+  "engines": {
+    "node": ">=20.9.0"
   }
 }

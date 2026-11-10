@@ -5,6 +5,7 @@ import { AppLink } from '../navigation';
 import { PublicHeader } from './PublicHeader';
 import { PublicFooter } from './PublicFooter';
 import type { RouteName } from '../../config/routes';
+import { useProductMode } from '../../lib/productMode';
 
 /**
  * Shell for every public page: preview banner, skip link, header, main, footer.
@@ -14,13 +15,14 @@ import type { RouteName } from '../../config/routes';
  */
 export function PublicLayout({ current, children, restricted = false }: { current: RouteName | 'notFound'; children: ReactNode; restricted?: boolean }) {
   const { t } = useApp();
+  const product = useProductMode(); // Phase 2: test-deployment banner, no link to the preview's gallery
   return (
     <div className="pub">
       <a className="skip-link" href="#main" onClick={(e: MouseEvent<HTMLAnchorElement>) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>{t('app.skip')}</a>
       <p className="pub-banner" role="note">
         <Icon name="info" size={16} />
-        <span>{t('public.banner')}</span>
-        {!restricted && <AppLink to="design-system">{t('public.bannerLink')}</AppLink>}
+        <span>{t(product ? 'product.banner' : 'public.banner')}</span>
+        {!restricted && !product && <AppLink to="design-system">{t('public.bannerLink')}</AppLink>}
       </p>
       <PublicHeader current={current} restricted={restricted} />
       <main id="main" className="pub-main" tabIndex={-1}>{children}</main>

@@ -1,0 +1,16 @@
+import { AdminApp } from '../../src/features/admin/AdminApp';
+import { MfaGate } from './MfaGate';
+import { LiveAdminStoreProvider } from './liveStore';
+import { StaffMfaReset } from './StaffMfaReset';
+
+/** Sections built in a later phase on real data (Phase 0 roadmap). */
+const LATER = { support: '10', feedback: '10', contact: '10' } as const;
+
+/** Phase 2 admin dashboard: two-step verification first (D-09), then the 1E dashboard on real data. */
+export function AdminArea() {
+  return (
+    <MfaGate>
+      <AdminApp Provider={LiveAdminStoreProvider} live later={LATER} StaffActions={StaffMfaReset} />
+    </MfaGate>
+  );
+}

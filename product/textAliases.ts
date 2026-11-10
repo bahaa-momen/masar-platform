@@ -1,0 +1,20 @@
+/**
+ * Preview-worded keys ("in this preview…", "simulation") → product wording, for shared screens
+ * that appear unchanged in the real product. Both texts live in src/i18n/{ar,en}.json.
+ */
+export const PRODUCT_TEXT_ALIASES: Record<string, string> = {
+  'public.footer.preview': 'product.alias.footer',
+  'auth.forgot.simNote': 'product.alias.forgotNote',
+  'auth.account.signedOut': 'product.alias.signedOut',
+  'auth.account.suspended.reasonGeneric': 'product.alias.reasonGeneric',
+  'auth.account.app.desc': 'product.alias.appDesc',
+  'auth.account.readOnly.exportNote': 'product.alias.exportNote',
+  'auth.account.readOnly.appNote': 'product.alias.readOnlyAppNote',
+  'auth.account.locked.deleteDesc': 'product.alias.deleteDesc',
+  'student.sub.realClock': 'product.alias.realClock',
+  'student.sub.actionsDesc': 'product.alias.subActions',
+  'admin.students.addNote': 'product.alias.studentAddNote',
+  'admin.staff.serverNote': 'product.alias.staffServerNote',
+  'admin.settings.desc': 'product.alias.settingsDesc',
+  'admin.students.notFoundDesc': 'product.alias.studentNotFound',
+};

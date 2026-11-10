@@ -1,0 +1,122 @@
+name: ci
+on:
+  push:
+    branches: [main, phase-2, 'phase-*']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  phase1:
+    name: Phase 1 tests (327 + 16 static checks)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Phase 1 suite (all tests except G-1)
+        shell: bash
+        run: set -o pipefail; npm run test:nog1 2>&1 | tee phase1-test.log
+      # G-1 paired (method from 1D, tests/g1-paired.sh): account screens show times relative to "now",
+      # so a stored baseline drifts. Take a fresh baseline from the approved Phase 1 (main) and compare at once.
+      - uses: actions/checkout@v4
+        with: { ref: main, path: _baseline }
+      - name: G-1 paired against the approved Phase 1 (main)
+        shell: bash
+        run: |
+          set -o pipefail
+          (cd _baseline && ln -s ../node_modules node_modules && node scripts/build.mjs && mkdir -p reports && node tests/g1-snapshots.mjs --baseline)
+          cp _baseline/reports/g1-baseline.json reports/g1-baseline.json
+          node scripts/build.mjs && node tests/g1-snapshots.mjs 2>&1 | tee -a phase1-test.log
+      - name: Typecheck with the official React types
+        shell: bash
+        run: set -o pipefail; npm run typecheck 2>&1 | tee typecheck.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase1-logs
+          path: |
+            phase1-test.log
+            typecheck.log
+            reports/
+
+  db-local:
+    name: Database tests (plain PostgreSQL 16)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: PGBIN=/usr/lib/postgresql/16/bin sh scripts/db/test-local.sh
+
+  db-supabase:
+    name: Database tests (real Supabase stack)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      # The CLI download sometimes answers 504: try twice before failing.
+      - id: sbcli
+        uses: supabase/setup-cli@v1
+        continue-on-error: true
+        with: { version: latest }
+      - if: steps.sbcli.outcome == 'failure'
+        uses: supabase/setup-cli@v1
+        with: { version: latest }
+      - name: Start Supabase (local, throw-away)
+        run: |
+          test -f supabase/config.toml || (cd /tmp && supabase init --force >/dev/null && cp /tmp/supabase/config.toml "$GITHUB_WORKSPACE/supabase/config.toml")
+          supabase start -x studio,imgproxy,vector,logflare,realtime,storage-api,edge-runtime,supavisor,postgres-meta
+      - name: Isolation tests
+        shell: bash
+        run: set -o pipefail; psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -q -t -A -f supabase/tests/rls_isolation.test.sql | grep -v '^$' | tail -5
+
+  product:
+    name: Product (Next.js build, product checks, E2E on a real local Supabase)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      # The CLI download sometimes answers 504: try twice before failing.
+      - id: sbcli
+        uses: supabase/setup-cli@v1
+        continue-on-error: true
+        with: { version: latest }
+      - if: steps.sbcli.outcome == 'failure'
+        uses: supabase/setup-cli@v1
+        with: { version: latest }
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Product static checks (P-1 … P-14)
+        run: node scripts/static-checks-product.mjs
+      - name: Start Supabase (local, throw-away) with product auth settings
+        run: |
+          test -f supabase/config.toml || (cd /tmp && rm -rf supabase && supabase init --force >/dev/null && cp /tmp/supabase/config.toml "$GITHUB_WORKSPACE/supabase/config.toml")
+          node tests/product/patch-supabase-config.mjs supabase/config.toml http://127.0.0.1:3000
+          supabase start -x studio,imgproxy,vector,logflare,realtime,storage-api,edge-runtime,supavisor,postgres-meta
+          supabase status -o env | grep -E '^[A-Z_]+=' > /tmp/sb.env
+          sed -E 's/=.*//' /tmp/sb.env
+      - name: Build (next build)
+        shell: bash
+        run: |
+          set -a; . /tmp/sb.env; set +a
+          export NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="${PUBLISHABLE_KEY:-$ANON_KEY}"
+          set -o pipefail; npm run next:build 2>&1 | tee next-build.log
+      - name: End-to-end tests against next start
+        shell: bash
+        run: |
+          set -a; . /tmp/sb.env; set +a
+          export NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="${PUBLISHABLE_KEY:-$ANON_KEY}"
+          export SUPABASE_URL="$API_URL" SUPABASE_SECRET_KEY="${SECRET_KEY:-$SERVICE_ROLE_KEY}" SITE_URL=http://127.0.0.1:3000
+          export MAIL_URL="${MAILPIT_URL:-${INBUCKET_URL:-http://127.0.0.1:54324}}"
+          npx next start -p 3000 -H 127.0.0.1 > next-server.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:3000/ >/dev/null && break; sleep 1; done
+          set -o pipefail; node tests/product/e2e-product.mjs 2>&1 | tee product-e2e.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: product-reports
+          path: |
+            next-build.log
+            next-server.log
+            product-e2e.log
+            reports/

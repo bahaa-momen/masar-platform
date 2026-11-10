@@ -1,0 +1,109 @@
+// Phase 2 static checks for the real product (app/, product/) and the database migrations.
+// The Phase 1 rules (scripts/static-checks.mjs) keep applying to src/ unchanged.
+import fs from 'node:fs';
+import path from 'node:path';
+
+const walk = (d) => (fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)])) : []);
+const product = [...walk('app'), ...walk('product')].map((f) => f.split(path.sep).join('/'));
+const src = walk('src').map((f) => f.split(path.sep).join('/'));
+const code = (list) => list.filter((f) => /\.(tsx?|mjs)$/.test(f));
+const lines = (list) => list.flatMap((f) => fs.readFileSync(f, 'utf8').split('\n').map((l, i) => [f, i + 1, l]));
+const isComment = (l) => /^\s*(\/\/|\*|\/\*)/.test(l);
+const results = [];
+const check = (name, failures) => results.push({ name, failures });
+const fmt = ([f, n, l]) => `${f}:${n}: ${l.trim().slice(0, 140)}`;
+
+// P-1. No raw colours (tokens.css is the only palette).
+const colorRe = /#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/;
+check('P-1 No raw colours in app/ and product/', lines(product.filter((f) => /\.(css|tsx?)$/.test(f)))
+  .filter(([, , l]) => !isComment(l) && colorRe.test(l) && !/&#|href=|`#\$\{|'#'|"#/.test(l)).map(fmt));
+
+// P-2. Logical CSS properties only (RTL/LTR).
+const physRe = /\b(margin|padding|border)-(left|right)\b|(?<![-\w])(left|right)\s*:|text-align\s*:\s*(left|right)|float\s*:\s*(left|right)|\b(marginLeft|marginRight|paddingLeft|paddingRight|textAlign:\s*'(left|right)')/;
+check('P-2 No physical left/right CSS in app/ and product/', lines(product.filter((f) => /\.(css|tsx)$/.test(f))).filter(([, , l]) => physRe.test(l)).map(fmt));
+
+// P-3. No Arabic text in code: every text lives in src/i18n/{ar,en}.json.
+check('P-3 No hardcoded Arabic text in app/ and product/', lines(code(product)).filter(([, , l]) => /[؀-ۿ]/.test(l)).map(fmt));
+
+// P-4. The platform name only comes from src/config/brand.ts.
+check('P-4 Brand name only in config', product.filter((f) => /مسار|Masar/.test(fs.readFileSync(f, 'utf8'))));
+
+// P-5. Every literal i18n key used anywhere exists in both languages.
+const keys = (o, p = '') => Object.entries(o).flatMap(([k, v]) => (typeof v === 'object' ? keys(v, `${p}${k}.`) : [`${p}${k}`]));
+const ar = new Set(keys(JSON.parse(fs.readFileSync('src/i18n/ar.json', 'utf8'))));
+const en = new Set(keys(JSON.parse(fs.readFileSync('src/i18n/en.json', 'utf8'))));
+const used = new Set([...code(product), ...code(src)].flatMap((f) => [...fs.readFileSync(f, 'utf8').matchAll(/\bt\(\s*'([a-zA-Z0-9_.-]+)'/g)].map((m) => m[1])));
+const aliasFile = fs.readFileSync('product/textAliases.ts', 'utf8');
+[...aliasFile.matchAll(/'([a-zA-Z0-9_.-]+)'/g)].forEach((m) => used.add(m[1]));
+check('P-5 Every literal i18n key (and alias) exists in ar.json and en.json', [...used].filter((k) => !ar.has(k) || !en.has(k)).map((k) => `unknown key: ${k}`));
+
+// P-6. Browser storage: none, except the Supabase session cookie inside product/supabase/client.ts.
+const storageRe = /localStorage|sessionStorage|indexedDB|document\.cookie/;
+check('P-6 No browser storage in app/, product/, src/ (session cookie only via product/supabase/client.ts)',
+  lines(code([...product, ...src])).filter(([, , l]) => !isComment(l) && storageRe.test(l)).map(fmt));
+
+// P-7. Network: Supabase SDK value imports only in product/supabase/; fetch() only in product/admin/api.ts.
+check('P-7a @supabase value imports only in product/supabase/', lines(code([...product, ...src]))
+  .filter(([f, , l]) => /from\s+['"]@supabase\//.test(l) && !/^\s*import\s+type\b/.test(l) && !f.startsWith('product/supabase/')).map(fmt));
+check('P-7b fetch() only in product/admin/api.ts', lines(code([...product, ...src]))
+  .filter(([f, , l]) => !isComment(l) && /\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket\(/.test(l) && f !== 'product/admin/api.ts').map(fmt));
+
+// P-8. Secrets never in the repository's code (the secret key lives in Netlify only).
+const secretRe = /sb_secret_[A-Za-z0-9]|eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.|service_role["']?\s*[:=]\s*["'][A-Za-z0-9]/;
+const tracked = [...product, ...src, ...walk('scripts'), ...walk('tests'), ...walk('supabase'), 'netlify.toml', 'next.config.mjs', 'package.json']
+  .filter((f) => fs.existsSync(f) && fs.statSync(f).isFile() && /\.(tsx?|mjs|js|json|toml|sql|ya?ml|md|sh)$/.test(f));
+check('P-8 No secret keys or service-role tokens in the repository code', lines(tracked).filter(([, , l]) => secretRe.test(l)).map(([f, n]) => `${f}:${n}`));
+
+// P-9. The secret key is read only by server code; client code never imports server modules.
+check('P-9a SUPABASE_SECRET_KEY read only in product/supabase/server.ts', lines(code([...product, ...src]))
+  .filter(([f, , l]) => /SUPABASE_SECRET_KEY/.test(l) && !isComment(l) && f !== 'product/supabase/server.ts').map(fmt));
+const serverOnly = (f) => f.startsWith('app/api/') || f.startsWith('product/server/') || f === 'product/supabase/server.ts';
+check('P-9b Server modules imported only by server code', lines(code([...product, ...src]))
+  .filter(([f, , l]) => /from\s+['"][^'"]*(product\/server\/|supabase\/server)['"]/.test(l) && !serverOnly(f)).map(fmt));
+check('P-9c Server modules start with import \'server-only\'', ['product/supabase/server.ts', ...product.filter((f) => f.startsWith('product/server/'))]
+  .filter((f) => !/^import 'server-only';/m.test(fs.readFileSync(f, 'utf8'))));
+
+// P-10. No dynamic code execution or raw HTML injection.
+check('P-10 No eval, new Function or raw HTML injection', lines(code(product))
+  .filter(([, , l]) => !isComment(l) && /\beval\s*\(|new\s+Function\s*\(|dangerouslySetInnerHTML|\.innerHTML\s*=|document\.write\s*\(/.test(l)).map(fmt));
+
+// P-11. §5.3: product admin code never imports the academic data layer or the student app.
+check('P-11 product/admin does not import academic data or student pages', lines(code(product.filter((f) => f.startsWith('product/admin/'))))
+  .filter(([, , l]) => /from\s+['"][^'"]*(services\/data|features\/app|product\/student)/.test(l)).map(fmt));
+
+// P-12. Every table created by a migration has row-level security enabled.
+const sql = walk('supabase/migrations').filter((f) => f.endsWith('.sql')).map((f) => fs.readFileSync(f, 'utf8')).join('\n');
+const tables = [...sql.matchAll(/create\s+table\s+(?:if\s+not\s+exists\s+)?(public\.\w+)/gi)].map((m) => m[1].toLowerCase());
+check('P-12 Every public table has RLS enabled', tables.filter((t) => !new RegExp(`alter\\s+table\\s+${t.replace('.', '\\.')}\\s+enable\\s+row\\s+level\\s+security`, 'i').test(sql)));
+
+// P-13. D-09: every admin function checks staff + AAL2 + permission (private.require), as its first step.
+const adminFns = [...sql.matchAll(/create\s+or\s+replace\s+function\s+public\.(admin_\w+)\s*\([\s\S]*?\$\$([\s\S]*?)\$\$/gi)];
+check('P-13 Every public.admin_* function calls private.require (staff + AAL2 + key)', adminFns.filter((m) => !/private\.require\(/.test(m[2])).map((m) => m[1]));
+
+// P-14. Only approved routes exist under app/ (no stray pages or API routes).
+const allowed = new Set(['app/layout.tsx', 'app/page.tsx', 'app/auth/callback/page.tsx', 'app/api/admin/students/route.ts', 'app/api/admin/staff/route.ts', 'app/api/admin/staff/[id]/mfa-reset/route.ts']);
+check('P-14 Only the approved Next.js routes exist', walk('app').map((f) => f.split(path.sep).join('/')).filter((f) => !allowed.has(f)));
+
+// P-15. P2-2: the product never loads the preview's sample data, simulation panels or local-file viewers.
+check('P-15 product/ does not import sample data, simulation or preview-only modules', lines(code(product))
+  .filter(([, , l]) => /from\s+['"][^'"]*(services\/data|mockAuth|SimulationPanel|StudentSimPanel|features\/app\/files|features\/app\/pages\/(Mine|Home|Library|Courses|Lectures|Calendar|Tasks|Exams|Timetable|Performance|index)|features\/app\/StudentApp|admin\/seed|src\/preview\/(Gallery|Sections|main|PreviewApp))['"]/.test(l)).map(fmt));
+
+// P-16. Every audit action and target kind written by the database or the API routes has a label in both languages.
+const auditSrc = [sql, ...code(product.filter((f) => f.startsWith('app/api/') || f.startsWith('product/server/'))).map((f) => fs.readFileSync(f, 'utf8'))].join('\n');
+const auditActions = new Set([...auditSrc.matchAll(/'((?:account|owner|student|staff|sub|settings)\.[a-z_]+)'/g)].map((m) => m[1]).filter((a) => !['settings.manage', 'staff.manage'].includes(a)));
+const auditKinds = new Set([...sql.matchAll(/private\.audit\([^,]+,[^,]+,\s*'([a-z_]+)'/g)].map((m) => m[1]));
+check('P-16 Audit actions and kinds have labels (ar + en)', [
+  ...[...auditActions].filter((a) => !ar.has(`admin.audit.actions.${a}`) || !en.has(`admin.audit.actions.${a}`)).map((a) => `action ${a}`),
+  ...[...auditKinds].filter((k) => !ar.has(`admin.audit.kinds.${k}`) || !en.has(`admin.audit.kinds.${k}`)).map((k) => `kind ${k}`),
+]);
+
+let failed = 0;
+for (const r of results) {
+  const ok = r.failures.length === 0;
+  if (!ok) failed++;
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${r.name}${ok ? '' : `\n      ${r.failures.slice(0, 15).join('\n      ')}`}`);
+}
+fs.mkdirSync('reports', { recursive: true });
+fs.writeFileSync('reports/static-checks-product.json', JSON.stringify(results, null, 2));
+console.log(`\n${results.length - failed}/${results.length} product checks passed`);
+process.exit(failed ? 1 : 0);

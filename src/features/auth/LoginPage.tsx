@@ -14,7 +14,7 @@ import { bindField } from './fieldBinding';
 export function LoginPage() {
   const { t, fmt } = useApp();
   const { service } = useAuth();
-  const [failure, setFailure] = useState<'invalid' | 'network' | null>(null);
+  const [failure, setFailure] = useState<'invalid' | 'unconfirmed' | 'network' | null>(null);
   const schema = useMemo(() => ({ email: [rules.required(), rules.email()], password: [rules.required()] }), []);
   const initial = useMemo(() => ({ email: '', password: '' }), []);
   const f = useForm(schema, initial);
@@ -26,7 +26,7 @@ export function LoginPage() {
       await service.signIn(v.email, v.password);
       navigate('account');
     } catch (e) {
-      setFailure(e instanceof AuthError && e.code === 'invalid_credentials' ? 'invalid' : 'network');
+      setFailure(e instanceof AuthError && e.code === 'invalid_credentials' ? 'invalid' : e instanceof AuthError && e.code === 'email_not_confirmed' ? 'unconfirmed' : 'network');
     }
   });
 
@@ -38,6 +38,7 @@ export function LoginPage() {
           <p className="auth-form__summary" role="alert">{t('forms.summary', { n: formatNumber(errorCount, fmt) })}</p>
         )}
         {failure === 'invalid' && <ErrorState title={t('auth.login.invalidTitle')} description={t('auth.login.invalid')} />}
+        {failure === 'unconfirmed' && <ErrorState title={t('auth.login.unconfirmedTitle')} description={t('auth.login.unconfirmed')} />}
         {failure === 'network' && <ErrorState title={t('auth.login.networkTitle')} description={t('auth.login.network')} />}
         <TextField label={t('auth.login.email')} type="email" dir="ltr" autoComplete="email" inputMode="email" {...bindField(f, t, 'email')} />
         <PasswordField label={t('auth.login.password')} autoComplete="current-password" {...bindField(f, t, 'password')} />

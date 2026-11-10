@@ -6,6 +6,7 @@ import { GRANTABLE, OWNER_ONLY, PENDING_DECISION, ROLE_DEFAULTS, permissionsOf, 
 import { useAdmin, type DispatchResult } from '../store';
 import { adminHref } from '../nav';
 import { AdminPage, SimTag, fieldError, useAdminText, useRun } from '../ui';
+import { useAdminMode } from '../mode';
 
 function AddStaffDialog({ onClose }: { onClose: () => void }) {
   const { t } = useAdminText();
@@ -94,6 +95,7 @@ function PermissionMatrix({ st }: { st: Staff }) {
 export function StaffDetail({ id }: { id: string }) {
   const { t, tx, day } = useAdminText();
   const { state, me } = useAdmin();
+  const { StaffActions } = useAdminMode();
   const run = useRun();
   const st = state.staff.find((s) => s.id === id);
   // Re-mount the matrix when the stored permissions change (e.g. after saving or reset).
@@ -117,6 +119,7 @@ export function StaffDetail({ id }: { id: string }) {
           </Button>
         </div>
         <p className="ad-small ad-muted">{t('admin.staff.deactivateNote')}</p>
+        {StaffActions && st.role !== 'owner' && !self && <StaffActions staff={st} />}
       </Card>
     </AdminPage>
   );
