@@ -1188,7 +1188,8 @@
         "ticket": "تذكرة",
         "feedback": "ملاحظة",
         "staff": "موظف",
-        "settings": "الإعدادات"
+        "settings": "الإعدادات",
+        "account": "حساب"
       },
       "actions": {
         "student": {
@@ -1197,7 +1198,8 @@
           "suspend": "إيقاف حساب",
           "reactivate": "إعادة تفعيل حساب",
           "delete": "حذف نهائي",
-          "responsible": "تغيير المسؤول"
+          "responsible": "تغيير المسؤول",
+          "invite_resent": "إعادة إرسال الدعوة"
         },
         "sub": {
           "create": "إنشاء اشتراك",
@@ -1221,7 +1223,8 @@
           "create": "إضافة موظف",
           "permissions": "تغيير صلاحيات",
           "activate": "تفعيل موظف",
-          "deactivate": "تعطيل موظف"
+          "deactivate": "تعطيل موظف",
+          "mfa_reset": "إعادة ضبط التحقق بخطوتين"
         },
         "contact": {
           "update": "تغيير بيانات التواصل",
@@ -1230,6 +1233,12 @@
         },
         "settings": {
           "update": "إعدادات المنصة"
+        },
+        "account": {
+          "register": "إنشاء حساب"
+        },
+        "owner": {
+          "bootstrap": "تعيين المالك (مرة واحدة)"
         }
       }
     },

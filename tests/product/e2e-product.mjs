@@ -286,6 +286,12 @@ await test('Owner: activate the student for 30 days from the dashboard → datab
   assert(sql(`select status from public.profiles where id = '${studentId}'`) === 'active', 'profile not active');
   assert(sql(`select count(*) from public.audit_log where action = 'sub.activate'`) === '1', 'activation not audited');
   await page.screenshot({ path: `${SHOTS}/07-student-card.png` });
+  await go(page, '#admin/audit');
+  await page.waitForSelector('[data-audit]');
+  const auditText = await page.locator('main').innerText();
+  assert(!/admin\.audit\./.test(auditText), 'raw i18n keys in the audit log');
+  await page.click('[data-action=sign-out]');
+  await page.waitForFunction(() => location.hash === '#login');
   assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
   await ctx.close();
 });

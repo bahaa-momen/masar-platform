@@ -7,6 +7,7 @@ import { Button, IconButton, Modal, Select } from '../../components/ui';
 import { ForbiddenState } from '../../components/states';
 import { LogoMark } from '../../components/brand/Logo';
 import { cx } from '../../lib/cx';
+import { useAuth } from '../../services/auth';
 import { txt } from './model';
 import { AdminStoreProvider, STUDENT_ACTOR, useAdmin } from './store';
 import { ADMIN_SECTIONS, adminHref, adminSection, parseAdminHash, type AdminPath, type AdminSectionId } from './nav';
@@ -70,6 +71,7 @@ function Shell({ current, children }: { current: string; children: ReactNode }) 
   const { t, brandName, settings, update, resolvedTheme } = useApp();
   const { reset } = useAdmin();
   const { live } = useContext(ModeContext);
+  const { service } = useAuth();
   const [navOpen, setNavOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
   return (
@@ -82,7 +84,16 @@ function Shell({ current, children }: { current: string; children: ReactNode }) 
         </a>
         <nav className="ad-nav" aria-label={t('admin.shell.nav')}><SideNav current={current} /></nav>
         <div className="ad-sidebar__foot">
-          <a href="#app/home" className="ad-sidebar__out"><Icon name="grad" size={18} />{t('admin.shell.toStudent')}</a>
+          {live
+            // Phase 2: a staff account has no student app; it gets its account page and sign-out instead.
+            ? <>
+              <a href="#account" className="ad-sidebar__out"><Icon name="user" size={18} />{t('product.header.account')}</a>
+              <button type="button" className="ad-sidebar__out" data-action="sign-out"
+                onClick={async () => { await service.signOut(); window.location.hash = '#login'; }}>
+                <Icon name="arrowBack" size={18} />{t('auth.account.signOut')}
+              </button>
+            </>
+            : <a href="#app/home" className="ad-sidebar__out"><Icon name="grad" size={18} />{t('admin.shell.toStudent')}</a>}
           <a href="#home" className="ad-sidebar__out"><Icon name="globe" size={18} />{t('admin.shell.toPublic')}</a>
         </div>
       </aside>

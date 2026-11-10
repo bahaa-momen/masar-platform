@@ -1188,7 +1188,8 @@
         "ticket": "Ticket",
         "feedback": "Feedback",
         "staff": "Staff",
-        "settings": "Settings"
+        "settings": "Settings",
+        "account": "Account"
       },
       "actions": {
         "student": {
@@ -1197,7 +1198,8 @@
           "suspend": "Account suspended",
           "reactivate": "Account reactivated",
           "delete": "Permanently deleted",
-          "responsible": "Responsible staff changed"
+          "responsible": "Responsible staff changed",
+          "invite_resent": "Invitation re-sent"
         },
         "sub": {
           "create": "Subscription created",
@@ -1221,7 +1223,8 @@
           "create": "Staff added",
           "permissions": "Permissions changed",
           "activate": "Staff reactivated",
-          "deactivate": "Staff deactivated"
+          "deactivate": "Staff deactivated",
+          "mfa_reset": "Two-step verification reset"
         },
         "contact": {
           "update": "Contact details changed",
@@ -1230,6 +1233,12 @@
         },
         "settings": {
           "update": "Platform settings changed"
+        },
+        "account": {
+          "register": "Account created"
+        },
+        "owner": {
+          "bootstrap": "Owner set (one time)"
         }
       }
     },

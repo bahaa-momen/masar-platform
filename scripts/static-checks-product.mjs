@@ -88,6 +88,15 @@ check('P-14 Only the approved Next.js routes exist', walk('app').map((f) => f.sp
 check('P-15 product/ does not import sample data, simulation or preview-only modules', lines(code(product))
   .filter(([, , l]) => /from\s+['"][^'"]*(services\/data|mockAuth|SimulationPanel|StudentSimPanel|features\/app\/files|features\/app\/pages\/(Mine|Home|Library|Courses|Lectures|Calendar|Tasks|Exams|Timetable|Performance|index)|features\/app\/StudentApp|admin\/seed|src\/preview\/(Gallery|Sections|main|PreviewApp))['"]/.test(l)).map(fmt));
 
+// P-16. Every audit action and target kind written by the database or the API routes has a label in both languages.
+const auditSrc = [sql, ...code(product.filter((f) => f.startsWith('app/api/') || f.startsWith('product/server/'))).map((f) => fs.readFileSync(f, 'utf8'))].join('\n');
+const auditActions = new Set([...auditSrc.matchAll(/'((?:account|owner|student|staff|sub|settings)\.[a-z_]+)'/g)].map((m) => m[1]).filter((a) => !['settings.manage', 'staff.manage'].includes(a)));
+const auditKinds = new Set([...sql.matchAll(/private\.audit\([^,]+,[^,]+,\s*'([a-z_]+)'/g)].map((m) => m[1]));
+check('P-16 Audit actions and kinds have labels (ar + en)', [
+  ...[...auditActions].filter((a) => !ar.has(`admin.audit.actions.${a}`) || !en.has(`admin.audit.actions.${a}`)).map((a) => `action ${a}`),
+  ...[...auditKinds].filter((k) => !ar.has(`admin.audit.kinds.${k}`) || !en.has(`admin.audit.kinds.${k}`)).map((k) => `kind ${k}`),
+]);
+
 let failed = 0;
 for (const r of results) {
   const ok = r.failures.length === 0;
