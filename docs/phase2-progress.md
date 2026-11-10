@@ -20,8 +20,8 @@ and test runs on GitHub Actions; results are read from the job logs (artifacts d
 | 7 | Admin dashboard on real data | ✅ live store (same `AdminStore` interface), RPCs, invite routes; support/feedback/contact → Phase 10 |
 | 8 | Student app: P2-2 + preferences saved | ✅ no sample data; settings saved and restored |
 | 9 | 1C notes, local fonts, privacy/terms drafts | ✅ (toast language: see limits) |
-| 10 | Netlify deploy + manual test with the owner | ⏳ waiting for the owner: `docs/phase2-owner-setup.md` |
-| 11 | Report, checklist, handoff | ✅ drafted (`docs/phase2-report.md`, `docs/phase2-manual-checklist.md`); final after step 10 |
+| 10 | Netlify deploy + manual test with the owner | ✅ https://masar-bahaa.netlify.app (private), migrations applied (Ireland, eu-west-1), owner bootstrapped + MFA; owner review passed (student screens skipped by the owner) |
+| 11 | Report, checklist, handoff | ✅ final; **Phase 2 approved by the owner 2026-11-10**; Q-1 (size) awaiting the owner's choice |
 
 ## Layout
 
