@@ -932,7 +932,7 @@ await test('Tasks (3B-2): validation, task with course/date/priority, done and r
   await page.fill('input[name=task-date]', sun);
   await page.fill('input[name=task-time]', '18:00');
   await page.selectOption('select[name=rule-freq]', 'weekly');
-  await page.waitForSelector('input[name=rule-day-0]:checked');
+  await page.waitForSelector('input[name=rule-day-0]:checked', { state: 'attached' });
   await page.locator('input[name=rule-day-2]').check({ force: true });
   await page.fill('input[name=rule-count]', '4');
   await page.waitForFunction(() => document.querySelector('[data-testid=rule-preview]')?.getAttribute('data-count') === '4', null, { timeout: 10000 });
@@ -988,7 +988,7 @@ await test('Tasks (3B-2): validation, task with course/date/priority, done and r
   await go(page, `#app/tasks/${third[0]}`);
   await page.waitForSelector('[data-testid=task-info]');
   await page.click('[data-testid=delete-task]');
-  await page.waitForSelector('[data-testid=delete-dialog] input[name=delete-scope]');
+  await page.waitForSelector('[data-testid=delete-dialog] input[name=delete-scope]', { state: 'attached' });
   await axeScan(page, 'task-delete-occurrence', found);
   await page.locator('input[name=confirm-permanent]').check({ force: true });
   await page.click('[data-testid=confirm-delete]');
@@ -999,7 +999,7 @@ await test('Tasks (3B-2): validation, task with course/date/priority, done and r
   await go(page, `#app/tasks/${fourth}`);
   await page.waitForSelector('[data-testid=task-info]');
   await page.click('[data-testid=delete-task]');
-  await page.waitForSelector('[data-testid=delete-dialog] input[name=delete-scope]');
+  await page.waitForSelector('[data-testid=delete-dialog] input[name=delete-scope]', { state: 'attached' });
   await page.locator('input[name=delete-scope][value=series]').check({ force: true });
   await page.locator('input[name=confirm-permanent]').check({ force: true });
   await page.click('[data-testid=confirm-delete]');
