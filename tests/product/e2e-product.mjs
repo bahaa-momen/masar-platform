@@ -858,20 +858,25 @@ await test('Tasks (3B-2): validation, task with course/date/priority, done and r
   sql(`update public.student_preferences set language = 'ar', week_starts_on = 6, time_zone = 'Asia/Hebron' where user_id = '${studentId}'`);
   const { page, ctx, logs } = await newPage();
   const found = [];
+  // Names the selector, the page and its first lines when a wait fails (the screenshots stay on GitHub).
+  const W = (sel, o) => page.waitForSelector(sel, o).catch(async (e) => {
+    const where = await page.evaluate(() => [location.hash, [...document.querySelectorAll('.ui-toast__msg')].map((x) => x.textContent).join(' / '), (document.querySelector('[role=dialog]')?.textContent ?? '').replace(/\s+/g, ' ').slice(0, 200), (document.querySelector('#main')?.textContent ?? '').replace(/\s+/g, ' ').slice(0, 120)].join(' | ')).catch(() => '');
+    throw new Error(`${sel} — ${String(e.message).split('\n')[0]} — at ${where}`);
+  });
   await login(page, STUDENT);
   await page.waitForFunction(() => location.hash === '#account');
   await go(page, '#app/tasks');
-  await page.waitForSelector('[data-testid=product-tasks] [data-testid=add-task]', { timeout: 15000 });
+  await W('[data-testid=product-tasks] [data-testid=add-task]', { timeout: 15000 });
   assert(await page.locator('.st-nav__link[data-section=tasks] .st-nav__soon').count() === 0, 'tasks still marked "soon"');
   // validation
   await page.click('[data-testid=add-task]');
-  await page.waitForSelector('[data-testid=task-form]');
+  await W('[data-testid=task-form]');
   await page.click('[data-testid=task-submit]');
-  await page.waitForSelector('input[name=task-title][aria-invalid=true]');
+  await W('input[name=task-title][aria-invalid=true]');
   await page.fill('input[name=task-title]', 'تقرير المختبر 1');
   await page.fill('input[name=task-time]', '20:00');
   await page.click('[data-testid=task-submit]');
-  await page.waitForSelector('input[name=task-date][aria-invalid=true]');
+  await W('input[name=task-date][aria-invalid=true]');
   assert(sql(`select count(*) from public.tasks where owner = '${studentId}'`) === '0', 'task saved with errors');
   await page.fill('input[name=task-date]', isoIn(2));
   await page.selectOption('select[name=task-course]', courseA);
@@ -882,7 +887,7 @@ await test('Tasks (3B-2): validation, task with course/date/priority, done and r
   taskA = await page.evaluate(() => location.hash.split('/')[2]);
   const row = sql(`select title || '|' || priority || '|' || course_id || '|' || all_day || '|' || ${hebronHm('due_at')} || '|' || to_char(due_at at time zone 'Asia/Hebron', 'YYYY-MM-DD') from public.tasks where id = '${taskA}' and owner = '${studentId}'`);
   assert(row === `تقرير المختبر 1|high|${courseA}|false|20:00|${isoIn(2)}`, `task fields: ${row}`);
-  await page.waitForSelector('[data-testid=task-info]');
+  await W('[data-testid=task-info]');
   assert((await page.locator('[data-testid=task-locked]').innerText()).includes(tr(`${TK}.detail.reminders`)), 'reminders not shown locked (Q-9)');
   await axeScan(page, 'task-detail', found);
   await page.screenshot({ path: `${SHOTS}/23-task-detail.png` });
@@ -895,7 +900,7 @@ await test('Tasks (3B-2): validation, task with course/date/priority, done and r
   const late = sql(`insert into public.tasks (owner, title, due_at, priority) values ('${studentId}', 'مهمة متأخرة', now() - interval '1 day', 'low') returning id`).split('\n')[0];
   const nodate = sql(`insert into public.tasks (owner, title) values ('${studentId}', 'شراء آلة حاسبة') returning id`).split('\n')[0];
   await go(page, '#app/tasks');
-  await page.waitForSelector('[data-testid=overdue-banner]', { timeout: 15000 });
+  await W('[data-testid=overdue-banner]', { timeout: 15000 });
   assert(await page.getAttribute('[data-testid=overdue-banner]', 'data-count') === '1', 'overdue count');
   assert(await page.locator(`[data-task="${taskA}"]`).count() === 1 && await page.locator(`[data-task="${nodate}"]`).count() === 1, 'open tasks missing');
   await page.click('[data-testid=show-overdue]');
@@ -912,14 +917,14 @@ await test('Tasks (3B-2): validation, task with course/date/priority, done and r
   await page.screenshot({ path: `${SHOTS}/24-tasks.png` });
   // archive, then delete (explicit confirmation)
   await go(page, `#app/tasks/${nodate}`);
-  await page.waitForSelector('[data-testid=task-info]');
+  await W('[data-testid=task-info]');
   await page.click('[data-testid=archive-task]');
   await waitSql(`select archived_at is not null from public.tasks where id = '${nodate}'`, 't', 'archive not stored');
-  await page.waitForSelector('.pc-banner[role=note]');
+  await W('.pc-banner[role=note]');
   await page.click('[data-testid=delete-task]');
-  await page.waitForSelector('[data-testid=delete-dialog]');
+  await W('[data-testid=delete-dialog]');
   await page.click('[data-testid=confirm-delete]');
-  await page.waitForSelector('[data-testid=delete-dialog] .ui-field__error');
+  await W('[data-testid=delete-dialog] .ui-field__error');
   await page.locator('input[name=confirm-permanent]').check({ force: true });
   await page.click('[data-testid=confirm-delete]');
   await waitSql(`select count(*) from public.tasks where id = '${nodate}'`, '0', 'task not deleted');
@@ -927,19 +932,19 @@ await test('Tasks (3B-2): validation, task with course/date/priority, done and r
   // Q-8 (a): weekly on Sunday and Tuesday, 4 times, from the next Sunday, at 18:00
   const sun = nextDow(0);
   await page.click('[data-testid=add-task]');
-  await page.waitForSelector('[data-testid=task-form]');
+  await W('[data-testid=task-form]');
   await page.fill('input[name=task-title]', 'واجب أسبوعي');
   await page.fill('input[name=task-date]', sun);
   await page.fill('input[name=task-time]', '18:00');
   await page.selectOption('select[name=rule-freq]', 'weekly');
-  await page.waitForSelector('input[name=rule-day-0]:checked', { state: 'attached' });
+  await W('input[name=rule-day-0]:checked', { state: 'attached' });
   await page.locator('input[name=rule-day-2]').check({ force: true });
   await page.fill('input[name=rule-count]', '4');
   await page.waitForFunction(() => document.querySelector('[data-testid=rule-preview]')?.getAttribute('data-count') === '4', null, { timeout: 10000 });
   assert(sql(`select count(*) from public.recurrence_series where owner = '${studentId}'`) === '0', 'series saved before submit');
   await axeScan(page, 'task-form-repeat', found);
   await page.click('[data-testid=task-submit]');
-  await waitClosed(page, 'task-form');
+  await W('[data-testid=task-form]', { state: 'detached', timeout: 15000 });
   const series = sql(`select id from public.recurrence_series where owner = '${studentId}' and kind = 'task'`);
   assert(/^[0-9a-f-]{36}$/.test(series), `series not stored: ${series}`);
   assert(sql(`select freq || '|' || array_to_string(weekdays, ',') || '|' || occurrences from public.recurrence_series where id = '${series}'`) === 'weekly|0,2|4', 'series rule');
@@ -948,31 +953,31 @@ await test('Tasks (3B-2): validation, task with course/date/priority, done and r
   const occ = sql(`select id from public.tasks where series_id = '${series}' order by occurrence_on`).split('\n');
   // the list shows the series once
   await go(page, '#app/tasks');
-  await page.waitForSelector(`[data-task="${occ[0]}"]`, { timeout: 15000 });
+  await W(`[data-task="${occ[0]}"]`, { timeout: 15000 });
   assert(await page.getAttribute('[data-testid=tasks-hidden]', 'data-count') === '3' && await page.locator(`[data-task="${occ[1]}"]`).count() === 0, 'a repeating task should show once');
   // "this time only": the second one gets a new title (detached)
   await go(page, `#app/tasks/${occ[1]}`);
-  await page.waitForSelector('[data-testid=task-series]');
+  await W('[data-testid=task-series]');
   await page.click('[data-testid=edit-task]');
-  await page.waitForSelector('[data-testid=edit-scope]');
+  await W('[data-testid=edit-scope]');
   assert(await page.locator('input[name=edit-scope][value=one]').isChecked(), '"this time only" should be the default');
   await page.fill('input[name=task-title]', 'واجب أسبوعي (مطوّل)');
   await page.click('[data-testid=task-submit]');
-  await waitClosed(page, 'task-form');
+  await W('[data-testid=task-form]', { state: 'detached', timeout: 15000 });
   await waitSql(`select title || '|' || detached from public.tasks where id = '${occ[1]}'`, 'واجب أسبوعي (مطوّل)|true', 'one-time edit not stored');
   assert(sql(`select count(*) from public.tasks where series_id = '${series}' and title = 'واجب أسبوعي'`) === '3', 'a one-time edit changed others');
   // the first one is done
   await go(page, `#app/tasks/${occ[0]}`);
-  await page.waitForSelector('[data-testid=task-info]');
+  await W('[data-testid=task-info]');
   await page.click(`[data-task-page="${occ[0]}"] .st-page-head [data-testid=task-done]`);
   await waitSql(`select status from public.tasks where id = '${occ[0]}'`, 'done', 'done not stored');
   // "the whole series": new title, 19:00, 6 times — the done and the detached ones stay
   await go(page, `#app/tasks/${occ[2]}`);
-  await page.waitForSelector('[data-testid=task-info]');
+  await W('[data-testid=task-info]');
   await page.click('[data-testid=edit-task]');
-  await page.waitForSelector('[data-testid=edit-scope]');
+  await W('[data-testid=edit-scope]');
   await page.locator('input[name=edit-scope][value=series]').check({ force: true });
-  await page.waitForSelector('[data-testid=rule-fields] select[name=rule-freq]');
+  await W('[data-testid=rule-fields] select[name=rule-freq]');
   assert(await page.inputValue('input[name=task-date]') === sun && await page.inputValue('input[name=task-time]') === '18:00', 'series edit should start from the series start and time');
   await page.fill('input[name=task-title]', 'واجب أسبوعي 2');
   await page.fill('input[name=task-time]', '19:00');
@@ -980,15 +985,15 @@ await test('Tasks (3B-2): validation, task with course/date/priority, done and r
   await page.waitForFunction(() => document.querySelector('[data-testid=rule-preview]')?.getAttribute('data-count') === '6', null, { timeout: 10000 });
   await axeScan(page, 'task-form-series', found);
   await page.click('[data-testid=task-submit]');
-  await waitClosed(page, 'task-form');
+  await W('[data-testid=task-form]', { state: 'detached', timeout: 15000 });
   await waitSql(`select string_agg(title || '/' || status || '/' || ${hebronHm('due_at')}, ',' order by occurrence_on) from public.tasks where series_id = '${series}'`,
     ['واجب أسبوعي/done/18:00', 'واجب أسبوعي (مطوّل)/todo/18:00', ...Array(4).fill('واجب أسبوعي 2/todo/19:00')].join(','), 'whole-series edit');
   // delete one on its own: its date is remembered
   const third = sql(`select id || '|' || occurrence_on from public.tasks where series_id = '${series}' order by occurrence_on offset 2 limit 1`).split('|');
   await go(page, `#app/tasks/${third[0]}`);
-  await page.waitForSelector('[data-testid=task-info]');
+  await W('[data-testid=task-info]');
   await page.click('[data-testid=delete-task]');
-  await page.waitForSelector('[data-testid=delete-dialog] input[name=delete-scope]', { state: 'attached' });
+  await W('[data-testid=delete-dialog] input[name=delete-scope]', { state: 'attached' });
   await axeScan(page, 'task-delete-occurrence', found);
   await page.locator('input[name=confirm-permanent]').check({ force: true });
   await page.click('[data-testid=confirm-delete]');
@@ -997,9 +1002,9 @@ await test('Tasks (3B-2): validation, task with course/date/priority, done and r
   // delete the whole series: the untouched ones go, the done and the detached ones stay as ordinary tasks
   const fourth = sql(`select id from public.tasks where series_id = '${series}' order by occurrence_on offset 2 limit 1`);
   await go(page, `#app/tasks/${fourth}`);
-  await page.waitForSelector('[data-testid=task-info]');
+  await W('[data-testid=task-info]');
   await page.click('[data-testid=delete-task]');
-  await page.waitForSelector('[data-testid=delete-dialog] input[name=delete-scope]', { state: 'attached' });
+  await W('[data-testid=delete-dialog] input[name=delete-scope]', { state: 'attached' });
   await page.locator('input[name=delete-scope][value=series]').check({ force: true });
   await page.locator('input[name=confirm-permanent]').check({ force: true });
   await page.click('[data-testid=confirm-delete]');
