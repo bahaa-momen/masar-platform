@@ -16,10 +16,16 @@ import { useNow } from '../src/lib/useNow';
 import { LegalDraftPage } from './LegalDraftPage';
 import { StaffAccountPage } from './StaffAccountPage';
 import { useAccount } from './auth/ProductAuth';
+import { productStore } from './i18n/store';
 
-/** Code split per area (D-27): the student app and the admin dashboard load only when opened. */
-const ProductStudentApp = lazy(() => import('./student/ProductStudentApp').then((m) => ({ default: m.ProductStudentApp })));
-const AdminArea = lazy(() => import('./admin/AdminArea').then((m) => ({ default: m.AdminArea })));
+/**
+ * Code split per area (D-27): the student app and the admin dashboard load only when opened,
+ * together with their texts (Q-1 a: product/i18n/store.ts).
+ */
+const ProductStudentApp = lazy(() => Promise.all([import('./student/ProductStudentApp'), productStore.ensureArea('student')])
+  .then(([m]) => ({ default: m.ProductStudentApp })));
+const AdminArea = lazy(() => Promise.all([import('./admin/AdminArea'), productStore.ensureArea('admin')])
+  .then(([m]) => ({ default: m.AdminArea })));
 
 /**
  * Product shell (Phase 2). Same hash routes and the same focus/scroll/title behaviour as the

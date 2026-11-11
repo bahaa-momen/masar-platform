@@ -11,6 +11,7 @@ import { PrefsSyncProvider } from './student/PrefsSync';
 import { ProductApp } from './ProductApp';
 import { PRODUCT_TEXT_ALIASES } from './textAliases';
 import { ProductModeContext } from '../src/lib/productMode';
+import { productStore } from './i18n/store';
 
 /** Language at the moment of sign-up (stored with the new account). */
 let currentLanguage: 'ar' | 'en' = 'ar';
@@ -62,7 +63,7 @@ function Inner() {
 export function ProductRoot() {
   return (
     <ProductModeContext.Provider value>
-      <AppProvider aliases={PRODUCT_TEXT_ALIASES}>
+      <AppProvider store={productStore} aliases={PRODUCT_TEXT_ALIASES}>
         <Inner />
       </AppProvider>
     </ProductModeContext.Provider>

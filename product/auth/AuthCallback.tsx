@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AppProvider, useApp } from '../../src/i18n/I18nProvider';
+import { productStore } from '../i18n/store';
 import { ErrorState, Spinner } from '../../src/components/states';
 import { browserClient } from '../supabase/client';
 import { isConfigured } from '../supabase/config';
@@ -61,5 +62,5 @@ function Inner() {
 }
 
 export function AuthCallback() {
-  return <AppProvider><Inner /></AppProvider>;
+  return <AppProvider store={productStore}><Inner /></AppProvider>;
 }

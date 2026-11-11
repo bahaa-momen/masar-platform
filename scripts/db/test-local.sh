@@ -15,7 +15,7 @@ PSQL="psql -h /tmp -p $PORT -U postgres -d postgres -v ON_ERROR_STOP=1 -q"
 $PSQL -f "$ROOT/supabase/tests/local/00_supabase_shim.sql"
 for f in "$ROOT"/supabase/migrations/*.sql; do $PSQL -f "$f"; done
 OUT="$DATA/out.txt"
-if $PSQL -t -A -f "$ROOT/supabase/tests/rls_isolation.test.sql" >"$OUT" 2>&1; then
+if $PSQL -t -A -f "$ROOT/supabase/tests/rls_isolation.test.sql" -f "$ROOT/supabase/tests/academic_3a.test.sql" >"$OUT" 2>&1; then
   grep -v '^$' "$OUT" | tail -1
 else
   grep -v '^$' "$OUT" | tail -5

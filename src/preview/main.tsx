@@ -6,6 +6,7 @@ import './preview.css';
 import '../features/public/public.css';
 import '../features/auth/auth.css';
 import { AppProvider } from '../i18n/I18nProvider';
+import { bundledStore } from '../i18n/bundled';
 import { ToastProvider } from '../components/ui';
 import { PreviewApp } from './PreviewApp';
 import { AuthProvider, createMockAuth } from '../services/auth';
@@ -16,7 +17,7 @@ const { service, simulation } = createMockAuth();
 const root = document.getElementById('root');
 if (root) {
   createRoot(root).render(
-    <AppProvider>
+    <AppProvider store={bundledStore}>
       <AuthProvider service={service} simulation={simulation}>
         <ToastProvider>
           <PreviewApp />

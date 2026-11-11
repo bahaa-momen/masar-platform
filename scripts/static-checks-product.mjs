@@ -97,6 +97,48 @@ check('P-16 Audit actions and kinds have labels (ar + en)', [
   ...[...auditKinds].filter((k) => !ar.has(`admin.audit.kinds.${k}`) || !en.has(`admin.audit.kinds.${k}`)).map((k) => `kind ${k}`),
 ]);
 
+// P-17. Phase 3A: every academic table (a public table with an `owner` column) follows exactly the
+// fixed pattern — read: owner + can_read_content; insert/update/delete: owner + can_write_content —
+// and no policy on it mentions staff (§34). The database catalog test checks the same at runtime.
+{
+  const academic = [...sql.matchAll(/create\s+table\s+(public\.\w+)\s*\(([\s\S]*?)\n\);/gi)]
+    .filter((m) => /^\s*owner\s+uuid\b/m.test(m[2])).map((m) => m[1].toLowerCase());
+  const fails = [];
+  if (!academic.length) fails.push('no academic table found (expected at least public.courses)');
+  for (const tbl of academic) {
+    const pols = [...sql.matchAll(new RegExp(`create\\s+policy\\s+\\w+\\s+on\\s+${tbl.replace('.', '\\.')}\\s+for\\s+(\\w+)\\s+to\\s+(\\w+)([\\s\\S]*?);`, 'gi'))]
+      .map((m) => ({ cmd: m[1].toLowerCase(), role: m[2].toLowerCase(), body: m[3].replace(/\s+/g, ' ') }));
+    for (const cmd of ['select', 'insert', 'update', 'delete']) {
+      const p = pols.filter((x) => x.cmd === cmd);
+      if (p.length !== 1) { fails.push(`${tbl}: ${p.length} ${cmd} policies (expected exactly 1)`); continue; }
+      const gate = cmd === 'select' ? 'private.can_read_content()' : 'private.can_write_content()';
+      const parts = cmd === 'update' ? ['using', 'with check'] : [cmd === 'insert' ? 'with check' : 'using'];
+      for (const part of parts) {
+        const m = p[0].body.match(new RegExp(`${part} \\(([^;]*?)\\)(?: with check|$)`, 'i'));
+        if (!m || !m[1].includes('owner = auth.uid()') || !m[1].includes(gate)) fails.push(`${tbl}: ${cmd} ${part} is not "owner = auth.uid() and ${gate}"`);
+      }
+      if (p[0].role !== 'authenticated') fails.push(`${tbl}: ${cmd} policy is for ${p[0].role}`);
+    }
+    if (pols.some((x) => /has_perm|is_staff|staff_members|perms_of/.test(x.body))) fails.push(`${tbl}: a policy mentions staff`);
+    if (pols.some((x) => !['select', 'insert', 'update', 'delete'].includes(x.cmd))) fails.push(`${tbl}: a "for all" policy`);
+  }
+  check(`P-17 Academic tables use exactly the owner + content-gate policies, no staff policy (${academic.length} tables)`, fails);
+}
+
+// P-18. Q-1 (a): the text parts the product loads (product/i18n/gen) match src/i18n/{ar,en}.json.
+{
+  const { execFileSync } = await import('node:child_process');
+  let out = '';
+  try { execFileSync(process.execPath, ['scripts/i18n-split.mjs', '--check'], { encoding: 'utf8' }); } catch (e) { out = String(e.stdout || e.message).trim(); }
+  check('P-18 Generated text parts are up to date (node scripts/i18n-split.mjs)', out ? [out] : []);
+}
+
+// P-19. Q-1 (a): the product never bundles the full dictionaries — only product/i18n/store.ts loads texts
+// (app/layout.tsx is server-only: it reads two strings for <head> and ships nothing to the browser).
+check('P-19 Product client code never imports the full dictionaries or the preview store', lines(code([...product, ...src]))
+  .filter(([f, , l]) => /from\s+['"][^'"]*(i18n\/(ar|en)\.json|i18n\/bundled)['"]|import\(\s*['"][^'"]*i18n\/(ar|en)\.json/.test(l)
+    && f !== 'app/layout.tsx' && !f.startsWith('src/preview/') && f !== 'src/i18n/bundled.ts').map(fmt));
+
 let failed = 0;
 for (const r of results) {
   const ok = r.failures.length === 0;
