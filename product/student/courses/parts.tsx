@@ -250,9 +250,9 @@ export function CourseForm({ open, onClose, course, semesterId }: { open: boolea
 // ------------------------------------------------------------------ confirmations
 
 /** Q-4 (a): permanent deletion needs an explicit tick; archiving is offered as the gentler option. */
-export function ConfirmDelete({ open, onClose, title, description, onConfirm, onArchive, needsTick = true, actionLabel }: {
+export function ConfirmDelete({ open, onClose, title, description, onConfirm, onArchive, needsTick = true, actionLabel, archiveLabel }: {
   open: boolean; onClose: () => void; title: string; description: string; onConfirm: () => Promise<boolean>;
-  onArchive?: () => void; needsTick?: boolean; actionLabel?: string;
+  onArchive?: () => void; needsTick?: boolean; actionLabel?: string; archiveLabel?: string;
 }) {
   const { t } = useApp();
   const { writeReason } = useAcademic();
@@ -272,7 +272,7 @@ export function ConfirmDelete({ open, onClose, title, description, onConfirm, on
     <Modal open={open} onClose={onClose} title={title}
       footer={<>
         <Button onClick={onClose}>{t(`${P}.delete.cancel`)}</Button>
-        {onArchive && <Button icon="archive" onClick={() => { onClose(); onArchive(); }} disabledReason={writeReason}>{t(`${P}.delete.archiveInstead`)}</Button>}
+        {onArchive && <Button icon="archive" onClick={() => { onClose(); onArchive(); }} disabledReason={writeReason}>{archiveLabel ?? t(`${P}.delete.archiveInstead`)}</Button>}
         <Button variant="danger" icon="trash" loading={busy} disabledReason={writeReason} onClick={() => { void go(); }} data-testid="confirm-delete">
           {actionLabel ?? t(`${P}.delete.action`)}
         </Button>

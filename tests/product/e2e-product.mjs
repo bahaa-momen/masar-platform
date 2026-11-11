@@ -425,7 +425,8 @@ await test('Courses (3A): first semester (suggested as current), course create/v
   await page.waitForFunction((n) => document.getElementById('page-title')?.textContent === n, 'دوائر كهربائية 1');
   const rowA = sql(`select code || '|' || credits || '|' || color || '|' || icon || '|' || array_to_string(instructors, ',') || '|' || status from public.courses where id = '${courseA}' and owner = '${studentId}'`);
   assert(rowA === 'EE201|3.0|gold|layers|د. حازم|in_progress', `stored: ${rowA}`);
-  assert(await page.locator('[data-testid=progress-later]').count() === 1, 'progress must say it is computed in 3B, not show a number');
+  // Phase 3B-1: progress is real now; a course without lectures shows no number (changed from the 3A "computed in 3B" note).
+  assert(await page.locator('[data-testid=course-progress][data-ratio=""]').count() === 1, 'a course without lectures must not show a progress number');
   await axeScan(page, 'course-detail', found);
   await page.screenshot({ path: `${SHOTS}/12-course-detail.png` });
   // a second course; same code in the same semester is refused before sending
@@ -557,6 +558,282 @@ await test('Courses (3A): read-only (D-04) keeps courses visible, every change u
   assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
   await ctx.close();
   sql(`update public.subscriptions set expires_at = now() + interval '30 days' where student_id = '${studentId}' and status = 'active'`);
+});
+
+// ------------------------------------------------------------------ Phase 3B-1: timetable, lectures, calendar, progress
+const TT = 'product.student.timetable';
+const LE = 'product.student.lectures';
+let courseC = '';
+let entryA = '';
+let lecUp = '';
+const hebronHm = (col = 'starts_at') => `to_char(${col} at time zone 'Asia/Hebron', 'HH24:MI')`;
+/** Days from `from` to `to` (inclusive, 'YYYY-MM-DD') that fall on weekday `wd` (0 = Sunday). */
+const countWeekdays = (from, to, wd) => {
+  let n = 0;
+  for (let d = new Date(`${from}T00:00:00Z`); d <= new Date(`${to}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 1)) if (d.getUTCDay() === wd) n++;
+  return n;
+};
+const waitSql = async (q, want, msg) => {
+  let got = '';
+  for (let i = 0; i < 30; i++) { got = sql(q); if (got === want) return; await sleep(300); }
+  throw new Error(`${msg}: got ${got}, want ${want}`);
+};
+
+await test('Timetable (3B-1): slot validation, lectures created after consent with the local time kept (DST), conflict warning (Q-10), edit moves only upcoming lectures (Q-7), delete', async () => {
+  // Independent start: Arabic, week starting on Saturday, Hebron time; the 3A course followed again; a second course.
+  sql(`update public.student_preferences set language = 'ar', week_starts_on = 6, time_zone = 'Asia/Hebron' where user_id = '${studentId}'`);
+  sql(`update public.courses set archived_at = null, status = 'in_progress' where id = '${courseA}'`);
+  const sem = sql(`select semester_id from public.courses where id = '${courseA}'`);
+  courseC = sql(`insert into public.courses (owner, semester_id, name, code, color) values ('${studentId}', '${sem}', 'إشارات وأنظمة', 'EE301', 'success') returning id`).split('\n')[0];
+  const [semStart, semEnd] = sql(`select starts_on || '|' || ends_on from public.semesters where id = '${sem}'`).split('|');
+  const expected = countWeekdays(semStart, semEnd, 1);
+  const { page, ctx, logs } = await newPage();
+  const found = [];
+  await login(page, STUDENT);
+  await page.waitForFunction(() => location.hash === '#account');
+  await go(page, '#app/timetable');
+  await page.waitForSelector('[data-testid=product-timetable] [data-testid=add-entry]', { timeout: 15000 });
+  assert(await page.locator('.st-nav__link[data-section=timetable] .st-nav__soon').count() === 0, 'timetable still marked "soon"');
+  await page.screenshot({ path: `${SHOTS}/16-timetable-empty.png` });
+  // validation
+  await page.click('[data-testid=add-entry]');
+  await page.waitForSelector('[data-testid=entry-form]');
+  await page.click('[data-testid=entry-submit]');
+  await page.waitForSelector('select[name=entry-course][aria-invalid=true]');
+  assert(await page.locator('select[name=entry-weekday][aria-invalid=true]').count() === 1, 'missing day accepted');
+  await page.selectOption('select[name=entry-course]', courseA);
+  await page.selectOption('select[name=entry-weekday]', '1');
+  await page.fill('input[name=entry-start]', '09:30');
+  await page.fill('input[name=entry-end]', '08:00');
+  await page.click('[data-testid=entry-submit]');
+  await page.waitForSelector('input[name=entry-end][aria-invalid=true]');
+  await page.fill('input[name=entry-start]', '08:00');
+  await page.fill('input[name=entry-end]', '09:30');
+  await page.fill('input[name=entry-room]', 'B201');
+  // Q-7 (a): the number of lectures is shown before anything is created
+  await page.waitForFunction((n) => document.querySelector('[data-testid=gen-count]')?.getAttribute('data-semester') === String(n), expected, { timeout: 10000 });
+  assert(await page.locator('input[name=entry-gen][value=semester]').isChecked(), 'default choice should be "from the semester start"');
+  assert(sql(`select count(*) from public.timetable_entries where owner = '${studentId}'`) === '0', 'slot saved before submit');
+  await axeScan(page, 'entry-form', found);
+  await page.click('[data-testid=entry-submit]');
+  await waitClosed(page, 'entry-form');
+  entryA = sql(`select id from public.timetable_entries where owner = '${studentId}' and course_id = '${courseA}'`);
+  assert(/^[0-9a-f-]{36}$/.test(entryA), `slot not stored: ${entryA}`);
+  await waitSql(`select count(*) from public.lectures where timetable_entry_id = '${entryA}'`, String(expected), 'lectures created');
+  assert(sql(`select time_zone || '|' || weekday || '|' || start_time || '|' || end_time || '|' || room from public.timetable_entries where id = '${entryA}'`) === 'Asia/Hebron|1|08:00:00|09:30:00|B201', 'slot fields');
+  // Every lecture is at 08:00 Hebron time, whatever the UTC offset of its date (checked by PostgreSQL's own zone data).
+  assert(sql(`select count(*) from public.lectures where timetable_entry_id = '${entryA}' and (${hebronHm()} <> '08:00' or extract(dow from starts_at at time zone 'Asia/Hebron') <> 1 or duration_minutes <> 90 or room <> 'B201')`) === '0', 'a lecture is not on Monday 08:00 local / 90 min / B201');
+  const utcHours = sql(`select string_agg(distinct to_char(starts_at at time zone 'UTC', 'HH24:MI'), ',') from public.lectures where timetable_entry_id = '${entryA}'`);
+  await page.waitForSelector(`.st-tt__slot[data-entry="${entryA}"]`);
+  await axeScan(page, 'timetable-grid', found);
+  await page.screenshot({ path: `${SHOTS}/17-timetable-grid.png` });
+  // Q-10 (a): an overlapping slot warns and needs an explicit confirmation; "no lectures" is respected
+  await page.click('[data-testid=add-entry]');
+  await page.waitForSelector('[data-testid=entry-form]');
+  await page.selectOption('select[name=entry-course]', courseC);
+  await page.selectOption('select[name=entry-weekday]', '1');
+  await page.fill('input[name=entry-start]', '09:00');
+  await page.fill('input[name=entry-end]', '10:00');
+  await page.waitForSelector('[data-testid=entry-conflict]');
+  await page.locator('input[name=entry-gen][value=none]').check({ force: true });
+  await page.click('[data-testid=entry-submit]');
+  await page.waitForSelector('[data-testid=entry-conflict] .ui-field__error');
+  assert(sql(`select count(*) from public.timetable_entries where owner = '${studentId}'`) === '1', 'overlap saved without the confirmation');
+  await axeScan(page, 'entry-conflict', found);
+  await page.locator('input[name=entry-accept-conflict]').check({ force: true });
+  await page.click('[data-testid=entry-submit]');
+  await waitClosed(page, 'entry-form');
+  const entryC = sql(`select id from public.timetable_entries where owner = '${studentId}' and course_id = '${courseC}'`);
+  assert(/^[0-9a-f-]{36}$/.test(entryC), 'overlapping slot not stored after confirmation');
+  assert(sql(`select count(*) from public.lectures where timetable_entry_id = '${entryC}'`) === '0', '"no lectures" created lectures');
+  await page.waitForSelector('[data-testid=tt-conflicts]');
+  await page.screenshot({ path: `${SHOTS}/18-timetable-conflict.png` });
+  // Q-7 (a): editing the slot moves the upcoming lectures only; past lectures keep 08:00
+  const pastBefore = Number(sql(`select count(*) from public.lectures where timetable_entry_id = '${entryA}' and starts_at < now()`));
+  await page.click(`.st-tt__slot[data-entry="${entryA}"]`);
+  await page.waitForSelector('[data-testid=slot-details]');
+  await page.click('[data-testid=edit-entry]');
+  await page.waitForSelector('[data-testid=entry-form]');
+  assert(await page.locator('input[name=entry-apply-upcoming]').isChecked(), 'moving upcoming lectures should be the default');
+  await page.fill('input[name=entry-start]', '10:00');
+  await page.fill('input[name=entry-end]', '11:30');
+  await page.click('[data-testid=entry-submit]');
+  await waitClosed(page, 'entry-form');
+  await waitSql(`select count(*) from public.lectures where timetable_entry_id = '${entryA}' and starts_at > now() and ${hebronHm()} <> '10:00'`, '0', 'upcoming lectures not moved to 10:00');
+  assert(sql(`select count(*) from public.lectures where timetable_entry_id = '${entryA}' and starts_at < now() and ${hebronHm()} = '08:00'`) === String(pastBefore), 'a past lecture was changed');
+  assert(sql(`select count(*) from public.lectures where timetable_entry_id = '${entryA}'`) === String(expected), 'lecture count changed by the edit');
+  assert(sql(`select count(*) from public.lectures where timetable_entry_id = '${entryA}' and starts_at > now() and duration_minutes = 90`) === '0', 'duration not updated');
+  await page.waitForSelector('[data-testid=tt-conflicts]', { state: 'detached', timeout: 10000 });
+  // day view
+  await page.locator('input[name=tt-view][value=day]').check({ force: true });
+  await page.waitForSelector('[data-testid=tt-day]');
+  // delete the second slot
+  await page.locator('input[name=tt-view][value=grid]').check({ force: true });
+  await page.click(`.st-tt__slot[data-entry="${entryC}"]`);
+  await page.waitForSelector('[data-testid=slot-details]');
+  await page.click('[data-testid=delete-entry]');
+  await page.waitForSelector('[data-testid=delete-entry-dialog]');
+  await page.click('[data-testid=confirm-delete-entry]');
+  await waitSql(`select count(*) from public.timetable_entries where id = '${entryC}'`, '0', 'slot not deleted');
+  fs.writeFileSync('reports/product/axe-timetable.json', JSON.stringify(found, null, 2));
+  for (const v of found) console.log(`      [${v.impact}] ${v.screen}: ${v.id} ×${v.n} (${v.sample})`);
+  const bad = found.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  assert(!bad.length, `axe: ${bad.length} serious/critical: ${[...new Set(bad.map((v) => `${v.screen}:${v.id}`))].join(', ')}`);
+  assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+  await ctx.close();
+  return `${expected} lectures, UTC start times ${utcHours} (08:00 Hebron), past kept: ${pastBefore}`;
+});
+
+await test('Lectures (3B-1): backlog, status and attendance, one-lecture edit/cancel (Q-7), make-up lecture, reminders/attachments locked (Q-9), real progress, calendar opens the lecture', async () => {
+  sql(`update public.student_preferences set language = 'ar', week_starts_on = 6, time_zone = 'Asia/Hebron' where user_id = '${studentId}'`);
+  const { page, ctx, logs } = await newPage();
+  const found = [];
+  const passedQ = `from public.lectures where course_id = '${courseA}' and cancelled_at is null and starts_at + make_interval(mins => duration_minutes) <= now()`;
+  await login(page, STUDENT);
+  await page.waitForFunction(() => location.hash === '#account');
+  await go(page, '#app/lectures');
+  await page.waitForSelector('[data-testid=product-lectures] [data-testid=lecture-list]', { timeout: 15000 });
+  const backlog = Number(sql(`select count(*) ${passedQ} and study_status <> 'done'`));
+  assert(backlog > 0, 'test needs past lectures (the semester started 30 days ago)');
+  assert(await page.getAttribute('[data-testid=backlog-banner]', 'data-count') === String(backlog), 'backlog count differs from the database');
+  // mark the oldest lecture as studied, from the list
+  const oldest = sql(`select id from public.lectures where course_id = '${courseA}' order by starts_at limit 1`);
+  await page.selectOption(`select[name="study-${oldest}"]`, 'done');
+  await waitSql(`select study_status from public.lectures where id = '${oldest}'`, 'done', 'study status not stored');
+  await page.waitForFunction((n) => document.querySelector('[data-testid=backlog-banner]')?.getAttribute('data-count') === String(n), backlog - 1, { timeout: 10000 });
+  await page.click('[data-testid=show-backlog]');
+  await page.waitForFunction(() => document.querySelector('select[name=lec-when]')?.value === 'backlog');
+  assert(await page.locator(`[data-lecture="${oldest}"]`).count() === 0, 'a studied lecture is still in the backlog');
+  await axeScan(page, 'lectures-list', found);
+  await page.screenshot({ path: `${SHOTS}/19-lectures.png` });
+  // real course progress: 1 studied ÷ lectures passed
+  await go(page, `#app/courses/${courseA}`);
+  await page.waitForSelector('[data-testid=course-progress]');
+  const passed = Number(sql(`select count(*) ${passedQ}`));
+  assert(await page.getAttribute('[data-testid=course-progress]', 'data-ratio') === (1 / passed).toFixed(4), `progress ratio, expected 1/${passed}`);
+  await page.click('[data-testid=how-computed]');
+  await page.waitForSelector('.st-how__text');
+  await page.click('[data-tab=lectures]');
+  await page.waitForSelector('[data-testid=course-lectures] [data-testid=course-slots]');
+  await axeScan(page, 'course-lectures-tab', found);
+  // one lecture on its own
+  lecUp = sql(`select id from public.lectures where course_id = '${courseA}' and starts_at > now() + interval '1 day' order by starts_at limit 1`);
+  const lecDay = sql(`select to_char(starts_at at time zone 'Asia/Hebron', 'YYYY-MM-DD') from public.lectures where id = '${lecUp}'`);
+  await go(page, `#app/lectures/${lecUp}`);
+  await page.waitForSelector('[data-testid=lecture-info]');
+  const locked = await page.locator('[data-testid=lecture-locked]').innerText();
+  assert(locked.includes(tr(`${LE}.detail.reminders`)) && locked.includes(tr(`${LE}.detail.attachments`)), 'reminders/attachments not shown as locked (Q-9)');
+  await page.selectOption(`[data-testid=lecture-status] select[name="attendance-${lecUp}"]`, 'attended');
+  await waitSql(`select attendance from public.lectures where id = '${lecUp}'`, 'attended', 'attendance not stored');
+  await page.fill('textarea[name=lecture-notes]', 'مراجعة قانون كيرشوف.');
+  await page.click('[data-testid=save-lecture-notes]');
+  await waitSql(`select notes from public.lectures where id = '${lecUp}'`, 'مراجعة قانون كيرشوف.', 'lecture notes not stored');
+  await page.click('[data-testid=edit-lecture]');
+  await page.waitForSelector('[data-testid=lecture-form]');
+  await page.fill('input[name=lecture-title]', 'قانون أوم');
+  await page.fill('input[name=lecture-time]', '12:00');
+  await page.click('[data-testid=lecture-submit]');
+  await waitClosed(page, 'lecture-form');
+  await waitSql(`select title || '|' || rescheduled || '|' || ${hebronHm()} from public.lectures where id = '${lecUp}'`, 'قانون أوم|true|12:00', 'lecture edit not stored');
+  assert(sql(`select count(*) from public.lectures where timetable_entry_id = '${entryA}' and id <> '${lecUp}' and starts_at > now() and ${hebronHm()} <> '10:00'`) === '0', 'editing one lecture changed others');
+  await page.click('[data-testid=cancel-lecture]');
+  await waitSql(`select cancelled_at is not null from public.lectures where id = '${lecUp}'`, 't', 'cancel not stored');
+  await page.waitForSelector('.pc-banner[role=note]');
+  await axeScan(page, 'lecture-detail', found);
+  await page.screenshot({ path: `${SHOTS}/20-lecture-detail.png` });
+  await page.click('[data-testid=cancel-lecture]');
+  await waitSql(`select cancelled_at is null from public.lectures where id = '${lecUp}'`, 't', 'restore not stored');
+  // a make-up lecture added by hand
+  await go(page, '#app/lectures');
+  await page.waitForSelector('[data-testid=add-lecture]');
+  await page.click('[data-testid=add-lecture]');
+  await page.waitForSelector('[data-testid=lecture-form]');
+  await page.selectOption('select[name=lecture-course]', courseA);
+  await page.fill('input[name=lecture-date]', isoIn(2));
+  await page.fill('input[name=lecture-time]', '14:00');
+  await page.fill('input[name=lecture-duration]', '3');
+  await page.click('[data-testid=lecture-submit]');
+  await page.waitForSelector('input[name=lecture-duration][aria-invalid=true]');
+  await page.fill('input[name=lecture-duration]', '50');
+  await page.fill('input[name=lecture-title]', 'محاضرة تعويضية');
+  await axeScan(page, 'lecture-form', found);
+  await page.click('[data-testid=lecture-submit]');
+  await page.waitForFunction(() => /^#app\/lectures\/[0-9a-f-]{36}$/.test(location.hash), null, { timeout: 15000 });
+  const makeup = await page.evaluate(() => location.hash.split('/')[2]);
+  assert(sql(`select source || '|' || duration_minutes || '|' || ${hebronHm()} || '|' || (timetable_entry_id is null) from public.lectures where id = '${makeup}' and owner = '${studentId}'`) === 'manual|50|14:00|true', 'make-up lecture fields');
+  // the calendar shows the lecture on its local day and opens it
+  await go(page, `#app/calendar/week/${lecDay}`);
+  await page.waitForSelector(`[data-testid=calendar][data-view=week] [data-day="${lecDay}"] [data-event="${lecUp}"] a`, { timeout: 15000 });
+  await axeScan(page, 'calendar-week', found);
+  await page.click(`[data-event="${lecUp}"] a`);
+  await page.waitForFunction((id) => location.hash === `#app/lectures/${id}`, lecUp);
+  await go(page, '#app/calendar');
+  await page.waitForSelector('[data-testid=calendar][data-view=month]');
+  assert(await page.locator('[data-testid=calendar] [data-event]').count() > 0, 'month view shows no lecture');
+  await axeScan(page, 'calendar-month', found);
+  await page.screenshot({ path: `${SHOTS}/21-calendar-month.png` });
+  // English: no missing key (a missing key is a console error)
+  sql(`update public.student_preferences set language = 'en' where user_id = '${studentId}'`);
+  try {
+    await go(page, `#app/lectures/${lecUp}`);
+    await page.reload();
+    await page.waitForFunction(() => document.documentElement.lang === 'en', null, { timeout: 15000 });
+    await page.waitForSelector('[data-testid=lecture-info]');
+    assert((await page.locator('[data-testid=lecture-locked]').innerText()).includes(trEn(`${LE}.detail.reminders`)), 'English lecture texts missing');
+    await go(page, '#app/timetable');
+    await page.waitForSelector(`.st-tt__slot[data-entry="${entryA}"]`);
+  } finally {
+    sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`);
+  }
+  fs.writeFileSync('reports/product/axe-lectures.json', JSON.stringify(found, null, 2));
+  for (const v of found) console.log(`      [${v.impact}] ${v.screen}: ${v.id} ×${v.n} (${v.sample})`);
+  const bad = found.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  assert(!bad.length, `axe: ${bad.length} serious/critical: ${[...new Set(bad.map((v) => `${v.screen}:${v.id}`))].join(', ')}`);
+  assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+  await ctx.close();
+  return `backlog ${backlog}, progress 1/${passed}`;
+});
+
+await test('Lectures (3B-1): another student sees none of it (even with the link), staff see nothing; read-only keeps everything visible and every change unavailable', async () => {
+  const OTHER = 'student2@example.com';
+  const o = await newPage();
+  await login(o.page, OTHER);
+  await o.page.waitForFunction(() => location.hash === '#account');
+  await go(o.page, `#app/lectures/${lecUp}`);
+  await o.page.waitForFunction((s) => document.getElementById('page-title')?.textContent === s, tr(`${LE}.detail.notFound`), { timeout: 15000 });
+  await go(o.page, '#app/timetable');
+  await o.page.waitForSelector('[data-testid=product-timetable] [data-testid=add-entry]', { timeout: 15000 });
+  assert(await o.page.locator('[data-entry]').count() === 0, 'the other student sees a slot');
+  await go(o.page, '#app/calendar');
+  await o.page.waitForSelector('[data-testid=calendar]');
+  assert(await o.page.locator('[data-event]').count() === 0, 'the other student sees a lecture in the calendar');
+  assert(!o.logs.filter((l) => !/Failed to load resource/.test(l)).length, o.logs.join(' | '));
+  await o.ctx.close();
+  const owner = sql(`select id from public.profiles where email = '${OWNER}'`);
+  const seen = sql(`set role authenticated; select set_config('request.jwt.claims', '{"sub":"${owner}","role":"authenticated","aal":"aal2"}', false); select (select count(*) from public.lectures) + (select count(*) from public.timetable_entries)`).split('\n').filter(Boolean).pop();
+  assert(seen === '0', `the owner at AAL2 sees ${seen} lectures/slots`);
+  // read-only (D-04)
+  sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);
+  try {
+    const { page, ctx, logs } = await newPage();
+    await login(page, STUDENT);
+    await page.waitForFunction(() => location.hash === '#account');
+    await go(page, `#app/lectures/${lecUp}`);
+    await page.waitForSelector('[data-testid=lecture-info]', { timeout: 15000 });
+    for (const id of ['edit-lecture', 'cancel-lecture', 'delete-lecture', 'save-lecture-notes']) assert(await disabled(page, `[data-testid=${id}]`), `${id} available in read-only`);
+    assert(await page.locator(`select[name="study-${lecUp}"][disabled]`).count() === 1, 'study status changeable in read-only');
+    await go(page, '#app/timetable');
+    await page.waitForSelector(`.st-tt__slot[data-entry="${entryA}"]`, { timeout: 15000 });
+    assert(await disabled(page, '[data-testid=add-entry]'), 'add slot available in read-only');
+    await page.click(`.st-tt__slot[data-entry="${entryA}"]`);
+    await page.waitForSelector('[data-testid=slot-details]');
+    assert(await disabled(page, '[data-testid=edit-entry]') && await disabled(page, '[data-testid=delete-entry]'), 'slot changes available in read-only');
+    await page.screenshot({ path: `${SHOTS}/22-timetable-read-only.png` });
+    assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+    await ctx.close();
+  } finally {
+    sql(`update public.subscriptions set expires_at = now() + interval '30 days' where student_id = '${studentId}' and status = 'active'`);
+  }
 });
 
 await test('Student: expiry → read-only for 72 h, then locked (server clock), nothing deleted', async () => {

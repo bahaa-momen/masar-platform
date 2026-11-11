@@ -18,6 +18,7 @@ import { GROUPS, appHref, parseAppHash, sectionById, type AppPath, type SectionI
 import { ProductPlanned, PRODUCT_LIVE } from './ProductPlanned';
 import { ProductSettingsPage } from './ProductSettingsPage';
 import { ProductCourses } from './courses/CoursesPages';
+import { ProductCalendar, ProductLectures, ProductTimetable } from './schedule/SchedulePages';
 import '../../src/features/app/app.css';
 
 /**
@@ -158,6 +159,9 @@ function pageFor(path: AppPath): { id: string; node: ReactNode } {
   if (s.id === 'settings') return { id: s.id, node: <ProductSettingsPage /> };
   if (s.id === 'subscription') return { id: s.id, node: <ProductSubscriptionPage /> };
   if (s.id === 'courses') return { id: s.id, node: <ProductCourses rest={path.rest} /> };
+  if (s.id === 'timetable') return { id: s.id, node: <ProductTimetable /> };
+  if (s.id === 'lectures') return { id: s.id, node: <ProductLectures rest={path.rest} /> };
+  if (s.id === 'calendar') return { id: s.id, node: <ProductCalendar rest={path.rest} /> };
   return { id: s.id, node: <ProductPlanned section={s} /> };
 }
 

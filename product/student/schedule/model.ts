@@ -1,0 +1,269 @@
+import type { Attendance, Course, Lecture, LectureShift, NewLecture, Semester, SlotKind, StudyStatus, TimetableEntry } from '../courses/api';
+import { addDaysKey, dayKey, daysBetweenKeys, instantFromWall, keyOf, parseKey, startOfWeekKey, weekdayOfKey, zonedParts } from '../../../src/lib/tz';
+import { findConflicts } from '../../../src/lib/conflicts';
+import { isIsoDate } from '../courses/model';
+
+/**
+ * Phase 3B-1 pure rules (no React, no network) — unit-tested by tests/product/unit-schedule.mjs.
+ * Slots are wall-clock times in a time zone (D-24); lectures are instants. Every day calculation
+ * uses calendar keys ('YYYY-MM-DD') so it never depends on the device time zone, and every
+ * wall-clock → instant conversion goes through instantFromWall (DST from the browser's zone data).
+ */
+
+const HM = /^([01]\d|2[0-3]):([0-5]\d)$/;
+export const isHm = (v: string): boolean => HM.test(v);
+export const minutesOf = (hm: string): number => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
+export const hmOf = (mins: number): string => `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
+export const slotMinutes = (e: Pick<TimetableEntry, 'startTime' | 'endTime'>): number => minutesOf(e.endTime) - minutesOf(e.startTime);
+
+/** The instant at which the wall clock of `timeZone` shows `hm` on day `key`. */
+export function wallInstant(key: string, hm: string, timeZone: string): Date {
+  const { y, m, d } = parseKey(key);
+  return instantFromWall(y, m, d, Number(hm.slice(0, 2)), Number(hm.slice(3, 5)), timeZone);
+}
+/** The local 'HH:MM' of an instant in `timeZone`. */
+export function hmIn(iso: string, timeZone: string): string {
+  const z = zonedParts(new Date(iso), timeZone);
+  return hmOf(z.hour * 60 + z.minute);
+}
+
+// ------------------------------------------------------------------ slots: validation and conflicts (Q-10)
+
+export type Errors<K extends string> = Partial<Record<K, string>>;
+export interface EntryDraft { courseId: string; weekday: string; startTime: string; endTime: string; kind: SlotKind; room: string; section: string; notes: string }
+
+/** Error values are text keys under product.student.timetable.v. Same rules as the database. */
+export function validateEntry(d: EntryDraft): Errors<'courseId' | 'weekday' | 'startTime' | 'endTime' | 'room' | 'section' | 'notes'> {
+  const e: Errors<'courseId' | 'weekday' | 'startTime' | 'endTime' | 'room' | 'section' | 'notes'> = {};
+  if (!d.courseId) e.courseId = 'required';
+  if (!/^[0-6]$/.test(d.weekday)) e.weekday = 'required';
+  if (!d.startTime) e.startTime = 'required'; else if (!isHm(d.startTime)) e.startTime = 'time';
+  if (!d.endTime) e.endTime = 'required'; else if (!isHm(d.endTime)) e.endTime = 'time';
+  if (!e.startTime && !e.endTime) {
+    const len = minutesOf(d.endTime) - minutesOf(d.startTime);
+    if (len <= 0) e.endTime = 'endAfterStart';
+    else if (len < 10) e.endTime = 'tooShort';
+    else if (len > 360) e.endTime = 'tooLong6h';
+  }
+  if (d.room.trim().length > 40) e.room = 'tooLong';
+  if (d.section.trim().length > 20) e.section = 'tooLong';
+  if (d.notes.length > 500) e.notes = 'tooLong';
+  return e;
+}
+
+/** A course shows in the timetable while it is followed: not archived, not withdrawn. */
+export const activeCourse = (c: Pick<Course, 'archivedAt' | 'status'>): boolean => !c.archivedAt && c.status !== 'withdrawn';
+
+/** Slots of one semester whose course is active. */
+export function semesterSlots(entries: TimetableEntry[], courses: Course[], semesterId: string): TimetableEntry[] {
+  const ids = new Set(courses.filter((c) => c.semesterId === semesterId && activeCourse(c)).map((c) => c.id));
+  return entries.filter((e) => ids.has(e.courseId));
+}
+
+/** Q-10 (a): slots of the same semester that overlap `draft` (touching end = start is not a conflict). */
+export function conflictsWith(draft: Pick<TimetableEntry, 'courseId' | 'weekday' | 'startTime' | 'endTime'>, entries: TimetableEntry[], courses: Course[], selfId?: string): TimetableEntry[] {
+  const course = courses.find((c) => c.id === draft.courseId);
+  if (!course || !isHm(draft.startTime) || !isHm(draft.endTime) || minutesOf(draft.endTime) <= minutesOf(draft.startTime)) return [];
+  const probe = { id: '__draft__', weekday: draft.weekday, start: draft.startTime, end: draft.endTime };
+  const others = semesterSlots(entries, courses, course.semesterId).filter((e) => e.id !== selfId);
+  const pairs = findConflicts([probe, ...others.map((e) => ({ id: e.id, weekday: e.weekday, start: e.startTime, end: e.endTime }))]);
+  const hit = new Set(pairs.filter(([a, b]) => a.id === probe.id || b.id === probe.id).map(([a, b]) => (a.id === probe.id ? b.id : a.id)));
+  return others.filter((e) => hit.has(e.id));
+}
+
+/** All overlapping pairs of a semester's timetable. */
+export function timetableConflicts(slots: TimetableEntry[]): Array<[TimetableEntry, TimetableEntry]> {
+  const byId = new Map(slots.map((s) => [s.id, s]));
+  return findConflicts(slots.map((e) => ({ id: e.id, weekday: e.weekday, start: e.startTime, end: e.endTime })))
+    .map(([a, b]) => [byId.get(a.id)!, byId.get(b.id)!]);
+}
+
+// ------------------------------------------------------------------ generating lectures from a slot (Q-7 a)
+
+/** Each day of the semester (from `fromKey`, inclusive) that falls on the slot's weekday. */
+export function occurrenceDays(weekday: number, semester: Pick<Semester, 'startsOn' | 'endsOn'>, fromKey?: string): string[] {
+  const start = fromKey && fromKey > semester.startsOn ? fromKey : semester.startsOn;
+  if (start > semester.endsOn) return [];
+  const first = addDaysKey(start, (weekday - weekdayOfKey(start) + 7) % 7);
+  const out: string[] = [];
+  for (let k = first; k <= semester.endsOn; k = addDaysKey(k, 7)) out.push(k);
+  return out;
+}
+
+/**
+ * The lectures a slot would create: one per matching day of the semester, at the slot's wall-clock
+ * time in its zone, skipping days where this slot already has a lecture (so generating again only
+ * fills the gaps — e.g. after the semester was extended).
+ */
+export function lecturesFor(entry: Pick<TimetableEntry, 'id' | 'courseId' | 'weekday' | 'startTime' | 'endTime' | 'timeZone' | 'room'>,
+  semester: Pick<Semester, 'startsOn' | 'endsOn'>, existing: Lecture[], fromKey?: string): NewLecture[] {
+  const taken = new Set(existing.filter((l) => l.entryId === entry.id).map((l) => dayKey(new Date(l.startsAt), entry.timeZone)));
+  const minutes = slotMinutes(entry);
+  return occurrenceDays(entry.weekday, semester, fromKey).filter((k) => !taken.has(k)).map((k) => ({
+    courseId: entry.courseId, entryId: entry.id, startsAt: wallInstant(k, entry.startTime, entry.timeZone).toISOString(), durationMinutes: minutes, room: entry.room,
+  }));
+}
+
+// ------------------------------------------------------------------ changing or deleting a slot (Q-7 a)
+
+/** Upcoming lectures of a slot: not started yet. Past lectures are never touched. */
+export const upcomingOf = (entryId: string, lectures: Lecture[], now: Date): Lecture[] =>
+  lectures.filter((l) => l.entryId === entryId && new Date(l.startsAt).getTime() > now.getTime());
+
+/**
+ * New place of each upcoming lecture after a slot change: the same week (weeks start on the
+ * student's first day, D-26), the new weekday and time, the new duration and room. Lectures the
+ * student moved on their own (`rescheduled`) stay where they are; a move onto an instant already
+ * used by another lecture of the slot is skipped.
+ */
+export function shiftPlan(next: Pick<TimetableEntry, 'id' | 'weekday' | 'startTime' | 'endTime' | 'timeZone' | 'room'>, lectures: Lecture[], now: Date, weekStart: number): LectureShift[] {
+  const mine = upcomingOf(next.id, lectures, now).filter((l) => !l.rescheduled);
+  const used = new Set(lectures.filter((l) => l.entryId === next.id && !mine.includes(l)).map((l) => new Date(l.startsAt).getTime()));
+  const minutes = slotMinutes(next);
+  const out: LectureShift[] = [];
+  for (const l of [...mine].sort((a, b) => a.startsAt.localeCompare(b.startsAt))) {
+    const day = dayKey(new Date(l.startsAt), next.timeZone);
+    const week = startOfWeekKey(day, weekStart);
+    const target = addDaysKey(week, (next.weekday - weekStart + 7) % 7);
+    const at = wallInstant(target, next.startTime, next.timeZone);
+    if (used.has(at.getTime())) continue;
+    used.add(at.getTime());
+    if (at.toISOString() === new Date(l.startsAt).toISOString() && l.durationMinutes === minutes && l.room === next.room) continue;
+    out.push({ id: l.id, startsAt: at.toISOString(), durationMinutes: minutes, room: next.room });
+  }
+  return out;
+}
+
+/** A lecture the student never touched: nothing recorded on it. */
+export const untouched = (l: Lecture): boolean =>
+  l.studyStatus === 'not_started' && l.attendance === 'unrecorded' && !l.notes.trim() && !l.topic.trim() && !l.title.trim() && !l.cancelledAt && !l.rescheduled && l.number === null;
+
+/** Deleting a slot removes only its upcoming, untouched lectures; everything else stays. */
+export const removableOnDelete = (entryId: string, lectures: Lecture[], now: Date): Lecture[] => upcomingOf(entryId, lectures, now).filter(untouched);
+
+// ------------------------------------------------------------------ lectures: time, numbering, progress
+
+export const endOf = (l: Pick<Lecture, 'startsAt' | 'durationMinutes'>): number => new Date(l.startsAt).getTime() + l.durationMinutes * 60000;
+/** A lecture has "passed" once it has ended. */
+export const hasPassed = (l: Pick<Lecture, 'startsAt' | 'durationMinutes'>, now: Date): boolean => endOf(l) <= now.getTime();
+export const isUpcoming = (l: Pick<Lecture, 'startsAt'>, now: Date): boolean => new Date(l.startsAt).getTime() > now.getTime();
+
+/** Backlog: passed, not cancelled, and not fully studied (texts: product.student.lectures.when.backlog). */
+export const isBacklog = (l: Lecture, now: Date): boolean => !l.cancelledAt && hasPassed(l, now) && l.studyStatus !== 'done';
+
+/**
+ * Number shown for each lecture: the one the student typed, else its order by date among the
+ * course's lectures that are not cancelled. Cancelled lectures get no automatic number.
+ */
+export function lectureNumbers(lectures: Lecture[]): Map<string, number | null> {
+  const out = new Map<string, number | null>();
+  const byCourse = new Map<string, Lecture[]>();
+  for (const l of lectures) byCourse.set(l.courseId, [...(byCourse.get(l.courseId) ?? []), l]);
+  for (const list of byCourse.values()) {
+    let n = 0;
+    for (const l of [...list].sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.id.localeCompare(b.id))) {
+      if (l.cancelledAt) { out.set(l.id, l.number); continue; }
+      n += 1;
+      out.set(l.id, l.number ?? n);
+    }
+  }
+  return out;
+}
+
+export interface CourseProgress { passed: number; done: number; ahead: number; cancelled: number; ratio: number | null }
+/**
+ * Plan §3: lectures fully studied ÷ lectures whose time has passed (cancelled ones excluded).
+ * Lectures studied ahead of time are reported apart (`ahead`), so the ratio never exceeds 100%.
+ * `ratio` is null while no lecture has passed: no number that is not based on the student's data.
+ */
+export function courseProgress(lectures: Lecture[], courseId: string, now: Date): CourseProgress {
+  const mine = lectures.filter((l) => l.courseId === courseId);
+  const live = mine.filter((l) => !l.cancelledAt);
+  const passed = live.filter((l) => hasPassed(l, now));
+  const done = passed.filter((l) => l.studyStatus === 'done').length;
+  const ahead = live.filter((l) => !hasPassed(l, now) && l.studyStatus === 'done').length;
+  return { passed: passed.length, done, ahead, cancelled: mine.length - live.length, ratio: passed.length ? done / passed.length : null };
+}
+
+// ------------------------------------------------------------------ lecture list filters
+
+export type LectureWhen = 'all' | 'upcoming' | 'past' | 'backlog' | 'cancelled';
+export interface LectureFilter { courseId: string; when: LectureWhen; study: StudyStatus | 'all'; attendance: Attendance | 'all' }
+
+export function filterLectures(lectures: Lecture[], f: LectureFilter, now: Date): Lecture[] {
+  const list = lectures.filter((l) => (!f.courseId || l.courseId === f.courseId)
+    && (f.study === 'all' || l.studyStatus === f.study)
+    && (f.attendance === 'all' || l.attendance === f.attendance)
+    && (f.when === 'all' ? true
+      : f.when === 'cancelled' ? Boolean(l.cancelledAt)
+        : f.when === 'upcoming' ? !l.cancelledAt && isUpcoming(l, now)
+          : f.when === 'past' ? !l.cancelledAt && !isUpcoming(l, now)
+            : isBacklog(l, now)));
+  // Upcoming: soonest first. Everything else: most recent first.
+  return list.sort((a, b) => (f.when === 'upcoming' ? a.startsAt.localeCompare(b.startsAt) : b.startsAt.localeCompare(a.startsAt)));
+}
+
+export interface LectureDraft { courseId: string; date: string; time: string; duration: string; title: string; number: string; topic: string; room: string }
+export function validateLecture(d: LectureDraft): Errors<'courseId' | 'date' | 'time' | 'duration' | 'title' | 'number' | 'topic' | 'room'> {
+  const e: Errors<'courseId' | 'date' | 'time' | 'duration' | 'title' | 'number' | 'topic' | 'room'> = {};
+  if (!d.courseId) e.courseId = 'required';
+  if (!d.date) e.date = 'required';
+  else if (!isIsoDate(d.date) || d.date < '2000-01-01' || d.date > '2099-12-31') e.date = 'date';
+  if (!d.time) e.time = 'required'; else if (!isHm(d.time)) e.time = 'time';
+  const n = Number(d.duration);
+  if (!/^\d{1,3}$/.test(d.duration.trim()) || n < 5 || n > 600) e.duration = 'duration';
+  if (d.title.trim().length > 200) e.title = 'tooLong';
+  if (d.number.trim() && (!/^\d{1,3}$/.test(d.number.trim()) || Number(d.number) < 1)) e.number = 'number';
+  if (d.topic.length > 500) e.topic = 'tooLong';
+  if (d.room.trim().length > 40) e.room = 'tooLong';
+  return e;
+}
+
+/** Draft values of an existing lecture, in `timeZone`. */
+export function lectureDraft(l: Lecture, timeZone: string): LectureDraft {
+  return {
+    courseId: l.courseId, date: dayKey(new Date(l.startsAt), timeZone), time: hmIn(l.startsAt, timeZone), duration: String(l.durationMinutes),
+    title: l.title, number: l.number === null ? '' : String(l.number), topic: l.topic, room: l.room,
+  };
+}
+
+// ------------------------------------------------------------------ calendar grid
+
+export type CalView = 'month' | 'week' | 'day';
+/** Days shown by a calendar view around `anchor`, and the anchors of the previous/next page. */
+export function calendarRange(view: CalView, anchor: string, weekStart: number): { days: string[]; prev: string; next: string } {
+  if (view === 'day') return { days: [anchor], prev: addDaysKey(anchor, -1), next: addDaysKey(anchor, 1) };
+  if (view === 'week') {
+    const s = startOfWeekKey(anchor, weekStart);
+    return { days: Array.from({ length: 7 }, (_, i) => addDaysKey(s, i)), prev: addDaysKey(s, -7), next: addDaysKey(s, 7) };
+  }
+  const { y, m } = parseKey(anchor);
+  const first = keyOf(y, m, 1);
+  const last = keyOf(y, m, new Date(Date.UTC(y, m, 0)).getUTCDate());
+  const s = startOfWeekKey(first, weekStart);
+  const count = Math.ceil((daysBetweenKeys(s, last) + 1) / 7) * 7;
+  return {
+    days: Array.from({ length: count }, (_, i) => addDaysKey(s, i)),
+    prev: m === 1 ? keyOf(y - 1, 12, 1) : keyOf(y, m - 1, 1),
+    next: m === 12 ? keyOf(y + 1, 1, 1) : keyOf(y, m + 1, 1),
+  };
+}
+
+/** Lectures grouped by their local day in `timeZone`. */
+export function byLocalDay(lectures: Lecture[], timeZone: string): Map<string, Lecture[]> {
+  const out = new Map<string, Lecture[]>();
+  for (const l of [...lectures].sort((a, b) => a.startsAt.localeCompare(b.startsAt))) {
+    const k = dayKey(new Date(l.startsAt), timeZone);
+    out.set(k, [...(out.get(k) ?? []), l]);
+  }
+  return out;
+}
+
+/** Hours shown by the weekly grid: from the earliest start to the latest end, whole hours. */
+export function gridHours(slots: Array<Pick<TimetableEntry, 'startTime' | 'endTime'>>): { from: number; to: number } {
+  if (!slots.length) return { from: 8 * 60, to: 16 * 60 };
+  const from = Math.floor(Math.min(...slots.map((s) => minutesOf(s.startTime))) / 60) * 60;
+  const to = Math.ceil(Math.max(...slots.map((s) => minutesOf(s.endTime))) / 60) * 60;
+  return { from, to: Math.max(to, from + 60) };
+}
+

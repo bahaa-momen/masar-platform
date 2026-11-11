@@ -1,0 +1,90 @@
+[
+  {
+    "name": "P-1 No raw colours in app/ and product/",
+    "failures": []
+  },
+  {
+    "name": "P-2 No physical left/right CSS in app/ and product/",
+    "failures": []
+  },
+  {
+    "name": "P-3 No hardcoded Arabic text in app/ and product/",
+    "failures": []
+  },
+  {
+    "name": "P-4 Brand name only in config",
+    "failures": []
+  },
+  {
+    "name": "P-5 Every literal i18n key (and alias) exists in ar.json and en.json",
+    "failures": []
+  },
+  {
+    "name": "P-6 No browser storage in app/, product/, src/ (session cookie only via product/supabase/client.ts)",
+    "failures": []
+  },
+  {
+    "name": "P-7a @supabase value imports only in product/supabase/",
+    "failures": []
+  },
+  {
+    "name": "P-7b fetch() only in product/admin/api.ts",
+    "failures": []
+  },
+  {
+    "name": "P-8 No secret keys or service-role tokens in the repository code",
+    "failures": []
+  },
+  {
+    "name": "P-9a SUPABASE_SECRET_KEY read only in product/supabase/server.ts",
+    "failures": []
+  },
+  {
+    "name": "P-9b Server modules imported only by server code",
+    "failures": []
+  },
+  {
+    "name": "P-9c Server modules start with import 'server-only'",
+    "failures": []
+  },
+  {
+    "name": "P-10 No eval, new Function or raw HTML injection",
+    "failures": []
+  },
+  {
+    "name": "P-11 product/admin does not import academic data or student pages",
+    "failures": []
+  },
+  {
+    "name": "P-12 Every public table has RLS enabled",
+    "failures": []
+  },
+  {
+    "name": "P-13 Every public.admin_* function calls private.require (staff + AAL2 + key)",
+    "failures": []
+  },
+  {
+    "name": "P-14 Only the approved Next.js routes exist",
+    "failures": []
+  },
+  {
+    "name": "P-15 product/ does not import sample data, simulation or preview-only modules",
+    "failures": []
+  },
+  {
+    "name": "P-16 Audit actions and kinds have labels (ar + en)",
+    "failures": []
+  },
+  {
+    "name": "P-17 Academic tables use exactly the owner + content-gate policies, no staff policy (5 tables)",
+    "failures": []
+  },
+  {
+    "name": "P-18 Generated text parts are up to date (node scripts/i18n-split.mjs)",
+    "failures": []
+  },
+  {
+    "name": "P-19 Product client code never imports the full dictionaries or the preview store",
+    "failures": []
+  }
+]

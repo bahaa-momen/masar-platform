@@ -1929,7 +1929,7 @@
       "description": "An Arabic platform for managing university life — test version under development."
     },
     "noscript": "This platform needs JavaScript enabled in the browser.",
-    "banner": "Test version under development (Phase 3A). Accounts are real, but the platform is not open to students yet.",
+    "banner": "Test version under development (Phase 3B-1). Accounts are real, but the platform is not open to students yet.",
     "header": {
       "account": "My account"
     },
@@ -2106,7 +2106,7 @@
         },
         "delete": {
           "courseTitle": "Delete the course “{name}” permanently?",
-          "courseDesc": "The course and all its details and notes will be deleted and cannot be recovered. To only hide it, archive it instead.",
+          "courseDesc": "The course and all its details and notes — with its timetable slots and lectures — will be deleted and cannot be recovered. To only hide it, archive it instead.",
           "confirm": "I understand that deleting is permanent and cannot be undone",
           "confirmRequired": "Tick the confirmation box first.",
           "action": "Delete permanently",
@@ -2144,7 +2144,8 @@
           "invalid": "Some values were not accepted. Check the fields and try again.",
           "notFound": "The record was not found: it may have been deleted, or your subscription state changed. Your data was reloaded.",
           "network": "Could not reach the server, and nothing was saved. Check your connection and try again.",
-          "unknown": "An unexpected error occurred and the change was not saved. Try again."
+          "unknown": "An unexpected error occurred and the change was not saved. Try again.",
+          "duplicateLecture": "This slot already has a lecture at the same time."
         },
         "load": {
           "title": "Your courses could not be loaded",
@@ -2218,7 +2219,250 @@
           "cancel": "Cancel",
           "delete": "Delete",
           "courses": "Courses: {n}"
+        },
+        "lectures": {
+          "slots": "The course's timetable slots",
+          "noSlots": "This course has no slots in the weekly timetable yet.",
+          "toTimetable": "Open the weekly timetable"
         }
+      },
+      "schedule": {
+        "unknownCourse": "Unknown course",
+        "study": {
+          "not_started": "Not started",
+          "in_progress": "Studying",
+          "done": "Done"
+        },
+        "attendance": {
+          "unrecorded": "Not recorded",
+          "attended": "Attended",
+          "absent": "Absent"
+        },
+        "zones": {
+          "Asia/Hebron": "Hebron time (Palestine)",
+          "Asia/Gaza": "Gaza time (Palestine)",
+          "Asia/Amman": "Amman time (Jordan)"
+        },
+        "progress": {
+          "label": "Course progress",
+          "value": "Studied {done} of {passed} lectures that have taken place",
+          "ahead": "You also studied {n} lectures ahead of time (not counted in the ratio).",
+          "cancelled": "{n} cancelled lectures are not counted.",
+          "noneYet": "No lecture of this course has taken place yet, so there is no progress ratio now.",
+          "noLectures": "This course has no lectures yet. Add its slots to the weekly timetable to create them, or add a lecture by hand.",
+          "noneShort": "Progress: no lectures have taken place yet",
+          "how": "Ratio = lectures whose study status you set to “Done” ÷ lectures of the course that have ended. Cancelled lectures are not counted; lectures studied ahead are shown apart and never push the ratio above 100%. It is computed from your data every time you open the page."
+        },
+        "v": {
+          "required": "This field is required.",
+          "time": "Enter a valid time.",
+          "endAfterStart": "It must end after it starts.",
+          "tooShort": "A slot is at least 10 minutes.",
+          "tooLong6h": "A slot is at most 6 hours.",
+          "tooLong": "The text is too long.",
+          "date": "Enter a valid date.",
+          "duration": "Duration in minutes, from 5 to 600.",
+          "number": "A whole number from 1 to 999.",
+          "duplicateLecture": "This slot already has a lecture at the same time."
+        }
+      },
+      "timetable": {
+        "desc": "Your weekly slots for each semester, in your local time. Each slot creates the semester's lectures once you agree.",
+        "add": "Add a slot",
+        "semester": "Semester",
+        "viewWeek": "Week",
+        "viewDay": "One day",
+        "gridLabel": "Weekly timetable",
+        "count": "{n} slots in the timetable",
+        "freeDay": "No slots on this day.",
+        "legendNote": "Select a slot to see or edit it. The timetable repeats every week until the end of the semester.",
+        "conflictNote": "Saving is allowed despite the overlap. Edit one of the two slots if it is a mistake.",
+        "needSemester": "Create a semester first on the courses page.",
+        "needCourse": "Add a course to this semester first.",
+        "toCourses": "Go to courses",
+        "noSemester": {
+          "title": "No semesters yet",
+          "desc": "The weekly timetable follows the semester. Create your semester and its courses on the courses page first."
+        },
+        "noCourses": {
+          "title": "No courses in this semester",
+          "desc": "Add this semester's courses first, then add their slots here. Archived and withdrawn courses are not shown."
+        },
+        "empty": {
+          "title": "The timetable is empty",
+          "desc": "Add your first slot: the course, the day, start and end times, and the room."
+        },
+        "form": {
+          "addTitle": "Add a weekly slot",
+          "editTitle": "Edit the slot",
+          "cancel": "Cancel",
+          "create": "Add slot",
+          "save": "Save changes",
+          "fixErrors": "Check the highlighted fields.",
+          "course": "Course",
+          "courseFixed": "The course of a slot does not change after it is created.",
+          "pickCourse": "Choose the course",
+          "weekday": "Day",
+          "pickDay": "Choose the day",
+          "start": "Starts",
+          "end": "Ends",
+          "zoneHint": "Times are local: {zone}, with daylight saving time handled automatically.",
+          "room": "Room",
+          "section": "Section",
+          "notes": "Slot notes",
+          "conflictTitle": "This slot overlaps {n} slots in the same semester:",
+          "conflictLine": "{course}: {day} from {from} to {to}",
+          "conflictAccept": "I know about the overlap and want to save",
+          "conflictRequired": "Confirm that you know about the overlap, or change the time.",
+          "genLegend": "Lectures of this slot",
+          "genSemester": "Create {n} lectures from the start of the semester ({from} – {to})",
+          "genToday": "Create {n} lectures from today to the end of the semester",
+          "genNone": "Only save the slot, no lectures now",
+          "genAfter": "Fill in the day and time to see how many lectures will be created.",
+          "genHint": "Each lecture can be edited or cancelled on its own later. You can create the missing ones at any time from the slot details.",
+          "applyUpcoming": "Move the upcoming lectures of this slot to the new time ({n})",
+          "applyHint": "Lectures that already took place never change. Each lecture moves within its own week.",
+          "keptMoved": "{n} lectures you moved yourself stay as they are.",
+          "noUpcoming": "This slot has no upcoming lectures, so no lecture will change."
+        },
+        "details": {
+          "openCourse": "Open course",
+          "edit": "Edit slot",
+          "delete": "Delete slot",
+          "none": "—",
+          "zone": "Time zone",
+          "lectures": "Lectures",
+          "lectureCount": "{n} lectures, {up} upcoming",
+          "missing": "{n} lectures of this slot have not been created yet ({ahead} of them from today on).",
+          "generate": "Create the missing lectures",
+          "toLectures": "See all lectures"
+        },
+        "gen": {
+          "title": "Create the slot's lectures",
+          "desc": "Days without a lecture from this slot between {from} and {to}.",
+          "fromSemester": "From the start of the semester ({n})",
+          "fromToday": "From today on ({n})",
+          "hint": "No existing lecture is repeated: only the missing days are added.",
+          "action": "Create {n} lectures",
+          "nothing": "No missing lectures for this choice.",
+          "done": "{n} lectures created."
+        },
+        "delete": {
+          "title": "Delete the slot",
+          "action": "Delete slot",
+          "desc": "The {course} slot on {day} at {from} will be removed from the timetable.",
+          "withLectures": "Also delete its upcoming lectures with nothing recorded on them ({n})",
+          "keep": "{n} lectures of this slot stay as they are (past ones, and those with a status or a note)."
+        },
+        "toast": {
+          "created": "Slot and lectures added.",
+          "createdOnly": "Slot added.",
+          "saved": "Slot saved.",
+          "deleted": "Slot deleted."
+        }
+      },
+      "lectures": {
+        "desc": "All your lectures — created from the timetable or added by hand — with their study status and attendance.",
+        "add": "Add a lecture by hand",
+        "toTimetable": "Weekly timetable",
+        "needCourse": "Add a course first on the courses page.",
+        "backlog": "You have {n} lectures that took place and are not fully studied.",
+        "showBacklog": "Show them",
+        "count": "{n} lectures shown",
+        "listLabel": "Lectures ({n})",
+        "noMatch": "No lectures match this choice.",
+        "empty": {
+          "title": "No lectures yet",
+          "desc": "Add your courses' slots to the weekly timetable to create the semester's lectures, or add a lecture by hand."
+        },
+        "numberN": "Lecture {n}",
+        "unnumbered": "Unnumbered lecture",
+        "cancelled": "Cancelled",
+        "manual": "Added by hand",
+        "rescheduled": "Moved",
+        "study": "Study status",
+        "attendance": "Attendance",
+        "studyOf": "Study status of {n}",
+        "attendanceOf": "Attendance of {n}",
+        "filters": {
+          "when": "Lectures",
+          "course": "Course",
+          "all": "All",
+          "archivedCourse": "{name} (archived)"
+        },
+        "when": {
+          "all": "All",
+          "upcoming": "Upcoming",
+          "past": "Past",
+          "backlog": "Backlog (not studied)",
+          "cancelled": "Cancelled"
+        },
+        "form": {
+          "addTitle": "Add a lecture",
+          "editTitle": "Edit the lecture",
+          "cancel": "Cancel",
+          "create": "Add lecture",
+          "save": "Save",
+          "fixErrors": "Check the highlighted fields.",
+          "course": "Course",
+          "date": "Date",
+          "time": "Time",
+          "duration": "Duration (minutes)",
+          "durationHint": "5 to 600",
+          "number": "Number",
+          "numberHint": "Optional. Left empty, lectures are numbered by date.",
+          "room": "Room",
+          "title": "Title",
+          "titleHint": "Optional, e.g. “Ohm's law”.",
+          "topic": "Topic",
+          "movedHint": "Changing this lecture's time affects it alone; later timetable changes will not move it."
+        },
+        "detail": {
+          "notFound": "Lecture not found",
+          "notFoundDesc": "It may have been deleted, or the link does not belong to your account.",
+          "back": "Back to lectures",
+          "edit": "Edit",
+          "cancel": "Cancel lecture",
+          "restore": "Restore lecture",
+          "delete": "Delete",
+          "cancelledNote": "This lecture is cancelled: it counts neither in progress nor in the backlog. You can restore it at any time.",
+          "cancelledStatus": "The lecture is cancelled, so it has no study status or attendance.",
+          "info": "Lecture details",
+          "course": "Course",
+          "when": "Time",
+          "duration": "Duration",
+          "source": "Source",
+          "sourceManual": "Added by hand",
+          "sourceSlot": "From the {day} slot of the timetable",
+          "sourceSlotGone": "From a slot deleted from the timetable",
+          "rescheduledNote": "You moved it yourself, so timetable changes will not move it.",
+          "noTopic": "No topic.",
+          "status": "Study and attendance",
+          "notes": "Lecture notes",
+          "notesLabel": "Your notes",
+          "later": "Coming later",
+          "reminders": "A reminder before the lecture.",
+          "attachments": "Attach the lecture's files from your library."
+        },
+        "delete": {
+          "title": "Delete {name}",
+          "desc": "The lecture and its notes will be deleted for good. If you only want it not to count, cancel it instead.",
+          "cancelInstead": "Cancel the lecture instead"
+        },
+        "toast": {
+          "created": "Lecture added.",
+          "saved": "Lecture saved.",
+          "statusSaved": "Status saved.",
+          "notesSaved": "Notes saved.",
+          "cancelled": "Lecture cancelled.",
+          "restored": "Lecture restored.",
+          "deleted": "Lecture deleted."
+        }
+      },
+      "calendar": {
+        "desc": "Your lectures in one calendar, by month, week or day. Select a lecture to open it.",
+        "later": "Tasks, exams and personal events are added in Phase 3B-2.",
+        "count": "{n} lectures in this period"
       }
     },
     "settings": {

@@ -13,6 +13,9 @@ import { COURSE_STATUSES, LIMITS, deleteCourse, deleteSemester, deleteSpecializa
 import { creditTotal, defaultSemesterId, filterCourses, semesterPhase, semesterWeeks, suggestedCurrent, type CourseSort } from './model';
 import { AcademicGate, ConfirmDelete, CourseForm, CourseMark, SemesterForm, StatusBadge, formatCredits, formatDay } from './parts';
 import { AcademicProvider, useAcademic } from './AcademicProvider';
+import { useNow } from '../../../src/lib/useNow';
+import { CourseProgressView, formatWall } from '../schedule/parts';
+import { LectureList } from '../schedule/LecturesPages';
 
 const P = 'product.student.courses';
 
@@ -27,7 +30,7 @@ function Crumbs({ here }: { here: string }) {
 
 // ------------------------------------------------------------------ list
 
-function CourseCard({ c, data, showSemester }: { c: Course; data: AcademicData; showSemester: boolean }) {
+function CourseCard({ c, data, showSemester, now }: { c: Course; data: AcademicData; showSemester: boolean; now: Date }) {
   const { t, fmt } = useApp();
   const sem = data.semesters.find((s) => s.id === c.semesterId);
   return (
@@ -49,6 +52,8 @@ function CourseCard({ c, data, showSemester }: { c: Course; data: AcademicData; 
         {c.archivedAt && <Badge tone="neutral">{t(`${P}.archived`)}</Badge>}
         {showSemester && sem && <Badge tone="neutral">{t(`${P}.inSemester`, { name: sem.name })}</Badge>}
       </div>
+      {/* Phase 3B-1: the real progress (lectures studied ÷ lectures passed). */}
+      <CourseProgressView data={data} courseId={c.id} now={now} compact />
     </article>
   );
 }
@@ -56,6 +61,7 @@ function CourseCard({ c, data, showSemester }: { c: Course; data: AcademicData; 
 function CoursesList({ data }: { data: AcademicData }) {
   const { t, fmt } = useApp();
   const { today, writeReason } = useAcademic();
+  const now = useNow(60000);
   const [semesterId, setSemesterId] = useState<string>(() => defaultSemesterId(data.semesters, today) ?? 'all');
   const [status, setStatus] = useState<CourseStatus | 'all'>('all');
   const [archived, setArchived] = useState(false);
@@ -129,7 +135,7 @@ function CoursesList({ data }: { data: AcademicData }) {
       {groups.map((g) => (
         <section key={g.id} className="st-section" aria-labelledby={`spec-${g.id}`}>
           <h2 id={`spec-${g.id}`} className="st-section__title">{g.name}</h2>
-          <div className="st-grid">{g.list.map((c) => <CourseCard key={c.id} c={c} data={data} showSemester={semesterId === 'all'} />)}</div>
+          <div className="st-grid">{g.list.map((c) => <CourseCard key={c.id} c={c} data={data} showSemester={semesterId === 'all'} now={now} />)}</div>
         </section>
       ))}
       <CourseForm open={adding} onClose={() => setAdding(false)} semesterId={semesterId === 'all' ? undefined : semesterId} />
@@ -140,7 +146,28 @@ function CoursesList({ data }: { data: AcademicData }) {
 // ------------------------------------------------------------------ detail
 
 const TABS = ['overview', 'notes', 'lectures', 'tasks', 'exams', 'files', 'grades'] as const;
-const PLANNED: Record<string, string> = { lectures: '3B', tasks: '3B', exams: '3B', files: '6', grades: '5' };
+// Phase 3B-1: lectures are live; tasks and exams come with 3B-2.
+const PLANNED: Record<string, string> = { tasks: '3B', exams: '3B', files: '6', grades: '5' };
+
+/** Phase 3B-1: the course's weekly slots and its lectures. */
+function LecturesTab({ c, data }: { c: Course; data: AcademicData }) {
+  const { t, fmt } = useApp();
+  const slots = data.timetable.filter((e) => e.courseId === c.id).sort((a, b) => a.weekday - b.weekday || a.startTime.localeCompare(b.startTime));
+  return (
+    <div className="st-stack" data-testid="course-lectures">
+      <section className="st-stack" aria-labelledby="course-slots">
+        <h2 id="course-slots" className="st-section__title">{t(`${P}.lectures.slots`)}</h2>
+        {slots.length === 0 ? <p className="st-small st-muted">{t(`${P}.lectures.noSlots`)}</p> : (
+          <ul className="st-plain st-small" data-testid="course-slots">
+            {slots.map((e) => <li key={e.id}>{t(`student.weekdays.long.${e.weekday}`)} · <bdi>{formatWall(e.startTime, fmt)}</bdi> – <bdi>{formatWall(e.endTime, fmt)}</bdi> · {t(`student.timetable.kind.${e.kind}`)}{e.room && <> · <bdi dir="ltr">{e.room}</bdi></>}</li>)}
+          </ul>
+        )}
+        <div><a className="ui-btn ui-btn--secondary ui-btn--sm ui-btn-link" href={appHref('timetable')}><Icon name="grid" size={16} /><span className="ui-btn__label">{t(`${P}.lectures.toTimetable`)}</span></a></div>
+      </section>
+      <LectureList data={data} courseId={c.id} />
+    </div>
+  );
+}
 
 function NotesTab({ c }: { c: Course }) {
   const { t, fmt } = useApp();
@@ -167,6 +194,7 @@ function NotesTab({ c }: { c: Course }) {
 
 function Overview({ c, data }: { c: Course; data: AcademicData }) {
   const { t, fmt } = useApp();
+  const now = useNow(60000);
   const sem = data.semesters.find((s) => s.id === c.semesterId);
   const spec = data.specializations.find((s) => s.id === c.specializationId);
   const none = t(`${P}.detail.none`);
@@ -187,7 +215,7 @@ function Overview({ c, data }: { c: Course; data: AcademicData }) {
         <p className="pc-pre">{c.description || <span className="st-muted">{t(`${P}.detail.noDescription`)}</span>}</p>
       </Card>
       <Card title={t(`${P}.detail.progress`)} headingLevel={2}>
-        <p className="st-small st-muted" data-testid="progress-later">{t(`${P}.detail.progressLater`)}</p>
+        <CourseProgressView data={data} courseId={c.id} now={now} />
       </Card>
     </div>
   );
@@ -212,7 +240,7 @@ function CourseDetail({ id, tab, data }: { id: string; tab?: string; data: Acade
   const content: Record<(typeof TABS)[number], ReactNode> = {
     overview: <Overview c={c} data={data} />,
     notes: <NotesTab c={c} />,
-    lectures: null, tasks: null, exams: null, files: null, grades: null,
+    lectures: <LecturesTab c={c} data={data} />, tasks: null, exams: null, files: null, grades: null,
   };
   for (const k of Object.keys(PLANNED) as Array<keyof typeof content>) {
     content[k] = <PlannedNotice title={t(`${P}.detail.plannedTitle`, { n: PLANNED[k] })} description={t(`${P}.detail.planned.${k}`)} />;

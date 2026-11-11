@@ -1,0 +1,15 @@
+/* Phase 3B-1 — timetable, lectures, calendar (product only). Tokens only (P-1), logical properties only (P-2). */
+.ps-box { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface-2); }
+.ps-warn { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--color-warning); border-radius: var(--radius-md); background: var(--color-warning-soft); }
+.ps-lecs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.ps-lec { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding-block: var(--space-3); border-block-end: 1px solid var(--color-line); }
+.ps-lec:last-child { border-block-end: 0; }
+.ps-lec__main { display: flex; flex-direction: column; gap: var(--space-1); min-inline-size: 0; flex: 1 1 18rem; }
+.ps-lec__title { font-weight: var(--weight-semibold); color: var(--color-ink); overflow-wrap: anywhere; }
+.ps-lec.is-cancelled .ps-lec__title { text-decoration: line-through; color: var(--color-muted); }
+.ps-status { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: flex-end; }
+.ps-status .ui-field { min-inline-size: 10rem; }
+.ps-status--compact .ui-field { min-inline-size: 9rem; }
+.ps-sr-label .ui-field__label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.st-cal__ev.is-cancelled a { text-decoration: line-through; color: var(--color-muted); }
+.ps-muted-legend { font-style: italic; }
