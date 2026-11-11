@@ -402,7 +402,7 @@ await test('Courses (3A): first semester (suggested as current), course create/v
   await page.click('[data-testid=semester-submit]');
   await waitClosed(page, 'semester-form');
   await page.waitForSelector('[data-testid=courses-summary]');
-  assert(sql(`select count(*) || '|' || bool_and(is_current) from public.semesters where owner = '${studentId}'`) === '1|t', 'semester not stored as current');
+  assert(sql(`select count(*) || '|' || bool_and(is_current) from public.semesters where owner = '${studentId}'`) === '1|true', 'semester not stored as current');
   // course: client validation, then create
   await page.click('[data-testid=add-course]');
   await page.waitForSelector('[data-testid=course-form]');
@@ -529,7 +529,8 @@ await test('Courses (3A): another student sees none of it, even with the course 
   await go(page, '#app/courses');
   await page.waitForSelector('[data-testid=first-semester]', { timeout: 15000 });
   const owner = sql(`select id from public.profiles where email = '${OWNER}'`);
-  const seen = sql(`begin; set local role authenticated; select set_config('request.jwt.claims', '{"sub":"${owner}","role":"authenticated","aal":"aal2"}', true); select count(*) from public.courses; rollback;`).split('\n').filter(Boolean).pop();
+  // The owner's own API session at AAL2 (as PostgREST runs it): the last line is the count.
+  const seen = sql(`set role authenticated; select set_config('request.jwt.claims', '{"sub":"${owner}","role":"authenticated","aal":"aal2"}', false); select count(*) from public.courses`).split('\n').filter(Boolean).pop();
   assert(seen === '0', `the owner at AAL2 sees ${seen} courses`);
   assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
   await ctx.close();
