@@ -900,6 +900,7 @@ await test('Tasks (3B-2): validation, task with course/date/priority, done and r
   const late = sql(`insert into public.tasks (owner, title, due_at, priority) values ('${studentId}', 'مهمة متأخرة', now() - interval '1 day', 'low') returning id`).split('\n')[0];
   const nodate = sql(`insert into public.tasks (owner, title) values ('${studentId}', 'شراء آلة حاسبة') returning id`).split('\n')[0];
   await go(page, '#app/tasks');
+  await page.reload(); // a hash-only change keeps the loaded data: reload to read the rows written above
   await W('[data-testid=overdue-banner]', { timeout: 15000 });
   assert(await page.getAttribute('[data-testid=overdue-banner]', 'data-count') === '1', 'overdue count');
   assert(await page.locator(`[data-task="${taskA}"]`).count() === 1 && await page.locator(`[data-task="${nodate}"]`).count() === 1, 'open tasks missing');
