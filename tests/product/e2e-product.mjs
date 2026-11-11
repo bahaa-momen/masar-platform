@@ -375,6 +375,8 @@ const waitClosed = (page, testid) => page.waitForSelector(`[data-testid=${testid
 const disabled = async (page, sel) => (await page.locator(sel).first().getAttribute('aria-disabled')) === 'true';
 
 await test('Courses (3A): first semester (suggested as current), course create/validate/edit/notes/archive/delete, all in the database', async () => {
+  // Independent of the previous test: start in Arabic whatever it left behind.
+  sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`);
   const { page, ctx, logs } = await newPage();
   const found = [];
   await login(page, STUDENT);
@@ -558,6 +560,7 @@ await test('Courses (3A): read-only (D-04) keeps courses visible, every change u
 });
 
 await test('Student: expiry → read-only for 72 h, then locked (server clock), nothing deleted', async () => {
+  sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`); // Phase 3A: no cascade from an earlier failure
   sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);
   const { page, ctx } = await newPage();
   await login(page, STUDENT);
