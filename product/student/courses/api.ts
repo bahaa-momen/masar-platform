@@ -400,7 +400,7 @@ const toSeries = (r: Row): Series => ({
 async function loadAll(table: string, cols: string, max: number): Promise<Row[]> {
   const out: Row[] = [];
   for (let from = 0; from < max; from += 1000) {
-    const page = await run(browserClient().from(table).select(cols).order('id').range(from, from + 999)) as Row[];
+    const page = await run(browserClient().from(table).select(cols).order('id').range(from, from + 999)) as unknown as Row[];
     out.push(...page);
     if (page.length < 1000) break;
   }
