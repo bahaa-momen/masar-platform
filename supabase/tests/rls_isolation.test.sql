@@ -347,13 +347,15 @@ select tests.ok(not exists (
   select 1 from pg_policies where schemaname = 'public' and tablename = 'student_preferences'
      and (coalesce(qual, '') || coalesce(with_check, '')) like '%has_perm%'), 'catalog: no staff policy on student preferences');
 -- Phase 3A (Q-4 a): a student may delete her OWN academic rows (policy owner + write, tested in
--- academic_3a.test.sql; Phase 3B-1 adds the timetable and the lectures, academic_3b1.test.sql).
+-- academic_3a.test.sql; Phase 3B-1 adds the timetable and the lectures, academic_3b1.test.sql; Phase 3B-2
+-- adds tasks, exams, personal events and recurrence series, academic_3b2.test.sql).
 -- Every other table stays without DELETE, and TRUNCATE is never granted.
 select tests.ok(not exists (
   select 1 from information_schema.role_table_grants
    where table_schema = 'public' and grantee in ('anon','authenticated')
      and (privilege_type = 'TRUNCATE'
-          or (privilege_type = 'DELETE' and table_name not in ('specializations','semesters','courses','timetable_entries','lectures')))), 'catalog: API roles hold no DELETE/TRUNCATE (except own academic rows)');
+          or (privilege_type = 'DELETE' and table_name not in ('specializations','semesters','courses','timetable_entries','lectures',
+                                                                     'tasks','exams','calendar_events','recurrence_series')))), 'catalog: API roles hold no DELETE/TRUNCATE (except own academic rows)');
 select tests.ok(not exists (
   select 1 from information_schema.role_table_grants
    where table_schema = 'public' and grantee = 'anon'), 'catalog: anon holds no table rights');

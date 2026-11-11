@@ -19,11 +19,12 @@ import { ProductPlanned, PRODUCT_LIVE } from './ProductPlanned';
 import { ProductSettingsPage } from './ProductSettingsPage';
 import { ProductCourses } from './courses/CoursesPages';
 import { ProductCalendar, ProductLectures, ProductTimetable } from './schedule/SchedulePages';
+import { ProductExams, ProductHome, ProductTasks } from './planning/PlanningPages';
 import '../../src/features/app/app.css';
 
 /**
- * Phase 2 student app (P2-2): the real structure with NO sample data. Only settings (saved to the
- * database) and the subscription summary work; every other section says which phase builds it.
+ * Phase 2 student app (P2-2): the real structure with NO sample data. Live sections (PRODUCT_LIVE)
+ * read the student's own data; every other section says which phase builds it.
  * No search, quick add, notifications or simulation controls: they would be buttons that do nothing.
  * The account gate (pending / suspended / locked) is the approved 1D gate, without its simulation part.
  */
@@ -103,7 +104,7 @@ function Shell({ current, children }: { current: string; children: ReactNode }) 
       <a className="skip-link" href="#main" onClick={(e: MouseEvent<HTMLAnchorElement>) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>{t('app.skip')}</a>
       <aside className="st-sidebar" aria-label={t('student.shell.sidebar')}>
         <div className="st-sidebar__head">
-          <a href={appHref('settings')} className="st-sidebar__brand" aria-label={t('student.shell.homeLink', { name: brandName })}>
+          <a href={appHref('home')} className="st-sidebar__brand" aria-label={t('student.shell.homeLink', { name: brandName })}>
             <LogoMark size={28} />
             <span className="st-sidebar__name">{brandName}</span>
           </a>
@@ -112,7 +113,7 @@ function Shell({ current, children }: { current: string; children: ReactNode }) 
       </aside>
       <div className="st-main-col">
         <header className="st-topbar">
-          <a href={appHref('settings')} className="st-topbar__brand" aria-label={t('student.shell.homeLink', { name: brandName })}><LogoMark size={26} /></a>
+          <a href={appHref('home')} className="st-topbar__brand" aria-label={t('student.shell.homeLink', { name: brandName })}><LogoMark size={26} /></a>
           <div className="st-topbar__actions">
             <IconButton icon={resolvedTheme === 'dark' ? 'sun' : 'moon'} label={t(resolvedTheme === 'dark' ? 'student.shell.toLight' : 'student.shell.toDark')}
               onClick={() => update({ themeMode: resolvedTheme === 'dark' ? 'light' : 'dark' })} />
@@ -162,6 +163,9 @@ function pageFor(path: AppPath): { id: string; node: ReactNode } {
   if (s.id === 'timetable') return { id: s.id, node: <ProductTimetable /> };
   if (s.id === 'lectures') return { id: s.id, node: <ProductLectures rest={path.rest} /> };
   if (s.id === 'calendar') return { id: s.id, node: <ProductCalendar rest={path.rest} /> };
+  if (s.id === 'home') return { id: s.id, node: <ProductHome /> };
+  if (s.id === 'tasks') return { id: s.id, node: <ProductTasks rest={path.rest} /> };
+  if (s.id === 'exams') return { id: s.id, node: <ProductExams rest={path.rest} /> };
   return { id: s.id, node: <ProductPlanned section={s} /> };
 }
 

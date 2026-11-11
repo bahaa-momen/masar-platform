@@ -1929,7 +1929,7 @@
       "description": "An Arabic platform for managing university life — test version under development."
     },
     "noscript": "This platform needs JavaScript enabled in the browser.",
-    "banner": "Test version under development (Phase 3B-1). Accounts are real, but the platform is not open to students yet.",
+    "banner": "Test version under development (Phase 3B-2). Accounts are real, but the platform is not open to students yet.",
     "header": {
       "account": "My account"
     },
@@ -2106,7 +2106,7 @@
         },
         "delete": {
           "courseTitle": "Delete the course “{name}” permanently?",
-          "courseDesc": "The course and all its details and notes — with its timetable slots and lectures — will be deleted and cannot be recovered. To only hide it, archive it instead.",
+          "courseDesc": "The course and all its details and notes will be deleted, with its timetable slots, lectures and exams, and cannot be recovered. Its tasks stay, without a course. To only hide it, archive it.",
           "confirm": "I understand that deleting is permanent and cannot be undone",
           "confirmRequired": "Tick the confirmation box first.",
           "action": "Delete permanently",
@@ -2462,7 +2462,414 @@
       "calendar": {
         "desc": "Your lectures in one calendar, by month, week or day. Select a lecture to open it.",
         "later": "Tasks, exams and personal events are added in Phase 3B-2.",
-        "count": "{n} lectures in this period"
+        "count": "{n} lectures in this period",
+        "descAll": "Your lectures, tasks, exams and events in one calendar, by month, week or day. Select any item to open it.",
+        "countAll": "{n} items in this period",
+        "show": "Shown in the calendar",
+        "kind": {
+          "event": "Personal event",
+          "milestone": "Important date"
+        },
+        "done": "Done",
+        "allDay": "All day"
+      },
+      "planning": {
+        "v": {
+          "required": "This field is required.",
+          "tooLong": "The text is too long.",
+          "date": "Enter a valid date.",
+          "time": "Enter a valid time.",
+          "endAfterStart": "It must end after it starts.",
+          "dateForTime": "Pick the date first, then the time.",
+          "examNeedsCourse": "Pick the exam’s course first.",
+          "duration": "Duration in minutes, 5 to 600.",
+          "tooLong31": "An event lasts at most 31 days.",
+          "interval": "Enter a number from 1 to 30.",
+          "weekdays": "Pick at least one day.",
+          "untilBeforeStart": "The end date is before the start date.",
+          "tooFar": "A repeat spans two years at most.",
+          "count": "Number of times: 1 to 500.",
+          "tooMany": "These settings create more than 500 repeats. Shorten the period or the number.",
+          "needDate": "Pick a date first: the repeat starts from it."
+        },
+        "priority": {
+          "high": "High",
+          "medium": "Medium",
+          "low": "Low"
+        },
+        "priorityOf": "{p} priority",
+        "status": {
+          "todo": "Not started",
+          "in_progress": "In progress",
+          "done": "Done"
+        },
+        "noCourse": "No course",
+        "recurring": "Repeats",
+        "scope": {
+          "legend": "Apply the change to",
+          "one": "This time only",
+          "series": "The whole series",
+          "oneHint": "Only this time changes, and later series edits leave it as it is.",
+          "seriesHint": "Repeats from today on that you have not edited on their own, started, completed, archived or cancelled change. Past ones and the others stay as they are."
+        },
+        "readOnly": "Unavailable: the subscription is read-only until it is renewed."
+      },
+      "recurrence": {
+        "legend": "Repeat",
+        "freq": {
+          "none": "Does not repeat",
+          "daily": "Daily",
+          "weekly": "Weekly",
+          "monthly": "Monthly"
+        },
+        "interval": {
+          "daily": "Every how many days?",
+          "weekly": "Every how many weeks?",
+          "monthly": "Every how many months?"
+        },
+        "weekdays": "On",
+        "end": "Ends",
+        "endUntil": "On a date",
+        "endCount": "After a number of times",
+        "untilOn": "End date",
+        "count": "Number of times",
+        "preview": "{n} repeats will be created: from {from} to {to}.",
+        "previewNone": "No repeats with these settings.",
+        "previewEdit": "After saving: {n} repeats from today on (those you have not edited on their own are replaced).",
+        "monthlyHint": "On day {day} of the month. In a month without that day (like the 31st), on its last day.",
+        "startTask": "The repeat starts on the due date.",
+        "startEvent": "The repeat starts on the event date; a repeating event fits in one day.",
+        "summary": {
+          "daily1": "Repeats daily",
+          "daily": "Repeats every {n} days",
+          "weekly1": "Repeats weekly: {days}",
+          "weekly": "Repeats every {n} weeks: {days}",
+          "monthly1": "Repeats monthly on day {day}",
+          "monthly": "Repeats every {n} months on day {day}",
+          "until": "until {date}",
+          "count": "{n} times"
+        },
+        "daySep": ", "
+      },
+      "tasks": {
+        "desc": "Your tasks and assignments and when they are due. Nobody else sees them, not even the admin team.",
+        "add": "Add task",
+        "filters": {
+          "when": "Show",
+          "course": "Course",
+          "priority": "Priority",
+          "status": "Status",
+          "all": "All",
+          "search": "Search tasks"
+        },
+        "when": {
+          "open": "Open",
+          "today": "Due today",
+          "week": "This week",
+          "overdue": "Overdue",
+          "upcoming": "Upcoming (with a date)",
+          "nodate": "No date",
+          "done": "Done",
+          "archived": "Archived",
+          "all": "All but archived"
+        },
+        "showAll": "Show every repeat of repeating tasks",
+        "hidden": "{n} later repeats of repeating tasks are hidden (only the next one shows). Choose “show every repeat” or open the calendar.",
+        "count": "{n} tasks shown",
+        "listLabel": "Tasks ({n})",
+        "empty": {
+          "title": "No tasks yet",
+          "desc": "Add your first task: a title is enough; course, date and priority are optional."
+        },
+        "noMatch": "No task matches the filters or search.",
+        "overdueBanner": "You have {n} overdue tasks.",
+        "showOverdue": "Show overdue",
+        "due": {
+          "none": "No date",
+          "allDay": "{date} (all day)",
+          "at": "{date}, {time}"
+        },
+        "late": "Overdue",
+        "archived": "Archived",
+        "markDone": "Mark “{title}” as done",
+        "reopen": "Reopen “{title}”",
+        "statusOf": "Status of “{title}”",
+        "prepFor": "Preparation: {exam}",
+        "form": {
+          "addTitle": "Add task",
+          "editTitle": "Edit task",
+          "title": "Title",
+          "description": "Description",
+          "course": "Course (optional)",
+          "exam": "Exam it prepares for (optional)",
+          "examNone": "None",
+          "examHint": "Only exams of the chosen course are listed.",
+          "dueDate": "Due date (optional)",
+          "dueTime": "Time (optional)",
+          "dueHint": "No time: due all that day. Times are in your time zone from Settings.",
+          "priority": "Priority",
+          "status": "Status",
+          "save": "Save",
+          "create": "Add task",
+          "cancel": "Cancel",
+          "fixErrors": "Fix the highlighted fields and try again."
+        },
+        "detail": {
+          "back": "Back to tasks",
+          "notFound": "Task not found",
+          "notFoundDesc": "It may have been deleted, or the link is not for your account.",
+          "info": "Task details",
+          "course": "Course",
+          "exam": "Preparation for",
+          "due": "Due",
+          "priority": "Priority",
+          "status": "Status",
+          "completed": "Completed",
+          "series": "Repeat",
+          "detachedNote": "You edited this time on its own, so series edits leave it as it is.",
+          "edit": "Edit",
+          "archive": "Archive",
+          "unarchive": "Unarchive",
+          "delete": "Delete",
+          "description": "Description",
+          "noDescription": "No description.",
+          "later": "Later",
+          "reminders": "Reminders before a task is due come with notifications.",
+          "attachments": "Attaching files to a task comes with the cloud library.",
+          "archivedNote": "This task is archived: it is not in the lists or the calendar and never counts as overdue.",
+          "none": "—"
+        },
+        "delete": {
+          "title": "Delete “{title}”?",
+          "desc": "The task will be deleted for good. To only hide it, archive it.",
+          "archiveInstead": "Archive it instead",
+          "oneDesc": "Only this time is deleted from the series, and series edits will not bring it back.",
+          "series": "Delete the whole series: its repeats from today on that you have not touched ({n}). The others stay as ordinary tasks."
+        },
+        "toast": {
+          "created": "Task added.",
+          "createdSeries": "Repeating task added.",
+          "saved": "Task saved.",
+          "savedSeries": "Series saved.",
+          "done": "Task done.",
+          "reopened": "Task reopened.",
+          "statusSaved": "Status saved.",
+          "archived": "Task archived.",
+          "unarchived": "Task unarchived.",
+          "deleted": "Task deleted.",
+          "seriesDeleted": "Series deleted."
+        },
+        "courseTab": {
+          "add": "Add a task for this course"
+        }
+      },
+      "exams": {
+        "desc": "Your exams, when they are and how you prepare. Nobody else sees them, not even the admin team.",
+        "add": "Add exam",
+        "needCourse": "Add a course first: every exam belongs to a course.",
+        "filters": {
+          "when": "Show",
+          "course": "Course"
+        },
+        "when": {
+          "upcoming": "Upcoming",
+          "past": "Past",
+          "all": "All"
+        },
+        "empty": {
+          "title": "No exams yet",
+          "desc": "Add when and where your exam is and its topics, then create its preparation tasks."
+        },
+        "noMatch": "No exams in this selection.",
+        "count": "{n} exams shown",
+        "listLabel": "Exams ({n})",
+        "kind": {
+          "quiz": "Quiz",
+          "midterm": "Midterm",
+          "final": "Final exam",
+          "project": "Project",
+          "other": "Other"
+        },
+        "countdown": {
+          "days": "In {d} days and {h} hours",
+          "hours": "In {h} hours and {m} minutes",
+          "minutes": "In {m} minutes",
+          "ongoing": "Happening now",
+          "past": "Over",
+          "sr": "Time left until the exam: {v}"
+        },
+        "readiness": {
+          "label": "Your readiness (your own estimate)",
+          "none": "Not set yet",
+          "hint": "You set this number; it is never computed for you.",
+          "saved": "Readiness saved."
+        },
+        "prep": {
+          "title": "Preparation tasks",
+          "value": "{done} of {total} preparation tasks done",
+          "none": "No preparation tasks yet.",
+          "add": "Add a preparation task",
+          "label": "Preparation",
+          "how": "Ratio = preparation tasks linked to this exam that you marked “done” ÷ all non-archived preparation tasks linked to it. Computed from your data every time."
+        },
+        "form": {
+          "addTitle": "Add exam",
+          "editTitle": "Edit exam",
+          "course": "Course",
+          "pickCourse": "Pick the course",
+          "courseFixed": "An exam’s course does not change after it is created.",
+          "kind": "Type",
+          "title": "Title (optional)",
+          "titleHint": "Like “First exam”. Without it, the type is shown.",
+          "date": "Date",
+          "time": "Time",
+          "duration": "Duration in minutes (optional)",
+          "location": "Place",
+          "topics": "Topics",
+          "prepPlan": "Preparation plan",
+          "readiness": "Readiness",
+          "readinessNone": "Not set",
+          "notes": "Notes",
+          "save": "Save",
+          "create": "Add exam",
+          "cancel": "Cancel",
+          "fixErrors": "Fix the highlighted fields and try again."
+        },
+        "detail": {
+          "back": "Back to exams",
+          "notFound": "Exam not found",
+          "notFoundDesc": "It may have been deleted, or the link is not for your account.",
+          "info": "Exam details",
+          "course": "Course",
+          "when": "When",
+          "duration": "Duration",
+          "durationNone": "Not set",
+          "location": "Place",
+          "none": "—",
+          "topics": "Topics",
+          "noTopics": "No topics added.",
+          "prepPlan": "Preparation plan",
+          "noPlan": "No plan yet.",
+          "notes": "Notes",
+          "noNotes": "No notes.",
+          "edit": "Edit",
+          "delete": "Delete",
+          "later": "Later",
+          "reminders": "Exam reminders come with notifications.",
+          "files": "Course files for revision come with the cloud library.",
+          "save": "Save"
+        },
+        "delete": {
+          "title": "Delete {name}?",
+          "desc": "The exam and its details will be deleted for good. Its preparation tasks stay, no longer linked to the exam."
+        },
+        "toast": {
+          "created": "Exam added.",
+          "saved": "Exam saved.",
+          "deleted": "Exam deleted."
+        },
+        "name": "{kind} — {course}",
+        "nameTitled": "{title} — {course}",
+        "courseTab": {
+          "add": "Add an exam for this course"
+        }
+      },
+      "events": {
+        "add": "Add event",
+        "kind": {
+          "personal": "Personal event",
+          "milestone": "Important date"
+        },
+        "form": {
+          "addTitle": "Add an event or important date",
+          "editTitle": "Edit event",
+          "kind": "Type",
+          "title": "Title",
+          "location": "Place (optional)",
+          "notes": "Notes",
+          "allDay": "All day",
+          "startDate": "Date",
+          "startTime": "Starts",
+          "endDate": "Until date (optional)",
+          "endTime": "Ends",
+          "endDateHint": "For an event over several days. Leave empty for one day.",
+          "milestoneHint": "Like the last day to add or drop courses, a holiday, or an important hand-in.",
+          "save": "Save",
+          "create": "Add",
+          "cancel": "Cancel",
+          "fixErrors": "Fix the highlighted fields and try again."
+        },
+        "detail": {
+          "back": "Back to the calendar",
+          "notFound": "Event not found",
+          "notFoundDesc": "It may have been deleted, or the link is not for your account.",
+          "info": "Event details",
+          "when": "When",
+          "kind": "Type",
+          "location": "Place",
+          "notes": "Notes",
+          "noNotes": "No notes.",
+          "none": "—",
+          "series": "Repeat",
+          "detachedNote": "You edited this time on its own, so series edits leave it as it is.",
+          "edit": "Edit",
+          "cancel": "Cancel event",
+          "restore": "Restore event",
+          "delete": "Delete",
+          "cancelledNote": "This event is cancelled. It stays in the calendar, struck through.",
+          "later": "Later",
+          "reminders": "Event reminders come with notifications."
+        },
+        "allDay": "All day",
+        "range": "{from} – {to}",
+        "cancelled": "Cancelled",
+        "delete": {
+          "title": "Delete “{title}”?",
+          "desc": "The event will be deleted for good.",
+          "cancelInstead": "Cancel it instead",
+          "oneDesc": "Only this time is deleted from the series, and series edits will not bring it back.",
+          "series": "Delete the whole series: its repeats from today on that you have not touched ({n}). The others stay as ordinary events."
+        },
+        "toast": {
+          "created": "Event added.",
+          "createdSeries": "Repeating event added.",
+          "saved": "Event saved.",
+          "savedSeries": "Series saved.",
+          "cancelled": "Event cancelled.",
+          "restored": "Event restored.",
+          "deleted": "Event deleted.",
+          "seriesDeleted": "Series deleted."
+        }
+      },
+      "home": {
+        "desc": "Your day, your tasks and your coming exams, from your real data.",
+        "events": "Today’s events",
+        "noEvents": "No events today.",
+        "toCalendar": "Calendar",
+        "more": "and {n} more",
+        "courses": "Your current courses",
+        "toCourses": "Courses",
+        "noCourses": "No courses in your current semester yet.",
+        "noSemester": "No current semester set yet.",
+        "start": {
+          "title": "Start with your semester and its courses",
+          "desc": "Everything on this page comes from your data: create your current semester and add its courses, then your timetable, tasks and exams.",
+          "action": "Create a semester"
+        },
+        "locked": {
+          "title": "Coming in later phases",
+          "studyHours": "Study hours and focus timer — Phase 4",
+          "grades": "Grades, GPA and early warnings — Phase 5",
+          "notifications": "Notifications and reminders — Phase 8",
+          "customize": "Customising the home page — Phase 8"
+        },
+        "quick": {
+          "task": "New task",
+          "exam": "New exam",
+          "event": "New event"
+        },
+        "quickLabel": "Quick add",
+        "examLine": "{name} · {when}"
       }
     },
     "settings": {

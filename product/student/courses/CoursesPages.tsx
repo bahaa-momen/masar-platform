@@ -16,6 +16,8 @@ import { AcademicProvider, useAcademic } from './AcademicProvider';
 import { useNow } from '../../../src/lib/useNow';
 import { CourseProgressView, formatWall } from '../schedule/parts';
 import { LectureList } from '../schedule/LecturesPages';
+import { TaskList } from '../planning/TasksPages';
+import { ExamList } from '../planning/ExamsPages';
 
 const P = 'product.student.courses';
 
@@ -146,8 +148,8 @@ function CoursesList({ data }: { data: AcademicData }) {
 // ------------------------------------------------------------------ detail
 
 const TABS = ['overview', 'notes', 'lectures', 'tasks', 'exams', 'files', 'grades'] as const;
-// Phase 3B-1: lectures are live; tasks and exams come with 3B-2.
-const PLANNED: Record<string, string> = { tasks: '3B', exams: '3B', files: '6', grades: '5' };
+// Phase 3B-1: lectures are live; Phase 3B-2: tasks and exams are live.
+const PLANNED: Record<string, string> = { files: '6', grades: '5' };
 
 /** Phase 3B-1: the course's weekly slots and its lectures. */
 function LecturesTab({ c, data }: { c: Course; data: AcademicData }) {
@@ -240,7 +242,10 @@ function CourseDetail({ id, tab, data }: { id: string; tab?: string; data: Acade
   const content: Record<(typeof TABS)[number], ReactNode> = {
     overview: <Overview c={c} data={data} />,
     notes: <NotesTab c={c} />,
-    lectures: <LecturesTab c={c} data={data} />, tasks: null, exams: null, files: null, grades: null,
+    lectures: <LecturesTab c={c} data={data} />,
+    tasks: <div data-testid="course-tasks"><TaskList data={data} courseId={c.id} /></div>,
+    exams: <div data-testid="course-exams"><ExamList data={data} courseId={c.id} /></div>,
+    files: null, grades: null,
   };
   for (const k of Object.keys(PLANNED) as Array<keyof typeof content>) {
     content[k] = <PlannedNotice title={t(`${P}.detail.plannedTitle`, { n: PLANNED[k] })} description={t(`${P}.detail.planned.${k}`)} />;

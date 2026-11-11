@@ -1,0 +1,16 @@
+/* Phase 3B-2 — tasks, exams, events, recurrence, home (product only). Tokens only (P-1), logical properties only (P-2). */
+.pp-rule { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3); margin: 0; border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface-2); min-inline-size: 0; }
+.pp-rule > legend { padding-inline: var(--space-1); }
+.pp-days { margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+.pp-days__list { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
+.pp-task .ui-icon-btn, .pp-task > button { flex: none; }
+.pp-tasks .st-list__row { align-items: flex-start; }
+.pp-exams { gap: var(--space-2); }
+.pp-exam { padding: var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-md); }
+.pp-section { margin-block-start: var(--space-5); }
+.pp-quick { margin-block-end: var(--space-4); }
+.pp-cal-kinds { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: 0; padding: 0; border: 0; }
+.pp-kind { display: inline-flex; align-items: center; gap: var(--space-1); }
+.st-cal__ev.is-done a { color: var(--color-muted); }
+.st-cal__ev.is-done .st-cal__evt { text-decoration: line-through; }
+.st-timeline__item.is-cancelled .st-timeline__body { text-decoration: line-through; color: var(--color-muted); }

@@ -1,0 +1,195 @@
+import type { ReactNode } from 'react';
+import { useApp } from '../../../src/i18n/I18nProvider';
+import { useAuth } from '../../../src/services/auth';
+import { Badge, Card, Progress } from '../../../src/components/ui';
+import { EmptyState, PlannedNotice } from '../../../src/components/states';
+import { Icon } from '../../../src/components/icons/Icon';
+import { formatDate, formatNumber, formatPercent } from '../../../src/lib/format';
+import { useNow } from '../../../src/lib/useNow';
+import { zonedParts } from '../../../src/lib/tz';
+import { PageHeader } from '../../../src/features/app/common';
+import { appHref } from '../../../src/features/app/nav';
+import { useAcademic } from '../courses/AcademicProvider';
+import { semesterWeeks } from '../courses/model';
+import type { AcademicData } from '../courses/api';
+import { CourseDot, formatClock, useLectureName, useWeekStart } from '../schedule/parts';
+import { activeCourse, courseProgress, lectureNumbers } from '../schedule/model';
+import { daysOf, filterExams, homeSemester, homeTasks, isOverdue, todayLectures } from './model';
+import { PT, PX, TaskDoneButton, useCountdown, useDueText, useExamName } from './parts';
+import { useEventWhen } from './EventPage';
+
+const H = 'product.student.home';
+
+function Widget({ id, title, action, children }: { id: string; title: string; action?: ReactNode; children: ReactNode }) {
+  return <Card className={`st-widget st-widget--${id}`} data-widget={id} title={title} headingLevel={2} actions={action}>{children}</Card>;
+}
+const More = ({ href, label }: { href: string; label: string }) => <a href={href} className="st-link-sm">{label}</a>;
+
+/**
+ * The real home page (plan §7): today's lectures and events, tasks due soon and late ones, the
+ * coming exams and the current courses — all from the student's own data. Widgets of later phases
+ * are shown locked with their phase (study hours 4, grades 5, notifications and customising 8).
+ */
+export function HomePage({ data }: { data: AcademicData }) {
+  const { t, fmt, settings } = useApp();
+  const { session } = useAuth();
+  const { today } = useAcademic();
+  const weekStart = useWeekStart();
+  const now = useNow(30000);
+  const tz = settings.timeZone;
+  const lectureName = useLectureName();
+  const due = useDueText();
+  const examName = useExamName();
+  const cd = useCountdown();
+  const eventWhen = useEventWhen();
+  const n = (v: number) => formatNumber(v, fmt);
+  const hour = zonedParts(now, tz).hour;
+  const greet = hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
+  const first = (session?.user.fullName ?? '').trim().split(/\s+/)[0] ?? '';
+  const sem = homeSemester(data.semesters, today);
+  const week = sem ? semesterWeeks(sem, today).current : null;
+  const numbers = lectureNumbers(data.lectures);
+  const lectures = todayLectures(data.lectures, data.courses, today, tz, now);
+  const events = data.events.filter((e) => daysOf(e.startsAt, e.endsAt, e.allDay ? e.timeZone : tz).includes(today)).sort((a, b) => Number(!a.allDay) - Number(!b.allDay) || a.startsAt.localeCompare(b.startsAt));
+  const tasks = homeTasks(data.tasks, { now, today, weekStart, zone: tz });
+  const exams = filterExams(data.exams, 'upcoming', '', now).filter((x) => !data.courses.find((c) => c.id === x.courseId)?.archivedAt).slice(0, 3);
+  const courses = sem ? data.courses.filter((c) => c.semesterId === sem.id && activeCourse(c)) : [];
+  const course = (id: string | null) => data.courses.find((c) => c.id === id);
+
+  if (!data.semesters.length) {
+    return (
+      <>
+        <PageHeader title={first ? t(`student.home.greet.${greet}`, { name: first }) : t('student.nav.home')} description={t(`${H}.desc`)} />
+        <EmptyState icon="grad" title={t(`${H}.start.title`)} description={t(`${H}.start.desc`)}
+          action={<a className="ui-btn ui-btn--primary ui-btn-link" href={appHref('courses', 'semesters')} data-testid="home-start"><span className="ui-btn__label">{t(`${H}.start.action`)}</span></a>} />
+        <LockedWidgets />
+      </>
+    );
+  }
+  return (
+    <>
+      <PageHeader title={first ? t(`student.home.greet.${greet}`, { name: first }) : t('student.nav.home')}
+        description={<>{formatDate(now, fmt)}{sem && week !== null && <> · {t('student.home.semesterWeek', { sem: sem.name, n: n(week) })}</>}</>} />
+      <nav className="pc-actions pp-quick" aria-label={t(`${H}.quickLabel`)}>
+        <a className="ui-btn ui-btn--secondary ui-btn--sm ui-btn-link" href={appHref('tasks')}><Icon name="tasks" size={16} /><span className="ui-btn__label">{t('student.nav.tasks')}</span></a>
+        <a className="ui-btn ui-btn--secondary ui-btn--sm ui-btn-link" href={appHref('exams')}><Icon name="flag" size={16} /><span className="ui-btn__label">{t('student.nav.exams')}</span></a>
+        <a className="ui-btn ui-btn--secondary ui-btn--sm ui-btn-link" href={appHref('calendar')}><Icon name="calendar" size={16} /><span className="ui-btn__label">{t('student.nav.calendar')}</span></a>
+      </nav>
+      <div className="st-dashboard" data-testid="home-dashboard">
+        <div className="st-dashboard__cell">
+          <Widget id="today" title={t('student.home.today')} action={<More href={appHref('timetable')} label={t('student.home.toTimetable')} />}>
+            {lectures.length === 0 ? <EmptyState icon="calendar" title={t('student.home.noLectures')} /> : (
+              <ol className="st-timeline" data-testid="home-lectures">
+                {lectures.map(({ l, state }) => (
+                  <li key={l.id} className={`st-timeline__item is-${state} ${l.cancelledAt ? 'is-cancelled' : ''}`} data-lecture={l.id} data-state={state}>
+                    <span className="st-timeline__time num">{formatClock(l.startsAt, fmt)}</span>
+                    <a href={appHref('lectures', l.id)} className="st-timeline__body">
+                      <CourseDot c={course(l.courseId)} />
+                      <span className="st-muted st-small">{lectureName(l, numbers.get(l.id))}</span>
+                    </a>
+                    {l.cancelledAt ? <Badge tone="danger">{t('product.student.lectures.cancelled')}</Badge>
+                      : state !== 'later' && <Badge tone={state === 'now' ? 'success' : state === 'next' ? 'brand' : 'neutral'}>{t(`student.home.state.${state}`)}</Badge>}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Widget>
+        </div>
+        <div className="st-dashboard__cell">
+          <Widget id="tasks" title={t('student.home.tasks')} action={<More href={appHref('tasks')} label={t('student.home.allTasks')} />}>
+            {tasks.overdue > 0 && <p className="st-alert-line" data-testid="home-overdue" data-count={tasks.overdue}><Icon name="alert" size={16} /> {t('student.home.overdue', { n: n(tasks.overdue) })}</p>}
+            {tasks.list.length === 0 ? <EmptyState icon="tasks" title={t('student.home.noTasks')} /> : (
+              <ul className="st-list" data-testid="home-tasks">
+                {tasks.list.map((x) => (
+                  <li key={x.id} className="st-list__row" data-task={x.id}>
+                    <TaskDoneButton task={x} />
+                    <div className="st-list__main">
+                      <a href={appHref('tasks', x.id)} className="st-list__title">{x.title}</a>
+                      <p className="st-small st-muted">{x.courseId ? <CourseDot c={course(x.courseId)} /> : t('product.student.planning.noCourse')}</p>
+                    </div>
+                    <span className={isOverdue(x, now) ? 'st-due is-late' : 'st-due'}>{due(x)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {tasks.more > 0 && <p className="st-small st-muted">{t(`${H}.more`, { n: n(tasks.more) })}</p>}
+          </Widget>
+        </div>
+        <div className="st-dashboard__cell">
+          <Widget id="exams" title={t('student.home.exams')} action={<More href={appHref('exams')} label={t('student.home.allExams')} />}>
+            {exams.length === 0 ? <EmptyState icon="flag" title={t('student.home.noExams')} /> : (
+              <ul className="st-list" data-testid="home-exams">
+                {exams.map((x) => {
+                  const text = cd(x, now);
+                  return (
+                    <li key={x.id} className="st-exam" data-exam={x.id}>
+                      <a href={appHref('exams', x.id)} className="st-list__title">{examName(x, data)}</a>
+                      <p className="st-countdown num"><span aria-hidden="true">{text}</span><span className="visually-hidden">{t(`${PX}.countdown.sr`, { v: text })}</span></p>
+                      {x.readiness !== null && <Progress value={x.readiness} label={t(`${PX}.readiness.label`)} valueText={formatPercent(x.readiness / 100, fmt)} />}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Widget>
+        </div>
+        <div className="st-dashboard__cell">
+          <Widget id="events" title={t(`${H}.events`)} action={<More href={appHref('calendar', 'day', today)} label={t(`${H}.toCalendar`)} />}>
+            {events.length === 0 ? <EmptyState icon="calendar" title={t(`${H}.noEvents`)} /> : (
+              <ul className="st-list" data-testid="home-events">
+                {events.map((e) => (
+                  <li key={e.id} className="st-list__row" data-event={e.id}>
+                    <Icon name={e.kind === 'milestone' ? 'star' : 'calendar'} size={16} />
+                    <div className="st-list__main">
+                      <a href={appHref('calendar', 'event', e.id)} className={`st-list__title ${e.cancelledAt ? 'is-done' : ''}`}>{e.title}</a>
+                      <p className="st-small st-muted">{eventWhen(e)}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Widget>
+        </div>
+        <div className="st-dashboard__cell">
+          <Widget id="courses" title={t(`${H}.courses`)} action={<More href={appHref('courses')} label={t(`${H}.toCourses`)} />}>
+            {!sem ? <EmptyState icon="book" title={t(`${H}.noSemester`)} /> : courses.length === 0 ? <EmptyState icon="book" title={t(`${H}.noCourses`)} /> : (
+              <ul className="st-list" data-testid="home-courses">
+                {courses.map((c) => {
+                  const p = courseProgress(data.lectures, c.id, now);
+                  const open = data.tasks.filter((x) => x.courseId === c.id && x.status !== 'done' && !x.archivedAt).length;
+                  return (
+                    <li key={c.id} className="st-list__row" data-course={c.id}>
+                      <div className="st-list__main">
+                        <a href={appHref('courses', c.id)} className="st-list__title"><CourseDot c={c} /></a>
+                        {p.ratio === null
+                          ? <p className="st-small st-muted">{t('product.student.schedule.progress.noneShort')}</p>
+                          : <Progress value={p.ratio * 100} label={t('product.student.schedule.progress.label')} valueText={`${formatPercent(p.ratio, fmt)} · ${t('product.student.schedule.progress.value', { done: n(p.done), passed: n(p.passed) })}`} />}
+                      </div>
+                      {open > 0 && <a href={appHref('courses', c.id, 'tasks')} className="st-small"><Badge tone="neutral">{`${n(open)} · ${t(`${PT}.when.open`)}`}</Badge></a>}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Widget>
+        </div>
+      </div>
+      <LockedWidgets />
+    </>
+  );
+}
+
+function LockedWidgets() {
+  const { t } = useApp();
+  return (
+    <section className="st-stack pp-section" aria-labelledby="home-locked" data-testid="home-locked">
+      <h2 id="home-locked" className="st-section__title">{t(`${H}.locked.title`)}</h2>
+      <div className="st-grid">
+        <PlannedNotice title={t('product.student.courses.detail.plannedTitle', { n: '4' })} description={t(`${H}.locked.studyHours`)} />
+        <PlannedNotice title={t('product.student.courses.detail.plannedTitle', { n: '5' })} description={t(`${H}.locked.grades`)} />
+        <PlannedNotice title={t('product.student.courses.detail.plannedTitle', { n: '8' })} description={t(`${H}.locked.notifications`)} />
+        <PlannedNotice title={t('product.student.courses.detail.plannedTitle', { n: '8' })} description={t(`${H}.locked.customize`)} />
+      </div>
+    </section>
+  );
+}

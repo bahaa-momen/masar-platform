@@ -1,6 +1,8 @@
+import { useState } from 'react';
+import type { ChangeEvent } from 'react';
 import { useApp } from '../../../src/i18n/I18nProvider';
-import { Badge, Segmented } from '../../../src/components/ui';
-import { Icon } from '../../../src/components/icons/Icon';
+import { Badge, Button, Checkbox, Segmented } from '../../../src/components/ui';
+import { Icon, type IconName } from '../../../src/components/icons/Icon';
 import { formatDate, formatNumber, localeTag, otherCalendar } from '../../../src/lib/format';
 import { noonOf, weekdayOfKey } from '../../../src/lib/tz';
 import { PageHeader } from '../../../src/features/app/common';
@@ -8,22 +10,33 @@ import { appHref } from '../../../src/features/app/nav';
 import { isIsoDate } from '../courses/model';
 import { useAcademic } from '../courses/AcademicProvider';
 import type { AcademicData } from '../courses/api';
-import { byLocalDay, calendarRange, lectureNumbers, type CalView } from './model';
-import { CourseDot, L, formatClock, useLectureName, useWeekStart } from './parts';
+import { calendarRange, lectureNumbers, type CalView } from './model';
+import { L, formatClock, useLectureName, useWeekStart } from './parts';
+import { CAL_KINDS, calendarItems, type CalKind } from '../planning/model';
+import { EventForm } from '../planning/parts';
+import { EventDetail } from '../planning/EventPage';
 
 const K = 'product.student.calendar';
+const ICON: Record<CalKind, IconName> = { lecture: 'layers', task: 'tasks', exam: 'flag', event: 'calendar', milestone: 'star' };
 
 /**
- * Unified calendar (plan §4). 3B-1: the lectures; tasks, exams and personal events join in 3B-2.
- * Month / week / day; the Gregorian grid with the Hijri day shown alongside when the student asks
- * for it (D-25: Hijri for display only). Each event opens its lecture.
- * Routes: #app/calendar[/month/YYYY-MM | /week/YYYY-MM-DD | /day/YYYY-MM-DD]
+ * Unified calendar (plan §4): lectures (3B-1), tasks with a due date, exams, personal events and
+ * milestones (3B-2). Month / week / day; the Gregorian grid with the Hijri day shown alongside
+ * when the student asks for it (D-25: Hijri for display only). Each item opens its own page.
+ * Routes: #app/calendar[/month/YYYY-MM | /week/YYYY-MM-DD | /day/YYYY-MM-DD | /event/:id]
  */
 export function CalendarPage({ rest, data }: { rest: string[]; data: AcademicData }) {
+  if (rest[0] === 'event' && rest[1]) return <EventDetail id={rest[1]} data={data} />;
+  return <CalendarGrid rest={rest} data={data} />;
+}
+
+function CalendarGrid({ rest, data }: { rest: string[]; data: AcademicData }) {
   const { t, fmt, settings } = useApp();
-  const { today } = useAcademic();
+  const { today, writeReason } = useAcademic();
   const weekStart = useWeekStart();
   const name = useLectureName();
+  const [kinds, setKinds] = useState<Set<CalKind>>(() => new Set(CAL_KINDS));
+  const [adding, setAdding] = useState(false);
   const tz = settings.timeZone;
   const view: CalView = rest[0] === 'week' ? 'week' : rest[0] === 'day' ? 'day' : 'month';
   const raw = rest[1] ?? '';
@@ -46,15 +59,18 @@ export function CalendarPage({ rest, data }: { rest: string[]; data: AcademicDat
     title = settings.calendar === 'islamic-umalqura' ? `${hr} (${g})` : hijriOn ? `${g} · ${hr}` : g;
   }
   const inMonth = (k: string) => view !== 'month' || k.slice(0, 7) === anchor.slice(0, 7);
-  const archived = new Set(data.courses.filter((c) => c.archivedAt).map((c) => c.id));
-  const grouped = byLocalDay(data.lectures.filter((l) => !archived.has(l.courseId)), tz);
   const numbers = lectureNumbers(data.lectures);
-  const course = (id: string) => data.courses.find((c) => c.id === id);
+  const grouped = calendarItems(data, tz, (l) => name(l, numbers.get(l.id)), {
+    lecture: (id) => appHref('lectures', id), task: (id) => appHref('tasks', id), exam: (id) => appHref('exams', id), event: (id) => appHref('calendar', 'event', id),
+  }, kinds);
   const total = days.reduce((s, k) => s + (inMonth(k) ? grouped.get(k)?.length ?? 0 : 0), 0);
+  const kindLabel = (k: CalKind) => (k === 'event' || k === 'milestone' ? t(`${K}.kind.${k}`) : t(`student.calendar.kind.${k}`));
+  const toggle = (k: CalKind, on: boolean) => setKinds((s) => { const n = new Set(s); if (on) n.add(k); else n.delete(k); return n; });
 
   return (
     <>
-      <PageHeader title={t('student.nav.calendar')} description={t(`${K}.desc`)} />
+      <PageHeader title={t('student.nav.calendar')} description={t(`${K}.descAll`)}
+        actions={<Button icon="plus" variant="primary" disabledReason={writeReason} onClick={() => setAdding(true)} data-testid="add-event">{t('product.student.events.add')}</Button>} />
       <div className="st-cal-bar">
         <Segmented legend={t('student.calendar.view')} name="cal-view" value={view} onChange={(v) => { window.location.hash = href(v as CalView, anchor); }}
           options={[{ value: 'month', label: t('student.calendar.month') }, { value: 'week', label: t('student.calendar.week') }, { value: 'day', label: t('student.calendar.day') }]} />
@@ -65,11 +81,16 @@ export function CalendarPage({ rest, data }: { rest: string[]; data: AcademicDat
           <a className="ui-btn ui-btn--ghost ui-btn--sm ui-btn-link" href={href(view, today)}><span className="ui-btn__label">{t('student.calendar.today')}</span></a>
         </div>
       </div>
-      <ul className="st-cal-legend st-small" aria-label={t('student.calendar.legend')}>
-        <li><Icon name="layers" size={14} /> {t('student.calendar.kind.lecture')}</li>
-        <li className="ps-muted-legend">{t(`${K}.later`)}</li>
-      </ul>
-      <p className="visually-hidden" role="status">{t(`${K}.count`, { n: formatNumber(total, fmt) })}</p>
+      <fieldset className="st-cal-legend pp-cal-kinds st-small" data-testid="cal-kinds">
+        <legend className="visually-hidden">{t(`${K}.show`)}</legend>
+        {CAL_KINDS.map((k) => (
+          <span key={k} className={`pp-kind pp-kind--${k}`}>
+            <Icon name={ICON[k]} size={14} />
+            <Checkbox name={`cal-kind-${k}`} label={kindLabel(k)} checked={kinds.has(k)} onChange={(e: ChangeEvent<HTMLInputElement>) => toggle(k, e.target.checked)} />
+          </span>
+        ))}
+      </fieldset>
+      <p className="visually-hidden" role="status">{t(`${K}.countAll`, { n: formatNumber(total, fmt) })}</p>
       <div className={`st-cal st-cal--${view}`} data-testid="calendar" data-view={view}>
         {view !== 'day' && days.slice(0, 7).map((k) => <div key={`h-${k}`} className="st-cal__wd" aria-hidden="true">{t(`student.weekdays.short.${weekdayOfKey(k)}`)}</div>)}
         {days.map((k) => {
@@ -85,18 +106,20 @@ export function CalendarPage({ rest, data }: { rest: string[]; data: AcademicDat
                 {view === 'week' && <span className="st-cal__wdn">{t(`student.weekdays.short.${weekdayOfKey(k)}`)}</span>}
               </p>
               <ul className="st-cal__events">
-                {shown.map((l) => {
-                  const c = course(l.courseId);
-                  const label = name(l, numbers.get(l.id));
+                {shown.map((it) => {
+                  const c = it.courseId ? data.courses.find((x) => x.id === it.courseId) : undefined;
+                  const tone = c?.color ?? (it.kind === 'milestone' ? 'gold' : 'neutral');
+                  const when = it.allDay ? t(`${K}.allDay`) : formatClock(it.startsAt, fmt);
+                  const short = it.kind === 'lecture' && !full ? c?.name ?? it.title : it.title;
                   return (
-                    <li key={l.id} className={`st-cal__ev is-lecture st-tone--${c?.color ?? 'neutral'} ${l.cancelledAt ? 'is-cancelled' : ''}`} data-kind="lecture" data-event={l.id}>
-                      <a href={appHref('lectures', l.id)}>
-                        <Icon name="layers" size={12} />
-                        <span className="num">{formatClock(l.startsAt, fmt)}</span>
-                        <span className="st-cal__evt">{full ? `${c?.name ?? ''} · ${label}` : c?.name ?? label}</span>
-                        <span className="visually-hidden"> — {t('student.calendar.kind.lecture')}{full ? '' : ` · ${label}`}{l.cancelledAt ? ` · ${t(`${L}.cancelled`)}` : ''}</span>
+                    <li key={`${it.kind}-${it.id}`} className={`st-cal__ev is-${it.kind} st-tone--${tone} ${it.cancelled ? 'is-cancelled' : ''} ${it.done ? 'is-done' : ''}`} data-kind={it.kind} data-event={it.id}>
+                      <a href={it.href}>
+                        <Icon name={ICON[it.kind]} size={12} />
+                        <span className="num">{when}</span>
+                        <span className="st-cal__evt">{short}</span>
+                        <span className="visually-hidden"> — {kindLabel(it.kind)}{full ? '' : ` · ${it.title}`}{it.cancelled ? ` · ${t(`${L}.cancelled`)}` : ''}{it.done ? ` · ${t(`${K}.done`)}` : ''}</span>
                       </a>
-                      {full && <span className="st-small pc-badges"><CourseDot c={c} />{l.cancelledAt && <Badge tone="danger">{t(`${L}.cancelled`)}</Badge>}</span>}
+                      {full && (it.cancelled || it.done) && <span className="st-small pc-badges">{it.cancelled && <Badge tone="danger">{t(`${L}.cancelled`)}</Badge>}{it.done && <Badge tone="success">{t(`${K}.done`)}</Badge>}</span>}
                     </li>
                   );
                 })}
@@ -109,6 +132,7 @@ export function CalendarPage({ rest, data }: { rest: string[]; data: AcademicDat
           );
         })}
       </div>
+      <EventForm open={adding} onClose={() => setAdding(false)} data={data} initialDate={view === 'day' ? anchor : undefined} />
     </>
   );
 }

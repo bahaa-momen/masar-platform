@@ -339,7 +339,9 @@ await test('Student (active): real structure, no sample data; settings saved to 
   await page.waitForFunction(() => location.hash === '#account');
   await go(page, '#app/home');
   await page.waitForSelector('[data-testid=student-app][data-mode=product]');
-  await page.waitForSelector('[data-testid=product-planned]');
+  // Phase 3B-2: the home page is real; a new student (no semester yet) is invited to create one (was "planned" before).
+  await page.waitForSelector('[data-testid=product-home] [data-testid=home-start]', { timeout: 15000 });
+  assert(await page.locator('[data-testid=product-home] [data-testid=home-locked]').count() === 1, 'later widgets not shown locked');
   assert(await page.locator('[data-testid=sample-strip]').count() === 0, 'sample-data strip present');
   await page.screenshot({ path: `${SHOTS}/08-student-home.png` });
   await go(page, '#app/settings');
@@ -829,6 +831,393 @@ await test('Lectures (3B-1): another student sees none of it (even with the link
     await page.waitForSelector('[data-testid=slot-details]');
     assert(await disabled(page, '[data-testid=edit-entry]') && await disabled(page, '[data-testid=delete-entry]'), 'slot changes available in read-only');
     await page.screenshot({ path: `${SHOTS}/22-timetable-read-only.png` });
+    assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+    await ctx.close();
+  } finally {
+    sql(`update public.subscriptions set expires_at = now() + interval '30 days' where student_id = '${studentId}' and status = 'active'`);
+  }
+});
+
+// ------------------------------------------------------------------ Phase 3B-2: tasks, exams, events, recurrence, home
+const TK = 'product.student.tasks';
+const EXK = 'product.student.exams';
+const EVK = 'product.student.events';
+const HK = 'product.student.home';
+let taskA = '';
+let examA = '';
+let milestoneA = '';
+let gymFirst = '';
+/** The first day at least `min` days ahead (Hebron) that falls on weekday `dow` (0 = Sunday). */
+const nextDow = (dow, min = 2) => {
+  for (let d = min; d < min + 7; d++) { const k = isoIn(d); if (new Date(`${k}T12:00:00Z`).getUTCDay() === dow) return k; }
+  return '';
+};
+const titleIs = (page, s) => page.waitForFunction((x) => document.getElementById('page-title')?.textContent === x, s, { timeout: 15000 });
+
+await test('Tasks (3B-2): validation, task with course/date/priority, done and reopen, overdue, filters and search, archive and delete; a weekly repeat with "this time only", "whole series" and deletes (Q-8)', async () => {
+  sql(`update public.student_preferences set language = 'ar', week_starts_on = 6, time_zone = 'Asia/Hebron' where user_id = '${studentId}'`);
+  const { page, ctx, logs } = await newPage();
+  const found = [];
+  await login(page, STUDENT);
+  await page.waitForFunction(() => location.hash === '#account');
+  await go(page, '#app/tasks');
+  await page.waitForSelector('[data-testid=product-tasks] [data-testid=add-task]', { timeout: 15000 });
+  assert(await page.locator('.st-nav__link[data-section=tasks] .st-nav__soon').count() === 0, 'tasks still marked "soon"');
+  // validation
+  await page.click('[data-testid=add-task]');
+  await page.waitForSelector('[data-testid=task-form]');
+  await page.click('[data-testid=task-submit]');
+  await page.waitForSelector('input[name=task-title][aria-invalid=true]');
+  await page.fill('input[name=task-title]', 'تقرير المختبر 1');
+  await page.fill('input[name=task-time]', '20:00');
+  await page.click('[data-testid=task-submit]');
+  await page.waitForSelector('input[name=task-date][aria-invalid=true]');
+  assert(sql(`select count(*) from public.tasks where owner = '${studentId}'`) === '0', 'task saved with errors');
+  await page.fill('input[name=task-date]', isoIn(2));
+  await page.selectOption('select[name=task-course]', courseA);
+  await page.selectOption('select[name=task-priority]', 'high');
+  await axeScan(page, 'task-form', found);
+  await page.click('[data-testid=task-submit]');
+  await page.waitForFunction(() => /^#app\/tasks\/[0-9a-f-]{36}$/.test(location.hash), null, { timeout: 15000 });
+  taskA = await page.evaluate(() => location.hash.split('/')[2]);
+  const row = sql(`select title || '|' || priority || '|' || course_id || '|' || all_day || '|' || ${hebronHm('due_at')} || '|' || to_char(due_at at time zone 'Asia/Hebron', 'YYYY-MM-DD') from public.tasks where id = '${taskA}' and owner = '${studentId}'`);
+  assert(row === `تقرير المختبر 1|high|${courseA}|false|20:00|${isoIn(2)}`, `task fields: ${row}`);
+  await page.waitForSelector('[data-testid=task-info]');
+  assert((await page.locator('[data-testid=task-locked]').innerText()).includes(tr(`${TK}.detail.reminders`)), 'reminders not shown locked (Q-9)');
+  await axeScan(page, 'task-detail', found);
+  await page.screenshot({ path: `${SHOTS}/23-task-detail.png` });
+  // done, then reopened
+  await page.click(`[data-task-page="${taskA}"] .st-page-head [data-testid=task-done]`);
+  await waitSql(`select status || '|' || (completed_at is not null) from public.tasks where id = '${taskA}'`, 'done|true', 'done not stored');
+  await page.click(`[data-task-page="${taskA}"] .st-page-head [data-testid=task-done]`);
+  await waitSql(`select status || '|' || (completed_at is not null) from public.tasks where id = '${taskA}'`, 'todo|false', 'reopen not stored');
+  // a late task and one without a date (written directly), then the filters and the search
+  const late = sql(`insert into public.tasks (owner, title, due_at, priority) values ('${studentId}', 'مهمة متأخرة', now() - interval '1 day', 'low') returning id`).split('\n')[0];
+  const nodate = sql(`insert into public.tasks (owner, title) values ('${studentId}', 'شراء آلة حاسبة') returning id`).split('\n')[0];
+  await go(page, '#app/tasks');
+  await page.waitForSelector('[data-testid=overdue-banner]', { timeout: 15000 });
+  assert(await page.getAttribute('[data-testid=overdue-banner]', 'data-count') === '1', 'overdue count');
+  assert(await page.locator(`[data-task="${taskA}"]`).count() === 1 && await page.locator(`[data-task="${nodate}"]`).count() === 1, 'open tasks missing');
+  await page.click('[data-testid=show-overdue]');
+  await page.waitForFunction(() => document.querySelector('select[name=task-when]')?.value === 'overdue');
+  assert(await page.locator(`[data-task="${late}"]`).count() === 1 && await page.locator(`[data-task="${taskA}"]`).count() === 0, 'overdue filter');
+  await page.selectOption('select[name=task-when]', 'all');
+  await page.fill('input[name=task-search]', 'حاسبه');
+  await page.waitForFunction((id) => document.querySelectorAll('[data-task]').length === 1 && document.querySelector(`[data-task="${id}"]`), nodate, { timeout: 10000 });
+  await page.fill('input[name=task-search]', '');
+  await page.selectOption('select[name=task-priority-filter]', 'high');
+  await page.waitForFunction((id) => document.querySelectorAll('[data-task]').length === 1 && document.querySelector(`[data-task="${id}"]`), taskA, { timeout: 10000 });
+  await page.selectOption('select[name=task-priority-filter]', 'all');
+  await axeScan(page, 'task-list', found);
+  await page.screenshot({ path: `${SHOTS}/24-tasks.png` });
+  // archive, then delete (explicit confirmation)
+  await go(page, `#app/tasks/${nodate}`);
+  await page.waitForSelector('[data-testid=task-info]');
+  await page.click('[data-testid=archive-task]');
+  await waitSql(`select archived_at is not null from public.tasks where id = '${nodate}'`, 't', 'archive not stored');
+  await page.waitForSelector('.pc-banner[role=note]');
+  await page.click('[data-testid=delete-task]');
+  await page.waitForSelector('[data-testid=delete-dialog]');
+  await page.click('[data-testid=confirm-delete]');
+  await page.waitForSelector('[data-testid=delete-dialog] .ui-field__error');
+  await page.locator('input[name=confirm-permanent]').check({ force: true });
+  await page.click('[data-testid=confirm-delete]');
+  await waitSql(`select count(*) from public.tasks where id = '${nodate}'`, '0', 'task not deleted');
+  await page.waitForFunction(() => location.hash === '#app/tasks');
+  // Q-8 (a): weekly on Sunday and Tuesday, 4 times, from the next Sunday, at 18:00
+  const sun = nextDow(0);
+  await page.click('[data-testid=add-task]');
+  await page.waitForSelector('[data-testid=task-form]');
+  await page.fill('input[name=task-title]', 'واجب أسبوعي');
+  await page.fill('input[name=task-date]', sun);
+  await page.fill('input[name=task-time]', '18:00');
+  await page.selectOption('select[name=rule-freq]', 'weekly');
+  await page.waitForSelector('input[name=rule-day-0]:checked');
+  await page.locator('input[name=rule-day-2]').check({ force: true });
+  await page.fill('input[name=rule-count]', '4');
+  await page.waitForFunction(() => document.querySelector('[data-testid=rule-preview]')?.getAttribute('data-count') === '4', null, { timeout: 10000 });
+  assert(sql(`select count(*) from public.recurrence_series where owner = '${studentId}'`) === '0', 'series saved before submit');
+  await axeScan(page, 'task-form-repeat', found);
+  await page.click('[data-testid=task-submit]');
+  await waitClosed(page, 'task-form');
+  const series = sql(`select id from public.recurrence_series where owner = '${studentId}' and kind = 'task'`);
+  assert(/^[0-9a-f-]{36}$/.test(series), `series not stored: ${series}`);
+  assert(sql(`select freq || '|' || array_to_string(weekdays, ',') || '|' || occurrences from public.recurrence_series where id = '${series}'`) === 'weekly|0,2|4', 'series rule');
+  await waitSql(`select count(*) from public.tasks where series_id = '${series}'`, '4', 'occurrences created');
+  assert(sql(`select count(*) from public.tasks where series_id = '${series}' and (${hebronHm('due_at')} <> '18:00' or extract(dow from due_at at time zone 'Asia/Hebron') not in (0, 2) or occurrence_on <> (due_at at time zone 'Asia/Hebron')::date)`) === '0', 'an occurrence is not Sun/Tue 18:00 local');
+  const occ = sql(`select id from public.tasks where series_id = '${series}' order by occurrence_on`).split('\n');
+  // the list shows the series once
+  await go(page, '#app/tasks');
+  await page.waitForSelector(`[data-task="${occ[0]}"]`, { timeout: 15000 });
+  assert(await page.getAttribute('[data-testid=tasks-hidden]', 'data-count') === '3' && await page.locator(`[data-task="${occ[1]}"]`).count() === 0, 'a repeating task should show once');
+  // "this time only": the second one gets a new title (detached)
+  await go(page, `#app/tasks/${occ[1]}`);
+  await page.waitForSelector('[data-testid=task-series]');
+  await page.click('[data-testid=edit-task]');
+  await page.waitForSelector('[data-testid=edit-scope]');
+  assert(await page.locator('input[name=edit-scope][value=one]').isChecked(), '"this time only" should be the default');
+  await page.fill('input[name=task-title]', 'واجب أسبوعي (مطوّل)');
+  await page.click('[data-testid=task-submit]');
+  await waitClosed(page, 'task-form');
+  await waitSql(`select title || '|' || detached from public.tasks where id = '${occ[1]}'`, 'واجب أسبوعي (مطوّل)|true', 'one-time edit not stored');
+  assert(sql(`select count(*) from public.tasks where series_id = '${series}' and title = 'واجب أسبوعي'`) === '3', 'a one-time edit changed others');
+  // the first one is done
+  await go(page, `#app/tasks/${occ[0]}`);
+  await page.waitForSelector('[data-testid=task-info]');
+  await page.click(`[data-task-page="${occ[0]}"] .st-page-head [data-testid=task-done]`);
+  await waitSql(`select status from public.tasks where id = '${occ[0]}'`, 'done', 'done not stored');
+  // "the whole series": new title, 19:00, 6 times — the done and the detached ones stay
+  await go(page, `#app/tasks/${occ[2]}`);
+  await page.waitForSelector('[data-testid=task-info]');
+  await page.click('[data-testid=edit-task]');
+  await page.waitForSelector('[data-testid=edit-scope]');
+  await page.locator('input[name=edit-scope][value=series]').check({ force: true });
+  await page.waitForSelector('[data-testid=rule-fields] select[name=rule-freq]');
+  assert(await page.inputValue('input[name=task-date]') === sun && await page.inputValue('input[name=task-time]') === '18:00', 'series edit should start from the series start and time');
+  await page.fill('input[name=task-title]', 'واجب أسبوعي 2');
+  await page.fill('input[name=task-time]', '19:00');
+  await page.fill('input[name=rule-count]', '6');
+  await page.waitForFunction(() => document.querySelector('[data-testid=rule-preview]')?.getAttribute('data-count') === '6', null, { timeout: 10000 });
+  await axeScan(page, 'task-form-series', found);
+  await page.click('[data-testid=task-submit]');
+  await waitClosed(page, 'task-form');
+  await waitSql(`select string_agg(title || '/' || status || '/' || ${hebronHm('due_at')}, ',' order by occurrence_on) from public.tasks where series_id = '${series}'`,
+    ['واجب أسبوعي/done/18:00', 'واجب أسبوعي (مطوّل)/todo/18:00', ...Array(4).fill('واجب أسبوعي 2/todo/19:00')].join(','), 'whole-series edit');
+  // delete one on its own: its date is remembered
+  const third = sql(`select id || '|' || occurrence_on from public.tasks where series_id = '${series}' order by occurrence_on offset 2 limit 1`).split('|');
+  await go(page, `#app/tasks/${third[0]}`);
+  await page.waitForSelector('[data-testid=task-info]');
+  await page.click('[data-testid=delete-task]');
+  await page.waitForSelector('[data-testid=delete-dialog] input[name=delete-scope]');
+  await axeScan(page, 'task-delete-occurrence', found);
+  await page.locator('input[name=confirm-permanent]').check({ force: true });
+  await page.click('[data-testid=confirm-delete]');
+  await waitSql(`select count(*) from public.tasks where series_id = '${series}'`, '5', 'one occurrence not deleted');
+  assert(sql(`select array_to_string(skipped, ',') from public.recurrence_series where id = '${series}'`) === third[1], 'deleted date not remembered');
+  // delete the whole series: the untouched ones go, the done and the detached ones stay as ordinary tasks
+  const fourth = sql(`select id from public.tasks where series_id = '${series}' order by occurrence_on offset 2 limit 1`);
+  await go(page, `#app/tasks/${fourth}`);
+  await page.waitForSelector('[data-testid=task-info]');
+  await page.click('[data-testid=delete-task]');
+  await page.waitForSelector('[data-testid=delete-dialog] input[name=delete-scope]');
+  await page.locator('input[name=delete-scope][value=series]').check({ force: true });
+  await page.locator('input[name=confirm-permanent]').check({ force: true });
+  await page.click('[data-testid=confirm-delete]');
+  await waitSql(`select count(*) from public.recurrence_series where id = '${series}'`, '0', 'series not deleted');
+  assert(sql(`select string_agg(title || '/' || (series_id is null), ',' order by occurrence_on) from public.tasks where owner = '${studentId}' and title like 'واجب أسبوعي%'`) === 'واجب أسبوعي/true,واجب أسبوعي (مطوّل)/true', 'touched occurrences should stay, unlinked');
+  fs.writeFileSync('reports/product/axe-tasks.json', JSON.stringify(found, null, 2));
+  for (const v of found) console.log(`      [${v.impact}] ${v.screen}: ${v.id} ×${v.n} (${v.sample})`);
+  const bad = found.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  assert(!bad.length, `axe: ${bad.length} serious/critical: ${[...new Set(bad.map((v) => `${v.screen}:${v.id}`))].join(', ')}`);
+  assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+  await ctx.close();
+  return `series from ${sun}`;
+});
+
+await test('Exams, events and home (3B-2): exam with countdown and own readiness, linked preparation task, milestone and repeating event, the calendar opens every kind, the real home page, course tabs, English', async () => {
+  sql(`update public.student_preferences set language = 'ar', week_starts_on = 6, time_zone = 'Asia/Hebron' where user_id = '${studentId}'`);
+  const { page, ctx, logs } = await newPage();
+  const found = [];
+  await login(page, STUDENT);
+  await page.waitForFunction(() => location.hash === '#account');
+  // exam
+  await go(page, '#app/exams');
+  await page.waitForSelector('[data-testid=product-exams] [data-testid=add-exam]', { timeout: 15000 });
+  await page.click('[data-testid=add-exam]');
+  await page.waitForSelector('[data-testid=exam-form]');
+  await page.click('[data-testid=exam-submit]');
+  await page.waitForSelector('select[name=exam-course][aria-invalid=true]');
+  assert(await page.locator('input[name=exam-date][aria-invalid=true]').count() === 1, 'missing date accepted');
+  await page.selectOption('select[name=exam-course]', courseA);
+  await page.selectOption('select[name=exam-kind]', 'final');
+  await page.fill('input[name=exam-date]', isoIn(5));
+  await page.fill('input[name=exam-time]', '09:00');
+  await page.fill('input[name=exam-duration]', '3');
+  await page.click('[data-testid=exam-submit]');
+  await page.waitForSelector('input[name=exam-duration][aria-invalid=true]');
+  await page.fill('input[name=exam-duration]', '120');
+  await page.fill('input[name=exam-location]', 'قاعة 101');
+  await page.fill('textarea[name=exam-topics]', 'الفصول 1–5');
+  await axeScan(page, 'exam-form', found);
+  await page.click('[data-testid=exam-submit]');
+  await page.waitForFunction(() => /^#app\/exams\/[0-9a-f-]{36}$/.test(location.hash), null, { timeout: 15000 });
+  examA = await page.evaluate(() => location.hash.split('/')[2]);
+  const ex = sql(`select kind || '|' || ${hebronHm()} || '|' || to_char(starts_at at time zone 'Asia/Hebron', 'YYYY-MM-DD') || '|' || duration_minutes || '|' || location || '|' || coalesce(readiness::text, 'null') from public.exams where id = '${examA}' and owner = '${studentId}'`);
+  assert(ex === `final|09:00|${isoIn(5)}|120|قاعة 101|null`, `exam fields: ${ex}`);
+  await page.waitForSelector('[data-testid=exam-countdown][data-phase=upcoming]');
+  // readiness: the student's own estimate
+  await page.selectOption(`select[name="readiness-${examA}"]`, '60');
+  await waitSql(`select readiness from public.exams where id = '${examA}'`, '60', 'readiness not stored');
+  // a preparation task, created from the exam page, linked to the exam and its course
+  assert(await page.getAttribute('[data-testid=exam-prep]', 'data-ratio') === '', 'prep ratio without tasks');
+  await page.click('[data-testid=exam-prep-tasks] [data-testid=add-task]');
+  await page.waitForSelector('[data-testid=task-form]');
+  assert(await page.inputValue('select[name=task-exam]') === examA && await page.inputValue('select[name=task-course]') === courseA, 'exam and course not preselected');
+  await page.fill('input[name=task-title]', 'حل امتحانات سابقة');
+  await page.click('[data-testid=task-submit]');
+  await waitClosed(page, 'task-form');
+  await waitSql(`select count(*) from public.tasks where exam_id = '${examA}' and course_id = '${courseA}'`, '1', 'prep task not linked');
+  await page.waitForFunction(() => document.querySelector('[data-testid=exam-prep]')?.getAttribute('data-ratio') === '0.0000', null, { timeout: 10000 });
+  await page.click('[data-testid=exam-prep-tasks] [data-testid=task-done]');
+  await page.waitForFunction(() => document.querySelector('[data-testid=exam-prep]')?.getAttribute('data-ratio') === '1.0000', null, { timeout: 10000 });
+  await page.click('[data-testid=how-computed]');
+  await page.waitForSelector('.st-how__text');
+  await axeScan(page, 'exam-detail', found);
+  await page.screenshot({ path: `${SHOTS}/25-exam-detail.png` });
+  // a milestone over two days, from the calendar
+  await go(page, '#app/calendar');
+  await page.waitForSelector('[data-testid=add-event]', { timeout: 15000 });
+  await page.click('[data-testid=add-event]');
+  await page.waitForSelector('[data-testid=event-form]');
+  await page.locator('input[name=event-kind][value=milestone]').check({ force: true });
+  await page.fill('input[name=event-title]', 'آخر يوم للسحب');
+  await page.locator('input[name=event-all-day]').check({ force: true });
+  await page.fill('input[name=event-start-date]', isoIn(3));
+  await page.fill('input[name=event-end-date]', isoIn(4));
+  await axeScan(page, 'event-form', found);
+  await page.click('[data-testid=event-submit]');
+  await waitClosed(page, 'event-form');
+  milestoneA = sql(`select id from public.calendar_events where owner = '${studentId}' and title = 'آخر يوم للسحب'`);
+  assert(sql(`select kind || '|' || all_day || '|' || to_char(starts_at at time zone 'Asia/Hebron', 'YYYY-MM-DD HH24:MI') || '|' || to_char(ends_at at time zone 'Asia/Hebron', 'YYYY-MM-DD HH24:MI') from public.calendar_events where id = '${milestoneA}'`)
+    === `milestone|true|${isoIn(3)} 00:00|${isoIn(5)} 00:00`, 'milestone fields');
+  // a personal event every day, three times, 10:00–11:00
+  await page.click('[data-testid=add-event]');
+  await page.waitForSelector('[data-testid=event-form]');
+  await page.fill('input[name=event-title]', 'نادي الرياضة');
+  await page.fill('input[name=event-start-date]', isoIn(1));
+  await page.fill('input[name=event-start-time]', '10:00');
+  await page.fill('input[name=event-end-time]', '11:00');
+  await page.selectOption('select[name=rule-freq]', 'daily');
+  await page.fill('input[name=rule-count]', '3');
+  await page.waitForFunction(() => document.querySelector('[data-testid=rule-preview]')?.getAttribute('data-count') === '3', null, { timeout: 10000 });
+  await page.click('[data-testid=event-submit]');
+  await waitClosed(page, 'event-form');
+  await waitSql(`select count(*) from public.calendar_events where owner = '${studentId}' and title = 'نادي الرياضة' and series_id is not null and ${hebronHm()} = '10:00' and ${hebronHm('ends_at')} = '11:00'`, '3', 'repeating event');
+  gymFirst = sql(`select id from public.calendar_events where owner = '${studentId}' and title = 'نادي الرياضة' order by starts_at limit 1`);
+  // the calendar: each kind on its local day, and each opens its own page
+  await go(page, `#app/calendar/day/${isoIn(5)}`);
+  await page.waitForSelector(`[data-testid=calendar][data-view=day] [data-kind=exam][data-event="${examA}"] a`, { timeout: 15000 });
+  await page.locator('input[name=cal-kind-exam]').uncheck({ force: true });
+  await page.waitForSelector(`[data-event="${examA}"]`, { state: 'detached' });
+  await page.locator('input[name=cal-kind-exam]').check({ force: true });
+  await page.click(`[data-event="${examA}"] a`);
+  await page.waitForFunction((id) => location.hash === `#app/exams/${id}`, examA);
+  for (const d of [3, 4]) {
+    await go(page, `#app/calendar/day/${isoIn(d)}`);
+    await page.waitForSelector(`[data-kind=milestone][data-event="${milestoneA}"]`, { timeout: 15000 });
+  }
+  await go(page, `#app/calendar/day/${isoIn(2)}`);
+  await page.waitForSelector(`[data-kind=task][data-event="${taskA}"] a`, { timeout: 15000 });
+  await axeScan(page, 'calendar-day-3b2', found);
+  await page.click(`[data-event="${taskA}"] a`);
+  await page.waitForFunction((id) => location.hash === `#app/tasks/${id}`, taskA);
+  await go(page, `#app/calendar/day/${isoIn(1)}`);
+  await page.waitForSelector(`[data-kind=event][data-event="${gymFirst}"] a`, { timeout: 15000 });
+  await page.click(`[data-event="${gymFirst}"] a`);
+  await page.waitForFunction((id) => location.hash === `#app/calendar/event/${id}`, gymFirst);
+  await page.waitForSelector('[data-testid=event-info] [data-testid=event-series]');
+  await page.click('[data-testid=cancel-event]');
+  await waitSql(`select cancelled_at is not null from public.calendar_events where id = '${gymFirst}'`, 't', 'cancel not stored');
+  await page.waitForSelector('.pc-banner[role=note]');
+  await axeScan(page, 'event-detail', found);
+  await go(page, `#app/calendar/month/${isoIn(3).slice(0, 7)}`);
+  await page.waitForSelector(`[data-testid=calendar][data-view=month] [data-event="${milestoneA}"]`, { timeout: 15000 });
+  await axeScan(page, 'calendar-month-3b2', found);
+  await page.screenshot({ path: `${SHOTS}/26-calendar-month-all.png` });
+  // the real home page
+  const nowLec = sql(`insert into public.lectures (owner, course_id, source, starts_at, duration_minutes, title) values ('${studentId}', '${courseA}', 'manual', now() - interval '5 minutes', 60, 'مراجعة') returning id`).split('\n')[0];
+  await go(page, '#app/home');
+  await page.waitForSelector('[data-testid=product-home] [data-testid=home-dashboard]', { timeout: 15000 });
+  assert(await page.locator('.st-nav__link[data-section=home] .st-nav__soon').count() === 0, 'home still marked "soon"');
+  await page.waitForSelector(`[data-testid=home-lectures] [data-lecture="${nowLec}"][data-state=now]`);
+  assert(await page.locator(`[data-testid=home-tasks] [data-task="${taskA}"]`).count() === 1, 'task due soon not on the home page');
+  assert(Number(await page.getAttribute('[data-testid=home-overdue]', 'data-count')) >= 1, 'overdue not on the home page');
+  assert(await page.locator(`[data-testid=home-exams] [data-exam="${examA}"]`).count() === 1, 'exam not on the home page');
+  assert(await page.locator(`[data-testid=home-courses] [data-course="${courseA}"]`).count() === 1, 'current course not on the home page');
+  const lockedText = await page.locator('[data-testid=home-locked]').innerText();
+  assert(lockedText.includes(tr(`${HK}.locked.studyHours`)) && lockedText.includes(tr(`${HK}.locked.notifications`)), 'later widgets not shown locked');
+  await axeScan(page, 'home', found);
+  await page.screenshot({ path: `${SHOTS}/27-home.png` });
+  // course tabs are live
+  await go(page, `#app/courses/${courseA}/tasks`);
+  await page.waitForSelector(`[data-testid=course-tasks] [data-task="${taskA}"]`, { timeout: 15000 });
+  await go(page, `#app/courses/${courseA}/exams`);
+  await page.waitForSelector(`[data-testid=course-exams] [data-exam="${examA}"]`, { timeout: 15000 });
+  await axeScan(page, 'course-exams-tab', found);
+  // English: no missing key (a missing key is a console error)
+  sql(`update public.student_preferences set language = 'en' where user_id = '${studentId}'`);
+  try {
+    await go(page, '#app/home');
+    await page.reload();
+    await page.waitForFunction(() => document.documentElement.lang === 'en', null, { timeout: 15000 });
+    await page.waitForSelector('[data-testid=home-locked]');
+    assert((await page.locator('[data-testid=home-locked]').innerText()).includes(trEn(`${HK}.locked.studyHours`)), 'English home texts missing');
+    for (const h of [`#app/exams/${examA}`, `#app/tasks/${taskA}`, `#app/calendar/event/${gymFirst}`, '#app/tasks', '#app/calendar']) {
+      await go(page, h);
+      await page.waitForSelector('#page-title', { timeout: 15000 });
+      await page.waitForTimeout(300);
+    }
+    await page.waitForSelector('[data-testid=calendar]');
+  } finally {
+    sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`);
+  }
+  fs.writeFileSync('reports/product/axe-planning.json', JSON.stringify(found, null, 2));
+  for (const v of found) console.log(`      [${v.impact}] ${v.screen}: ${v.id} ×${v.n} (${v.sample})`);
+  const bad = found.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  assert(!bad.length, `axe: ${bad.length} serious/critical: ${[...new Set(bad.map((v) => `${v.screen}:${v.id}`))].join(', ')}`);
+  assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+  await ctx.close();
+});
+
+await test('Tasks/exams/events (3B-2): another student sees none of it (even with the link), the owner sees nothing; read-only keeps everything visible and every change unavailable', async () => {
+  const o = await newPage();
+  await login(o.page, 'student2@example.com');
+  await o.page.waitForFunction(() => location.hash === '#account');
+  await go(o.page, `#app/tasks/${taskA}`);
+  await titleIs(o.page, tr(`${TK}.detail.notFound`));
+  await go(o.page, `#app/exams/${examA}`);
+  await titleIs(o.page, tr(`${EXK}.detail.notFound`));
+  await go(o.page, `#app/calendar/event/${milestoneA}`);
+  await titleIs(o.page, tr(`${EVK}.detail.notFound`));
+  await go(o.page, '#app/tasks');
+  await o.page.waitForSelector('[data-testid=product-tasks] [data-testid=add-task]', { timeout: 15000 });
+  assert(await o.page.locator('[data-task]').count() === 0, 'the other student sees a task');
+  await go(o.page, '#app/home');
+  await o.page.waitForSelector('[data-testid=product-home]', { timeout: 15000 });
+  await o.page.waitForTimeout(500);
+  assert(await o.page.locator('[data-task], [data-exam], [data-event]').count() === 0, 'the other student sees an item on the home page');
+  assert(!o.logs.filter((l) => !/Failed to load resource/.test(l)).length, o.logs.join(' | '));
+  await o.ctx.close();
+  const owner = sql(`select id from public.profiles where email = '${OWNER}'`);
+  const seen = sql(`set role authenticated; select set_config('request.jwt.claims', '{"sub":"${owner}","role":"authenticated","aal":"aal2"}', false); select (select count(*) from public.tasks) + (select count(*) from public.exams) + (select count(*) from public.calendar_events) + (select count(*) from public.recurrence_series)`).split('\n').filter(Boolean).pop();
+  assert(seen === '0', `the owner at AAL2 sees ${seen} tasks/exams/events/series`);
+  // read-only (D-04)
+  sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);
+  try {
+    const { page, ctx, logs } = await newPage();
+    await login(page, STUDENT);
+    await page.waitForFunction(() => location.hash === '#account');
+    await go(page, `#app/tasks/${taskA}`);
+    await page.waitForSelector('[data-testid=task-info]', { timeout: 15000 });
+    for (const id of ['edit-task', 'archive-task', 'delete-task', 'task-done']) assert(await disabled(page, `[data-task-page] [data-testid=${id}]`), `${id} available in read-only`);
+    assert(await page.locator(`select[name="task-status-${taskA}"][disabled]`).count() === 1, 'task status changeable in read-only');
+    await go(page, '#app/tasks');
+    await page.waitForSelector(`[data-task="${taskA}"]`, { timeout: 15000 });
+    assert(await disabled(page, '[data-testid=add-task]'), 'add task available in read-only');
+    await go(page, `#app/exams/${examA}`);
+    await page.waitForSelector('[data-testid=exam-info]', { timeout: 15000 });
+    for (const id of ['edit-exam', 'delete-exam']) assert(await disabled(page, `[data-testid=${id}]`), `${id} available in read-only`);
+    assert(await page.locator(`select[name="readiness-${examA}"][disabled]`).count() === 1, 'readiness changeable in read-only');
+    await go(page, `#app/calendar/event/${milestoneA}`);
+    await page.waitForSelector('[data-testid=event-info]', { timeout: 15000 });
+    for (const id of ['edit-event', 'cancel-event', 'delete-event']) assert(await disabled(page, `[data-testid=${id}]`), `${id} available in read-only`);
+    await go(page, '#app/calendar');
+    await page.waitForSelector('[data-testid=calendar]', { timeout: 15000 });
+    assert(await disabled(page, '[data-testid=add-event]'), 'add event available in read-only');
+    await go(page, '#app/home');
+    await page.waitForSelector(`[data-testid=home-tasks] [data-task="${taskA}"]`, { timeout: 15000 });
+    assert(await disabled(page, `[data-testid=home-tasks] [data-task="${taskA}"] [data-testid=task-done]`), 'done button on home available in read-only');
+    await page.screenshot({ path: `${SHOTS}/28-home-read-only.png` });
     assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
     await ctx.close();
   } finally {
