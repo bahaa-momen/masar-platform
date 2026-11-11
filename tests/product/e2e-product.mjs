@@ -656,13 +656,13 @@ await test('Timetable (3B-1): slot validation, lectures created after consent wi
   await page.waitForSelector('[data-testid=entry-form]');
   assert(await page.locator('input[name=entry-apply-upcoming]').isChecked(), 'moving upcoming lectures should be the default');
   await page.fill('input[name=entry-start]', '10:00');
-  await page.fill('input[name=entry-end]', '11:30');
+  await page.fill('input[name=entry-end]', '11:00');
   await page.click('[data-testid=entry-submit]');
   await waitClosed(page, 'entry-form');
   await waitSql(`select count(*) from public.lectures where timetable_entry_id = '${entryA}' and starts_at > now() and ${hebronHm()} <> '10:00'`, '0', 'upcoming lectures not moved to 10:00');
   assert(sql(`select count(*) from public.lectures where timetable_entry_id = '${entryA}' and starts_at < now() and ${hebronHm()} = '08:00'`) === String(pastBefore), 'a past lecture was changed');
   assert(sql(`select count(*) from public.lectures where timetable_entry_id = '${entryA}'`) === String(expected), 'lecture count changed by the edit');
-  assert(sql(`select count(*) from public.lectures where timetable_entry_id = '${entryA}' and starts_at > now() and duration_minutes = 90`) === '0', 'duration not updated');
+  assert(sql(`select count(*) from public.lectures where timetable_entry_id = '${entryA}' and starts_at > now() and duration_minutes <> 60`) === '0', 'duration not updated to 60 minutes');
   await page.waitForSelector('[data-testid=tt-conflicts]', { state: 'detached', timeout: 10000 });
   // day view
   await page.locator('input[name=tt-view][value=day]').check({ force: true });
