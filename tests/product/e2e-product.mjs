@@ -497,10 +497,14 @@ await test('Courses (3A): first semester (suggested as current), course create/v
   // English: the student texts load on demand, with no missing key (missing keys are console errors)
   sql(`update public.student_preferences set language = 'en' where user_id = '${studentId}'`);
   await go(page, `#app/courses/${courseA}`);
-  await page.waitForFunction(() => document.documentElement.lang === 'en', null, { timeout: 15000 });
-  await page.waitForFunction((s) => document.getElementById('page-title')?.textContent === s, 'دوائر كهربائية 1');
-  assert((await page.locator('[data-tab=overview]').innerText()) === trEn(`${C}.detail.tab.overview`), 'English tab label missing');
-  sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`);
+  await page.reload(); // a hash-only navigation keeps the page: reload so the saved preferences are read again
+  try {
+    await page.waitForFunction((s) => document.getElementById('page-title')?.textContent === s, 'دوائر كهربائية 1');
+    await page.waitForFunction(() => document.documentElement.lang === 'en', null, { timeout: 15000 });
+    assert((await page.locator('[data-tab=overview]').innerText()) === trEn(`${C}.detail.tab.overview`), 'English tab label missing');
+  } finally {
+    sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`);
+  }
   fs.writeFileSync('reports/product/axe-courses.json', JSON.stringify(found, null, 2));
   for (const v of found) console.log(`      [${v.impact}] ${v.screen}: ${v.id} ×${v.n} (${v.sample})`);
   const bad = found.filter((v) => v.impact === 'serious' || v.impact === 'critical');
