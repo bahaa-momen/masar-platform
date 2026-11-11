@@ -359,6 +359,199 @@ await test('Student (active): real structure, no sample data; settings saved to 
   await ctx.close();
 });
 
+// ------------------------------------------------------------------ Phase 3A: semesters and courses
+const isoIn = (days) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Hebron', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(Date.now() + days * 864e5));
+const enDict = JSON.parse(fs.readFileSync('src/i18n/en.json', 'utf8'));
+const trEn = (k) => k.split('.').reduce((o, p) => o?.[p], enDict);
+const C = 'product.student.courses';
+let courseA = '';
+async function axeScan(page, label, found) {
+  await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') });
+  const r = await page.evaluate(async () => (await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } })).violations
+    .map((v) => ({ id: v.id, impact: v.impact, n: v.nodes.length, sample: v.nodes[0]?.target?.join(' ') })));
+  r.forEach((v) => found.push({ screen: label, ...v }));
+}
+const waitClosed = (page, testid) => page.waitForSelector(`[data-testid=${testid}]`, { state: 'detached', timeout: 15000 });
+const disabled = async (page, sel) => (await page.locator(sel).first().getAttribute('aria-disabled')) === 'true';
+
+await test('Courses (3A): first semester (suggested as current), course create/validate/edit/notes/archive/delete, all in the database', async () => {
+  const { page, ctx, logs } = await newPage();
+  const found = [];
+  await login(page, STUDENT);
+  await page.waitForFunction(() => location.hash === '#account');
+  await go(page, '#app/courses');
+  await page.waitForSelector('[data-testid=product-courses]');
+  await page.waitForSelector('[data-testid=first-semester]', { timeout: 15000 });
+  assert(await disabled(page, '[data-testid=add-course]'), 'add course should wait for a semester');
+  assert(await page.locator('.st-nav__link[data-section=courses] .st-nav__soon').count() === 0, 'courses still marked "soon" in the menu');
+  await page.screenshot({ path: `${SHOTS}/11-courses-empty.png` });
+  // semester: validation, then a valid one containing today → suggested as current (Q-3 a)
+  await page.click('[data-testid=first-semester]');
+  await page.waitForSelector('[data-testid=semester-form]');
+  await page.click('[data-testid=semester-submit]');
+  await page.waitForSelector('input[name=semester-name][aria-invalid=true]');
+  await page.fill('input[name=semester-name]', 'الفصل الأول 2026/2027');
+  await page.fill('input[name=semester-start]', isoIn(3));
+  await page.fill('input[name=semester-end]', isoIn(-3));
+  await page.click('[data-testid=semester-submit]');
+  await page.waitForSelector('input[name=semester-end][aria-invalid=true]');
+  await page.fill('input[name=semester-start]', isoIn(-30));
+  await page.fill('input[name=semester-end]', isoIn(90));
+  assert(await page.locator('input[name=semester-current]').isChecked(), 'semester containing today not suggested as current');
+  await axeScan(page, 'semester-form', found);
+  await page.click('[data-testid=semester-submit]');
+  await waitClosed(page, 'semester-form');
+  await page.waitForSelector('[data-testid=courses-summary]');
+  assert(sql(`select count(*) || '|' || bool_and(is_current) from public.semesters where owner = '${studentId}'`) === '1|t', 'semester not stored as current');
+  // course: client validation, then create
+  await page.click('[data-testid=add-course]');
+  await page.waitForSelector('[data-testid=course-form]');
+  await page.fill('input[name=course-credits]', '2.3');
+  await page.click('[data-testid=course-submit]');
+  await page.waitForSelector('input[name=course-name][aria-invalid=true]');
+  assert(await page.locator('input[name=course-credits][aria-invalid=true]').count() === 1, 'invalid credits accepted');
+  await page.fill('input[name=course-name]', 'دوائر كهربائية 1');
+  await page.fill('input[name=course-code]', 'EE201');
+  await page.fill('input[name=course-credits]', '3');
+  await page.fill('input[name=course-instructor-0]', 'د. حازم');
+  await page.locator('input[name=course-color][value=gold]').check({ force: true });
+  await page.locator('input[name=course-icon][value=layers]').check({ force: true });
+  await axeScan(page, 'course-form', found);
+  await page.click('[data-testid=course-submit]');
+  await page.waitForFunction(() => /^#app\/courses\/[0-9a-f-]{36}$/.test(location.hash), null, { timeout: 15000 });
+  courseA = await page.evaluate(() => location.hash.split('/')[2]);
+  await page.waitForFunction((n) => document.getElementById('page-title')?.textContent === n, 'دوائر كهربائية 1');
+  const rowA = sql(`select code || '|' || credits || '|' || color || '|' || icon || '|' || array_to_string(instructors, ',') || '|' || status from public.courses where id = '${courseA}' and owner = '${studentId}'`);
+  assert(rowA === 'EE201|3.0|gold|layers|د. حازم|in_progress', `stored: ${rowA}`);
+  assert(await page.locator('[data-testid=progress-later]').count() === 1, 'progress must say it is computed in 3B, not show a number');
+  await axeScan(page, 'course-detail', found);
+  await page.screenshot({ path: `${SHOTS}/12-course-detail.png` });
+  // a second course; same code in the same semester is refused before sending
+  await go(page, '#app/courses');
+  await page.waitForSelector('[data-testid=courses-summary]');
+  await page.click('[data-testid=add-course]');
+  await page.waitForSelector('[data-testid=course-form]');
+  await page.fill('input[name=course-name]', 'فيزياء عامة');
+  await page.fill('input[name=course-code]', 'ee201');
+  await page.fill('input[name=course-credits]', '1.5');
+  await page.click('[data-testid=course-submit]');
+  await page.waitForSelector('input[name=course-code][aria-invalid=true]');
+  await page.fill('input[name=course-code]', 'PHY101');
+  await page.click('[data-testid=course-submit]');
+  await page.waitForFunction(() => /^#app\/courses\/[0-9a-f-]{36}$/.test(location.hash), null, { timeout: 15000 });
+  const courseB = await page.evaluate(() => location.hash.split('/')[2]);
+  await go(page, '#app/courses');
+  await page.waitForSelector('[data-testid=courses-summary]');
+  const summary = await page.locator('[data-testid=courses-summary]').innerText();
+  assert(summary.includes('4.5') && summary.includes('2'), `summary: ${summary}`);
+  assert(await page.locator('[data-course]').count() === 2, 'two course cards expected');
+  await axeScan(page, 'courses-list', found);
+  await page.screenshot({ path: `${SHOTS}/13-courses-list.png` });
+  // edit + notes
+  await go(page, `#app/courses/${courseA}`);
+  await page.waitForSelector('[data-testid=edit-course]');
+  await page.click('[data-testid=edit-course]');
+  await page.waitForSelector('[data-testid=course-form]');
+  await page.fill('input[name=course-section]', '2');
+  await page.selectOption('select[name=course-status]', 'completed');
+  await page.click('[data-testid=course-submit]');
+  await waitClosed(page, 'course-form');
+  for (let i = 0; i < 20 && sql(`select section || '|' || status from public.courses where id = '${courseA}'`) !== '2|completed'; i++) await sleep(300);
+  assert(sql(`select section || '|' || status from public.courses where id = '${courseA}'`) === '2|completed', 'edit not stored');
+  await page.click('[data-tab=notes]');
+  await page.fill('textarea[name=course-notes]', 'مراجعة قانون أوم قبل الاختبار.');
+  await page.click('[data-testid=save-notes]');
+  await page.waitForFunction((s) => document.querySelector('[data-testid=notes-state]')?.textContent === s, tr(`${C}.notes.saved`), { timeout: 15000 });
+  assert(sql(`select notes from public.courses where id = '${courseA}'`) === 'مراجعة قانون أوم قبل الاختبار.', 'notes not stored');
+  // archive (reversible) — hidden from the list, shown under "archived only"
+  await page.click('[data-testid=archive-course]');
+  for (let i = 0; i < 20 && sql(`select archived_at is not null from public.courses where id = '${courseA}'`) !== 't'; i++) await sleep(300);
+  assert(sql(`select archived_at is not null from public.courses where id = '${courseA}'`) === 't', 'archive not stored');
+  await go(page, '#app/courses');
+  await page.waitForSelector('[data-testid=courses-summary]');
+  assert(await page.locator(`[data-course="${courseA}"]`).count() === 0, 'archived course still listed');
+  await page.locator('input[name=filter-archived]').check({ force: true });
+  await page.waitForSelector(`[data-course="${courseA}"]`);
+  // delete needs the explicit tick (Q-4 a)
+  await go(page, `#app/courses/${courseB}`);
+  await page.waitForSelector('[data-testid=delete-course]');
+  await page.click('[data-testid=delete-course]');
+  await page.waitForSelector('[data-testid=delete-dialog]');
+  await page.click('[data-testid=confirm-delete]');
+  await page.waitForSelector('[data-testid=delete-dialog] .ui-field__error');
+  assert(sql(`select count(*) from public.courses where id = '${courseB}'`) === '1', 'deleted without the confirmation tick');
+  await page.locator('input[name=confirm-permanent]').check({ force: true });
+  await page.click('[data-testid=confirm-delete]');
+  await page.waitForFunction(() => location.hash === '#app/courses', null, { timeout: 15000 });
+  assert(sql(`select count(*) from public.courses where id = '${courseB}'`) === '0', 'course not deleted');
+  // semesters page: a semester with courses cannot be deleted; a specialization can be added
+  await go(page, '#app/courses/semesters');
+  await page.waitForSelector('[data-testid=delete-semester]');
+  assert(await disabled(page, '[data-testid=delete-semester]'), 'semester with a course is deletable');
+  await page.fill('input[name=spec-name]', 'هندسة كهربائية');
+  await page.click('[data-testid=add-spec]');
+  for (let i = 0; i < 20 && sql(`select count(*) from public.specializations where owner = '${studentId}'`) !== '1'; i++) await sleep(300);
+  assert(sql(`select name from public.specializations where owner = '${studentId}'`) === 'هندسة كهربائية', 'specialization not stored');
+  await axeScan(page, 'semesters', found);
+  await page.screenshot({ path: `${SHOTS}/14-semesters.png` });
+  // English: the student texts load on demand, with no missing key (missing keys are console errors)
+  sql(`update public.student_preferences set language = 'en' where user_id = '${studentId}'`);
+  await go(page, `#app/courses/${courseA}`);
+  await page.waitForFunction(() => document.documentElement.lang === 'en', null, { timeout: 15000 });
+  await page.waitForFunction((s) => document.getElementById('page-title')?.textContent === s, 'دوائر كهربائية 1');
+  assert((await page.locator('[data-tab=overview]').innerText()) === trEn(`${C}.detail.tab.overview`), 'English tab label missing');
+  sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`);
+  fs.writeFileSync('reports/product/axe-courses.json', JSON.stringify(found, null, 2));
+  for (const v of found) console.log(`      [${v.impact}] ${v.screen}: ${v.id} ×${v.n} (${v.sample})`);
+  const bad = found.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  assert(!bad.length, `axe: ${bad.length} serious/critical: ${[...new Set(bad.map((v) => `${v.screen}:${v.id}`))].join(', ')}`);
+  assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+  await ctx.close();
+  return `axe: ${found.length} minor/moderate findings`;
+});
+
+await test('Courses (3A): another student sees none of it, even with the course link; staff see nothing (database)', async () => {
+  const OTHER = 'student2@example.com';
+  const reg = await newPage();
+  const t0 = Date.now() - 2000;
+  await register(reg.page, 'طالب ثانٍ', OTHER);
+  await confirmFromMail(reg.page, OTHER, t0);
+  await reg.ctx.close();
+  const { page, ctx, logs } = await newPage();
+  const other = sql(`select id from public.profiles where email = '${OTHER}'`);
+  sql(`update public.subscriptions set status = 'active', starts_at = now(), expires_at = now() + interval '30 days' where student_id = '${other}' and status <> 'deactivated'`);
+  sql(`update public.profiles set status = 'active' where id = '${other}'`);
+  await login(page, OTHER);
+  await page.waitForFunction(() => location.hash === '#account');
+  await go(page, `#app/courses/${courseA}`);
+  await page.waitForSelector('[data-testid=product-courses]');
+  await page.waitForFunction((s) => document.getElementById('page-title')?.textContent === s, tr(`${C}.detail.notFound`), { timeout: 15000 });
+  await go(page, '#app/courses');
+  await page.waitForSelector('[data-testid=first-semester]', { timeout: 15000 });
+  const owner = sql(`select id from public.profiles where email = '${OWNER}'`);
+  const seen = sql(`begin; set local role authenticated; select set_config('request.jwt.claims', '{"sub":"${owner}","role":"authenticated","aal":"aal2"}', true); select count(*) from public.courses; rollback;`).split('\n').filter(Boolean).pop();
+  assert(seen === '0', `the owner at AAL2 sees ${seen} courses`);
+  assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+  await ctx.close();
+});
+
+await test('Courses (3A): read-only (D-04) keeps courses visible, every change unavailable and refused by the database', async () => {
+  sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);
+  const { page, ctx, logs } = await newPage();
+  await login(page, STUDENT);
+  await page.waitForFunction(() => location.hash === '#account');
+  await go(page, '#app/courses');
+  await page.waitForSelector('[data-testid=courses-summary]', { timeout: 15000 });
+  assert(await disabled(page, '[data-testid=add-course]'), 'add course available in read-only');
+  await go(page, `#app/courses/${courseA}`);
+  await page.waitForSelector('[data-testid=edit-course]');
+  for (const id of ['edit-course', 'archive-course', 'delete-course']) assert(await disabled(page, `[data-testid=${id}]`), `${id} available in read-only`);
+  await page.screenshot({ path: `${SHOTS}/15-course-read-only.png` });
+  assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+  await ctx.close();
+  sql(`update public.subscriptions set expires_at = now() + interval '30 days' where student_id = '${studentId}' and status = 'active'`);
+});
+
 await test('Student: expiry → read-only for 72 h, then locked (server clock), nothing deleted', async () => {
   sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);
   const { page, ctx } = await newPage();

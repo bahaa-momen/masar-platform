@@ -86,8 +86,10 @@ jobs:
         with: { version: latest }
       - run: npm install --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
-      - name: Product static checks (P-1 … P-14)
+      - name: Product static checks (P-1 … P-19)
         run: node scripts/static-checks-product.mjs
+      - name: Course rules unit tests (Phase 3A)
+        run: node tests/product/unit-courses.mjs
       - name: Start Supabase (local, throw-away) with product auth settings
         run: |
           test -f supabase/config.toml || (cd /tmp && rm -rf supabase && supabase init --force >/dev/null && cp /tmp/supabase/config.toml "$GITHUB_WORKSPACE/supabase/config.toml")

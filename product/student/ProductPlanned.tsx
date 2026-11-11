@@ -4,8 +4,8 @@ import { PlannedNotice } from '../../src/components/states';
 import { PageHeader } from '../../src/features/app/common';
 import type { SectionDef, SectionId } from '../../src/features/app/nav';
 
-/** Sections that already work for a real student in Phase 2 (P2-2). */
-export const PRODUCT_LIVE = new Set<SectionId>(['settings', 'subscription']);
+/** Sections that already work for a real student: Phase 2 (P2-2) and Phase 3A (courses). */
+export const PRODUCT_LIVE = new Set<SectionId>(['settings', 'subscription', 'courses']);
 
 /** Roadmap phase that builds each section (Phase 0 roadmap, D-12 split of Phase 3). */
 export const PRODUCT_PHASE: Record<SectionId, string> = {

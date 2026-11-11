@@ -1,0 +1,42 @@
+/* Phase 3A — courses & semesters (product only). Tokens only (P-1), logical properties only (P-2). */
+.pc-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: var(--space-3); }
+.pc-inline { display: flex; align-items: flex-end; gap: var(--space-2); }
+.pc-inline > .ui-field { flex: 1; min-inline-size: 0; }
+.pc-fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); min-inline-size: 0; }
+
+.pc-swatches { border: 0; margin: 0; padding: 0; min-inline-size: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.pc-swatches__items { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.pc-swatch { position: relative; }
+.pc-swatch__input { position: absolute; opacity: 0; inline-size: 1px; block-size: 1px; }
+.pc-swatch__label {
+  display: inline-grid; place-items: center; inline-size: 44px; block-size: 44px; cursor: pointer;
+  border: 2px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-ink);
+}
+.pc-swatch__input:checked + .pc-swatch__label { border-color: var(--color-ink); box-shadow: 0 0 0 2px var(--color-surface) inset; background: var(--color-surface-2); }
+.pc-swatch__input:focus-visible + .pc-swatch__label { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.pc-dot { inline-size: 22px; block-size: 22px; border-radius: var(--radius-pill); background: var(--tone); }
+
+.pc-mark {
+  display: inline-grid; place-items: center; flex: none; inline-size: 36px; block-size: 36px; border-radius: var(--radius-md);
+  color: var(--tone); background: var(--color-surface-2); border: 1px solid var(--color-line);
+}
+.pc-card { display: flex; flex-direction: column; gap: var(--space-2); border-block-start: 4px solid var(--tone); }
+.pc-card__head { display: flex; align-items: flex-start; gap: var(--space-3); }
+.pc-card__title { font-size: var(--text-md); margin: 0; }
+.pc-card__title a { color: var(--color-ink); text-decoration: none; }
+.pc-card__title a:hover, .pc-card__title a:focus-visible { text-decoration: underline; }
+.pc-badges { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.pc-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.pc-summary { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); align-items: baseline; }
+.pc-summary strong { font-weight: var(--weight-semibold); }
+.pc-banner {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3);
+  padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-brand-soft); border: 1px solid var(--color-line);
+}
+.pc-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.pc-list__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); padding-block: var(--space-2); border-block-end: 1px solid var(--color-line); }
+.pc-list__row:last-child { border-block-end: 0; }
+.pc-add { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2); }
+.pc-add > .ui-field { flex: 1; min-inline-size: min(100%, 220px); }
+.pc-notes textarea { min-block-size: 12rem; }
+.pc-pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }

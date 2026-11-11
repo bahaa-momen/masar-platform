@@ -17,6 +17,7 @@ import { ProductSubscriptionPage } from './ProductSubscriptionPage';
 import { GROUPS, appHref, parseAppHash, sectionById, type AppPath, type SectionId } from '../../src/features/app/nav';
 import { ProductPlanned, PRODUCT_LIVE } from './ProductPlanned';
 import { ProductSettingsPage } from './ProductSettingsPage';
+import { ProductCourses } from './courses/CoursesPages';
 import '../../src/features/app/app.css';
 
 /**
@@ -156,6 +157,7 @@ function pageFor(path: AppPath): { id: string; node: ReactNode } {
   if (!s) return { id: 'notFound', node: <AppNotFound /> };
   if (s.id === 'settings') return { id: s.id, node: <ProductSettingsPage /> };
   if (s.id === 'subscription') return { id: s.id, node: <ProductSubscriptionPage /> };
+  if (s.id === 'courses') return { id: s.id, node: <ProductCourses rest={path.rest} /> };
   return { id: s.id, node: <ProductPlanned section={s} /> };
 }
 
