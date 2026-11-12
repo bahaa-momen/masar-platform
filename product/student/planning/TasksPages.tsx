@@ -13,6 +13,7 @@ import { PRIORITIES, TASK_STATUSES, updateTask, type AcademicData, type Priority
 import { CourseDot, useWeekStart } from '../schedule/parts';
 import { TASK_WHEN, collapseSeries, filterTasks, isOverdue, taskCounts, type TaskWhen } from './model';
 import { DeleteItem, PP, PT, PriorityBadge, TaskDoneButton, TaskForm, TaskRow, TaskStatusBadge, useDueText, useExamName, useRuleSummary } from './parts';
+import { StartFocusLink } from '../focus/parts';
 
 function Crumbs({ here }: { here: string }) {
   const { t } = useApp();
@@ -123,6 +124,7 @@ function TaskDetail({ id, data }: { id: string; data: AcademicData }) {
         description={<>{due(x)}{c && <> · <CourseDot c={c} /></>}</>}
         actions={<div className="pc-actions">
           <TaskDoneButton task={x} />
+          {!x.archivedAt && x.status !== 'done' && <StartFocusLink kind="task" id={x.id} />}
           <Button icon="edit" disabledReason={writeReason} onClick={() => setEditing(true)} data-testid="edit-task">{t(`${PT}.detail.edit`)}</Button>
           <Button icon="archive" disabledReason={writeReason} onClick={() => { void archive(!x.archivedAt); }} data-testid="archive-task">{t(x.archivedAt ? `${PT}.detail.unarchive` : `${PT}.detail.archive`)}</Button>
           <Button icon="trash" variant="danger" disabledReason={writeReason} onClick={() => setDeleting(true)} data-testid="delete-task">{t(`${PT}.detail.delete`)}</Button>

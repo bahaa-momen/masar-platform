@@ -20,6 +20,8 @@ import { ProductSettingsPage } from './ProductSettingsPage';
 import { ProductCourses } from './courses/CoursesPages';
 import { ProductCalendar, ProductLectures, ProductTimetable } from './schedule/SchedulePages';
 import { ProductExams, ProductHome, ProductTasks } from './planning/PlanningPages';
+import { FocusProvider } from './focus/FocusProvider';
+import { FocusIndicator, ProductFocus } from './focus/FocusPages';
 import '../../src/features/app/app.css';
 
 /**
@@ -115,6 +117,7 @@ function Shell({ current, children }: { current: string; children: ReactNode }) 
         <header className="st-topbar">
           <a href={appHref('home')} className="st-topbar__brand" aria-label={t('student.shell.homeLink', { name: brandName })}><LogoMark size={26} /></a>
           <div className="st-topbar__actions">
+            <FocusIndicator />
             <IconButton icon={resolvedTheme === 'dark' ? 'sun' : 'moon'} label={t(resolvedTheme === 'dark' ? 'student.shell.toLight' : 'student.shell.toDark')}
               onClick={() => update({ themeMode: resolvedTheme === 'dark' ? 'light' : 'dark' })} />
             <Menu label={session?.user.fullName || t('student.shell.account')} icon="user" items={[
@@ -166,6 +169,7 @@ function pageFor(path: AppPath): { id: string; node: ReactNode } {
   if (s.id === 'home') return { id: s.id, node: <ProductHome /> };
   if (s.id === 'tasks') return { id: s.id, node: <ProductTasks rest={path.rest} /> };
   if (s.id === 'exams') return { id: s.id, node: <ProductExams rest={path.rest} /> };
+  if (s.id === 'focus') return { id: s.id, node: <ProductFocus rest={path.rest} /> };
   return { id: s.id, node: <ProductPlanned section={s} /> };
 }
 
@@ -193,7 +197,8 @@ export function ProductStudentApp() {
   const access = accessFor(session?.subscriptionExpiresAt ? new Date(session.subscriptionExpiresAt) : null, now);
   return (
     <AccessProvider value={access}>
-      <Shell current={page.id}>{page.node}</Shell>
+      {/* Phase 4A: the running study session lives above the pages, so it keeps counting between them. */}
+      <FocusProvider><Shell current={page.id}>{page.node}</Shell></FocusProvider>
     </AccessProvider>
   );
 }

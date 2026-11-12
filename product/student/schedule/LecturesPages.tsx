@@ -13,6 +13,7 @@ import { ConfirmDelete } from '../courses/parts';
 import { LIMITS, STUDY_STATUSES, ATTENDANCE, deleteLecture, updateLecture, type AcademicData, type Attendance, type Lecture, type StudyStatus } from '../courses/api';
 import { filterLectures, isBacklog, lectureNumbers, type LectureWhen } from './model';
 import { AttendanceBadge, CourseDot, CourseProgressView, L, LectureForm, LectureRow, LectureStatusControls, S, StudyBadge, formatWhen, minutesText, useLectureName } from './parts';
+import { StartFocusLink } from '../focus/parts';
 
 const WHEN: LectureWhen[] = ['all', 'upcoming', 'past', 'backlog', 'cancelled'];
 
@@ -145,6 +146,7 @@ function LectureDetail({ id, data }: { id: string; data: AcademicData }) {
         badge={<span className="pc-badges">{l.cancelledAt ? <Badge tone="danger">{t(`${L}.cancelled`)}</Badge> : <StudyBadge s={l.studyStatus} />}<AttendanceBadge a={l.attendance} /></span>}
         description={<>{formatWhen(l.startsAt, fmt)} · <CourseDot c={c} /></>}
         actions={<div className="pc-actions">
+          <StartFocusLink kind="lecture" id={l.id} />
           <Button icon="edit" disabledReason={writeReason} onClick={() => setEditing(true)} data-testid="edit-lecture">{t(`${L}.detail.edit`)}</Button>
           <Button icon={l.cancelledAt ? 'play' : 'x'} disabledReason={writeReason} data-testid="cancel-lecture"
             onClick={() => { void act(() => updateLecture(l.id, { cancelledAt: l.cancelledAt ? null : new Date().toISOString() }), t(l.cancelledAt ? `${L}.toast.restored` : `${L}.toast.cancelled`)); }}>

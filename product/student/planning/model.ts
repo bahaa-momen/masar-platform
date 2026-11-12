@@ -339,20 +339,23 @@ export function eventDraftOf(x: CalEvent, displayZone: string): EventDraft {
 
 // ------------------------------------------------------------------ the unified calendar
 
-export type CalKind = 'lecture' | 'task' | 'exam' | 'event' | 'milestone';
+export type CalKind = 'lecture' | 'task' | 'exam' | 'event' | 'milestone' | 'study';
 export interface CalItem {
   kind: CalKind; id: string; title: string; startsAt: string; allDay: boolean; courseId: string | null;
   cancelled: boolean; done: boolean; href: string; sort: number;
+  /** Phase 4A: actual study seconds of a study session. */
+  seconds?: number;
 }
-export const CAL_KINDS: CalKind[] = ['lecture', 'task', 'exam', 'event', 'milestone'];
+export const CAL_KINDS: CalKind[] = ['lecture', 'task', 'exam', 'event', 'milestone', 'study'];
 
 /**
  * Everything of the student, grouped by local day (plan §4): lectures, tasks with a due date,
  * exams, personal events and milestones (an event spanning several days shows on each). Courses
- * that are archived are left out, as in 3B-1; archived tasks are left out.
+ * that are archived are left out, as in 3B-1; archived tasks are left out. Phase 4A (Q-18 a): finished
+ * study sessions, on the day they started (their course name as title; the page adds the time).
  */
-export function calendarItems(data: Pick<AcademicData, 'courses' | 'lectures' | 'tasks' | 'exams' | 'events'>, zone: string, lectureName: (l: Lecture) => string,
-  hrefs: { lecture: (id: string) => string; task: (id: string) => string; exam: (id: string) => string; event: (id: string) => string }, kinds: Set<CalKind> = new Set(CAL_KINDS)): Map<string, CalItem[]> {
+export function calendarItems(data: Pick<AcademicData, 'courses' | 'lectures' | 'tasks' | 'exams' | 'events'> & Partial<Pick<AcademicData, 'sessions'>>, zone: string, lectureName: (l: Lecture) => string,
+  hrefs: { lecture: (id: string) => string; task: (id: string) => string; exam: (id: string) => string; event: (id: string) => string; study?: (id: string) => string }, kinds: Set<CalKind> = new Set(CAL_KINDS)): Map<string, CalItem[]> {
   const archived = new Set(data.courses.filter((c) => c.archivedAt).map((c) => c.id));
   const name = (id: string | null) => data.courses.find((c) => c.id === id)?.name ?? '';
   const out = new Map<string, CalItem[]>();
@@ -381,6 +384,12 @@ export function calendarItems(data: Pick<AcademicData, 'courses' | 'lectures' | 
     if (!kinds.has(kind)) continue;
     for (const k of daysOf(ev.startsAt, ev.endsAt, ev.allDay ? ev.timeZone : zone)) {
       add(k, { kind, id: ev.id, title: ev.title, startsAt: ev.startsAt, allDay: ev.allDay, courseId: null, cancelled: Boolean(ev.cancelledAt), done: false, href: hrefs.event(ev.id), sort: ev.allDay ? 0 : new Date(ev.startsAt).getTime() });
+    }
+  }
+  if (kinds.has('study') && hrefs.study) {
+    for (const s of data.sessions ?? []) {
+      if (s.status !== 'finished') continue;
+      add(dayKey(new Date(s.startedAt), zone), { kind: 'study', id: s.id, title: name(s.courseId), startsAt: s.startedAt, allDay: false, courseId: s.courseId, cancelled: false, done: false, href: hrefs.study(s.id), sort: new Date(s.startedAt).getTime(), seconds: s.activeSeconds });
     }
   }
   for (const [k, list] of out) out.set(k, list.sort((a, b) => Number(!a.allDay) - Number(!b.allDay) || a.sort - b.sort || a.title.localeCompare(b.title)));

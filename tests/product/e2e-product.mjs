@@ -1141,7 +1141,8 @@ await test('Exams, events and home (3B-2): exam with countdown and own readiness
   assert(await page.locator(`[data-testid=home-exams] [data-exam="${examA}"]`).count() === 1, 'exam not on the home page');
   assert(await page.locator(`[data-testid=home-courses] [data-course="${courseA}"]`).count() === 1, 'current course not on the home page');
   const lockedText = await page.locator('[data-testid=home-locked]').innerText();
-  assert(lockedText.includes(tr(`${HK}.locked.studyHours`)) && lockedText.includes(tr(`${HK}.locked.notifications`)), 'later widgets not shown locked');
+  // Phase 4A: study hours became a real widget; grades (5) and notifications (8) stay locked
+  assert(lockedText.includes(tr(`${HK}.locked.grades`)) && lockedText.includes(tr(`${HK}.locked.notifications`)), 'later widgets not shown locked');
   await axeScan(page, 'home', found);
   await page.screenshot({ path: `${SHOTS}/27-home.png` });
   // course tabs are live
@@ -1157,7 +1158,7 @@ await test('Exams, events and home (3B-2): exam with countdown and own readiness
     await page.reload();
     await page.waitForFunction(() => document.documentElement.lang === 'en', null, { timeout: 15000 });
     await page.waitForSelector('[data-testid=home-locked]');
-    assert((await page.locator('[data-testid=home-locked]').innerText()).includes(trEn(`${HK}.locked.studyHours`)), 'English home texts missing');
+    assert((await page.locator('[data-testid=home-locked]').innerText()).includes(trEn(`${HK}.locked.grades`)), 'English home texts missing');
     for (const h of [`#app/exams/${examA}`, `#app/tasks/${taskA}`, `#app/calendar/event/${gymFirst}`, '#app/tasks', '#app/calendar']) {
       await go(page, h);
       await page.waitForSelector('#page-title', { timeout: 15000 });
@@ -1228,6 +1229,253 @@ await test('Tasks/exams/events (3B-2): another student sees none of it (even wit
     await ctx.close();
   } finally {
     sql(`update public.subscriptions set expires_at = now() + interval '30 days' where student_id = '${studentId}' and status = 'active'`);
+  }
+});
+
+// ------------------------------------------------------------------ Phase 4A: focus timer and study sessions
+const FK = 'product.student.focus';
+let sessionTimer = '';
+let sessionManual = '';
+/** Moves every stored time of the student's open session back by `min` minutes (time passing), as the database owner. */
+const shiftOpen = (min, beatNow = true) => sql(`update public.study_sessions set started_at = started_at - interval '${min} minutes', segment_started_at = segment_started_at - interval '${min} minutes',
+  last_seen_at = ${beatNow ? 'now()' : `last_seen_at - interval '${min} minutes'`} where owner = '${studentId}' and status <> 'finished';
+  update public.session_pauses set paused_at = paused_at - interval '${min} minutes', resumed_at = resumed_at - interval '${min} minutes'
+   where session_id in (select id from public.study_sessions where owner = '${studentId}' and status <> 'finished')`);
+const openSql = (cols) => sql(`select ${cols} from public.study_sessions where owner = '${studentId}' and status <> 'finished'`);
+
+await test('Focus (4A): start linked to a lecture, the timer keeps running across pages, pause/resume not counted, end of interval and break (Q-15), away gap not counted (Q-13), finish; manual session (Q-14) and overlap refused; history, stats, settings, home, calendar; start from a lecture and delete; English', async () => {
+  sql(`update public.student_preferences set language = 'ar', week_starts_on = 6, time_zone = 'Asia/Hebron' where user_id = '${studentId}'`);
+  sql(`delete from public.study_sessions where owner = '${studentId}'; delete from public.focus_settings where owner = '${studentId}'`);
+  const lec = sql(`select id || '|' || course_id from public.lectures where owner = '${studentId}' and cancelled_at is null order by starts_at limit 1`).split('|');
+  assert(lec.length === 2, 'no lecture to link to');
+  const [lecId, lecCourse] = lec;
+  const { page, ctx, logs } = await newPage();
+  const found = [];
+  const W = (sel, o) => page.waitForSelector(sel, { timeout: 15000, ...o }).catch(async (e) => {
+    const where = await page.evaluate(() => [location.hash, [...document.querySelectorAll('.ui-toast__msg')].map((x) => x.textContent).join(' / '), (document.querySelector('#main')?.textContent ?? '').replace(/\s+/g, ' ').slice(0, 160)].join(' | ')).catch(() => '');
+    throw new Error(`${sel} — ${String(e.message).split('\n')[0]} — at ${where}`);
+  });
+  await login(page, STUDENT);
+  await page.waitForFunction(() => location.hash === '#account');
+  await go(page, '#app/focus');
+  await W('[data-testid=product-focus] [data-testid=focus-start-form]');
+  assert(await page.locator('.st-nav__link[data-section=focus] .st-nav__soon').count() === 0, 'focus still marked "soon"');
+  assert(await page.locator('[data-testid=focus-indicator]').count() === 0, 'indicator without a session');
+  // validation, then a session linked to a lecture with a planned time
+  await page.fill('input[name=focus-planned]', '0');
+  await page.click('[data-testid=focus-start]');
+  await W('input[name=focus-planned][aria-invalid=true]');
+  assert(sql(`select count(*) from public.study_sessions where owner = '${studentId}'`) === '0', 'session started with errors');
+  await page.selectOption('select[name=focus-course]', lecCourse);
+  await page.selectOption('select[name=focus-kind]', 'lecture');
+  await page.selectOption('select[name=focus-item]', lecId);
+  await page.fill('input[name=focus-planned]', '60');
+  await axeScan(page, 'focus-start', found);
+  await page.click('[data-testid=focus-start]');
+  await W('[data-testid=focus-timer][data-phase=focus]');
+  sessionTimer = openSql('id');
+  assert(/^[0-9a-f-]{36}$/.test(sessionTimer), `no open session: ${sessionTimer}`);
+  assert(openSql(`status || '|' || source || '|' || course_id || '|' || lecture_id || '|' || planned_minutes || '|' || (now() - started_at < interval '1 minute')`) === `running|timer|${lecCourse}|${lecId}|60|true`, 'session fields');
+  await axeScan(page, 'focus-running', found);
+  await page.screenshot({ path: `${SHOTS}/29-focus-running.png` });
+  // the timer belongs to the app, not the page: it is still running elsewhere
+  await go(page, '#app/tasks');
+  await W('[data-testid=focus-indicator][data-phase=focus]');
+  await go(page, '#app/focus');
+  await W('[data-testid=focus-timer][data-phase=focus]');
+  assert(sql(`select count(*) from public.study_sessions where owner = '${studentId}'`) === '1', 'a second session was created');
+  // pause: 10 minutes studied, then 10 minutes paused (time moved in the database), then resume
+  shiftOpen(10);
+  await page.click('[data-testid=focus-pause]');
+  await waitSql(`select status || '|' || (select count(*) from public.session_pauses where session_id = '${sessionTimer}' and kind = 'pause' and resumed_at is null) from public.study_sessions where id = '${sessionTimer}'`, 'paused|1', 'pause not stored');
+  await W('[data-testid=focus-timer][data-phase=paused]');
+  shiftOpen(10);
+  await page.click('[data-testid=focus-resume]');
+  await W('[data-testid=focus-timer][data-phase=focus]');
+  await waitSql(`select status from public.study_sessions where id = '${sessionTimer}'`, 'running', 'resume not stored');
+  const actual1 = Number(await page.getAttribute('[data-testid=focus-actual]', 'data-seconds'));
+  assert(actual1 >= 595 && actual1 <= 660, `actual after pause: ${actual1} s (want ≈ 600: the paused 10 minutes are not counted)`);
+  // 20 more minutes of study: the 25-minute interval is over → alert, break, then a new interval
+  shiftOpen(20);
+  await page.reload();
+  await W('[data-testid=focus-alert][data-alert=focusDone]', { timeout: 20000 });
+  await W('[data-testid=focus-break]');
+  await page.click('[data-testid=focus-break]');
+  await W('[data-testid=focus-timer][data-phase=break]');
+  assert(sql(`select status || '|' || cycles || '|' || (select count(*) from public.session_pauses where session_id = '${sessionTimer}' and kind = 'break' and resumed_at is null) from public.study_sessions where id = '${sessionTimer}'`) === 'break|1|1', 'break not stored (Q-15)');
+  shiftOpen(5);
+  await page.click('[data-testid=focus-endbreak]');
+  await W('[data-testid=focus-timer][data-phase=focus]');
+  await waitSql(`select status || '|' || (now() - segment_started_at < interval '1 minute') from public.study_sessions where id = '${sessionTimer}'`, 'running|true', 'no new focus interval after the break');
+  // Q-13: the page goes away for 10 minutes after studying 5 more (no beat), then comes back
+  shiftOpen(15);
+  sql(`update public.study_sessions set last_seen_at = now() - interval '10 minutes' where id = '${sessionTimer}'`);
+  await page.reload();
+  await W('[data-testid=focus-timer][data-phase=away]', { timeout: 20000 });
+  assert(sql(`select count(*) from public.session_pauses where session_id = '${sessionTimer}' and kind = 'away' and resumed_at is null`) === '1', 'no away gap recorded');
+  await W('[data-testid=focus-away]');
+  await axeScan(page, 'focus-away', found);
+  await page.click('[data-testid=focus-finish]');
+  await W('[data-testid=focus-recorded]');
+  // 10 (before the pause) + 20 (to the end of the interval) + 5 (after the break) = 35 minutes; pause, break and away not counted
+  const fin = sql(`select status || '|' || active_seconds || '|' || cycles || '|' || (abs(extract(epoch from ended_at - (now() - interval '10 minutes'))) < 30) from public.study_sessions where id = '${sessionTimer}'`).split('|');
+  assert(fin[0] === 'finished' && Number(fin[1]) >= 2090 && Number(fin[1]) <= 2160 && fin[2] === '1' && fin[3] === 'true', `finished session: ${fin.join('|')} (want ≈ 2100 s, ended at the last beat)`);
+  assert(await page.getAttribute('[data-testid=focus-recorded]', 'data-seconds') === fin[1], 'recorded summary differs from the database');
+  assert(await page.locator('[data-testid=focus-indicator]').count() === 0, 'indicator after the end');
+  // a finished timer session keeps its times: only the note changes
+  await go(page, `#app/focus/session/${sessionTimer}`);
+  await W('[data-testid=session-info]');
+  assert(await page.getAttribute('[data-testid=session-actual-detail]', 'data-seconds') === fin[1], 'detail shows another actual time');
+  await page.click('[data-testid=edit-session]');
+  await W('[data-testid=session-form]');
+  assert(await page.locator('input[name=session-date]').count() === 0, 'timer session times editable');
+  await page.fill('textarea[name=session-note]', 'الفصل الثاني');
+  await page.click('[data-testid=session-submit]');
+  await waitSql(`select note || '|' || active_seconds from public.study_sessions where id = '${sessionTimer}'`, `الفصل الثاني|${fin[1]}`, 'note not saved (or time changed)');
+  await axeScan(page, 'session-detail', found);
+  // manual session (Q-14): validation, saved as manual, overlap refused
+  await go(page, '#app/focus/history');
+  await W('[data-testid=focus-history] [data-testid=add-manual]');
+  await W(`[data-testid=session-list] [data-session="${sessionTimer}"]`);
+  await page.click('[data-testid=add-manual]');
+  await W('[data-testid=session-form]');
+  await page.fill('input[name=session-date]', isoIn(-1));
+  await page.fill('input[name=session-time]', '09:00');
+  await page.fill('input[name=session-minutes]', '800');
+  await page.click('[data-testid=session-submit]');
+  await W('input[name=session-minutes][aria-invalid=true]');
+  await page.fill('input[name=session-minutes]', '90');
+  await page.selectOption('select[name=session-course]', courseA);
+  await axeScan(page, 'manual-form', found);
+  await page.click('[data-testid=session-submit]');
+  await waitSql(`select count(*) from public.study_sessions where owner = '${studentId}' and source = 'manual' and active_seconds = 5400 and course_id = '${courseA}' and ${hebronHm('started_at')} = '09:00'`, '1', 'manual session not saved');
+  sessionManual = sql(`select id from public.study_sessions where owner = '${studentId}' and source = 'manual'`);
+  await W(`[data-session="${sessionManual}"][data-source=manual]`);
+  await page.click('[data-testid=add-manual]');
+  await W('[data-testid=session-form]');
+  await page.fill('input[name=session-date]', isoIn(-1));
+  await page.fill('input[name=session-time]', '10:00');
+  await page.fill('input[name=session-minutes]', '30');
+  await page.click('[data-testid=session-submit]');
+  await page.waitForFunction((txt) => [...document.querySelectorAll('.ui-toast__msg')].some((x) => x.textContent.includes(txt)), tr(`${C}.errors.overlap`).slice(0, 20), { timeout: 15000 });
+  assert(sql(`select count(*) from public.study_sessions where owner = '${studentId}' and source = 'manual'`) === '1', 'an overlapping manual session was saved');
+  await page.keyboard.press('Escape');
+  await axeScan(page, 'focus-history', found);
+  // statistics: the week total is what the database holds
+  await go(page, '#app/focus/stats');
+  await W('[data-testid=stats-totals]');
+  await page.selectOption('select[name=stats-range]', 'all');
+  const dbTotal = sql(`select sum(active_seconds) from public.study_sessions where owner = '${studentId}' and status = 'finished'`);
+  await page.waitForFunction((v) => document.querySelector('[data-testid=stats-totals]')?.getAttribute('data-seconds') === v, dbTotal, { timeout: 15000 });
+  assert(await page.locator(`[data-testid=stats-courses] [data-course="${courseA}"]`).count() === 1, 'course share missing');
+  assert((await page.locator('[data-testid=stats-pva]').innerText()).length > 0, 'planned vs actual missing');
+  await axeScan(page, 'focus-stats', found);
+  await page.screenshot({ path: `${SHOTS}/30-focus-stats.png` });
+  // settings: validation, then saved in the account
+  await go(page, '#app/focus/settings');
+  await W('[data-testid=focus-settings-form] [data-testid=focus-defaults]');
+  await page.fill('input[name=focus-focus]', '4');
+  await page.click('[data-testid=focus-settings-save]');
+  await W('input[name=focus-focus][aria-invalid=true]');
+  assert(sql(`select count(*) from public.focus_settings where owner = '${studentId}'`) === '0', 'settings saved with errors');
+  await page.fill('input[name=focus-focus]', '50');
+  await page.fill('input[name=focus-dailyGoal]', '120');
+  await page.fill('input[name=focus-weeklyGoal]', '600');
+  await axeScan(page, 'focus-settings', found);
+  await page.click('[data-testid=focus-settings-save]');
+  await waitSql(`select focus_minutes || '|' || daily_goal_minutes || '|' || weekly_goal_minutes || '|' || sound from public.focus_settings where owner = '${studentId}'`, '50|120|600|true', 'settings not saved');
+  // home: the real study-hours widget, with the goals
+  await go(page, '#app/home');
+  await W('[data-testid=home-study] [data-testid=goal-home-week]');
+  const weekDb = sql(`select coalesce(sum(active_seconds), 0) from public.study_sessions where owner = '${studentId}' and status = 'finished' and (started_at at time zone 'Asia/Hebron')::date >= date_trunc('week', (now() at time zone 'Asia/Hebron')::date + 2)::date - 2`);
+  const weekUi = await page.getAttribute('[data-testid=goal-home-week]', 'data-seconds');
+  assert(weekUi === weekDb, `home week ${weekUi} vs database ${weekDb}`);
+  assert(!(await page.locator('[data-testid=home-locked]').innerText()).includes(tr('product.student.home.locked.studyHours')), 'study hours still shown locked');
+  // calendar: the manual session on yesterday, opening it
+  await go(page, `#app/calendar/day/${isoIn(-1)}`);
+  await W(`[data-testid=calendar] [data-kind=study][data-event="${sessionManual}"] a`);
+  await page.click(`[data-testid=calendar] [data-kind=study][data-event="${sessionManual}"] a`);
+  await page.waitForFunction((id) => location.hash === `#app/focus/session/${id}`, sessionManual, { timeout: 15000 });
+  // start from a lecture page: the session is linked to it; then deleted while running
+  await go(page, `#app/lectures/${lecId}`);
+  await W('[data-testid=start-focus]');
+  await page.click('[data-testid=start-focus]');
+  await W('[data-testid=focus-start-form]');
+  assert(await page.inputValue('select[name=focus-item]') === lecId, 'lecture not preselected');
+  assert(await page.inputValue('input[name=focus-planned]') === '50', 'planned time not from the settings');
+  await page.click('[data-testid=focus-start]');
+  await W('[data-testid=focus-timer][data-phase=focus]');
+  assert(openSql('lecture_id') === lecId, 'session not linked to the lecture');
+  await page.click('[data-testid=focus-discard]');
+  await W('[data-testid=confirm-delete]');
+  await page.click('[data-testid=confirm-delete]');
+  await W('[data-testid=focus-start-form]');
+  assert(openSql('count(*)') === '0', 'the discarded session is still open');
+  // English: no missing key (a missing key is a console error)
+  sql(`update public.student_preferences set language = 'en' where user_id = '${studentId}'`);
+  try {
+    await go(page, '#app/focus');
+    await page.reload();
+    await page.waitForFunction(() => document.documentElement.lang === 'en', null, { timeout: 15000 });
+    await W('[data-testid=focus-start-form]');
+    for (const h of ['#app/focus/history', '#app/focus/stats', '#app/focus/settings', `#app/focus/session/${sessionTimer}`, '#app/home']) {
+      await go(page, h);
+      await page.waitForSelector('#page-title', { timeout: 15000 });
+      await page.waitForTimeout(300);
+    }
+    assert((await page.locator('[data-testid=home-study]').innerText()).length > 0, 'English home study widget missing');
+  } finally {
+    sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`);
+  }
+  fs.writeFileSync('reports/product/axe-focus.json', JSON.stringify(found, null, 2));
+  for (const v of found) console.log(`      [${v.impact}] ${v.screen}: ${v.id} ×${v.n} (${v.sample})`);
+  const bad = found.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  assert(!bad.length, `axe: ${bad.length} serious/critical: ${[...new Set(bad.map((v) => `${v.screen}:${v.id}`))].join(', ')}`);
+  assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+  await ctx.close();
+});
+
+await test('Focus (4A): another student sees none of it (even with the link), the owner sees nothing; read-only keeps everything visible and every change unavailable', async () => {
+  const o = await newPage();
+  await login(o.page, 'student2@example.com');
+  await o.page.waitForFunction(() => location.hash === '#account');
+  await go(o.page, `#app/focus/session/${sessionTimer}`);
+  await titleIs(o.page, tr(`${FK}.detail.notFound`));
+  await go(o.page, '#app/focus/history');
+  await o.page.waitForSelector('[data-testid=focus-history]', { timeout: 15000 });
+  await o.page.selectOption('select[name=session-when]', 'all');
+  await o.page.waitForTimeout(300);
+  assert(await o.page.locator('[data-session]').count() === 0, 'the other student sees a session');
+  assert(!o.logs.filter((l) => !/Failed to load resource/.test(l)).length, o.logs.join(' | '));
+  await o.ctx.close();
+  const owner = sql(`select id from public.profiles where email = '${OWNER}'`);
+  const seen = sql(`set role authenticated; select set_config('request.jwt.claims', '{"sub":"${owner}","role":"authenticated","aal":"aal2"}', false); select (select count(*) from public.study_sessions) + (select count(*) from public.session_pauses) + (select count(*) from public.focus_settings)`).split('\n').filter(Boolean).pop();
+  assert(seen === '0', `the owner at AAL2 sees ${seen} sessions/pauses/settings`);
+  // read-only (D-04), with a session left running
+  sql(`insert into public.study_sessions (owner, source, status, started_at, last_seen_at, segment_started_at) values ('${studentId}', 'timer', 'running', now() - interval '5 minutes', now(), now() - interval '5 minutes')`);
+  sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);
+  try {
+    const { page, ctx, logs } = await newPage();
+    await login(page, STUDENT);
+    await page.waitForFunction(() => location.hash === '#account');
+    await go(page, '#app/focus');
+    await page.waitForSelector('[data-testid=focus-timer]', { timeout: 15000 });
+    for (const id of ['focus-pause', 'focus-finish', 'focus-discard']) assert(await disabled(page, `[data-testid=${id}]`), `${id} available in read-only`);
+    await go(page, '#app/focus/history');
+    await page.waitForSelector(`[data-session="${sessionTimer}"]`, { timeout: 15000 });
+    assert(await disabled(page, '[data-testid=add-manual]'), 'add manual available in read-only');
+    await go(page, `#app/focus/session/${sessionTimer}`);
+    await page.waitForSelector('[data-testid=session-info]', { timeout: 15000 });
+    for (const id of ['edit-session', 'delete-session']) assert(await disabled(page, `[data-testid=${id}]`), `${id} available in read-only`);
+    await go(page, '#app/focus/settings');
+    await page.waitForSelector('[data-testid=focus-settings-form]', { timeout: 15000 });
+    assert(await disabled(page, '[data-testid=focus-settings-save]'), 'settings save available in read-only');
+    assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+    await ctx.close();
+    assert(sql(`select count(*) from public.study_sessions where owner = '${studentId}' and status = 'finished'`) === '2', 'a session was lost in read-only');
+  } finally {
+    sql(`update public.subscriptions set expires_at = now() + interval '30 days' where student_id = '${studentId}' and status = 'active'`);
+    sql(`delete from public.study_sessions where owner = '${studentId}' and status <> 'finished'`);
   }
 });
 

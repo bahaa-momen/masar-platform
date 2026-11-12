@@ -15,6 +15,7 @@ import { CourseDot, HowComputed, formatWhen } from '../schedule/parts';
 import { examPhase, examPrep, filterExams, type ExamWhen } from './model';
 import { ExamForm, PX, ReadinessSelect, examDurationText, useCountdown, useExamName } from './parts';
 import { TaskList } from './TasksPages';
+import { StartFocusLink } from '../focus/parts';
 
 function Crumbs({ here }: { here: string }) {
   const { t } = useApp();
@@ -127,6 +128,7 @@ function ExamDetail({ id, data }: { id: string; data: AcademicData }) {
       <PageHeader title={title} badge={<Badge tone={x.kind === 'final' ? 'danger' : x.kind === 'midterm' ? 'gold' : 'neutral'}>{t(`${PX}.kind.${x.kind}`)}</Badge>}
         description={<>{formatWhen(x.startsAt, fmt)} · <CourseDot c={c} /></>}
         actions={<div className="pc-actions">
+          <StartFocusLink kind="exam" id={x.id} />
           <Button icon="edit" disabledReason={writeReason} onClick={() => setEditing(true)} data-testid="edit-exam">{t(`${PX}.detail.edit`)}</Button>
           <Button icon="trash" variant="danger" disabledReason={writeReason} onClick={() => setDeleting(true)} data-testid="delete-exam">{t(`${PX}.detail.delete`)}</Button>
         </div>} />

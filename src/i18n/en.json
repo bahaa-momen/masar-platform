@@ -2145,7 +2145,9 @@
           "notFound": "The record was not found: it may have been deleted, or your subscription state changed. Your data was reloaded.",
           "network": "Could not reach the server, and nothing was saved. Check your connection and try again.",
           "unknown": "An unexpected error occurred and the change was not saved. Try again.",
-          "duplicateLecture": "This slot already has a lecture at the same time."
+          "duplicateLecture": "This slot already has a lecture at the same time.",
+          "sessionOpen": "You already have a running session (perhaps from another tab or device), so it is shown now.",
+          "overlap": "This session overlaps another recorded session. Change the time or the length."
         },
         "load": {
           "title": "Your courses could not be loaded",
@@ -2468,7 +2470,8 @@
         "show": "Shown in the calendar",
         "kind": {
           "event": "Personal event",
-          "milestone": "Important date"
+          "milestone": "Important date",
+          "study": "Study session"
         },
         "done": "Done",
         "allDay": "All day"
@@ -2870,6 +2873,235 @@
         },
         "quickLabel": "Quick add",
         "examLine": "{name} · {when}"
+      },
+      "focus": {
+        "desc": "A focus timer that measures your actual study time on the server: paused and break time never counts.",
+        "tabs": {
+          "label": "Focus sessions sections",
+          "timer": "Timer",
+          "history": "History",
+          "stats": "Statistics",
+          "settings": "Settings"
+        },
+        "start": {
+          "title": "Start a study session",
+          "course": "Course",
+          "noCourse": "No course",
+          "linkKind": "Linked to",
+          "kind": {
+            "none": "Nothing",
+            "lecture": "Lecture",
+            "task": "Task",
+            "exam": "Exam"
+          },
+          "item": "Item",
+          "pickItem": "Pick from the list",
+          "noItems": "No items of this kind in this course.",
+          "planned": "Planned time (minutes)",
+          "plannedHint": "Optional — to compare what you planned with what you actually studied.",
+          "button": "Start the session",
+          "settingsLine": "Focus {focus} min · break {short} min · long break {long} min after every {every} intervals",
+          "toSettings": "Change settings",
+          "loading": "Loading the session…",
+          "loadError": "The running session could not be loaded. Reload the page."
+        },
+        "timer": {
+          "title": "Current session",
+          "focus": "Focus — interval {n}",
+          "focusOver": "Focus interval {n} is over",
+          "break": {
+            "short": "Short break",
+            "long": "Long break"
+          },
+          "breakOver": "The break is over",
+          "paused": "Paused since {time}",
+          "away": {
+            "title": "Time counting stopped by itself",
+            "desc": "The platform has not been open since {time}, so no time after that was counted. Resume if you are still studying, finish the session to save it up to that moment, or delete it."
+          },
+          "clockSr": "Time: {v}",
+          "actual": "Actual time so far",
+          "sinceStart": "Since the start",
+          "cycles": "Focus intervals completed",
+          "planned": "Planned",
+          "pause": "Pause",
+          "resume": "Resume",
+          "startBreak": "Start the break ({m})",
+          "skipBreak": "Keep focusing, no break",
+          "endBreak": "Start focusing",
+          "finish": "Finish and save",
+          "discard": "Delete the session",
+          "discardTitle": "Delete the running session?",
+          "discardDesc": "No time from this session will be saved.",
+          "keepOpen": "Time counts while the platform is open in this browser, and you can move between its pages. If it is closed or the screen is locked for more than 3 minutes, counting stops at the last moment it was open.",
+          "alert": {
+            "focusDone": "The focus interval is over. Take a break or keep going.",
+            "breakDone": "The break is over. Back to focus?",
+            "dismiss": "Dismiss"
+          },
+          "indicator": "Session running, {v} — open the timer",
+          "indicatorPaused": "Session paused"
+        },
+        "recorded": {
+          "title": "Session recorded",
+          "line": "{actual} actual",
+          "lineWithPlan": "{actual} actual of {planned} planned",
+          "open": "Open the session to add a note"
+        },
+        "today": {
+          "title": "Today and this week",
+          "today": "Today",
+          "week": "This week",
+          "goal": "{done} of {goal}",
+          "goalOf": "progress towards the goal",
+          "noGoal": "No goal — you can set one in the settings."
+        },
+        "history": {
+          "add": "Add a manual session",
+          "when": "Period",
+          "whenOpt": {
+            "today": "Today",
+            "week": "This week",
+            "month": "This month",
+            "all": "All"
+          },
+          "course": "Course",
+          "allCourses": "All courses",
+          "noCourse": "No course",
+          "source": "Kind",
+          "sourceOpt": {
+            "all": "All",
+            "timer": "With the timer",
+            "manual": "Manual"
+          },
+          "empty": {
+            "title": "No sessions yet",
+            "desc": "Start a session with the timer, or add one you studied without it."
+          },
+          "noMatch": "No sessions match this filter.",
+          "count": "{n} sessions",
+          "total": "total {v}",
+          "listLabel": "Sessions ({n})"
+        },
+        "manual": "Manual",
+        "stats": {
+          "range": "Period",
+          "rangeOpt": {
+            "week": "This week",
+            "month": "This month",
+            "all": "All time"
+          },
+          "total": "Actual time",
+          "sessions": "Sessions",
+          "avg": "Average session",
+          "manualPart": "Of which manual",
+          "last7": "Last 7 days",
+          "byCourse": "Time by course",
+          "noData": "No finished sessions in this period.",
+          "plannedVsActual": "Planned vs actual",
+          "pva": "In {n} sessions with a planned time: you planned {planned} and actually studied {actual}.",
+          "pvaNone": "No sessions with a planned time in this period.",
+          "goals": "Goals"
+        },
+        "how": {
+          "actual": "Actual time = from the start of the session to its end, minus every pause, every break and every stretch when the platform was not open. These times are recorded by the server, not your device. A session counts on the day it started. A manual session counts with the length you typed and is marked “Manual”. A running session enters the statistics only when it ends. Planned time is compared with actual time only for sessions that had a planned time."
+        },
+        "settings": {
+          "title": "Timer and goal settings",
+          "focus": "Focus length (minutes)",
+          "shortBreak": "Short break (minutes)",
+          "longBreak": "Long break (minutes)",
+          "every": "Long break after every (focus intervals)",
+          "sound": "Sound at the end of each interval",
+          "autoContinue": "Move on to the next interval by itself",
+          "keepScreenOn": "Keep the screen on during a session (where the browser allows it)",
+          "dailyGoal": "Daily study goal (minutes)",
+          "weeklyGoal": "Weekly study goal (minutes)",
+          "goalHint": "Optional",
+          "save": "Save settings",
+          "saved": "Settings saved.",
+          "fixErrors": "Fix the marked fields.",
+          "defaults": "These are the defaults; they are saved to your account the first time you save.",
+          "liveNote": "Changes apply to the running session at once."
+        },
+        "v": {
+          "focus": "5 to 180 minutes.",
+          "shortBreak": "1 to 60 minutes.",
+          "longBreak": "1 to 90 minutes.",
+          "every": "1 to 12.",
+          "dailyGoal": "10 to 1440 minutes, or leave it empty.",
+          "weeklyGoal": "30 to 10080 minutes, or leave it empty.",
+          "planned": "1 to 720 minutes, or leave it empty.",
+          "required": "This field is required.",
+          "date": "Not a valid date.",
+          "time": "Not a valid time.",
+          "minutes": "1 to 720 minutes (12 hours).",
+          "future": "A manual session cannot end later than now.",
+          "tooLong": "The text is too long.",
+          "pickItem": "Pick the item, or choose “Nothing”."
+        },
+        "form": {
+          "addTitle": "Add a manual session",
+          "editTitle": "Edit the session",
+          "date": "Date",
+          "time": "Start time",
+          "minutes": "Length (minutes)",
+          "note": "Note",
+          "manualHint": "For study done without the timer. It is marked “Manual” and cannot overlap another session or end later than now.",
+          "timerFixed": "The times of a timer session are recorded by the server and cannot be edited. You can change the course, the link, the planned time and the note.",
+          "cancel": "Cancel",
+          "save": "Save",
+          "create": "Add"
+        },
+        "detail": {
+          "notFound": "Session not found",
+          "notFoundDesc": "It may have been deleted, or your subscription state changed.",
+          "back": "Back to the history",
+          "info": "Session details",
+          "source": "Kind",
+          "timer": "With the timer",
+          "start": "Start",
+          "end": "End",
+          "actual": "Actual time",
+          "planned": "Planned",
+          "noPlan": "No planned time",
+          "cycles": "Focus intervals completed",
+          "pauses": "Pauses and breaks",
+          "pausesValue": "{n} — {v} in total",
+          "awayNote": "of which {v} with the platform not open",
+          "course": "Course",
+          "link": "Linked to",
+          "none": "—",
+          "note": "Note",
+          "noNote": "No note.",
+          "edit": "Edit",
+          "delete": "Delete",
+          "deleteTitle": "Delete this session?",
+          "deleteDesc": "Its time is removed from the history and statistics for good.",
+          "openSession": "This session is still running.",
+          "toTimer": "Open the timer"
+        },
+        "toast": {
+          "saved": "Changes saved.",
+          "created": "Manual session added.",
+          "deleted": "Session deleted."
+        },
+        "startHere": "Start a focus session",
+        "home": {
+          "title": "Study hours",
+          "running": "Session running: {v} so far",
+          "open": "Focus sessions",
+          "start": "Start a session"
+        },
+        "cal": {
+          "title": "Study session · {v}",
+          "titleCourse": "{course} · {v}"
+        },
+        "dur": {
+          "hm": "{h} h {m} min",
+          "h": "{h} h",
+          "m": "{m} min"
+        }
       }
     },
     "settings": {

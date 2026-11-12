@@ -3,7 +3,8 @@
 -- Runs right after academic_3b2.test.sql in the same database: it reuses the tests.* helpers and
 -- the accounts created there (Dana and Eli active, Fay pending, owner, supervisor).
 -- Time passing is simulated by moving a session's stored times into the past as the database
--- owner, with triggers off (tests.shift); every step a student takes still goes through the rules.
+-- owner (tests.shift; the study-time rules bind the API roles only, and that is tested too);
+-- every step a student takes goes through the rules.
 -- Fail-fast like the other files.
 -- =============================================================================
 \set ON_ERROR_STOP on
@@ -13,7 +14,6 @@ set client_min_messages = warning;
 -- Moves every stored time of a session (and its pauses) back by p_by. Test helper, database owner only.
 create function tests.shift(p_session uuid, p_by interval) returns void language plpgsql as $$
 begin
-  set local session_replication_role = replica;
   update public.study_sessions set started_at = started_at - p_by, last_seen_at = last_seen_at - p_by,
          segment_started_at = segment_started_at - p_by where id = p_session;
   update public.session_pauses set paused_at = paused_at - p_by, resumed_at = resumed_at - p_by where session_id = p_session;
@@ -21,7 +21,6 @@ end $$;
 -- Moves only the last beat of a session to p_at (simulates the page beating until then).
 create function tests.beat_at(p_session uuid, p_at timestamptz) returns void language plpgsql as $$
 begin
-  set local session_replication_role = replica;
   update public.study_sessions set last_seen_at = p_at where id = p_session;
 end $$;
 revoke all on function tests.shift(uuid, interval), tests.beat_at(uuid, timestamptz) from public, anon, authenticated;
@@ -306,6 +305,8 @@ select tests.ok(not exists (
    where table_schema = 'public' and table_name = 'study_sessions' and grantee = 'authenticated' and privilege_type in ('INSERT','UPDATE')
      and column_name in ('active_seconds','last_seen_at','segment_started_at','owner','id')),
   'catalog 4A: pauses are read-only for students; actual time, beats and focus intervals are never writable');
+select tests.ok(not exists (select 1 from pg_roles where rolname in ('authenticated', 'anon') and (rolsuper or rolbypassrls)),
+  'catalog 4A: the API roles are bound by RLS and by the study-time rules (neither superuser nor RLS-exempt)');
 select tests.ok(not has_function_privilege('authenticated', 'private.session_flow()', 'execute') and not has_function_privilege('anon', 'private.session_flow()', 'execute'),
   'catalog 4A: the study-time trigger cannot be called by the API roles');
 

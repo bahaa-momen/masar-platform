@@ -12,12 +12,13 @@ import { useAcademic } from '../courses/AcademicProvider';
 import type { AcademicData } from '../courses/api';
 import { calendarRange, lectureNumbers, type CalView } from './model';
 import { L, formatClock, useLectureName, useWeekStart } from './parts';
-import { CAL_KINDS, calendarItems, type CalKind } from '../planning/model';
+import { CAL_KINDS, calendarItems, type CalItem, type CalKind } from '../planning/model';
 import { EventForm } from '../planning/parts';
 import { EventDetail } from '../planning/EventPage';
+import { F, useDuration } from '../focus/parts';
 
 const K = 'product.student.calendar';
-const ICON: Record<CalKind, IconName> = { lecture: 'layers', task: 'tasks', exam: 'flag', event: 'calendar', milestone: 'star' };
+const ICON: Record<CalKind, IconName> = { lecture: 'layers', task: 'tasks', exam: 'flag', event: 'calendar', milestone: 'star', study: 'clock' };
 
 /**
  * Unified calendar (plan §4): lectures (3B-1), tasks with a due date, exams, personal events and
@@ -35,6 +36,7 @@ function CalendarGrid({ rest, data }: { rest: string[]; data: AcademicData }) {
   const { today, writeReason } = useAcademic();
   const weekStart = useWeekStart();
   const name = useLectureName();
+  const dur = useDuration();
   const [kinds, setKinds] = useState<Set<CalKind>>(() => new Set(CAL_KINDS));
   const [adding, setAdding] = useState(false);
   const tz = settings.timeZone;
@@ -62,9 +64,13 @@ function CalendarGrid({ rest, data }: { rest: string[]; data: AcademicData }) {
   const numbers = lectureNumbers(data.lectures);
   const grouped = calendarItems(data, tz, (l) => name(l, numbers.get(l.id)), {
     lecture: (id) => appHref('lectures', id), task: (id) => appHref('tasks', id), exam: (id) => appHref('exams', id), event: (id) => appHref('calendar', 'event', id),
+    study: (id) => appHref('focus', 'session', id),
   }, kinds);
   const total = days.reduce((s, k) => s + (inMonth(k) ? grouped.get(k)?.length ?? 0 : 0), 0);
-  const kindLabel = (k: CalKind) => (k === 'event' || k === 'milestone' ? t(`${K}.kind.${k}`) : t(`student.calendar.kind.${k}`));
+  const kindLabel = (k: CalKind) => (k === 'event' || k === 'milestone' || k === 'study' ? t(`${K}.kind.${k}`) : t(`student.calendar.kind.${k}`));
+  // Phase 4A: a study session shows its course and its actual time
+  const itemTitle = (it: CalItem) => (it.kind === 'study'
+    ? (it.title ? t(`${F}.cal.titleCourse`, { course: it.title, v: dur(it.seconds ?? 0) }) : t(`${F}.cal.title`, { v: dur(it.seconds ?? 0) })) : it.title);
   const toggle = (k: CalKind, on: boolean) => setKinds((s) => { const n = new Set(s); if (on) n.add(k); else n.delete(k); return n; });
 
   return (
@@ -110,14 +116,14 @@ function CalendarGrid({ rest, data }: { rest: string[]; data: AcademicData }) {
                   const c = it.courseId ? data.courses.find((x) => x.id === it.courseId) : undefined;
                   const tone = c?.color ?? (it.kind === 'milestone' ? 'gold' : 'neutral');
                   const when = it.allDay ? t(`${K}.allDay`) : formatClock(it.startsAt, fmt);
-                  const short = it.kind === 'lecture' && !full ? c?.name ?? it.title : it.title;
+                  const short = it.kind === 'lecture' && !full ? c?.name ?? it.title : itemTitle(it);
                   return (
                     <li key={`${it.kind}-${it.id}`} className={`st-cal__ev is-${it.kind} st-tone--${tone} ${it.cancelled ? 'is-cancelled' : ''} ${it.done ? 'is-done' : ''}`} data-kind={it.kind} data-event={it.id}>
                       <a href={it.href}>
                         <Icon name={ICON[it.kind]} size={12} />
                         <span className="num">{when}</span>
                         <span className="st-cal__evt">{short}</span>
-                        <span className="visually-hidden"> — {kindLabel(it.kind)}{full ? '' : ` · ${it.title}`}{it.cancelled ? ` · ${t(`${L}.cancelled`)}` : ''}{it.done ? ` · ${t(`${K}.done`)}` : ''}</span>
+                        <span className="visually-hidden"> — {kindLabel(it.kind)}{full ? '' : ` · ${itemTitle(it)}`}{it.cancelled ? ` · ${t(`${L}.cancelled`)}` : ''}{it.done ? ` · ${t(`${K}.done`)}` : ''}</span>
                       </a>
                       {full && (it.cancelled || it.done) && <span className="st-small pc-badges">{it.cancelled && <Badge tone="danger">{t(`${L}.cancelled`)}</Badge>}{it.done && <Badge tone="success">{t(`${K}.done`)}</Badge>}</span>}
                     </li>

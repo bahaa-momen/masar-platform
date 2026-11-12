@@ -11,7 +11,7 @@
 --     (now()), never taken from the browser. The student cannot write those columns: whatever a
 --     request sends, the trigger private.session_flow() decides them.
 --   * Pauses, Pomodoro breaks and away gaps are rows of public.session_pauses, written only by that
---     trigger. Actual time = (end - start) - every pause (Q-15: breaks are not study time).
+--     trigger (students can read them, never write them). Actual time = (end - start) - every pause (Q-15: breaks are not study time).
 --   * Q-13 (a): an open page updates its running session every 30 seconds (a "beat"). If the next
 --     update comes more than 3 minutes after the last beat (tab closed, network lost, device asleep or screen locked),
 --     the time after the last beat is NOT counted: the trigger records an "away" gap from the last beat
@@ -163,6 +163,13 @@ declare
   v_paused bigint;
   v_n      integer;
 begin
+  -- Only requests of the API roles are bound by these rules. The database owner (maintenance, the
+  -- automated tests that simulate time passing) writes rows as they are. The current role is the
+  -- one the request set (PostgREST: authenticated), not this function's owner.
+  if coalesce(current_setting('role', true), 'none') not in ('authenticated', 'anon') then
+    return new;
+  end if;
+
   -- Links: a lecture, task or exam brings its own course (the composite keys already make sure
   -- each linked row is the student's own).
   if tg_op = 'INSERT' or new.lecture_id is distinct from old.lecture_id or new.task_id is distinct from old.task_id or new.exam_id is distinct from old.exam_id then

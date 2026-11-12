@@ -17,6 +17,10 @@ import { activeCourse, courseProgress, lectureNumbers } from '../schedule/model'
 import { daysOf, filterExams, homeSemester, homeTasks, isOverdue, todayLectures } from './model';
 import { PT, PX, TaskDoneButton, useCountdown, useDueText, useExamName } from './parts';
 import { useEventWhen } from './EventPage';
+import { useFocus } from '../focus/FocusProvider';
+import { GoalLine } from '../focus/FocusPages';
+import { sessionsIn, totals, weekRange, activeSeconds } from '../focus/model';
+import { F, useDuration } from '../focus/parts';
 
 const H = 'product.student.home';
 
@@ -28,7 +32,8 @@ const More = ({ href, label }: { href: string; label: string }) => <a href={href
 /**
  * The real home page (plan §7): today's lectures and events, tasks due soon and late ones, the
  * coming exams and the current courses — all from the student's own data. Widgets of later phases
- * are shown locked with their phase (study hours 4, grades 5, notifications and customising 8).
+ * are shown locked with their phase (grades 5, notifications and customising 8). Phase 4A adds the
+ * real study-hours widget (finished sessions of today and this week against the student's goals).
  */
 export function HomePage({ data }: { data: AcademicData }) {
   const { t, fmt, settings } = useApp();
@@ -151,6 +156,9 @@ export function HomePage({ data }: { data: AcademicData }) {
           </Widget>
         </div>
         <div className="st-dashboard__cell">
+          <StudyWidget data={data} />
+        </div>
+        <div className="st-dashboard__cell">
           <Widget id="courses" title={t(`${H}.courses`)} action={<More href={appHref('courses')} label={t(`${H}.toCourses`)} />}>
             {!sem ? <EmptyState icon="book" title={t(`${H}.noSemester`)} /> : courses.length === 0 ? <EmptyState icon="book" title={t(`${H}.noCourses`)} /> : (
               <ul className="st-list" data-testid="home-courses">
@@ -179,13 +187,38 @@ export function HomePage({ data }: { data: AcademicData }) {
   );
 }
 
+/** Phase 4A: study hours of today and this week (finished sessions), and the running session if any. */
+function StudyWidget({ data }: { data: AcademicData }) {
+  const { t, settings } = useApp();
+  const { today } = useAcademic();
+  const focus = useFocus();
+  const weekStart = useWeekStart();
+  const dur = useDuration();
+  const tz = settings.timeZone;
+  const wk = weekRange(today, weekStart);
+  const open = focus.open;
+  return (
+    <Widget id="study" title={t(`${F}.home.title`)} action={<More href={appHref('focus')} label={t(`${F}.home.open`)} />}>
+      <div className="st-stack" data-testid="home-study">
+        {open && (
+          <p className="st-small" data-testid="home-study-running">
+            <Icon name="clock" size={16} /> <a href={appHref('focus')}>{t(`${F}.home.running`, { v: dur(activeSeconds(open.session, open.pauses, focus.now)) })}</a>
+          </p>
+        )}
+        <GoalLine id="home-day" label={t(`${F}.today.today`)} seconds={totals(sessionsIn(data.sessions, today, today, tz)).seconds} goal={focus.settings.dailyGoalMinutes} />
+        <GoalLine id="home-week" label={t(`${F}.today.week`)} seconds={totals(sessionsIn(data.sessions, wk.from, wk.to, tz)).seconds} goal={focus.settings.weeklyGoalMinutes} />
+        {!open && <a className="ui-btn ui-btn--secondary ui-btn--sm ui-btn-link" href={appHref('focus')} data-testid="home-study-start"><Icon name="play" size={16} /><span className="ui-btn__label">{t(`${F}.home.start`)}</span></a>}
+      </div>
+    </Widget>
+  );
+}
+
 function LockedWidgets() {
   const { t } = useApp();
   return (
     <section className="st-stack pp-section" aria-labelledby="home-locked" data-testid="home-locked">
       <h2 id="home-locked" className="st-section__title">{t(`${H}.locked.title`)}</h2>
       <div className="st-grid">
-        <PlannedNotice title={t('product.student.courses.detail.plannedTitle', { n: '4' })} description={t(`${H}.locked.studyHours`)} />
         <PlannedNotice title={t('product.student.courses.detail.plannedTitle', { n: '5' })} description={t(`${H}.locked.grades`)} />
         <PlannedNotice title={t('product.student.courses.detail.plannedTitle', { n: '8' })} description={t(`${H}.locked.notifications`)} />
         <PlannedNotice title={t('product.student.courses.detail.plannedTitle', { n: '8' })} description={t(`${H}.locked.customize`)} />
