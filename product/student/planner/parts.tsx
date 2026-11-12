@@ -132,7 +132,7 @@ export function ItemDoneButton({ i, label }: { i: PlanItem; label: string }) {
   const done = i.status === 'done';
   if (i.status === 'carried') return <span className="pl-done-gap" aria-hidden="true" />;
   return (
-    <IconButton icon="check" variant={done ? 'primary' : 'ghost'} aria-pressed={done} disabledReason={writeReason}
+    <IconButton icon="check" variant={done ? 'primary' : 'secondary'} className={`pl-done ${done ? 'is-done' : ''}`} aria-pressed={done} disabledReason={writeReason}
       label={t(done ? `${P}.item.undo` : `${P}.item.markDone`, { title: label })} data-testid="item-done"
       onClick={() => { void act(() => updateItem(i.id, { status: done ? 'planned' : 'done' }), t(done ? `${P}.toast.itemUndone` : `${P}.toast.itemDone`)); }} />
   );
