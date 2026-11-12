@@ -15,9 +15,10 @@
 .pl-item { flex-wrap: wrap; }
 .pl-item.is-carried { opacity: 0.7; }
 .pl-item__actions { flex-wrap: wrap; justify-content: flex-end; }
-.pl-done-gap { flex: none; inline-size: var(--control-height); }
+.pl-done-gap { flex: none; inline-size: 26px; }
 /* the "done" box of a plan item: always visible, never squeezed by the row (an empty box until done) */
-.pl-done { flex: none; border: 2px solid var(--color-line-strong); border-radius: var(--radius-md); }
+.pl-done.ui-icon-btn.ui-btn--sm { flex: none; inline-size: 26px; block-size: 26px; min-block-size: 26px; border: 2px solid var(--color-line-strong); border-radius: var(--radius-sm); align-self: flex-start; margin-block-start: 2px; }
+.pl-done svg { inline-size: 16px; block-size: 16px; }
 .pl-done:not(.is-done) svg { opacity: 0.25; }
 .pl-done.is-done { border-color: var(--color-brand); }
 
