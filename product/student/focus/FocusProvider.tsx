@@ -42,7 +42,8 @@ interface FocusApi {
   /** Grows after every start / finish / delete, so the pages reload the student's data. */
   version: number;
   writeReason: string | undefined;
-  start: (links: SessionLinks, plannedMinutes: number | null) => Promise<boolean>;
+  /** Phase 4B: `planItemId` = the plan item the session is started from. */
+  start: (links: SessionLinks, plannedMinutes: number | null, planItemId?: string | null) => Promise<boolean>;
   pause: () => Promise<void>;
   resume: () => Promise<void>;
   startBreak: () => Promise<void>;
@@ -225,13 +226,13 @@ export function FocusProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<FocusApi>(() => ({
     loading, loadError, settings, setSettings, open, now, phase, busy, alert, dismissAlert: () => setAlert(null), lastFinished, version, writeReason, reload,
-    start: async (links, plannedMinutes) => {
+    start: async (links, plannedMinutes, planItemId = null) => {
       if (writeReason) return false;
       unlockAudio();
       setBusy(true);
       const sent = Date.now();
       try {
-        const row = await startSession(links, plannedMinutes, zoneOf(appSettings.timeZone));
+        const row = await startSession(links, plannedMinutes, zoneOf(appSettings.timeZone), planItemId);
         setOffset(clockOffset(row.updatedAt, sent, Date.now()));
         setOpen({ session: row, pauses: [] });
         setLastFinished(null);

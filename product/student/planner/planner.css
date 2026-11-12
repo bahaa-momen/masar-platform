@@ -1,0 +1,32 @@
+/* Phase 4B — semester planner (product only). Tokens only (P-1), logical properties only (P-2). */
+.pl-stats .ui-stat { padding: var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-md); }
+.pl-goal { gap: var(--space-2); }
+.pl-goals .st-list__main { gap: var(--space-1); }
+.pl-course { align-items: center; }
+.pl-course__facts { display: flex; flex-direction: column; gap: var(--space-1); text-align: end; white-space: nowrap; }
+
+.pl-days { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: var(--space-3); }
+.pl-day { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface); }
+.pl-day.is-today { border-color: var(--color-brand); }
+.pl-day__head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-2); }
+.pl-day__title { margin: 0; font-size: var(--text-md); }
+.pl-day .st-list { margin: 0; }
+.pl-day > .ui-btn { align-self: flex-start; }
+.pl-item { flex-wrap: wrap; }
+.pl-item.is-carried { opacity: 0.7; }
+.pl-item__actions { flex-wrap: wrap; justify-content: flex-end; }
+.pl-done-gap { inline-size: var(--control-height-sm); }
+
+.pl-load { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.pl-load li { display: grid; grid-template-columns: minmax(10rem, 16rem) minmax(4rem, 1fr) minmax(10rem, auto); align-items: center; gap: var(--space-2); font-size: var(--text-sm); }
+.pl-load li.is-current .pl-load__label > a { font-weight: var(--weight-semibold); }
+.pl-load__label { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+.pl-load__track { block-size: 10px; border-radius: var(--radius-pill); background: var(--color-surface-2); overflow: hidden; }
+.pl-load__fill { display: block; block-size: 100%; border-radius: var(--radius-pill); background: var(--color-brand); min-inline-size: 2px; }
+.pl-load li.is-busiest .pl-load__fill { background: var(--color-warning); }
+.pl-load__value { color: var(--color-muted); }
+.pl-home-items { margin: 0; }
+
+@media (max-width: 720px) {
+  .pl-load li { grid-template-columns: 1fr; }
+}

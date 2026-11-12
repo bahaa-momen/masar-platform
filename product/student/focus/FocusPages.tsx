@@ -11,9 +11,10 @@ import { RoutedTabs } from '../../../src/features/app/RoutedTabs';
 import { appHref } from '../../../src/features/app/nav';
 import { AcademicProvider, useAcademic } from '../courses/AcademicProvider';
 import { AcademicGate, ConfirmDelete } from '../courses/parts';
-import { deleteSession, loadPauses, saveFocusSettings, type AcademicData, type SessionPause, type StudySession } from '../courses/api';
+import { deleteSession, loadPauses, saveFocusSettings, type AcademicData, type PlanItem, type SessionPause, type StudySession } from '../courses/api';
 import { CourseDot, HowComputed, formatClock, formatWhen, useWeekStart } from '../schedule/parts';
 import { useFocus } from './FocusProvider';
+import { useItemLabel } from '../planner/parts';
 import {
   SESSION_WHEN, activeSeconds, breakMinutes, breakKindAfter, byCourse, clockText, filterSessions, goalRatio, lastDays, linksFromRoute, noLinks, rangeOf,
   secondsByDay, sessionsIn, settingsDraftOf, settingsOf, totals, validPlanned, validateSettings, weekRange,
@@ -49,14 +50,16 @@ function FocusPages({ rest, data }: { rest: string[]; data: AcademicData }) {
   const { t } = useApp();
   useReloadOnFocus();
   if (rest[0] === 'session' && rest[1]) return <SessionDetail id={rest[1]} data={data} />;
-  const start = rest[0] === 'start' ? linksFromRoute(data, rest[1], rest[2]) : null;
+  // Phase 4B: #app/focus/start/plan/:id starts from a plan item (its links and planned minutes; the session remembers the item)
+  const item = rest[0] === 'start' && rest[1] === 'plan' ? data.items.find((i) => i.id === rest[2]) ?? null : null;
+  const start = item ? { courseId: item.courseId, lectureId: item.lectureId, taskId: item.taskId, examId: item.examId } : rest[0] === 'start' ? linksFromRoute(data, rest[1], rest[2]) : null;
   const tab: Tab = (TABS as readonly string[]).includes(rest[0] ?? '') ? (rest[0] as Tab) : 'timer';
   return (
     <>
       <PageHeader title={t('student.nav.focus')} description={t(`${F}.desc`)} />
       <RoutedTabs label={t(`${F}.tabs.label`)} selected={tab} hrefFor={(id) => (id === 'timer' ? appHref('focus') : appHref('focus', id))}
         items={[
-          { id: 'timer', label: t(`${F}.tabs.timer`), content: <TimerTab data={data} start={start} /> },
+          { id: 'timer', label: t(`${F}.tabs.timer`), content: <TimerTab data={data} start={start} item={item} /> },
           { id: 'history', label: t(`${F}.tabs.history`), content: <HistoryTab data={data} /> },
           { id: 'stats', label: t(`${F}.tabs.stats`), content: <StatsTab data={data} /> },
           { id: 'settings', label: t(`${F}.tabs.settings`), content: <SettingsTab /> },
@@ -67,7 +70,7 @@ function FocusPages({ rest, data }: { rest: string[]; data: AcademicData }) {
 
 // ------------------------------------------------------------------ the timer
 
-function TimerTab({ data, start }: { data: AcademicData; start: ReturnType<typeof linksFromRoute> }) {
+function TimerTab({ data, start, item }: { data: AcademicData; start: ReturnType<typeof linksFromRoute>; item: PlanItem | null }) {
   const { t } = useApp();
   const focus = useFocus();
   if (focus.loading) return <div aria-busy="true"><Skeleton lines={3} label={t(`${F}.start.loading`)} /></div>;
@@ -76,7 +79,7 @@ function TimerTab({ data, start }: { data: AcademicData; start: ReturnType<typeo
       {focus.loadError && <p className="pc-banner" role="alert">{t(`${F}.start.loadError`)}</p>}
       {focus.open ? <TimerPanel data={data} /> : <>
         {focus.lastFinished && <Recorded s={focus.lastFinished} />}
-        <StartForm data={data} start={start} />
+        <StartForm data={data} start={start} item={item} />
       </>}
       <TodayCard data={data} />
     </div>
@@ -97,12 +100,14 @@ function Recorded({ s }: { s: StudySession }) {
   );
 }
 
-function StartForm({ data, start }: { data: AcademicData; start: ReturnType<typeof linksFromRoute> }) {
+function StartForm({ data, start, item }: { data: AcademicData; start: ReturnType<typeof linksFromRoute>; item: PlanItem | null }) {
   const { t, fmt } = useApp();
   const focus = useFocus();
   const v = useFV();
+  const itemLabel = useItemLabel(data);
   const [links, setLinks] = useState<LinkDraft>(() => linkDraftOf(start ?? noLinks()));
-  const [planned, setPlanned] = useState(() => String(focus.settings.focusMinutes));
+  const [planned, setPlanned] = useState(() => String(item?.plannedMinutes ?? focus.settings.focusMinutes));
+  useLayoutEffect(() => { if (item) setPlanned(String(item.plannedMinutes)); }, [item?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [error, setError] = useState<{ planned?: string; linkId?: string }>({});
   // before paint: a choice made right after the form appears is never overwritten
   useLayoutEffect(() => { if (start) setLinks(linkDraftOf(start)); }, [start?.courseId, start?.lectureId, start?.taskId, start?.examId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -118,12 +123,13 @@ function StartForm({ data, start }: { data: AcademicData; start: ReturnType<type
     const ok = await focus.start({
       courseId: links.courseId || null, lectureId: links.linkKind === 'lecture' ? links.linkId : null,
       taskId: links.linkKind === 'task' ? links.linkId : null, examId: links.linkKind === 'exam' ? links.linkId : null,
-    }, planned.trim() ? Number(planned) : null);
+    }, planned.trim() ? Number(planned) : null, item?.id ?? null);
     if (ok) window.history.replaceState(null, '', appHref('focus'));
   };
   return (
     <Card title={t(`${F}.start.title`)} headingLevel={2}>
       <form className="st-stack" noValidate onSubmit={submit} data-testid="focus-start-form">
+        {item && <p className="st-small pc-banner" data-testid="focus-from-item"><Icon name="map" size={16} /> {t('product.student.planner.focusFrom', { title: itemLabel.title(item) })}</p>}
         <LinkFields data={data} prefix="focus" value={links} onChange={setLinks} error={v(error.linkId)} />
         <TextField name="focus-planned" inputMode="numeric" dir="ltr" label={t(`${F}.start.planned`)} hint={t(`${F}.start.plannedHint`)} value={planned} error={v(error.planned)}
           onChange={(e: ChangeEvent<HTMLInputElement>) => setPlanned(e.target.value)} />

@@ -1929,7 +1929,7 @@
       "description": "An Arabic platform for managing university life — test version under development."
     },
     "noscript": "This platform needs JavaScript enabled in the browser.",
-    "banner": "Test version under development (Phase 4A). Accounts are real, but the platform is not open to students yet.",
+    "banner": "Test version under development (Phase 4B). Accounts are real, but the platform is not open to students yet.",
     "header": {
       "account": "My account"
     },
@@ -2147,7 +2147,8 @@
           "unknown": "An unexpected error occurred and the change was not saved. Try again.",
           "duplicateLecture": "This slot already has a lecture at the same time.",
           "sessionOpen": "You already have a running session (perhaps from another tab or device), so it is shown now.",
-          "overlap": "This session overlaps another recorded session. Change the time or the length."
+          "overlap": "This session overlaps another recorded session. Change the time or the length.",
+          "weekOverlap": "This week overlaps another week plan (perhaps you changed the first day of the week in your settings). Open the week that contains this day and add to it."
         },
         "load": {
           "title": "Your courses could not be loaded",
@@ -2471,7 +2472,8 @@
         "kind": {
           "event": "Personal event",
           "milestone": "Important date",
-          "study": "Study session"
+          "study": "Study session",
+          "plan": "Plan item"
         },
         "done": "Done",
         "allDay": "All day"
@@ -3102,6 +3104,236 @@
           "h": "{h} h",
           "m": "{m} min"
         }
+      },
+      "planner": {
+        "desc": "Plan your semester week by week, set your goals, and compare what you planned with what you actually studied. Nothing in your plan changes unless you change it.",
+        "semester": "Semester",
+        "noSemester": {
+          "title": "No semester yet",
+          "desc": "Add your semester and its courses first, then plan it here.",
+          "action": "Add a semester"
+        },
+        "tabs": {
+          "label": "Semester planner sections",
+          "overview": "Semester overview",
+          "week": "Weekly plan",
+          "goals": "Goals",
+          "compare": "Planned vs actual"
+        },
+        "overview": {
+          "week": "Week",
+          "weekOf": "{n} of {total}",
+          "phase": {
+            "upcoming": "Not started yet",
+            "ended": "Ended"
+          },
+          "dates": "Dates",
+          "courses": "Courses",
+          "credits": "{n} credit hours",
+          "studied": "Study time this semester",
+          "thisWeek": "This week",
+          "toWeek": "Open the week's plan",
+          "noWeekPlan": "No plan for this week and no sessions yet.",
+          "goals": "Semester goals",
+          "toGoals": "All goals",
+          "deadlines": "Coming up (14 days)",
+          "noDeadlines": "No tasks due and no exams in the next 14 days.",
+          "more": "and {n} more",
+          "exams": "Major exams",
+          "noExams": "No midterm, final or project recorded for this semester.",
+          "readiness": "Ready {v}",
+          "open": "Unfinished commitments",
+          "overdue": "{n} overdue tasks",
+          "backlog": "{n} past lectures not studied",
+          "openItems": "{n} plan items of past days not done",
+          "milestones": "Milestones",
+          "noMilestones": "No milestones recorded in this semester.",
+          "milestonesHint": "Add milestones in the calendar, as an event of the \"milestone\" kind.",
+          "byCourse": "Progress by course",
+          "noCourses": "No active courses in this semester.",
+          "tasksDone": "Tasks: {done} of {total} done",
+          "courseStudied": "Studied: {v}"
+        },
+        "load": {
+          "title": "Workload across the semester's weeks",
+          "desc": "Tasks due, exams and lectures in each week, with planned and actual time. Numbers from your records only, no suggestions (suggestions come in Phase 5).",
+          "week": "Week {n}",
+          "current": "This week",
+          "busiest": "Most deadlines",
+          "value": "{tasks} tasks · {exams} exams · {lectures} lectures"
+        },
+        "compare": {
+          "line": "Planned {planned} · actual {actual}",
+          "short": "planned {planned} / actual {actual}",
+          "ratioLabel": "Actual of planned",
+          "byCourse": "Planned vs actual by course",
+          "byCourseCaption": "Planned vs actual by course, {week}",
+          "empty": "No planned items and no sessions in this period.",
+          "course": "Course",
+          "planned": "Planned",
+          "actual": "Actual",
+          "ratio": "Ratio",
+          "noPlan": "No plan",
+          "items": "Items done",
+          "weeksTitle": "Every week of the semester",
+          "weeksCaption": "Planned vs actual for each week of {name}",
+          "week": "Week",
+          "semesterTitle": "The whole semester by course",
+          "semesterCaption": "Planned vs actual by course in {name}"
+        },
+        "week": {
+          "prev": "Previous week",
+          "next": "Next week",
+          "thisWeek": "This week",
+          "summary": "Week summary",
+          "itemsDone": "{done} of {total} items done",
+          "emptyDay": "Nothing planned.",
+          "addHere": "Add to this day",
+          "tools": "Plan tools",
+          "toolsHint": "Your plan changes only when you choose. You can edit any item after copying or moving it.",
+          "copyPrev": "Copy last week's items",
+          "noPrev": "Last week has no items",
+          "carry": "Move unfinished items to next week",
+          "noOpen": "No unfinished items this week",
+          "clear": "Delete this week's plan",
+          "copyTitle": "Copy last week?",
+          "copyAction": "Copy",
+          "copyDesc": "{n} items from the week of {from} will be added to this week, on the same weekdays and with the same minutes, not done. What is already here stays.",
+          "carryTitle": "Move unfinished items?",
+          "carryAction": "Move",
+          "carryDesc": "{n} unfinished items will be copied to the week of {to}, on the same weekdays. They stay here marked \"moved on\", so the comparison shows they were planned and not done.",
+          "clearTitle": "Delete this week's plan?",
+          "clearDesc": "Every item of this week, its note and its review will be deleted permanently. Study sessions themselves are not deleted.",
+          "notes": "Week note and review",
+          "note": "What this week is about",
+          "noteHint": "Optional — e.g. midterm week.",
+          "review": "How did the week go?",
+          "reviewHint": "Optional — what worked, and what you will change.",
+          "saveNotes": "Save"
+        },
+        "item": {
+          "add": "Add an item",
+          "addTitle": "New plan item",
+          "editTitle": "Edit item",
+          "day": "Day",
+          "minutes": "Planned minutes",
+          "minutesHint": "From 5 minutes to 12 hours.",
+          "title": "Title",
+          "titleHint": "Optional if you pick a course or an item — e.g. solve chapter 3 questions.",
+          "noLabel": "Item",
+          "noCourse": "No course",
+          "status": {
+            "done": "Done",
+            "carried": "Moved on"
+          },
+          "markDone": "Mark \"{title}\" done",
+          "undo": "Mark \"{title}\" not done",
+          "start": "Start a session",
+          "actual": "studied {v}",
+          "edit": "Edit",
+          "delete": "Delete",
+          "deleteTitle": "Delete this item?",
+          "deleteDesc": "\"{title}\" will be removed from the plan. Study sessions linked to it stay."
+        },
+        "kind": {
+          "lecture": "Lecture",
+          "task": "Task",
+          "exam": "Exam"
+        },
+        "goals": {
+          "empty": {
+            "title": "No goals yet",
+            "desc": "Set a goal for the semester: study hours, lectures to complete, tasks to finish, or a free goal."
+          },
+          "gpaLocked": "A GPA goal comes with grades and the GPA calculator in Phase 5."
+        },
+        "goal": {
+          "add": "Add a goal",
+          "addTitle": "New goal",
+          "editTitle": "Edit goal",
+          "semesterLine": "For the semester: {name}",
+          "kindLabel": "Kind of goal",
+          "kindFixed": "cannot change after creation",
+          "kind": {
+            "study_hours": "Study hours",
+            "lectures_done": "Lectures completed",
+            "tasks_done": "Tasks finished",
+            "custom": "Free goal"
+          },
+          "hint": {
+            "study_hours": "Measured from finished study sessions within the semester's dates.",
+            "lectures_done": "Measured from lectures you marked \"studied\".",
+            "tasks_done": "Measured from tasks you marked done.",
+            "custom": "A goal you write yourself and mark done yourself."
+          },
+          "course": "Course",
+          "allCourses": "All courses of the semester",
+          "target": {
+            "study_hours": "Target (hours)",
+            "lectures_done": "Target (number of lectures)",
+            "tasks_done": "Target (number of tasks)"
+          },
+          "title": "Goal",
+          "titleOptional": "Name for the goal (optional)",
+          "notes": "Notes",
+          "valueHours": "{done} of {target} h",
+          "valueCount": "{done} of {target}",
+          "done": "Done",
+          "reached": "Reached",
+          "markDone": "Mark done",
+          "reopen": "Mark not done",
+          "edit": "Edit",
+          "delete": "Delete",
+          "deleteTitle": "Delete this goal?",
+          "deleteDesc": "The goal \"{title}\" will be deleted. Your records themselves are not affected."
+        },
+        "how": {
+          "load": "For each week (starting on the first weekday from your settings): lectures of the semester's courses that are not cancelled, tasks due in it that are not archived (of the semester's courses, or without a course if due during the semester), and exams. \"Most deadlines\" is the week with the largest number of tasks and exams together — a fact, not a judgement.",
+          "compare": "Planned = the minutes of the week's items (including items you later moved on, because they were planned there). Actual = the time of finished study sessions that started in the week, whether or not they were started from an item. A session counts for the course it is linked to. Ratio = actual ÷ planned, and none without a plan.",
+          "goals": "Study hours: finished sessions that started between the first and last day of the semester (for the chosen course, or all). Lectures: those of the semester's courses that are not cancelled and are marked \"studied\". Tasks: done tasks of the semester's courses, and done tasks without a course if due or done during the semester. Progress can pass 100%."
+        },
+        "form": {
+          "cancel": "Cancel",
+          "save": "Save",
+          "fixErrors": "Fix the marked fields and try again."
+        },
+        "v": {
+          "day": "Pick a day of this week.",
+          "minutes": "Enter a number from 5 to 720 minutes.",
+          "what": "Write a title, or pick a course or an item.",
+          "pickItem": "Pick the item from the list.",
+          "hours": "Enter a number from 1 to 2000 hours.",
+          "count": "Enter a number from 1 to 5000.",
+          "required": "This field is required.",
+          "tooLong": "The text is too long."
+        },
+        "toast": {
+          "itemAdded": "Item added to the plan.",
+          "itemSaved": "Item saved.",
+          "itemDone": "Well done — item marked done.",
+          "itemUndone": "Item marked not done.",
+          "itemDeleted": "Item deleted.",
+          "copied": "Last week's items were copied.",
+          "carried": "Unfinished items moved to next week.",
+          "cleared": "The week's plan was deleted.",
+          "notesSaved": "Week note saved.",
+          "goalAdded": "Goal added.",
+          "goalSaved": "Goal saved.",
+          "goalDone": "Goal marked done.",
+          "goalReopened": "Goal marked not done.",
+          "goalDeleted": "Goal deleted."
+        },
+        "home": {
+          "title": "Today's plan",
+          "open": "Week plan",
+          "empty": "Nothing planned for today.",
+          "week": "This week: {done} of {total} items · planned {planned} · actual {actual}"
+        },
+        "cal": {
+          "title": "{title} · {v}",
+          "when": "Plan"
+        },
+        "focusFrom": "From the week plan: {title}"
       }
     },
     "settings": {

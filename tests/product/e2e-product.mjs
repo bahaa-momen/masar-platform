@@ -1495,6 +1495,277 @@ await test('Focus (4A): another student sees none of it (even with the link), th
   }
 });
 
+// ------------------------------------------------------------------ Phase 4B: semester planner, goals, weekly plan (Q-16 … Q-18)
+const PK = 'product.student.planner';
+let planWeek = '';
+let planItemA = '';
+let planGoal = '';
+const addDaysIso = (k, n) => { const d = new Date(`${k}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+
+await test('Planner (4B): goals measured from the records (Q-16), free goal done; weekly plan items with links, done, a session started from an item (planned vs actual), notes; carry and copy (Q-17); calendar and home (Q-18); overview, workload, compare; edit/delete/clear; English', async () => {
+  sql(`update public.student_preferences set language = 'ar', week_starts_on = 6, time_zone = 'Asia/Hebron' where user_id = '${studentId}'`);
+  sql(`delete from public.weekly_plans where owner = '${studentId}'; delete from public.semester_goals where owner = '${studentId}'; delete from public.study_sessions where owner = '${studentId}' and status <> 'finished'`);
+  const lec = sql(`select id || '|' || course_id from public.lectures where owner = '${studentId}' and cancelled_at is null and course_id = '${courseA}' order by starts_at limit 1`).split('|');
+  assert(lec.length === 2, 'no lecture of course A to plan');
+  const [lecId] = lec;
+  const today = isoIn(0);
+  const { page, ctx, logs } = await newPage();
+  const found = [];
+  const W = (sel, o) => page.waitForSelector(sel, { timeout: 15000, ...o }).catch(async (e) => {
+    const where = await page.evaluate(() => [location.hash, [...document.querySelectorAll('.ui-toast__msg')].map((x) => x.textContent).join(' / '), (document.querySelector('#main')?.textContent ?? '').replace(/\s+/g, ' ').slice(0, 160)].join(' | ')).catch(() => '');
+    throw new Error(`${sel} — ${String(e.message).split('\n')[0]} — at ${where}`);
+  });
+  await login(page, STUDENT);
+  await page.waitForFunction(() => location.hash === '#account');
+  // overview
+  await go(page, '#app/planner');
+  await W('[data-testid=product-planner] [data-testid=planner-overview]');
+  assert(await page.locator('.st-nav__link[data-section=planner] .st-nav__soon').count() === 0, 'planner still marked "soon"');
+  await W('[data-testid=planner-load] li.is-current');
+  assert(await page.locator('[data-testid=planner-load] li.is-current').count() === 1, 'the current week is not marked once in the workload');
+  await W(`[data-testid=overview-courses] [data-course="${courseA}"]`);
+  await axeScan(page, 'planner-overview', found);
+  await page.screenshot({ path: `${SHOTS}/31-planner-overview.png` });
+
+  // goals (Q-16 a): validation, then three measured goals and a free one
+  await go(page, '#app/planner/goals');
+  await W('[data-testid=planner-goals] [data-testid=add-goal]');
+  await page.click('[data-testid=add-goal]');
+  await W('[data-testid=goal-form]');
+  await page.click('[data-testid=goal-submit]');
+  await W('input[name=goal-target][aria-invalid=true]');
+  assert(sql(`select count(*) from public.semester_goals where owner = '${studentId}'`) === '0', 'goal saved with errors');
+  await page.fill('input[name=goal-target]', '10');
+  await axeScan(page, 'goal-form', found);
+  await page.click('[data-testid=goal-submit]');
+  await waitClosed(page, 'goal-form');
+  await waitSql(`select kind || '|' || target || '|' || coalesce(course_id::text, 'null') from public.semester_goals where owner = '${studentId}'`, 'study_hours|10|null', 'hours goal not saved');
+  planGoal = sql(`select id from public.semester_goals where owner = '${studentId}' and kind = 'study_hours'`);
+  const studied = sql(`select coalesce(sum(s.active_seconds), 0) from public.study_sessions s, public.semesters m where s.owner = '${studentId}' and m.owner = s.owner and m.is_current and s.status = 'finished'
+    and (s.started_at at time zone 'Asia/Hebron')::date between m.starts_on and m.ends_on`);
+  await W(`[data-goal="${planGoal}"][data-current="${studied}"]`);
+  await page.click('[data-testid=add-goal]');
+  await W('[data-testid=goal-form]');
+  await page.selectOption('select[name=goal-kind]', 'lectures_done');
+  await page.selectOption('select[name=goal-course]', courseA);
+  await page.fill('input[name=goal-target]', '5');
+  await page.click('[data-testid=goal-submit]');
+  await waitClosed(page, 'goal-form');
+  await waitSql(`select target || '|' || course_id from public.semester_goals where owner = '${studentId}' and kind = 'lectures_done'`, `5|${courseA}`, 'lectures goal not saved');
+  const lecDone = sql(`select count(*) from public.lectures where owner = '${studentId}' and course_id = '${courseA}' and cancelled_at is null and study_status = 'done'`);
+  const lecGoal = sql(`select id from public.semester_goals where owner = '${studentId}' and kind = 'lectures_done'`);
+  await W(`[data-goal="${lecGoal}"][data-current="${lecDone}"]`);
+  await page.click('[data-testid=add-goal]');
+  await W('[data-testid=goal-form]');
+  await page.selectOption('select[name=goal-kind]', 'custom');
+  await page.click('[data-testid=goal-submit]');
+  await W('input[name=goal-title][aria-invalid=true]');
+  await page.fill('input[name=goal-title]', 'الانضمام إلى مجموعة دراسة');
+  await page.click('[data-testid=goal-submit]');
+  await waitClosed(page, 'goal-form');
+  const freeGoal = await (async () => { await waitSql(`select count(*) from public.semester_goals where owner = '${studentId}' and kind = 'custom'`, '1', 'free goal not saved'); return sql(`select id from public.semester_goals where owner = '${studentId}' and kind = 'custom'`); })();
+  await page.click(`[data-goal="${freeGoal}"] [data-testid=goal-toggle]`);
+  await waitSql(`select done || '|' || (done_at is not null) from public.semester_goals where id = '${freeGoal}'`, 'true|true', 'free goal not marked done (with its time)');
+  assert((await page.locator('[data-testid=planner-goals]').innerText()).includes(tr(`${PK}.goals.gpaLocked`)), 'GPA goal not shown locked (Phase 5)');
+  await axeScan(page, 'planner-goals', found);
+
+  // weekly plan: validation, a lecture item, a title-only item; done; notes
+  await go(page, '#app/planner/week');
+  await W('[data-testid=planner-week] [data-testid=add-item]');
+  assert(await disabled(page, '[data-testid=tool-copy]'), 'copy offered without items last week');
+  await page.click('[data-testid=add-item]');
+  await W('[data-testid=item-form]');
+  assert(await page.inputValue('select[name=item-day]') === today, 'the form does not start on today');
+  await page.fill('input[name=item-minutes]', '3');
+  await page.click('[data-testid=item-submit]');
+  await W('input[name=item-minutes][aria-invalid=true]');
+  assert(await page.locator('input[name=item-title][aria-invalid=true]').count() === 1, 'an item with nothing to show accepted');
+  assert(sql(`select count(*) from public.plan_items where owner = '${studentId}'`) === '0', 'item saved with errors');
+  await page.selectOption('select[name=item-course]', courseA);
+  await page.selectOption('select[name=item-kind]', 'lecture');
+  await page.selectOption('select[name=item-item]', lecId);
+  await page.fill('input[name=item-minutes]', '45');
+  await axeScan(page, 'item-form', found);
+  await page.click('[data-testid=item-submit]');
+  await waitClosed(page, 'item-form');
+  await waitSql(`select i.day || '|' || i.course_id || '|' || i.lecture_id || '|' || i.planned_minutes || '|' || i.status || '|' || (extract(dow from p.week_start) = 6 and p.week_start <= i.day and i.day <= p.week_start + 6)
+    from public.plan_items i join public.weekly_plans p on p.id = i.plan_id where i.owner = '${studentId}'`, `${today}|${courseA}|${lecId}|45|planned|true`, 'lecture item not saved (or week not starting on Saturday)');
+  planItemA = sql(`select id from public.plan_items where owner = '${studentId}'`);
+  planWeek = sql(`select week_start from public.weekly_plans where owner = '${studentId}'`);
+  await page.click('[data-testid=add-item]');
+  await W('[data-testid=item-form]');
+  await page.fill('input[name=item-title]', 'مراجعة عامة');
+  await page.fill('input[name=item-minutes]', '30');
+  await page.click('[data-testid=item-submit]');
+  await waitClosed(page, 'item-form');
+  await waitSql(`select count(*) from public.plan_items where owner = '${studentId}'`, '2', 'second item not saved');
+  const itemB = sql(`select id from public.plan_items where owner = '${studentId}' and title = 'مراجعة عامة'`);
+  assert(sql(`select count(*) from public.weekly_plans where owner = '${studentId}'`) === '1', 'a second plan was created for the same week');
+  await page.click(`[data-item="${planItemA}"] [data-testid=item-done]`);
+  await waitSql(`select status || '|' || (completed_at is not null) from public.plan_items where id = '${planItemA}'`, 'done|true', 'item not marked done');
+  await W(`[data-item="${planItemA}"][data-status=done]`);
+  await page.fill('textarea[name=week-note]', 'أسبوع الامتحانات النصفية');
+  await page.click('[data-testid=week-notes-save]');
+  await waitSql(`select note from public.weekly_plans where owner = '${studentId}'`, 'أسبوع الامتحانات النصفية', 'week note not saved');
+  await axeScan(page, 'planner-week', found);
+  await page.screenshot({ path: `${SHOTS}/32-planner-week.png` });
+
+  // a session started from an item: its minutes are the plan, the session remembers the item
+  await page.click(`[data-item="${itemB}"] [data-testid=item-start]`);
+  await W('[data-testid=focus-start-form] [data-testid=focus-from-item]');
+  assert(await page.inputValue('input[name=focus-planned]') === '30', 'planned minutes not taken from the item');
+  await page.click('[data-testid=focus-start]');
+  await W('[data-testid=focus-timer][data-phase=focus]');
+  assert(openSql('plan_item_id || \'|\' || planned_minutes') === `${itemB}|30`, 'session not linked to the plan item');
+  shiftOpen(20);
+  await page.click('[data-testid=focus-finish]');
+  await W('[data-testid=focus-recorded]');
+  const itemSec = Number(sql(`select active_seconds from public.study_sessions where plan_item_id = '${itemB}' and status = 'finished'`));
+  assert(itemSec >= 1190 && itemSec <= 1260, `item session ${itemSec} s (want ≈ 1200)`);
+  assert(sql(`select status from public.plan_items where id = '${itemB}'`) === 'planned', 'Q-17: the session marked the item done by itself');
+  await go(page, '#app/planner/week');
+  await page.reload();
+  await W(`[data-item="${itemB}"] [data-testid=item-actual][data-seconds="${itemSec}"]`);
+  const weekActual = sql(`select coalesce(sum(active_seconds), 0) from public.study_sessions where owner = '${studentId}' and status = 'finished'
+    and (started_at at time zone 'Asia/Hebron')::date between '${planWeek}' and date '${planWeek}' + 6`);
+  await W(`[data-testid=week-summary][data-planned="75"][data-actual="${weekActual}"][data-done="1"][data-total="2"]`);
+  await W(`[data-testid=week-compare] [data-course="${courseA}"]`);
+
+  // calendar (Q-18 a): the plan item on its day, opening the week; it can be hidden
+  await go(page, `#app/calendar/day/${today}`);
+  await W(`[data-testid=calendar] [data-kind=plan][data-event="${planItemA}"] a`);
+  await page.click('[data-testid=cal-kinds] input[name=cal-kind-plan] ~ label');
+  await page.waitForFunction((id) => !document.querySelector(`[data-kind=plan][data-event="${id}"]`), planItemA, { timeout: 15000 });
+  await page.click('[data-testid=cal-kinds] input[name=cal-kind-plan] ~ label');
+  await W(`[data-testid=calendar] [data-kind=plan][data-event="${planItemA}"] a`);
+  await page.click(`[data-testid=calendar] [data-kind=plan][data-event="${planItemA}"] a`);
+  await page.waitForFunction((d) => location.hash === `#app/planner/week/${d}`, today, { timeout: 15000 });
+  await W('[data-testid=planner-week]');
+  // home: today's plan, marked from there
+  await go(page, '#app/home');
+  await W(`[data-testid=home-plan-items] [data-item="${itemB}"]`);
+  await page.click(`[data-testid=home-plan-items] [data-item="${itemB}"] [data-testid=item-done]`);
+  await waitSql(`select status from public.plan_items where id = '${itemB}'`, 'done', 'item not marked done from the home page');
+  await page.click(`[data-testid=home-plan-items] [data-item="${itemB}"] [data-testid=item-done]`);
+  await waitSql(`select status from public.plan_items where id = '${itemB}'`, 'planned', 'item not reopened from the home page');
+
+  // carry the unfinished item on (Q-17 a): copied to next week, kept here as "carried"
+  await go(page, '#app/planner/week');
+  await W('[data-testid=tool-carry]');
+  await page.click('[data-testid=tool-carry]');
+  await W('[data-testid=action-dialog]');
+  await page.click('[data-testid=confirm-action]');
+  const nextWeek = addDaysIso(planWeek, 7);
+  await page.waitForFunction((d) => location.hash === `#app/planner/week/${d}`, nextWeek, { timeout: 15000 });
+  await waitSql(`select status from public.plan_items where id = '${itemB}'`, 'carried', 'the source item is not marked carried');
+  assert(sql(`select count(*) || '|' || min(i.day) || '|' || min(i.status) from public.plan_items i join public.weekly_plans p on p.id = i.plan_id where p.week_start = '${nextWeek}' and p.owner = '${studentId}'`)
+    === `1|${addDaysIso(today, 7)}|planned`, 'carried item not in next week on the same weekday');
+  await W('[data-testid=planner-week] [data-item][data-status=planned]');
+  // copy last week into the week after (same weekday)
+  const weekAfter = addDaysIso(planWeek, 14);
+  await go(page, `#app/planner/week/${weekAfter}`);
+  await W(`[data-testid=planner-week][data-week="${weekAfter}"]`);
+  await page.click('[data-testid=tool-copy]');
+  await W('[data-testid=action-dialog]');
+  await page.click('[data-testid=confirm-action]');
+  await waitSql(`select count(*) from public.plan_items i join public.weekly_plans p on p.id = i.plan_id where p.week_start = '${weekAfter}' and p.owner = '${studentId}'`, '1', 'last week not copied');
+  // edit, delete and clear
+  const copied = sql(`select i.id from public.plan_items i join public.weekly_plans p on p.id = i.plan_id where p.week_start = '${weekAfter}' and p.owner = '${studentId}'`);
+  await W(`[data-item="${copied}"] [data-testid=item-edit]`);
+  await page.click(`[data-item="${copied}"] [data-testid=item-edit]`);
+  await W('[data-testid=item-form]');
+  assert(await page.inputValue('input[name=item-title]') === 'مراجعة عامة', 'edit form not filled');
+  await page.fill('input[name=item-minutes]', '50');
+  await page.click('[data-testid=item-submit]');
+  await waitSql(`select planned_minutes from public.plan_items where id = '${copied}'`, '50', 'item edit not saved');
+  await page.click(`[data-item="${copied}"] [data-testid=item-delete]`);
+  await W('[data-testid=confirm-delete]');
+  await page.click('[data-testid=confirm-delete]');
+  await waitSql(`select count(*) from public.plan_items where id = '${copied}'`, '0', 'item not deleted');
+  await W('[data-testid=tool-clear]');
+  await page.click('[data-testid=tool-clear]');
+  await W('[data-testid=delete-dialog]');
+  await page.click('[data-testid=confirm-delete]');
+  await W('input[name=confirm-permanent][aria-invalid=true]');
+  assert(sql(`select count(*) from public.weekly_plans where owner = '${studentId}' and week_start = '${weekAfter}'`) === '1', 'week cleared without the confirmation tick');
+  await page.click('input[name=confirm-permanent] ~ label');
+  await page.click('[data-testid=confirm-delete]');
+  await waitSql(`select count(*) from public.weekly_plans where owner = '${studentId}' and week_start = '${weekAfter}'`, '0', 'week plan not deleted');
+
+  // compare and overview agree with the database
+  await go(page, '#app/planner/compare');
+  await W(`[data-testid=compare-weeks] [data-week="${planWeek}"][data-planned="75"][data-actual="${weekActual}"]`);
+  await W(`[data-testid=compare-courses] [data-course="${courseA}"]`);
+  await axeScan(page, 'planner-compare', found);
+  await go(page, '#app/planner');
+  await W(`[data-testid=overview-week][data-planned="75"][data-actual="${weekActual}"]`);
+  await W(`[data-testid=planner-load] li[data-week="${planWeek}"][data-planned="75"]`);
+  // English: every tab without a missing key (a missing key is a console error)
+  sql(`update public.student_preferences set language = 'en' where user_id = '${studentId}'`);
+  try {
+    await page.reload();
+    await page.waitForFunction(() => document.documentElement.lang === 'en', null, { timeout: 15000 });
+    for (const h of ['#app/planner', '#app/planner/week', '#app/planner/goals', '#app/planner/compare', `#app/calendar/week/${today}`, '#app/home']) {
+      await go(page, h);
+      await page.waitForSelector('#page-title', { timeout: 15000 });
+      await page.waitForTimeout(300);
+    }
+    assert((await page.locator('[data-testid=home-plan]').innerText()).length > 0, 'English home plan widget missing');
+  } finally {
+    sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`);
+  }
+  // delete a goal
+  await go(page, '#app/planner/goals');
+  await page.reload();
+  await W(`[data-goal="${lecGoal}"] [data-testid=goal-delete]`);
+  await page.click(`[data-goal="${lecGoal}"] [data-testid=goal-delete]`);
+  await W('[data-testid=confirm-delete]');
+  await page.click('[data-testid=confirm-delete]');
+  await waitSql(`select count(*) from public.semester_goals where id = '${lecGoal}'`, '0', 'goal not deleted');
+  fs.writeFileSync('reports/product/axe-planner.json', JSON.stringify(found, null, 2));
+  for (const v of found) console.log(`      [${v.impact}] ${v.screen}: ${v.id} ×${v.n} (${v.sample})`);
+  const bad = found.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  assert(!bad.length, `axe: ${bad.length} serious/critical: ${[...new Set(bad.map((v) => `${v.screen}:${v.id}`))].join(', ')}`);
+  assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+  await ctx.close();
+});
+
+await test('Planner (4B): another student sees none of it, the owner sees nothing; read-only keeps everything visible and every change unavailable', async () => {
+  const o = await newPage();
+  await login(o.page, 'student2@example.com');
+  await o.page.waitForFunction(() => location.hash === '#account');
+  await go(o.page, `#app/planner/week/${planWeek}`);
+  await o.page.waitForSelector('[data-testid=planner-week]', { timeout: 15000 });
+  assert(await o.page.locator('[data-item]').count() === 0, 'the other student sees a plan item');
+  await go(o.page, '#app/planner/goals');
+  await o.page.waitForTimeout(500);
+  assert(await o.page.locator('[data-goal]').count() === 0, 'the other student sees a goal');
+  assert(!o.logs.filter((l) => !/Failed to load resource/.test(l)).length, o.logs.join(' | '));
+  await o.ctx.close();
+  const owner = sql(`select id from public.profiles where email = '${OWNER}'`);
+  const seen = sql(`set role authenticated; select set_config('request.jwt.claims', '{"sub":"${owner}","role":"authenticated","aal":"aal2"}', false); select (select count(*) from public.semester_goals) + (select count(*) from public.weekly_plans) + (select count(*) from public.plan_items)`).split('\n').filter(Boolean).pop();
+  assert(seen === '0', `the owner at AAL2 sees ${seen} goals/plans/items`);
+  sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);
+  try {
+    const { page, ctx, logs } = await newPage();
+    await login(page, STUDENT);
+    await page.waitForFunction(() => location.hash === '#account');
+    await go(page, `#app/planner/week/${planWeek}`);
+    await page.waitForSelector(`[data-item="${planItemA}"]`, { timeout: 15000 });
+    for (const sel of ['[data-testid=add-item]', `[data-item="${planItemA}"] [data-testid=item-done]`, `[data-item="${planItemA}"] [data-testid=item-edit]`, '[data-testid=week-notes-save]', '[data-testid=tool-clear]']) {
+      assert(await disabled(page, sel), `${sel} available in read-only`);
+    }
+    await go(page, '#app/planner/goals');
+    await page.waitForSelector(`[data-goal="${planGoal}"]`, { timeout: 15000 });
+    for (const sel of ['[data-testid=add-goal]', `[data-goal="${planGoal}"] [data-testid=goal-delete]`]) assert(await disabled(page, sel), `${sel} available in read-only`);
+    assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+    await ctx.close();
+    assert(sql(`select count(*) from public.plan_items where owner = '${studentId}'`) === '3', 'a plan item was lost in read-only');
+  } finally {
+    sql(`update public.subscriptions set expires_at = now() + interval '30 days' where student_id = '${studentId}' and status = 'active'`);
+  }
+});
+
 await test('Student: expiry → read-only for 72 h, then locked (server clock), nothing deleted', async () => {
   sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`); // Phase 3A: no cascade from an earlier failure
   sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);

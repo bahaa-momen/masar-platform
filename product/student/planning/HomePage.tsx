@@ -21,6 +21,8 @@ import { useFocus } from '../focus/FocusProvider';
 import { GoalLine } from '../focus/FocusPages';
 import { sessionsIn, totals, weekRange, activeSeconds } from '../focus/model';
 import { F, useDuration } from '../focus/parts';
+import { compare, itemsIn, weekOf } from '../planner/model';
+import { ItemDoneButton, P as PL, useItemLabel, useMinutes } from '../planner/parts';
 
 const H = 'product.student.home';
 
@@ -159,6 +161,9 @@ export function HomePage({ data }: { data: AcademicData }) {
           <StudyWidget data={data} />
         </div>
         <div className="st-dashboard__cell">
+          <PlanWidget data={data} />
+        </div>
+        <div className="st-dashboard__cell">
           <Widget id="courses" title={t(`${H}.courses`)} action={<More href={appHref('courses')} label={t(`${H}.toCourses`)} />}>
             {!sem ? <EmptyState icon="book" title={t(`${H}.noSemester`)} /> : courses.length === 0 ? <EmptyState icon="book" title={t(`${H}.noCourses`)} /> : (
               <ul className="st-list" data-testid="home-courses">
@@ -208,6 +213,40 @@ function StudyWidget({ data }: { data: AcademicData }) {
         <GoalLine id="home-day" label={t(`${F}.today.today`)} seconds={totals(sessionsIn(data.sessions, today, today, tz)).seconds} goal={focus.settings.dailyGoalMinutes} />
         <GoalLine id="home-week" label={t(`${F}.today.week`)} seconds={totals(sessionsIn(data.sessions, wk.from, wk.to, tz)).seconds} goal={focus.settings.weeklyGoalMinutes} />
         {!open && <a className="ui-btn ui-btn--secondary ui-btn--sm ui-btn-link" href={appHref('focus')} data-testid="home-study-start"><Icon name="play" size={16} /><span className="ui-btn__label">{t(`${F}.home.start`)}</span></a>}
+      </div>
+    </Widget>
+  );
+}
+
+/** Phase 4B: today's plan items (mark them done here) and the week's planned vs actual time. */
+function PlanWidget({ data }: { data: AcademicData }) {
+  const { t, fmt, settings } = useApp();
+  const { today } = useAcademic();
+  const weekStart = useWeekStart();
+  const dur = useDuration();
+  const mins = useMinutes();
+  const label = useItemLabel(data);
+  const week = weekOf(today, weekStart);
+  const list = itemsIn(data.items, { from: today, to: today }).filter((i) => i.status !== 'carried');
+  const c = compare(data.items, data.sessions, week, settings.timeZone).total;
+  const n = (v: number) => formatNumber(v, fmt);
+  return (
+    <Widget id="plan" title={t(`${PL}.home.title`)} action={<More href={appHref('planner', 'week')} label={t(`${PL}.home.open`)} />}>
+      <div className="st-stack" data-testid="home-plan" data-planned={c.plannedMinutes} data-actual={c.actualSeconds}>
+        {list.length === 0 ? <p className="st-small st-muted">{t(`${PL}.home.empty`)}</p> : (
+          <ul className="st-list pl-home-items" data-testid="home-plan-items">
+            {list.map((i) => (
+              <li key={i.id} className="st-list__row" data-item={i.id} data-status={i.status}>
+                <ItemDoneButton i={i} label={label.title(i)} />
+                <div className="st-list__main">
+                  <p className={`st-list__title ${i.status === 'done' ? 'is-done' : ''}`}>{label.title(i)}</p>
+                  <p className="st-small st-muted">{mins(i.plannedMinutes)}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        {c.itemsTotal > 0 && <p className="st-small" data-testid="home-plan-week">{t(`${PL}.home.week`, { done: n(c.itemsDone), total: n(c.itemsTotal), planned: mins(c.plannedMinutes), actual: dur(c.actualSeconds) })}</p>}
       </div>
     </Widget>
   );

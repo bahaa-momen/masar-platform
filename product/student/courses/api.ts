@@ -29,6 +29,8 @@ export const LIMITS = {
   // Phase 4A (supabase/migrations/20261114000100_academic_4a.sql)
   focusMin: 5, focusMax: 180, shortBreakMax: 60, longBreakMax: 90, longEveryMax: 12, dailyGoalMin: 10, dailyGoalMax: 1440, weeklyGoalMin: 30, weeklyGoalMax: 10080,
   plannedMax: 720, manualMaxMinutes: 720, sessionNote: 2000,
+  // Phase 4B (supabase/migrations/20261115000100_academic_4b.sql)
+  goalTitle: 200, goalNotes: 1000, goalHoursMax: 2000, goalCountMax: 5000, planNote: 2000, itemTitle: 200, itemMinMinutes: 5, itemMaxMinutes: 720, itemsPerWeek: 200,
 } as const;
 
 export interface Semester { id: string; name: string; startsOn: string; endsOn: string; isCurrent: boolean; notes: string }
@@ -131,15 +133,39 @@ export interface StudySession {
   courseId: string | null; lectureId: string | null; taskId: string | null; examId: string | null;
   startedAt: string; endedAt: string | null; lastSeenAt: string; segmentStartedAt: string;
   activeSeconds: number; plannedMinutes: number | null; cycles: number; timeZone: TimeZoneId; note: string; updatedAt: string;
+  /** Phase 4B: the plan item the session was started from (planned vs actual per item). */
+  planItemId: string | null;
 }
 export interface SessionPause { id: string; kind: 'pause' | 'break' | 'away'; pausedAt: string; resumedAt: string | null }
 export interface SessionLinks { courseId: string | null; lectureId: string | null; taskId: string | null; examId: string | null }
+
+/** Phase 4B (Q-16 a): a semester goal — measured from the student's records, or a free goal she marks done. */
+export const GOAL_KINDS = ['study_hours', 'lectures_done', 'tasks_done', 'custom'] as const;
+export type GoalKind = (typeof GOAL_KINDS)[number];
+export interface Goal {
+  id: string; semesterId: string; courseId: string | null; kind: GoalKind; title: string;
+  /** hours (study_hours) or a count (lectures_done / tasks_done); null for a free goal */
+  target: number | null; done: boolean; doneAt: string | null; notes: string;
+}
+export type GoalInput = Pick<Goal, 'semesterId' | 'courseId' | 'kind' | 'title' | 'target' | 'notes'>;
+export type GoalPatch = Partial<Pick<Goal, 'courseId' | 'title' | 'target' | 'done' | 'notes'>>;
+/** Phase 4B: one week of the plan (its first day), and what is planned on its days. */
+export interface WeekPlan { id: string; weekStart: string; note: string; review: string }
+export const ITEM_STATUSES = ['planned', 'done', 'carried'] as const;
+export type ItemStatus = (typeof ITEM_STATUSES)[number];
+export interface PlanItem {
+  id: string; planId: string; day: string; courseId: string | null; lectureId: string | null; taskId: string | null; examId: string | null;
+  title: string; plannedMinutes: number; position: number; status: ItemStatus; completedAt: string | null;
+}
+export type PlanItemInput = Pick<PlanItem, 'day' | 'courseId' | 'lectureId' | 'taskId' | 'examId' | 'title' | 'plannedMinutes'>;
+export type PlanItemPatch = Partial<Pick<PlanItem, 'day' | 'courseId' | 'lectureId' | 'taskId' | 'examId' | 'title' | 'plannedMinutes' | 'position' | 'status'>>;
 
 export interface AcademicData {
   semesters: Semester[]; courses: Course[]; specializations: Specialization[];
   timetable: TimetableEntry[]; lectures: Lecture[];
   tasks: Task[]; exams: Exam[]; events: CalEvent[]; series: Series[];
   sessions: StudySession[]; focus: FocusSettings;
+  goals: Goal[]; plans: WeekPlan[]; items: PlanItem[];
 }
 
 export type SemesterInput = Omit<Semester, 'id'>;
@@ -148,7 +174,7 @@ export type CourseInput = Omit<Course, 'id' | 'archivedAt' | 'notes' | 'updatedA
 /** What went wrong, in terms the screens can explain (texts: product.student.courses.errors.*). */
 export type AcademicErrorCode =
   | 'readOnly' | 'duplicateCode' | 'duplicateSemester' | 'duplicateSpecialization' | 'semesterHasCourses' | 'duplicateLecture'
-  | 'sessionOpen' | 'overlap' | 'limit' | 'invalid' | 'notFound' | 'network' | 'unknown';
+  | 'sessionOpen' | 'overlap' | 'weekOverlap' | 'limit' | 'invalid' | 'notFound' | 'network' | 'unknown';
 
 export class AcademicError extends Error {
   constructor(public code: AcademicErrorCode, message?: string) { super(message ?? code); }
@@ -174,7 +200,7 @@ export function toAcademicError(e: PostgrestError | Error | unknown): AcademicEr
     case 'P0002':
       return new AcademicError('notFound', msg);
     case '22023':
-      return new AcademicError(msg.includes('limit:') ? 'limit' : msg.includes('invalid:overlap') ? 'overlap' : 'invalid', msg);
+      return new AcademicError(msg.includes('limit:') ? 'limit' : msg.includes('invalid:overlap') ? 'overlap' : msg.includes('invalid:week_overlap') ? 'weekOverlap' : 'invalid', msg);
     case '23514': case '22001': case '22P02': case '22007': case '22008': case '23502':
       return new AcademicError('invalid', msg);
     default:
@@ -227,7 +253,7 @@ function one<T>(rows: T[]): T {
 
 export async function loadAcademic(): Promise<AcademicData> {
   const db = browserClient();
-  const [semesters, courses, specializations, timetable, lectures, tasks, exams, events, series, sessions, focus] = await Promise.all([
+  const [semesters, courses, specializations, timetable, lectures, tasks, exams, events, series, sessions, focus, goals, plans, items] = await Promise.all([
     run(db.from('semesters').select(SEM_COLS).order('starts_on', { ascending: false })),
     run(db.from('courses').select(COURSE_COLS).order('name')),
     run(db.from('specializations').select('id,name').order('name')),
@@ -243,6 +269,10 @@ export async function loadAcademic(): Promise<AcademicData> {
     // Phase 4A: bounded by the per-student cap (20000 sessions).
     loadAll('study_sessions', SESSION_COLS, 21000),
     loadFocusSettings(),
+    // Phase 4B: bounded by the per-student caps (1000 goals, 600 weeks, 20000 items).
+    loadAll('semester_goals', GOAL_COLS, 2000),
+    loadAll('weekly_plans', PLAN_COLS, 1000),
+    loadAll('plan_items', ITEM_COLS, 21000),
   ]);
   return {
     semesters: (semesters as Row[]).map(toSemester),
@@ -252,6 +282,7 @@ export async function loadAcademic(): Promise<AcademicData> {
     lectures: lectures.map(toLecture),
     tasks: tasks.map(toTask), exams: exams.map(toExam), events: events.map(toEvent), series: series.map(toSeries),
     sessions: sessions.map(toSession), focus,
+    goals: goals.map(toGoal), plans: plans.map(toPlan), items: items.map(toItem),
   };
 }
 
@@ -537,7 +568,7 @@ export async function skipOccurrence(kind: 'task' | 'event', id: string): Promis
 
 // ------------------------------------------------------------------ Phase 4A: focus timer and study sessions
 
-const SESSION_COLS = 'id,source,status,course_id,lecture_id,task_id,exam_id,started_at,ended_at,last_seen_at,segment_started_at,active_seconds,planned_minutes,cycles,time_zone,note,updated_at';
+const SESSION_COLS = 'id,source,status,course_id,lecture_id,task_id,exam_id,started_at,ended_at,last_seen_at,segment_started_at,active_seconds,planned_minutes,cycles,time_zone,note,updated_at,plan_item_id';
 const FOCUS_COLS = 'id,focus_minutes,short_break_minutes,long_break_minutes,long_break_every,sound,auto_continue,keep_screen_on,daily_goal_minutes,weekly_goal_minutes';
 const numOrNull = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
 
@@ -546,7 +577,7 @@ export const toSession = (r: Row): StudySession => ({
   courseId: strOrNull(r.course_id), lectureId: strOrNull(r.lecture_id), taskId: strOrNull(r.task_id), examId: strOrNull(r.exam_id),
   startedAt: iso(r.started_at), endedAt: isoOrNull(r.ended_at), lastSeenAt: iso(r.last_seen_at), segmentStartedAt: iso(r.segment_started_at),
   activeSeconds: Number(r.active_seconds ?? 0), plannedMinutes: numOrNull(r.planned_minutes), cycles: Number(r.cycles ?? 0),
-  timeZone: zoneOf(String(r.time_zone)), note: String(r.note ?? ''), updatedAt: iso(r.updated_at),
+  timeZone: zoneOf(String(r.time_zone)), note: String(r.note ?? ''), updatedAt: iso(r.updated_at), planItemId: strOrNull(r.plan_item_id),
 });
 const toPause = (r: Row): SessionPause => ({
   id: String(r.id), kind: r.kind === 'break' ? 'break' : r.kind === 'away' ? 'away' : 'pause', pausedAt: iso(r.paused_at), resumedAt: isoOrNull(r.resumed_at),
@@ -591,9 +622,11 @@ const linkRow = (l: Partial<SessionLinks>): Row => {
   if (l.examId !== undefined) r.exam_id = l.examId;
   return r;
 };
-/** Starts a timer session now (the server sets every time). */
-export async function startSession(links: SessionLinks, plannedMinutes: number | null, timeZone: TimeZoneId): Promise<StudySession> {
-  return toSession(await run(browserClient().from('study_sessions').insert({ source: 'timer', ...linkRow(links), planned_minutes: plannedMinutes, time_zone: timeZone }).select(SESSION_COLS).single()) as unknown as Row);
+/** Starts a timer session now (the server sets every time). Phase 4B: optionally from a plan item. */
+export async function startSession(links: SessionLinks, plannedMinutes: number | null, timeZone: TimeZoneId, planItemId: string | null = null): Promise<StudySession> {
+  const row: Row = { source: 'timer', ...linkRow(links), planned_minutes: plannedMinutes, time_zone: timeZone };
+  if (planItemId) row.plan_item_id = planItemId;
+  return toSession(await run(browserClient().from('study_sessions').insert(row).select(SESSION_COLS).single()) as unknown as Row);
 }
 /**
  * One step of a timer session: pause, break, resume ('running'), finish — or a beat (the same
@@ -624,4 +657,90 @@ export async function updateManualSession(id: string, m: Omit<ManualInput, 'time
 /** Deletes a session (an open one is discarded); its pauses go with it. */
 export async function deleteSession(id: string): Promise<void> {
   one(await run(browserClient().from('study_sessions').delete().eq('id', id).select('id')) as Row[]);
+}
+
+// ------------------------------------------------------------------ Phase 4B: semester goals, weekly plans, plan items
+
+const GOAL_COLS = 'id,semester_id,course_id,kind,title,target,done,done_at,notes';
+const PLAN_COLS = 'id,week_start,note,review';
+const ITEM_COLS = 'id,plan_id,day,course_id,lecture_id,task_id,exam_id,title,planned_minutes,position,status,completed_at';
+
+export const toGoal = (r: Row): Goal => ({
+  id: String(r.id), semesterId: String(r.semester_id), courseId: strOrNull(r.course_id),
+  kind: (GOAL_KINDS as readonly string[]).includes(String(r.kind)) ? (r.kind as GoalKind) : 'custom', title: String(r.title ?? ''),
+  target: numOrNull(r.target), done: Boolean(r.done), doneAt: isoOrNull(r.done_at), notes: String(r.notes ?? ''),
+});
+export const toPlan = (r: Row): WeekPlan => ({ id: String(r.id), weekStart: String(r.week_start), note: String(r.note ?? ''), review: String(r.review ?? '') });
+export const toItem = (r: Row): PlanItem => ({
+  id: String(r.id), planId: String(r.plan_id), day: String(r.day), courseId: strOrNull(r.course_id), lectureId: strOrNull(r.lecture_id),
+  taskId: strOrNull(r.task_id), examId: strOrNull(r.exam_id), title: String(r.title ?? ''), plannedMinutes: Number(r.planned_minutes),
+  position: Number(r.position ?? 0), status: (ITEM_STATUSES as readonly string[]).includes(String(r.status)) ? (r.status as ItemStatus) : 'planned',
+  completedAt: isoOrNull(r.completed_at),
+});
+
+const goalRow = (g: GoalPatch & Partial<Pick<Goal, 'semesterId' | 'kind'>>): Row => {
+  const r: Row = {};
+  if (g.semesterId !== undefined) r.semester_id = g.semesterId;
+  if (g.kind !== undefined) r.kind = g.kind;
+  if (g.courseId !== undefined) r.course_id = g.courseId;
+  if (g.title !== undefined) r.title = g.title.trim();
+  if (g.target !== undefined) r.target = g.target;
+  if (g.done !== undefined) r.done = g.done;
+  if (g.notes !== undefined) r.notes = g.notes;
+  return r;
+};
+export async function createGoal(g: GoalInput): Promise<Goal> {
+  return toGoal(await run(browserClient().from('semester_goals').insert(goalRow(g)).select(GOAL_COLS).single()) as unknown as Row);
+}
+/** The kind and the semester of a goal never change. */
+export async function updateGoal(id: string, g: GoalPatch): Promise<Goal> {
+  return toGoal(one(await run(browserClient().from('semester_goals').update(goalRow(g)).eq('id', id).select(GOAL_COLS)) as unknown as Row[]));
+}
+export async function deleteGoal(id: string): Promise<void> {
+  one(await run(browserClient().from('semester_goals').delete().eq('id', id).select('id')) as Row[]);
+}
+
+export async function createPlan(weekStart: string): Promise<WeekPlan> {
+  return toPlan(await run(browserClient().from('weekly_plans').insert({ week_start: weekStart }).select(PLAN_COLS).single()) as unknown as Row);
+}
+export async function updatePlan(id: string, p: Partial<Pick<WeekPlan, 'note' | 'review'>>): Promise<WeekPlan> {
+  const r: Row = {};
+  if (p.note !== undefined) r.note = p.note;
+  if (p.review !== undefined) r.review = p.review;
+  return toPlan(one(await run(browserClient().from('weekly_plans').update(r).eq('id', id).select(PLAN_COLS)) as unknown as Row[]));
+}
+/** Deletes a week plan with all its items (sessions started from them stay, unlinked). */
+export async function deletePlan(id: string): Promise<void> {
+  one(await run(browserClient().from('weekly_plans').delete().eq('id', id).select('id')) as Row[]);
+}
+
+const itemRow = (p: PlanItemPatch): Row => {
+  const r: Row = {};
+  if (p.day !== undefined) r.day = p.day;
+  if (p.courseId !== undefined) r.course_id = p.courseId;
+  if (p.lectureId !== undefined) r.lecture_id = p.lectureId;
+  if (p.taskId !== undefined) r.task_id = p.taskId;
+  if (p.examId !== undefined) r.exam_id = p.examId;
+  if (p.title !== undefined) r.title = p.title.trim();
+  if (p.plannedMinutes !== undefined) r.planned_minutes = p.plannedMinutes;
+  if (p.position !== undefined) r.position = p.position;
+  if (p.status !== undefined) r.status = p.status;
+  return r;
+};
+export async function createItem(planId: string, i: PlanItemInput & { position?: number }): Promise<PlanItem> {
+  return toItem(await run(browserClient().from('plan_items').insert({ plan_id: planId, ...itemRow(i) }).select(ITEM_COLS).single()) as unknown as Row);
+}
+export async function updateItem(id: string, p: PlanItemPatch): Promise<PlanItem> {
+  return toItem(one(await run(browserClient().from('plan_items').update(itemRow(p)).eq('id', id).select(ITEM_COLS)) as unknown as Row[]));
+}
+export async function deleteItem(id: string): Promise<void> {
+  one(await run(browserClient().from('plan_items').delete().eq('id', id).select('id')) as Row[]);
+}
+/**
+ * Q-17 (a): copies a week's items into the week starting `weekStart` (created if needed), or with
+ * `carry` moves on only the unfinished ones (they stay in the source week marked "carried").
+ * One atomic call (public.plan_copy). Returns how many items were added.
+ */
+export async function copyPlan(sourceId: string, weekStart: string, carry: boolean): Promise<number> {
+  return Number(await run(browserClient().rpc('plan_copy', { p_source: sourceId, p_week_start: weekStart, p_carry: carry })));
 }

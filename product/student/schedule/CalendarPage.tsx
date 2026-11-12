@@ -16,9 +16,10 @@ import { CAL_KINDS, calendarItems, type CalItem, type CalKind } from '../plannin
 import { EventForm } from '../planning/parts';
 import { EventDetail } from '../planning/EventPage';
 import { F, useDuration } from '../focus/parts';
+import { P as PL, useItemLabel, useMinutes } from '../planner/parts';
 
 const K = 'product.student.calendar';
-const ICON: Record<CalKind, IconName> = { lecture: 'layers', task: 'tasks', exam: 'flag', event: 'calendar', milestone: 'star', study: 'clock' };
+const ICON: Record<CalKind, IconName> = { lecture: 'layers', task: 'tasks', exam: 'flag', event: 'calendar', milestone: 'star', study: 'clock', plan: 'map' };
 
 /**
  * Unified calendar (plan §4): lectures (3B-1), tasks with a due date, exams, personal events and
@@ -37,6 +38,8 @@ function CalendarGrid({ rest, data }: { rest: string[]; data: AcademicData }) {
   const weekStart = useWeekStart();
   const name = useLectureName();
   const dur = useDuration();
+  const mins = useMinutes();
+  const itemLabel = useItemLabel(data);
   const [kinds, setKinds] = useState<Set<CalKind>>(() => new Set(CAL_KINDS));
   const [adding, setAdding] = useState(false);
   const tz = settings.timeZone;
@@ -64,13 +67,15 @@ function CalendarGrid({ rest, data }: { rest: string[]; data: AcademicData }) {
   const numbers = lectureNumbers(data.lectures);
   const grouped = calendarItems(data, tz, (l) => name(l, numbers.get(l.id)), {
     lecture: (id) => appHref('lectures', id), task: (id) => appHref('tasks', id), exam: (id) => appHref('exams', id), event: (id) => appHref('calendar', 'event', id),
-    study: (id) => appHref('focus', 'session', id),
-  }, kinds);
+    study: (id) => appHref('focus', 'session', id), plan: (day) => appHref('planner', 'week', day),
+  }, kinds, (i) => itemLabel.title(i));
   const total = days.reduce((s, k) => s + (inMonth(k) ? grouped.get(k)?.length ?? 0 : 0), 0);
-  const kindLabel = (k: CalKind) => (k === 'event' || k === 'milestone' || k === 'study' ? t(`${K}.kind.${k}`) : t(`student.calendar.kind.${k}`));
+  const kindLabel = (k: CalKind) => (k === 'event' || k === 'milestone' || k === 'study' || k === 'plan' ? t(`${K}.kind.${k}`) : t(`student.calendar.kind.${k}`));
   // Phase 4A: a study session shows its course and its actual time
   const itemTitle = (it: CalItem) => (it.kind === 'study'
-    ? (it.title ? t(`${F}.cal.titleCourse`, { course: it.title, v: dur(it.seconds ?? 0) }) : t(`${F}.cal.title`, { v: dur(it.seconds ?? 0) })) : it.title);
+    ? (it.title ? t(`${F}.cal.titleCourse`, { course: it.title, v: dur(it.seconds ?? 0) }) : t(`${F}.cal.title`, { v: dur(it.seconds ?? 0) }))
+    // Phase 4B: a plan item shows what it is about and its planned minutes
+    : it.kind === 'plan' ? t(`${PL}.cal.title`, { title: it.title, v: mins(it.minutes ?? 0) }) : it.title);
   const toggle = (k: CalKind, on: boolean) => setKinds((s) => { const n = new Set(s); if (on) n.add(k); else n.delete(k); return n; });
 
   return (
@@ -115,7 +120,7 @@ function CalendarGrid({ rest, data }: { rest: string[]; data: AcademicData }) {
                 {shown.map((it) => {
                   const c = it.courseId ? data.courses.find((x) => x.id === it.courseId) : undefined;
                   const tone = c?.color ?? (it.kind === 'milestone' ? 'gold' : 'neutral');
-                  const when = it.allDay ? t(`${K}.allDay`) : formatClock(it.startsAt, fmt);
+                  const when = it.kind === 'plan' ? t(`${PL}.cal.when`) : it.allDay ? t(`${K}.allDay`) : formatClock(it.startsAt, fmt);
                   const short = it.kind === 'lecture' && !full ? c?.name ?? it.title : itemTitle(it);
                   return (
                     <li key={`${it.kind}-${it.id}`} className={`st-cal__ev is-${it.kind} st-tone--${tone} ${it.cancelled ? 'is-cancelled' : ''} ${it.done ? 'is-done' : ''}`} data-kind={it.kind} data-event={it.id}>
