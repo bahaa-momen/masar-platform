@@ -1103,9 +1103,10 @@ await test('Exams, events and home (3B-2): exam with countdown and own readiness
   // the calendar: each kind on its local day, and each opens its own page
   await go(page, `#app/calendar/day/${isoIn(5)}`);
   await page.waitForSelector(`[data-testid=calendar][data-view=day] [data-kind=exam][data-event="${examA}"] a`, { timeout: 15000 });
-  await page.locator('input[name=cal-kind-exam]').uncheck({ force: true });
+  // Phase 4A: the visually hidden checkbox is toggled through its label, as a student does (a forced click on the 1-px input failed once on CI)
+  await page.click('[data-testid=cal-kinds] input[name=cal-kind-exam] ~ label');
   await page.waitForSelector(`[data-event="${examA}"]`, { state: 'detached' });
-  await page.locator('input[name=cal-kind-exam]').check({ force: true });
+  await page.click('[data-testid=cal-kinds] input[name=cal-kind-exam] ~ label');
   await page.click(`[data-event="${examA}"] a`);
   await page.waitForFunction((id) => location.hash === `#app/exams/${id}`, examA);
   for (const d of [3, 4]) {
@@ -1353,7 +1354,8 @@ await test('Focus (4A): start linked to a lecture, the timer keeps running acros
       [...document.querySelectorAll('[aria-invalid=true]')].map((x) => x.getAttribute('name')).join(','), (document.querySelector('[role=dialog]')?.textContent ?? '').replace(/\s+/g, ' ').slice(0, 300)].join(' | ')).catch(() => '');
     throw new Error(`${e.message} — ${why} — db: ${sql(`select string_agg(source || ' ' || status || ' ' || started_at || ' ' || coalesce(ended_at::text, '-'), '; ') from public.study_sessions where owner = '${studentId}'`)}`);
   });
-  await waitSql(`select count(*) from public.study_sessions where owner = '${studentId}' and source = 'manual' and active_seconds = 5400 and course_id = '${courseA}' and ${hebronHm('started_at')} = '09:00'`, '1', 'manual session not saved');
+  const man = sql(`select active_seconds || '|' || coalesce(course_id::text, 'null') || '|' || ${hebronHm('started_at')} || '|' || to_char(started_at at time zone 'Asia/Hebron', 'YYYY-MM-DD') from public.study_sessions where owner = '${studentId}' and source = 'manual'`);
+  assert(man === `5400|${courseA}|09:00|${isoIn(-1)}`, `manual session fields: ${man}`);
   sessionManual = sql(`select id from public.study_sessions where owner = '${studentId}' and source = 'manual'`);
   await W(`[data-session="${sessionManual}"][data-source=manual]`);
   await page.click('[data-testid=add-manual]');
