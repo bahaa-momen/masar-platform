@@ -349,7 +349,8 @@ select tests.ok(not exists (
 -- Phase 3A (Q-4 a): a student may delete her OWN academic rows (policy owner + write, tested in
 -- academic_3a.test.sql; Phase 3B-1 adds the timetable and the lectures, academic_3b1.test.sql; Phase 3B-2
 -- adds tasks, exams, personal events and recurrence series, academic_3b2.test.sql; Phase 4A adds focus settings and
--- study sessions, academic_4a.test.sql — their pauses are deleted only with their session).
+-- study sessions, academic_4a.test.sql — their pauses are deleted only with their session; Phase 4B adds semester goals,
+-- weekly plans and plan items, academic_4b.test.sql).
 -- Every other table stays without DELETE, and TRUNCATE is never granted.
 select tests.ok(not exists (
   select 1 from information_schema.role_table_grants
@@ -357,7 +358,8 @@ select tests.ok(not exists (
      and (privilege_type = 'TRUNCATE'
           or (privilege_type = 'DELETE' and table_name not in ('specializations','semesters','courses','timetable_entries','lectures',
                                                                      'tasks','exams','calendar_events','recurrence_series',
-                                                                     'focus_settings','study_sessions')))), 'catalog: API roles hold no DELETE/TRUNCATE (except own academic rows)');
+                                                                     'focus_settings','study_sessions',
+                                                                     'semester_goals','weekly_plans','plan_items')))), 'catalog: API roles hold no DELETE/TRUNCATE (except own academic rows)');
 select tests.ok(not exists (
   select 1 from information_schema.role_table_grants
    where table_schema = 'public' and grantee = 'anon'), 'catalog: anon holds no table rights');
