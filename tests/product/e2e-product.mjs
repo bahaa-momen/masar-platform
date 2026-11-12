@@ -107,13 +107,16 @@ async function go(page, hash) {
 }
 async function login(page, email, password = PASS) {
   await go(page, '#login');
+  // Phase 4A: wait until React has taken over the form (the server HTML is there before it). A click before
+  // that is a plain browser submit that reloads the page without its #hash — an intermittent CI failure.
+  await page.waitForFunction(() => { const el = document.querySelector('form.auth-form input[name=email]'); return Boolean(el) && Object.keys(el).some((k) => k.startsWith('__react')); }, null, { timeout: 15000 });
   await page.fill('input[name=email]', email);
   await page.fill('input[name=password]', password);
   await page.click('form.auth-form button[type=submit]');
   // Phase 4A: names the reason when a sign-in does not go through (an alert on the form), instead of a bare timeout later
   setTimeout(() => {
-    page.evaluate(() => (location.hash === '#login' ? [...document.querySelectorAll('#main [role=alert], #main [role=status]')].map((x) => x.textContent).join(' / ') : ''))
-      .then((txt) => { if (txt && txt.trim()) console.log(`      (still on #login after 8 s for ${email}: ${txt.trim().slice(0, 200)})`); })
+    page.evaluate(() => (location.hash === '#account' || location.hash.startsWith('#admin') ? '' : `${location.pathname}${location.search ? '?…' : ''}${location.hash} ${[...document.querySelectorAll('#main [role=alert], #main [role=status]')].map((x) => x.textContent).join(' / ')}`))
+      .then((txt) => { if (txt && txt.trim()) console.log(`      (sign-in for ${email} not on #account after 8 s: ${txt.trim().slice(0, 200)})`); })
       .catch(() => {});
   }, 8000);
 }
