@@ -110,6 +110,12 @@ async function login(page, email, password = PASS) {
   await page.fill('input[name=email]', email);
   await page.fill('input[name=password]', password);
   await page.click('form.auth-form button[type=submit]');
+  // Phase 4A: names the reason when a sign-in does not go through (an alert on the form), instead of a bare timeout later
+  setTimeout(() => {
+    page.evaluate(() => (location.hash === '#login' ? [...document.querySelectorAll('#main [role=alert], #main [role=status]')].map((x) => x.textContent).join(' / ') : ''))
+      .then((txt) => { if (txt && txt.trim()) console.log(`      (still on #login after 8 s for ${email}: ${txt.trim().slice(0, 200)})`); })
+      .catch(() => {});
+  }, 8000);
 }
 async function register(page, name, email) {
   await go(page, '#register');
