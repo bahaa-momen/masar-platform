@@ -1450,7 +1450,7 @@ await test('Focus (4A): another student sees none of it (even with the link), th
   await titleIs(o.page, tr(`${FK}.detail.notFound`));
   await go(o.page, '#app/focus/history');
   await o.page.waitForSelector('[data-testid=focus-history]', { timeout: 15000 });
-  await o.page.selectOption('select[name=session-when]', 'all');
+  await o.page.selectOption('select[name=history-when]', 'all');
   await o.page.waitForTimeout(300);
   assert(await o.page.locator('[data-session]').count() === 0, 'the other student sees a session');
   assert(!o.logs.filter((l) => !/Failed to load resource/.test(l)).length, o.logs.join(' | '));

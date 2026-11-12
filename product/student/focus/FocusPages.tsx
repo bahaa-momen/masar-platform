@@ -279,11 +279,11 @@ function HistoryTab({ data }: { data: AcademicData }) {
         <Button icon="plus" disabledReason={writeReason} onClick={() => setAdding(true)} data-testid="add-manual">{t(`${F}.history.add`)}</Button>
       </div>
       <div className="st-filters">
-        <Select name="session-when" label={t(`${F}.history.when`)} value={f.when} onChange={(e: ChangeEvent<HTMLSelectElement>) => setF({ ...f, when: e.target.value as SessionWhen })}
+        <Select name="history-when" label={t(`${F}.history.when`)} value={f.when} onChange={(e: ChangeEvent<HTMLSelectElement>) => setF({ ...f, when: e.target.value as SessionWhen })}
           options={SESSION_WHEN.map((w) => ({ value: w, label: t(`${F}.history.whenOpt.${w}`) }))} />
-        <Select name="session-course" label={t(`${F}.history.course`)} value={f.courseId} placeholder={t(`${F}.history.allCourses`)} onChange={(e: ChangeEvent<HTMLSelectElement>) => setF({ ...f, courseId: e.target.value })}
+        <Select name="history-course" label={t(`${F}.history.course`)} value={f.courseId} placeholder={t(`${F}.history.allCourses`)} onChange={(e: ChangeEvent<HTMLSelectElement>) => setF({ ...f, courseId: e.target.value })}
           options={[{ value: 'none', label: t(`${F}.history.noCourse`) }, ...data.courses.map((c) => ({ value: c.id, label: c.name }))]} />
-        <Select name="session-source" label={t(`${F}.history.source`)} value={f.source} onChange={(e: ChangeEvent<HTMLSelectElement>) => setF({ ...f, source: e.target.value as SessionFilter['source'] })}
+        <Select name="history-source" label={t(`${F}.history.source`)} value={f.source} onChange={(e: ChangeEvent<HTMLSelectElement>) => setF({ ...f, source: e.target.value as SessionFilter['source'] })}
           options={(['all', 'timer', 'manual'] as const).map((x) => ({ value: x, label: t(`${F}.history.sourceOpt.${x}`) }))} />
       </div>
       <p className="st-small" role="status" data-testid="history-total">{t(`${F}.history.count`, { n: n(shown.length) })} · {t(`${F}.history.total`, { v: dur(totals(shown).seconds) })}</p>
