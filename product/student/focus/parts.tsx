@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useId, useLayoutEffect, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { useApp } from '../../../src/i18n/I18nProvider';
 import { Badge, Button, Modal, Select, TextArea, TextField } from '../../../src/components/ui';
@@ -132,7 +132,8 @@ export function SessionForm({ open, onClose, data, session }: { open: boolean; o
   const [draft, setDraft] = useState(blank);
   const [errors, setErrors] = useState<Errors<'date' | 'time' | 'minutes' | 'note' | 'linkId' | 'planned'>>({});
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
+  // Reset before the browser paints the opened form, so nothing typed right away is overwritten.
+  useLayoutEffect(() => {
     if (!open) return;
     if (session) {
       const l = linkDraftOf(session);

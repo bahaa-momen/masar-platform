@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import type { ChangeEvent, FormEvent, ReactNode } from 'react';
 import { useApp } from '../../../src/i18n/I18nProvider';
 import { Badge, Button, Card, Progress, Select, Stat, Switch, TextField } from '../../../src/components/ui';
@@ -104,7 +104,8 @@ function StartForm({ data, start }: { data: AcademicData; start: ReturnType<type
   const [links, setLinks] = useState<LinkDraft>(() => linkDraftOf(start ?? noLinks()));
   const [planned, setPlanned] = useState(() => String(focus.settings.focusMinutes));
   const [error, setError] = useState<{ planned?: string; linkId?: string }>({});
-  useEffect(() => { if (start) setLinks(linkDraftOf(start)); }, [start?.courseId, start?.lectureId, start?.taskId, start?.examId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // before paint: a choice made right after the form appears is never overwritten
+  useLayoutEffect(() => { if (start) setLinks(linkDraftOf(start)); }, [start?.courseId, start?.lectureId, start?.taskId, start?.examId]); // eslint-disable-line react-hooks/exhaustive-deps
   const f = focus.settings;
   const n = (x: number) => formatNumber(x, fmt);
   const submit = async (e: FormEvent) => {
@@ -396,7 +397,7 @@ function SettingsTab() {
   const [d, setD] = useState<SettingsDraft>(() => settingsDraftOf(focus.settings));
   const [errors, setErrors] = useState<ReturnType<typeof validateSettings>>({});
   const [busy, setBusy] = useState(false);
-  useEffect(() => { setD(settingsDraftOf(focus.settings)); }, [focus.settings]);
+  useLayoutEffect(() => { setD(settingsDraftOf(focus.settings)); }, [focus.settings]);
   const set = <K extends keyof SettingsDraft>(k: K, val: SettingsDraft[K]) => setD((x) => ({ ...x, [k]: val }));
   const submit = async (e: FormEvent) => {
     e.preventDefault();
