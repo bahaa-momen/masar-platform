@@ -60,7 +60,9 @@ Decision log: `docs/decision-update-2026-11-12-phase4.md` (plan) and `docs/decis
 - `tests/product/unit-focus.mjs`: 16 unit tests.
 - `tests/product/e2e-product.mjs`: 2 new end-to-end tests (full timer flow with time moved in the database: 35 of 60 minutes counted — pause 10, break 5, away 10 left out; manual
   session and overlap; history, stats, settings, home, calendar, start from a lecture, discard, English, axe) and (isolation + read-only).
-  The 3B-2 home test now expects "grades" (not "study hours") among the locked widgets. Total **27**.
+  The 3B-2 home test now expects "grades" (not "study hours") among the locked widgets, and toggles calendar kinds through their labels.
+  Test stack: higher sign-in / verification / refresh rate limits in `patch-supabase-config.mjs` (the suite signs in > 30 times in 5 min);
+  `login()` logs why a sign-in stalls. Total **27**.
 
 ## 5. Known limits
 - A locked phone screen or a closed tab stops the beats: after 3 minutes the time stops at the last beat (Q-13 a). Wake Lock helps only where
