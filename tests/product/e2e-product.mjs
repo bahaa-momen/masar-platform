@@ -115,8 +115,8 @@ async function login(page, email, password = PASS) {
   await page.click('form.auth-form button[type=submit]');
   // Phase 4A: names the reason when a sign-in does not go through (an alert on the form), instead of a bare timeout later
   setTimeout(() => {
-    page.evaluate(() => (location.hash === '#account' || location.hash.startsWith('#admin') ? '' : `${location.pathname}${location.search ? '?…' : ''}${location.hash} ${[...document.querySelectorAll('#main [role=alert], #main [role=status]')].map((x) => x.textContent).join(' / ')}`))
-      .then((txt) => { if (txt && txt.trim()) console.log(`      (sign-in for ${email} not on #account after 8 s: ${txt.trim().slice(0, 200)})`); })
+    page.evaluate(() => (location.hash !== '#login' && location.hash !== '' ? '' : `${location.pathname}${location.search ? '?…' : ''}${location.hash} ${[...document.querySelectorAll('#main [role=alert], #main [role=status]')].map((x) => x.textContent).join(' / ')}`))
+      .then((txt) => { if (txt && txt.trim()) console.log(`      (sign-in for ${email} still not through after 8 s: ${txt.trim().slice(0, 200)})`); })
       .catch(() => {});
   }, 8000);
 }

@@ -62,7 +62,9 @@ Decision log: `docs/decision-update-2026-11-12-phase4.md` (plan) and `docs/decis
   session and overlap; history, stats, settings, home, calendar, start from a lecture, discard, English, axe) and (isolation + read-only).
   The 3B-2 home test now expects "grades" (not "study hours") among the locked widgets, and toggles calendar kinds through their labels.
   Test stack: higher sign-in / verification / refresh rate limits in `patch-supabase-config.mjs` (the suite signs in > 30 times in 5 min);
-  `login()` logs why a sign-in stalls. Total **27**.
+  `login()` waits until React owns the form, and logs why a sign-in stalls. Total **27**.
+- Fixed while testing: the manual-session and settings forms reset in `useLayoutEffect` (a reset after paint could wipe what was typed
+  at once); history filters are named `history-*` (they clashed with the form's `session-*` fields).
 
 ## 5. Known limits
 - A locked phone screen or a closed tab stops the beats: after 3 minutes the time stops at the last beat (Q-13 a). Wake Lock helps only where
