@@ -26,6 +26,9 @@ export const LIMITS = {
   taskTitle: 200, taskDescription: 5000, examTitle: 200, examLocation: 80, examTopics: 2000, examPrep: 5000, examNotes: 5000,
   eventTitle: 200, eventLocation: 80, eventNotes: 2000, eventMaxDays: 31,
   seriesMaxOccurrences: 500, seriesMaxDays: 730, seriesMaxInterval: 30,
+  // Phase 4A (supabase/migrations/20261114000100_academic_4a.sql)
+  focusMin: 5, focusMax: 180, shortBreakMax: 60, longBreakMax: 90, longEveryMax: 12, dailyGoalMin: 10, dailyGoalMax: 1440, weeklyGoalMin: 30, weeklyGoalMax: 10080,
+  plannedMax: 720, manualMaxMinutes: 720, sessionNote: 2000,
 } as const;
 
 export interface Semester { id: string; name: string; startsOn: string; endsOn: string; isCurrent: boolean; notes: string }
@@ -107,10 +110,36 @@ export type SeriesInput = Omit<Series, 'id' | 'skipped'> & { id?: string };
 /** One occurrence as sent to recurrence_save: a task or event row (content columns) + its date. */
 export type OccurrenceRow = Record<string, unknown> & { occurrence_on: string };
 
+/** Phase 4A: Pomodoro settings and study-hour goals (one row per student; defaults until first saved). */
+export interface FocusSettings {
+  id: string | null; focusMinutes: number; shortBreakMinutes: number; longBreakMinutes: number; longBreakEvery: number;
+  sound: boolean; autoContinue: boolean; keepScreenOn: boolean; dailyGoalMinutes: number | null; weeklyGoalMinutes: number | null;
+}
+export type FocusSettingsInput = Omit<FocusSettings, 'id'>;
+export const DEFAULT_FOCUS: FocusSettings = {
+  id: null, focusMinutes: 25, shortBreakMinutes: 5, longBreakMinutes: 15, longBreakEvery: 4,
+  sound: true, autoContinue: false, keepScreenOn: true, dailyGoalMinutes: null, weeklyGoalMinutes: null,
+};
+export const SESSION_STATUSES = ['running', 'paused', 'break', 'finished'] as const;
+export type SessionStatus = (typeof SESSION_STATUSES)[number];
+/**
+ * Phase 4A: a study session. Every time of a timer session is the server's (Q-13 a); actual time
+ * (`activeSeconds`) is set by the server when it ends. `source` manual = typed by the student (Q-14 a).
+ */
+export interface StudySession {
+  id: string; source: 'timer' | 'manual'; status: SessionStatus;
+  courseId: string | null; lectureId: string | null; taskId: string | null; examId: string | null;
+  startedAt: string; endedAt: string | null; lastSeenAt: string; segmentStartedAt: string;
+  activeSeconds: number; plannedMinutes: number | null; cycles: number; timeZone: TimeZoneId; note: string; updatedAt: string;
+}
+export interface SessionPause { id: string; kind: 'pause' | 'break' | 'away'; pausedAt: string; resumedAt: string | null }
+export interface SessionLinks { courseId: string | null; lectureId: string | null; taskId: string | null; examId: string | null }
+
 export interface AcademicData {
   semesters: Semester[]; courses: Course[]; specializations: Specialization[];
   timetable: TimetableEntry[]; lectures: Lecture[];
   tasks: Task[]; exams: Exam[]; events: CalEvent[]; series: Series[];
+  sessions: StudySession[]; focus: FocusSettings;
 }
 
 export type SemesterInput = Omit<Semester, 'id'>;
@@ -119,7 +148,7 @@ export type CourseInput = Omit<Course, 'id' | 'archivedAt' | 'notes' | 'updatedA
 /** What went wrong, in terms the screens can explain (texts: product.student.courses.errors.*). */
 export type AcademicErrorCode =
   | 'readOnly' | 'duplicateCode' | 'duplicateSemester' | 'duplicateSpecialization' | 'semesterHasCourses' | 'duplicateLecture'
-  | 'limit' | 'invalid' | 'notFound' | 'network' | 'unknown';
+  | 'sessionOpen' | 'overlap' | 'limit' | 'invalid' | 'notFound' | 'network' | 'unknown';
 
 export class AcademicError extends Error {
   constructor(public code: AcademicErrorCode, message?: string) { super(message ?? code); }
@@ -136,6 +165,7 @@ export function toAcademicError(e: PostgrestError | Error | unknown): AcademicEr
       if (msg.includes('specializations_name_unique')) return new AcademicError('duplicateSpecialization', msg);
       if (msg.includes('lectures_entry_instant')) return new AcademicError('duplicateLecture', msg);
       if (msg.includes('tasks_series_day') || msg.includes('events_series_day')) return new AcademicError('invalid', msg);
+      if (msg.includes('sessions_one_open')) return new AcademicError('sessionOpen', msg);
       return new AcademicError('invalid', msg);
     case '23503':
       return new AcademicError(msg.includes('courses_semester_fk') && msg.includes('update or delete on table') ? 'semesterHasCourses' : 'invalid', msg);
@@ -144,7 +174,7 @@ export function toAcademicError(e: PostgrestError | Error | unknown): AcademicEr
     case 'P0002':
       return new AcademicError('notFound', msg);
     case '22023':
-      return new AcademicError(msg.includes('limit:') ? 'limit' : 'invalid', msg);
+      return new AcademicError(msg.includes('limit:') ? 'limit' : msg.includes('invalid:overlap') ? 'overlap' : 'invalid', msg);
     case '23514': case '22001': case '22P02': case '22007': case '22008': case '23502':
       return new AcademicError('invalid', msg);
     default:
@@ -197,7 +227,7 @@ function one<T>(rows: T[]): T {
 
 export async function loadAcademic(): Promise<AcademicData> {
   const db = browserClient();
-  const [semesters, courses, specializations, timetable, lectures, tasks, exams, events, series] = await Promise.all([
+  const [semesters, courses, specializations, timetable, lectures, tasks, exams, events, series, sessions, focus] = await Promise.all([
     run(db.from('semesters').select(SEM_COLS).order('starts_on', { ascending: false })),
     run(db.from('courses').select(COURSE_COLS).order('name')),
     run(db.from('specializations').select('id,name').order('name')),
@@ -210,6 +240,9 @@ export async function loadAcademic(): Promise<AcademicData> {
     loadAll('exams', EXAM_COLS, 1000),
     loadAll('calendar_events', EVENT_COLS, 4000),
     loadAll('recurrence_series', SERIES_COLS, 1000),
+    // Phase 4A: bounded by the per-student cap (20000 sessions).
+    loadAll('study_sessions', SESSION_COLS, 21000),
+    loadFocusSettings(),
   ]);
   return {
     semesters: (semesters as Row[]).map(toSemester),
@@ -218,6 +251,7 @@ export async function loadAcademic(): Promise<AcademicData> {
     timetable: (timetable as Row[]).map(toEntry),
     lectures: lectures.map(toLecture),
     tasks: tasks.map(toTask), exams: exams.map(toExam), events: events.map(toEvent), series: series.map(toSeries),
+    sessions: sessions.map(toSession), focus,
   };
 }
 
@@ -499,4 +533,95 @@ export async function deleteSeries(id: string, fromKey: string): Promise<number>
 /** Deletes one occurrence on its own; its date is remembered so series edits never bring it back. */
 export async function skipOccurrence(kind: 'task' | 'event', id: string): Promise<void> {
   await run(browserClient().rpc('occurrence_skip', { p_kind: kind, p_id: id }));
+}
+
+// ------------------------------------------------------------------ Phase 4A: focus timer and study sessions
+
+const SESSION_COLS = 'id,source,status,course_id,lecture_id,task_id,exam_id,started_at,ended_at,last_seen_at,segment_started_at,active_seconds,planned_minutes,cycles,time_zone,note,updated_at';
+const FOCUS_COLS = 'id,focus_minutes,short_break_minutes,long_break_minutes,long_break_every,sound,auto_continue,keep_screen_on,daily_goal_minutes,weekly_goal_minutes';
+const numOrNull = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
+
+export const toSession = (r: Row): StudySession => ({
+  id: String(r.id), source: r.source === 'manual' ? 'manual' : 'timer', status: (SESSION_STATUSES as readonly string[]).includes(String(r.status)) ? (r.status as SessionStatus) : 'finished',
+  courseId: strOrNull(r.course_id), lectureId: strOrNull(r.lecture_id), taskId: strOrNull(r.task_id), examId: strOrNull(r.exam_id),
+  startedAt: iso(r.started_at), endedAt: isoOrNull(r.ended_at), lastSeenAt: iso(r.last_seen_at), segmentStartedAt: iso(r.segment_started_at),
+  activeSeconds: Number(r.active_seconds ?? 0), plannedMinutes: numOrNull(r.planned_minutes), cycles: Number(r.cycles ?? 0),
+  timeZone: zoneOf(String(r.time_zone)), note: String(r.note ?? ''), updatedAt: iso(r.updated_at),
+});
+const toPause = (r: Row): SessionPause => ({
+  id: String(r.id), kind: r.kind === 'break' ? 'break' : r.kind === 'away' ? 'away' : 'pause', pausedAt: iso(r.paused_at), resumedAt: isoOrNull(r.resumed_at),
+});
+const toFocus = (r: Row): FocusSettings => ({
+  id: String(r.id), focusMinutes: Number(r.focus_minutes), shortBreakMinutes: Number(r.short_break_minutes), longBreakMinutes: Number(r.long_break_minutes),
+  longBreakEvery: Number(r.long_break_every), sound: Boolean(r.sound), autoContinue: Boolean(r.auto_continue), keepScreenOn: Boolean(r.keep_screen_on),
+  dailyGoalMinutes: numOrNull(r.daily_goal_minutes), weeklyGoalMinutes: numOrNull(r.weekly_goal_minutes),
+});
+
+export async function loadFocusSettings(): Promise<FocusSettings> {
+  const rows = await run(browserClient().from('focus_settings').select(FOCUS_COLS).limit(1)) as unknown as Row[];
+  return rows.length ? toFocus(rows[0]) : DEFAULT_FOCUS;
+}
+/** Saves the settings: the first save creates the student's row, later saves change it. */
+export async function saveFocusSettings(id: string | null, v: FocusSettingsInput): Promise<FocusSettings> {
+  const row = {
+    focus_minutes: v.focusMinutes, short_break_minutes: v.shortBreakMinutes, long_break_minutes: v.longBreakMinutes, long_break_every: v.longBreakEvery,
+    sound: v.sound, auto_continue: v.autoContinue, keep_screen_on: v.keepScreenOn, daily_goal_minutes: v.dailyGoalMinutes, weekly_goal_minutes: v.weeklyGoalMinutes,
+  };
+  if (id) return toFocus(one(await run(browserClient().from('focus_settings').update(row).eq('id', id).select(FOCUS_COLS)) as unknown as Row[]));
+  return toFocus(await run(browserClient().from('focus_settings').insert(row).select(FOCUS_COLS).single()) as unknown as Row);
+}
+
+/** The session that is not finished yet (at most one, by the database), with its pauses. */
+export async function loadOpenSession(): Promise<{ session: StudySession; pauses: SessionPause[] } | null> {
+  const rows = await run(browserClient().from('study_sessions').select(SESSION_COLS).neq('status', 'finished').limit(1)) as unknown as Row[];
+  if (!rows.length) return null;
+  const session = toSession(rows[0]);
+  return { session, pauses: await loadPauses(session.id) };
+}
+export async function loadPauses(sessionId: string): Promise<SessionPause[]> {
+  const rows = await run(browserClient().from('session_pauses').select('id,kind,paused_at,resumed_at').eq('session_id', sessionId).order('paused_at').limit(600)) as unknown as Row[];
+  return rows.map(toPause);
+}
+
+const linkRow = (l: Partial<SessionLinks>): Row => {
+  const r: Row = {};
+  if (l.courseId !== undefined) r.course_id = l.courseId;
+  if (l.lectureId !== undefined) r.lecture_id = l.lectureId;
+  if (l.taskId !== undefined) r.task_id = l.taskId;
+  if (l.examId !== undefined) r.exam_id = l.examId;
+  return r;
+};
+/** Starts a timer session now (the server sets every time). */
+export async function startSession(links: SessionLinks, plannedMinutes: number | null, timeZone: TimeZoneId): Promise<StudySession> {
+  return toSession(await run(browserClient().from('study_sessions').insert({ source: 'timer', ...linkRow(links), planned_minutes: plannedMinutes, time_zone: timeZone }).select(SESSION_COLS).single()) as unknown as Row);
+}
+/**
+ * One step of a timer session: pause, break, resume ('running'), finish — or a beat (the same
+ * status). The server decides what actually happens (Q-13 a) and returns the row as it is now.
+ */
+export async function stepSession(id: string, status: SessionStatus, cycles?: number): Promise<StudySession> {
+  const r: Row = { status };
+  if (cycles !== undefined) r.cycles = cycles;
+  return toSession(one(await run(browserClient().from('study_sessions').update(r).eq('id', id).select(SESSION_COLS)) as unknown as Row[]));
+}
+export interface SessionMeta extends Partial<SessionLinks> { note?: string; plannedMinutes?: number | null }
+export async function updateSessionMeta(id: string, m: SessionMeta): Promise<StudySession> {
+  const r: Row = linkRow(m);
+  if (m.note !== undefined) r.note = m.note;
+  if (m.plannedMinutes !== undefined) r.planned_minutes = m.plannedMinutes;
+  return toSession(one(await run(browserClient().from('study_sessions').update(r).eq('id', id).select(SESSION_COLS)) as unknown as Row[]));
+}
+/** Q-14 (a): a session typed by the student (in the past, at most 12 hours, over no other session). */
+export interface ManualInput extends SessionLinks { startedAt: string; endedAt: string; note: string; timeZone: TimeZoneId }
+export async function createManualSession(m: ManualInput): Promise<StudySession> {
+  const row = { source: 'manual', ...linkRow(m), started_at: m.startedAt, ended_at: m.endedAt, note: m.note, time_zone: m.timeZone };
+  return toSession(await run(browserClient().from('study_sessions').insert(row).select(SESSION_COLS).single()) as unknown as Row);
+}
+export async function updateManualSession(id: string, m: Omit<ManualInput, 'timeZone'>): Promise<StudySession> {
+  const row = { ...linkRow(m), started_at: m.startedAt, ended_at: m.endedAt, note: m.note };
+  return toSession(one(await run(browserClient().from('study_sessions').update(row).eq('id', id).select(SESSION_COLS)) as unknown as Row[]));
+}
+/** Deletes a session (an open one is discarded); its pauses go with it. */
+export async function deleteSession(id: string): Promise<void> {
+  one(await run(browserClient().from('study_sessions').delete().eq('id', id).select('id')) as Row[]);
 }

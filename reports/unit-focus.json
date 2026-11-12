@@ -1,0 +1,66 @@
+[
+  [
+    "actual time = elapsed minus every pause, break and away gap (closed and open)",
+    true
+  ],
+  [
+    "actual time never passes 24 hours and never goes negative",
+    true
+  ],
+  [
+    "focus interval: counted from the last break, pauses inside it do not move it on",
+    true
+  ],
+  [
+    "breaks: short, and long after every N focus intervals (Q-15)",
+    true
+  ],
+  [
+    "paused vs away (Q-13): an open away gap is shown as such, with its start",
+    true
+  ],
+  [
+    "clock text and whole minutes (never rounded up)",
+    true
+  ],
+  [
+    "a session belongs to the local day it started (Hebron midnight, not UTC)",
+    true
+  ],
+  [
+    "totals: only finished sessions; manual vs timer apart; planned compared with the same sessions only",
+    true
+  ],
+  [
+    "week range follows the first day of the week (D-26); last 7 days end today",
+    true
+  ],
+  [
+    "seconds per day and share per course (largest first, \"no course\" kept)",
+    true
+  ],
+  [
+    "goal progress: none without a goal; can pass 100%",
+    true
+  ],
+  [
+    "history filter: period, course (incl. \"none\"), source; newest first; open sessions never listed",
+    true
+  ],
+  [
+    "links: choices inside the course; a start route brings the item and its course",
+    true
+  ],
+  [
+    "settings: same ranges as the database; empty goals = no goal",
+    true
+  ],
+  [
+    "manual session (Q-14): required fields, 1–720 minutes, never ending after now; wall time in the zone across DST",
+    true
+  ],
+  [
+    "server clock offset from a write",
+    true
+  ]
+]

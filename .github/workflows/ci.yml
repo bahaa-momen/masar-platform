@@ -94,6 +94,8 @@ jobs:
         run: node tests/product/unit-schedule.mjs
       - name: Recurrence / task / exam / event / home rules unit tests (Phase 3B-2)
         run: node tests/product/unit-planning.mjs
+      - name: Focus timer / study statistics rules unit tests (Phase 4A)
+        run: node tests/product/unit-focus.mjs
       - name: Start Supabase (local, throw-away) with product auth settings
         run: |
           test -f supabase/config.toml || (cd /tmp && rm -rf supabase && supabase init --force >/dev/null && cp /tmp/supabase/config.toml "$GITHUB_WORKSPACE/supabase/config.toml")

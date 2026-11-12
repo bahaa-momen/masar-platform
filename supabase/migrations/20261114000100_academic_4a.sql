@@ -39,6 +39,8 @@ create table public.focus_settings (
   sound                boolean not null default true,
   -- start the next interval (break or focus) without asking
   auto_continue        boolean not null default false,
+  -- ask the device to keep the screen on while a session runs (where the browser allows it)
+  keep_screen_on       boolean not null default true,
   daily_goal_minutes   smallint null check (daily_goal_minutes between 10 and 1440),
   weekly_goal_minutes  integer null check (weekly_goal_minutes between 30 and 10080),
   created_at           timestamptz not null default now(),
@@ -298,7 +300,7 @@ alter table public.session_pauses  enable row level security;
 
 revoke all on public.focus_settings, public.study_sessions, public.session_pauses from anon, authenticated, public;
 grant select, insert, delete on public.focus_settings to authenticated;
-grant update (focus_minutes, short_break_minutes, long_break_minutes, long_break_every, sound, auto_continue, daily_goal_minutes, weekly_goal_minutes)
+grant update (focus_minutes, short_break_minutes, long_break_minutes, long_break_every, sound, auto_continue, keep_screen_on, daily_goal_minutes, weekly_goal_minutes)
   on public.focus_settings to authenticated;
 -- A session is created with these columns only (a timer session gets the server's times anyway).
 grant select, delete on public.study_sessions to authenticated;

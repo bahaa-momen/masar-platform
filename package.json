@@ -26,6 +26,7 @@
     "test:courses": "node tests/product/unit-courses.mjs",
     "test:schedule": "node tests/product/unit-schedule.mjs",
     "test:planning": "node tests/product/unit-planning.mjs",
+    "test:focus": "node tests/product/unit-focus.mjs",
     "i18n:split": "node scripts/i18n-split.mjs"
   },
   "dependencies": {
