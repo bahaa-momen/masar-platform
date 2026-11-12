@@ -1348,6 +1348,11 @@ await test('Focus (4A): start linked to a lecture, the timer keeps running acros
   await page.selectOption('select[name=session-course]', courseA);
   await axeScan(page, 'manual-form', found);
   await page.click('[data-testid=session-submit]');
+  await waitSql(`select count(*) from public.study_sessions where owner = '${studentId}' and source = 'manual'`, '1', 'manual session not saved').catch(async (e) => {
+    const why = await page.evaluate(() => [[...document.querySelectorAll('.ui-toast__msg')].map((x) => x.textContent).join(' / '),
+      [...document.querySelectorAll('[aria-invalid=true]')].map((x) => x.getAttribute('name')).join(','), (document.querySelector('[role=dialog]')?.textContent ?? '').replace(/\s+/g, ' ').slice(0, 300)].join(' | ')).catch(() => '');
+    throw new Error(`${e.message} — ${why} — db: ${sql(`select string_agg(source || ' ' || status || ' ' || started_at || ' ' || coalesce(ended_at::text, '-'), '; ') from public.study_sessions where owner = '${studentId}'`)}`);
+  });
   await waitSql(`select count(*) from public.study_sessions where owner = '${studentId}' and source = 'manual' and active_seconds = 5400 and course_id = '${courseA}' and ${hebronHm('started_at')} = '09:00'`, '1', 'manual session not saved');
   sessionManual = sql(`select id from public.study_sessions where owner = '${studentId}' and source = 'manual'`);
   await W(`[data-session="${sessionManual}"][data-source=manual]`);
