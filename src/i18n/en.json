@@ -2157,7 +2157,8 @@
           "finalTwice": "A course has one final exam only.",
           "boundaries": "The letter boundaries were not accepted: check letters, percentages and points, and that one letter starts from 0.",
           "retake": "A repeated course must be from an earlier semester, and a course is repeated only once.",
-          "scenarioScores": "Scenario percentages must be 0 to 100, for this semester's courses."
+          "scenarioScores": "Scenario percentages must be 0 to 100, for this semester's courses.",
+          "answered": "You already answered this warning. Your data was reloaded."
         },
         "load": {
           "title": "Your courses could not be loaded",
@@ -2902,6 +2903,12 @@
           "semester": "{name}",
           "semesterNone": "Semester",
           "cumulative": "Cumulative"
+        },
+        "insights": {
+          "title": "Early warnings",
+          "more": "Progress page",
+          "none": "No new warnings",
+          "moreN": "and {n} more on the progress page."
         }
       },
       "focus": {
@@ -3689,6 +3696,206 @@
           "tooManyComponents": "At most 30 components per course.",
           "tooManySystems": "At most 20 systems.",
           "tooManyScenarios": "At most 20 scenarios per semester."
+        }
+      },
+      "insights": {
+        "desc": "Early warnings built only from your records, with the evidence and a suggested plan that is added only if you agree, plus your progress stats.",
+        "tabs": {
+          "label": "Progress sections",
+          "warnings": "Warnings",
+          "stats": "Stats",
+          "load": "Workload",
+          "settings": "Warning settings"
+        },
+        "note": "Warnings are facts from your records and rough estimates, not judgements. You decide: accept, edit, later, or dismiss.",
+        "someOff": "You turned off {n} warning rules.",
+        "emptyTitle": "No new warnings right now",
+        "emptyDesc": "Nothing in your records calls for a warning at the current sensitivity ({level}).",
+        "handledTitle": "Warnings you handled",
+        "hiddenTitle": "Snoozed or dismissed warnings ({n})",
+        "until": "snoozed until {d}",
+        "showAgain": "Show again",
+        "severity": {
+          "attention": "Attention",
+          "high": "Important"
+        },
+        "fact": "Fact",
+        "estimate": "Estimate",
+        "evidence": "Records behind this warning ({n})",
+        "why": "Why it may matter",
+        "suggested": "Suggestion",
+        "minutes": "{n} min",
+        "pct": "%",
+        "how": "Computed only from your records (lectures, tasks, exams, study sessions, your plan) over the last 14 days and the next 14 days, at the sensitivity you chose. The suggested plan is a rough estimate; nothing is added to your plan without your confirmation.",
+        "accept": "Accept plan",
+        "edit": "Edit, then add",
+        "acknowledge": "Noted",
+        "later": "Later (3 days)",
+        "dismiss": "Dismiss",
+        "undo": "Undo",
+        "handled": {
+          "added": "You added {n} items to your plan from this warning.",
+          "noted": "You noted this warning.",
+          "open": "Open plan"
+        },
+        "preview": {
+          "title": "Preview the plan before adding",
+          "editTitle": "Edit the plan before adding",
+          "note": "These items are added to your weekly plan only after you confirm. You can undo later.",
+          "day": "Day",
+          "minutesLabel": "Minutes",
+          "keep": "Keep",
+          "drop": "Drop",
+          "none": "No items left. Keep at least one or cancel.",
+          "minutes": "Minutes must be between 5 and 720.",
+          "confirm": "Confirm and add",
+          "cancel": "Cancel"
+        },
+        "toast": {
+          "accepted": "{n} items added to your plan.",
+          "noted": "Noted.",
+          "snoozed": "Warning snoozed for 3 days.",
+          "dismissed": "Warning dismissed.",
+          "undone": "Undone.",
+          "shown": "Warning shown again.",
+          "settings": "Warning settings saved."
+        },
+        "ev": {
+          "task": "Task",
+          "exam": "Exam",
+          "lecture": "Lecture",
+          "course": "Course",
+          "courseHours": "{name}: {h} h studied",
+          "week": "Week of {from}: {v}"
+        },
+        "levels": {
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        },
+        "rules": {
+          "exam_unprepared": {
+            "short": "Exam soon, little preparation",
+            "title": "{exam} in {days} days",
+            "detected": "You studied this course {hours} h in the last {lookback} days, with {lectures} lectures not studied and {tasks} prep tasks open.",
+            "why": "The exam is within {window} days and the recorded time is under {need} h.",
+            "plan": "Spread the remaining lectures and tasks over the coming days, keeping the last days for revision.",
+            "limit": "Warns when an exam is within {days} days and you logged under {hours} h of study for its course."
+          },
+          "overdue_tasks": {
+            "short": "Overdue tasks",
+            "title": "You have {n} overdue tasks",
+            "detected": "{n} tasks are past their due time and not marked done.",
+            "why": "Overdue tasks pile pressure onto the coming days.",
+            "plan": "Schedule the overdue tasks over the coming days, one a day.",
+            "limit": "Warns at {min} or more overdue tasks."
+          },
+          "lecture_backlog": {
+            "short": "Lecture backlog",
+            "title": "{n} lectures not studied in {course}",
+            "detected": "{n} lectures of {course} have passed and are not marked studied.",
+            "why": "Your limit is {min} lectures; a backlog gets harder to catch up on.",
+            "plan": "Spread the backlog over the coming days.",
+            "limit": "Warns at {min} or more unstudied lectures in one course."
+          },
+          "deadline_cluster": {
+            "short": "Deadlines bunched together",
+            "title": "{n} deadlines between {from} and {to}",
+            "detected": "You have {n} deadlines (tasks and exams) within {window} consecutive days, starting in {before} days.",
+            "why": "When deadlines bunch up, starting early eases the pressure.",
+            "plan": "Start these tasks before the busy days.",
+            "limit": "Warns at {count} or more deadlines within {window} days."
+          },
+          "course_neglected": {
+            "short": "Course getting little study",
+            "title": "{course} gets less study than its weight",
+            "detected": "{course} is {share}% of your credit hours but only {studyShare}% of your study time ({hours} of {total} h) in the last {lookback} days.",
+            "why": "The course may need more time before work piles up.",
+            "plan": "Two short sessions for the course in the coming days.",
+            "limit": "Warns when a course's share of study time is under {factor}% of its share of credit hours."
+          },
+          "load_rising": {
+            "short": "Next week is heavier",
+            "title": "Next week is heavier than usual",
+            "detected": "Next week has {tasks} tasks and {exams} exams (load score {next}); the average of the last {weeks} weeks is {avg}.",
+            "why": "Doing some tasks this week lightens next week.",
+            "plan": "Move work on some of next week's tasks into this week.",
+            "limit": "Warns when next week's load is {factor}× the recent average or more."
+          },
+          "plan_slipping": {
+            "short": "Plan not getting done",
+            "title": "Your weekly plan is only partly done",
+            "detected": "You completed {a}% of your plan items two weeks ago and {b}% last week.",
+            "why": "The plan may be larger than the time you have; a smaller, doable plan works better.",
+            "plan": "Review the size of this week's plan.",
+            "limit": "Warns when you complete under {ratio}% of the plan two weeks in a row (with at least 3 items)."
+          }
+        },
+        "settings": {
+          "title": "Warning settings",
+          "sensitivity": "Sensitivity",
+          "levelHint": {
+            "low": "Fewer warnings: only when the problem is clear.",
+            "medium": "The default balance.",
+            "high": "Earlier and more warnings."
+          },
+          "rules": "Rules turned on",
+          "save": "Save settings"
+        },
+        "stats": {
+          "period": "Period",
+          "periods": {
+            "week": "This week",
+            "month": "Last 30 days",
+            "semester": "Current semester"
+          },
+          "lectures": "Lectures studied",
+          "tasks": "Tasks done",
+          "overdue": "Overdue tasks",
+          "study": "Study time",
+          "ofN": "{a} of {b}",
+          "now": "now",
+          "days": "studied on {a} of {b} days",
+          "noData": "Not enough data in this period yet.",
+          "plannedTitle": "Planned vs actual",
+          "planned": "Planned",
+          "actual": "Actual",
+          "itemsDone": "Items done",
+          "noPlan": "No plan in this period.",
+          "examsTitle": "Preparing for upcoming exams",
+          "noExams": "No upcoming exams.",
+          "prep": "prep {a} of {b}",
+          "noPrep": "no prep tasks",
+          "recent": "{v} in the last 14 days",
+          "coursesTitle": "Course progress",
+          "course": "Course",
+          "lectureRate": "Studied",
+          "backlog": "Backlog",
+          "recentStudy": "Study, last 14 days",
+          "goalsTitle": "Semester goals",
+          "noGoals": "No goals for this semester.",
+          "toGoals": "Add a goal",
+          "goalDone": "done",
+          "gradesTitle": "GPA history",
+          "noGrades": "No averages recorded yet.",
+          "toGrades": "Grades",
+          "revisionTitle": "Revision activity",
+          "revisionLocked": "Comes with the revision tools — Phase 7.",
+          "how": "All numbers come from your records only. Lectures: those past and marked studied. Tasks: those due in the period and done. Study time: finished focus sessions."
+        },
+        "load": {
+          "weeksTitle": "Load of the coming weeks",
+          "thisWeek": "This week",
+          "weekLine": "{l} lectures · {t} tasks · {x} exams",
+          "howWeeks": "Bar length is a relative estimate: task 1, exam 2, lecture 0.25.",
+          "sharesTitle": "Credit hours vs study time",
+          "credits": "Credits",
+          "creditShare": "Credit share",
+          "studyShare": "Study share",
+          "sharesNone": "You need at least one hour of study logged in the last 14 days and courses with credit hours to see this comparison.",
+          "howShares": "Study share: a course's session time in the last 14 days out of all your study time.",
+          "noSemester": "No current semester.",
+          "week": "The current week starts {from}."
         }
       }
     },

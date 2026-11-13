@@ -1162,8 +1162,9 @@ await test('Exams, events and home (3B-2): exam with countdown and own readiness
     assert(await page.getAttribute('[data-testid=home-week-chip]', 'data-week') === wkNow && await page.getAttribute('[data-testid=home-week-chip]', 'data-total') === wkTotal, `week chip ≠ database (${wkNow}/${wkTotal})`);
   }
   const lockedText = await page.locator('[data-testid=home-locked]').innerText();
-  // Phase 4A: study hours became a real widget; Phase 5A: grades too; early warnings (5B) and notifications (8) stay locked
-  assert(lockedText.includes(tr(`${HK}.locked.warnings`)) && lockedText.includes(tr(`${HK}.locked.notifications`)), 'later widgets not shown locked');
+  // Phase 4A: study hours became a real widget; 5A grades and 5B early warnings too; notifications (8) stay locked
+  assert(!lockedText.includes(tr(`${HK}.locked.warnings`)) && lockedText.includes(tr(`${HK}.locked.notifications`)), 'later widgets not shown locked');
+  await page.waitForSelector('[data-widget=insights]');
   await axeScan(page, 'home', found);
   await page.screenshot({ path: `${SHOTS}/27-home.png` });
   // course tabs are live
@@ -1179,7 +1180,7 @@ await test('Exams, events and home (3B-2): exam with countdown and own readiness
     await page.reload();
     await page.waitForFunction(() => document.documentElement.lang === 'en', null, { timeout: 15000 });
     await page.waitForSelector('[data-testid=home-locked]');
-    assert((await page.locator('[data-testid=home-locked]').innerText()).includes(trEn(`${HK}.locked.warnings`)), 'English home texts missing');
+    assert((await page.locator('[data-testid=home-locked]').innerText()).includes(trEn(`${HK}.locked.notifications`)), 'English home texts missing');
     for (const h of [`#app/exams/${examA}`, `#app/tasks/${taskA}`, `#app/calendar/event/${gymFirst}`, '#app/tasks', '#app/calendar']) {
       await go(page, h);
       await page.waitForSelector('#page-title', { timeout: 15000 });
@@ -1927,7 +1928,7 @@ await test('Grades (5A): a system from the generic 4-point template (Q-21), vali
   await W('[data-testid=planner-gpa-goals]');
   await go(page, '#app/home');
   await W('[data-testid=home-grades]');
-  assert((await page.locator('[data-testid=home-locked]').innerText()).includes(tr('product.student.home.locked.warnings')), 'early warnings not shown locked (5B)');
+  assert(!(await page.locator('[data-testid=home-locked]').innerText()).includes(tr('product.student.home.locked.warnings')), 'early warnings still shown locked (5B is live)');
   // English: no missing key (a missing key is a console error)
   sql(`update public.student_preferences set language = 'en' where user_id = '${studentId}'`);
   try {
@@ -2002,6 +2003,163 @@ await test('Student: expiry → read-only for 72 h, then locked (server clock), 
   assert(sql(`select count(*) from public.student_preferences where user_id = '${studentId}'`) === '1', 'data deleted');
   await page.screenshot({ path: `${SHOTS}/10-locked.png` });
   await ctx.close();
+});
+
+// ------------------------------------------------------------------ Phase 5B: early warnings, explained suggestions, progress (Q-30 … Q-32)
+const IK = 'product.student.insights';
+let lateTasks = [];
+
+await test('Warnings (5B): overdue tasks → a warning with its evidence and a suggested plan; edit (validation) → items added only on confirm; undo removes exactly them; later / show again; dismiss; settings (sensitivity, rule off); stats, workload; home widget; English', async () => {
+  sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`);
+  sql(`delete from public.insight_responses where owner = '${studentId}'; delete from public.insight_settings where owner = '${studentId}'`);
+  lateTasks = sql(`insert into public.tasks (owner, title, due_at, priority) values ('${studentId}', 'إنذار-أ', now() - interval '2 days', 'high'), ('${studentId}', 'إنذار-ب', now() - interval '1 day', 'medium') returning id`).split('\n').filter(Boolean);
+  assert(lateTasks.length === 2, 'tasks not inserted');
+  const itemsBefore = Number(sql(`select count(*) from public.plan_items where owner = '${studentId}'`));
+  const { page, ctx, logs } = await newPage();
+  const found = [];
+  const card = '[data-testid=insights-list] [data-insight=overdue_tasks]';
+  const W = (sel, o) => page.waitForSelector(sel, { timeout: 15000, ...o }).catch(async (e) => {
+    const where = await page.evaluate(() => [location.hash, [...document.querySelectorAll('.ui-toast__msg')].map((x) => x.textContent).join(' / '), (document.querySelector('#main')?.textContent ?? '').replace(/\s+/g, ' ').slice(0, 160)].join(' | ')).catch(() => '');
+    throw new Error(`${sel} — ${String(e.message).split('\n')[0]} — at ${where}`);
+  });
+  await login(page, STUDENT);
+  await page.waitForFunction(() => location.hash === '#account');
+  // home: the widget lists the warning; the "locked" notice is gone
+  await go(page, '#app/home');
+  await W('[data-testid=home-insights] [data-insight=overdue_tasks]');
+  // the warning: fact, evidence (both tasks, as links), why, a plan (estimate) — nothing stored yet
+  await go(page, '#app/progress');
+  await W(`${card}[data-state=new]`);
+  const text = await page.locator(card).innerText();
+  assert(text.includes(tr(`${IK}.fact`)) && text.includes(tr(`${IK}.estimate`)), 'fact / estimate labels missing');
+  await page.click(`${card} .in-evidence > summary`);
+  for (const id of lateTasks) assert(await page.locator(`${card} .in-evidence a[href="#app/tasks/${id}"]`).count() === 1, `evidence link to task ${id} missing`);
+  assert(await page.locator(`${card} [data-testid=insight-plan] li`).count() >= 2, 'no suggested plan');
+  assert(sql(`select count(*) from public.insight_responses where owner = '${studentId}'`) === '0', 'something stored before an answer');
+  await axeScan(page, 'progress-warnings', found);
+  // edit: bad minutes → error, nothing added; then 40 minutes for the first row → confirm
+  await page.click(`${card} [data-testid=insight-edit]`);
+  await W('[data-testid=insight-preview]');
+  const rows = await page.locator('[data-testid=insight-preview] [data-row]').count();
+  await page.fill('input[name=pv-min-0]', '3');
+  await page.click('[data-testid=preview-confirm]');
+  await W('[data-testid=insight-preview] [role=alert]');
+  assert(Number(sql(`select count(*) from public.plan_items where owner = '${studentId}'`)) === itemsBefore, 'items added with an invalid preview');
+  await axeScan(page, 'progress-preview', found);
+  await page.fill('input[name=pv-min-0]', '40');
+  await page.click('[data-testid=preview-confirm]');
+  await waitSql(`select status || '|' || cardinality(added_items) from public.insight_responses where owner = '${studentId}' and rule_key = 'overdue_tasks' and subject = 'all'`, `edited|${rows}`, 'edited answer not stored');
+  const added = sql(`select array_to_string(added_items, ',') from public.insight_responses where owner = '${studentId}' and rule_key = 'overdue_tasks'`).split(',');
+  assert(Number(sql(`select count(*) from public.plan_items where owner = '${studentId}'`)) === itemsBefore + rows, 'not exactly the confirmed items were added');
+  assert(sql(`select count(*) from public.plan_items where id in (${added.map((x) => `'${x}'`).join(',')}) and planned_minutes = 40 and task_id is not null`) === '1', 'edited minutes not kept');
+  await W('[data-insight=overdue_tasks][data-state=answered] [data-testid=insight-handled]');
+  // undo: exactly those items and the answer go
+  await page.click('[data-insight=overdue_tasks] [data-testid=insight-undo]');
+  await waitSql(`select count(*) from public.insight_responses where owner = '${studentId}'`, '0', 'answer not removed by undo');
+  assert(Number(sql(`select count(*) from public.plan_items where owner = '${studentId}'`)) === itemsBefore, 'undo did not remove exactly the added items');
+  // later: hidden for 3 days, then shown again on request
+  await W(`${card}[data-state=new]`);
+  await page.click(`${card} [data-testid=insight-later]`);
+  await waitSql(`select status || '|' || (snoozed_until between now() + interval '2 days' and now() + interval '4 days') from public.insight_responses where owner = '${studentId}' and rule_key = 'overdue_tasks'`, 'snoozed|true', 'snooze not stored');
+  await W('[data-testid=insights-hidden]');
+  assert(await page.locator(card).count() === 0, 'snoozed warning still listed');
+  await page.click('[data-testid=insights-hidden] > summary');
+  await page.click('[data-testid=insights-hidden] [data-insight=overdue_tasks] [data-testid=insight-show]');
+  await waitSql(`select count(*) from public.insight_responses where owner = '${studentId}'`, '0', 'show again did not clear the answer');
+  // dismiss: stays hidden while the evidence is the same
+  await W(`${card}[data-state=new]`);
+  await page.click(`${card} [data-testid=insight-dismiss]`);
+  await waitSql(`select status from public.insight_responses where owner = '${studentId}' and rule_key = 'overdue_tasks'`, 'dismissed', 'dismiss not stored');
+  await page.reload();
+  await W('[data-testid=insights-list]');
+  await page.waitForTimeout(500);
+  assert(await page.locator(card).count() === 0, 'dismissed warning came back with the same evidence');
+  sql(`delete from public.insight_responses where owner = '${studentId}'`);
+  // stats: the overdue count is a fact from the records
+  await go(page, '#app/progress/stats');
+  await W('[data-testid=progress-metrics]');
+  const overdue = Number(await page.getAttribute('[data-testid=metric-overdue]', 'data-value'));
+  assert(overdue >= 2, `overdue metric ${overdue}`);
+  await W('[data-testid=progress-courses]');
+  await page.selectOption('select[name=progress-period]', 'month');
+  await W('[data-testid=progress-metrics]');
+  await axeScan(page, 'progress-stats', found);
+  await go(page, '#app/progress/load');
+  await W('[data-testid=load-weeks] li');
+  await axeScan(page, 'progress-load', found);
+  // settings: low sensitivity, the overdue rule off → stored, and the warning is gone
+  await go(page, '#app/progress/settings');
+  await W('[data-testid=insights-settings]');
+  await page.click('input[name=insight-sensitivity][value=low] + label');
+  await page.click('input[name=rule-overdue_tasks] ~ label');
+  await axeScan(page, 'progress-settings', found);
+  await page.click('[data-testid=insights-settings-save]');
+  await waitSql(`select sensitivity || '|' || array_to_string(disabled, ',') from public.insight_settings where owner = '${studentId}'`, 'low|overdue_tasks', 'settings not stored');
+  await go(page, '#app/progress');
+  await W('[data-testid=insights-list]');
+  await page.waitForTimeout(500);
+  assert(await page.locator(card).count() === 0, 'a turned-off rule still warns');
+  // English: no missing key (a missing key is a console error)
+  sql(`update public.student_preferences set language = 'en' where user_id = '${studentId}'`);
+  sql(`delete from public.insight_settings where owner = '${studentId}'`);
+  try {
+    await page.reload();
+    await page.waitForFunction(() => document.documentElement.lang === 'en', null, { timeout: 15000 });
+    for (const h of ['#app/progress', '#app/progress/stats', '#app/progress/load', '#app/progress/settings', '#app/home']) {
+      await go(page, h);
+      await page.waitForSelector('#page-title', { timeout: 15000 });
+      await page.waitForTimeout(300);
+    }
+    await go(page, '#app/progress');
+    await W(card);
+    assert((await page.locator(card).innerText()).includes(trEn(`${IK}.fact`)), 'English warning texts missing');
+  } finally {
+    sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`);
+  }
+  fs.writeFileSync('reports/product/axe-insights.json', JSON.stringify(found, null, 2));
+  for (const v of found) console.log(`      [${v.impact}] ${v.screen}: ${v.id} ×${v.n} (${v.sample})`);
+  const bad = found.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  assert(!bad.length, `axe: ${bad.length} serious/critical: ${[...new Set(bad.map((v) => `${v.screen}:${v.id}`))].join(', ')}`);
+  assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+  await ctx.close();
+});
+
+await test('Warnings (5B): another student sees none of it, the owner sees no settings or answers; read-only shows the warnings with every answer unavailable', async () => {
+  sql(`delete from public.insight_responses where owner = '${studentId}'; delete from public.insight_settings where owner = '${studentId}'`);
+  sql(`insert into public.insight_settings (owner, sensitivity) values ('${studentId}', 'medium'); insert into public.insight_responses (owner, rule_key, subject, fingerprint, status) values ('${studentId}', 'plan_slipping', '2026-01-03', 'x', 'dismissed')`);
+  const o = await newPage();
+  await login(o.page, 'student2@example.com');
+  await o.page.waitForFunction(() => location.hash === '#account');
+  await go(o.page, '#app/progress');
+  await o.page.waitForSelector('[data-testid=insights-list]', { timeout: 15000 });
+  await o.page.waitForTimeout(500);
+  const other = await o.page.locator('#main').innerText();
+  assert(!other.includes('إنذار-أ') && !other.includes('إنذار-ب'), 'the other student sees the first student\'s tasks');
+  assert(!o.logs.filter((l) => !/Failed to load resource/.test(l)).length, o.logs.join(' | '));
+  await o.ctx.close();
+  const owner = sql(`select id from public.profiles where email = '${OWNER}'`);
+  const seen = sql(`set role authenticated; select set_config('request.jwt.claims', '{"sub":"${owner}","role":"authenticated","aal":"aal2"}', false); select (select count(*) from public.insight_settings) + (select count(*) from public.insight_responses)`).split('\n').filter(Boolean).pop();
+  assert(seen === '0', `the owner at AAL2 sees ${seen} warning rows`);
+  sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);
+  try {
+    const { page, ctx, logs } = await newPage();
+    await login(page, STUDENT);
+    await page.waitForFunction(() => location.hash === '#account');
+    await go(page, '#app/progress');
+    const card = '[data-testid=insights-list] [data-insight=overdue_tasks]';
+    await page.waitForSelector(card, { timeout: 15000 });
+    for (const sel of ['insight-accept', 'insight-edit', 'insight-later', 'insight-dismiss']) assert(await disabled(page, `${card} [data-testid=${sel}]`), `${sel} available in read-only`);
+    await go(page, '#app/progress/settings');
+    await page.waitForSelector('[data-testid=insights-settings-save]', { timeout: 15000 });
+    assert(await disabled(page, '[data-testid=insights-settings-save]'), 'settings save available in read-only');
+    assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+    await ctx.close();
+    assert(sql(`select count(*) from public.insight_responses where owner = '${studentId}'`) === '1', 'an answer was lost in read-only');
+  } finally {
+    sql(`update public.subscriptions set expires_at = now() + interval '30 days' where student_id = '${studentId}' and status = 'active'`);
+    sql(`delete from public.insight_responses where owner = '${studentId}'; delete from public.insight_settings where owner = '${studentId}'`);
+    if (lateTasks.length) sql(`delete from public.tasks where id in (${lateTasks.map((x) => `'${x}'`).join(',')})`);
+  }
 });
 
 // ------------------------------------------------------------------ password reset

@@ -24,6 +24,7 @@ import { FocusProvider } from './focus/FocusProvider';
 import { FocusIndicator, ProductFocus } from './focus/FocusPages';
 import { ProductPlanner } from './planner/PlannerPages';
 import { ProductGrades } from './grades/GradesPages';
+import { ProductProgress } from './insights/InsightsPages';
 import '../../src/features/app/app.css';
 import './theme.css';
 
@@ -175,6 +176,7 @@ function pageFor(path: AppPath): { id: string; node: ReactNode } {
   if (s.id === 'focus') return { id: s.id, node: <ProductFocus rest={path.rest} /> };
   if (s.id === 'planner') return { id: s.id, node: <ProductPlanner rest={path.rest} /> };
   if (s.id === 'grades') return { id: s.id, node: <ProductGrades rest={path.rest} /> };
+  if (s.id === 'progress') return { id: s.id, node: <ProductProgress rest={path.rest} /> };
   return { id: s.id, node: <ProductPlanned section={s} /> };
 }
 

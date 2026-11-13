@@ -361,7 +361,8 @@ select tests.ok(not exists (
                                                                      'tasks','exams','calendar_events','recurrence_series',
                                                                      'focus_settings','study_sessions',
                                                                      'semester_goals','weekly_plans','plan_items',
-                                                                     'grading_systems','course_results','grade_components','gpa_targets','grade_scenarios')))), 'catalog: API roles hold no DELETE/TRUNCATE (except own academic rows)');
+                                                                     'grading_systems','course_results','grade_components','gpa_targets','grade_scenarios',
+                                                                     'insight_settings','insight_responses')))), 'catalog: API roles hold no DELETE/TRUNCATE (except own academic rows)');
 select tests.ok(not exists (
   select 1 from information_schema.role_table_grants
    where table_schema = 'public' and grantee = 'anon'), 'catalog: anon holds no table rights');

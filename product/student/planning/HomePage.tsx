@@ -25,13 +25,16 @@ import { compare, itemsIn, weekOf } from '../planner/model';
 import { ItemDoneButton, P as PL, useItemLabel, useMinutes } from '../planner/parts';
 import { average, cumulative, defaultSystem, semesterLines, systemFor } from '../grades/model';
 import { G, useScaleText } from '../grades/parts';
+import { useInsights } from '../insights/InsightsPages';
+import { I as IN, useInsightParams } from '../insights/parts';
+import { viewOf } from '../insights/model';
 
 const H = 'product.student.home';
 
-const WIDGET_ICON: Record<string, IconName> = { today: 'calendar', tasks: 'tasks', exams: 'flag', events: 'star', study: 'clock', plan: 'map', courses: 'book', grades: 'grad' };
+const WIDGET_ICON: Record<string, IconName> = { today: 'calendar', tasks: 'tasks', exams: 'flag', events: 'star', study: 'clock', plan: 'map', courses: 'book', grades: 'grad', insights: 'alert' };
 function Widget({ id, title, action, children }: { id: string; title: string; action?: ReactNode; children: ReactNode }) {
   const icon = WIDGET_ICON[id];
-  const head = icon ? <><span className={`pr-title-icon ${id === 'exams' ? 'pr-title-icon--gold' : ''}`}><Icon name={icon} size={18} /></span>{title}</> : title;
+  const head = icon ? <><span className={`pr-title-icon ${id === 'exams' || id === 'insights' ? 'pr-title-icon--gold' : ''}`}><Icon name={icon} size={18} /></span>{title}</> : title;
   return <Card className={`st-widget st-widget--${id}`} data-widget={id} title={head} headingLevel={2} actions={action}>{children}</Card>;
 }
 const More = ({ href, label }: { href: string; label: string }) => <a href={href} className="st-link-sm">{label}</a>;
@@ -173,6 +176,9 @@ export function HomePage({ data }: { data: AcademicData }) {
         </div>
         <div className="st-dashboard__cell">
           <GradesWidget data={data} sem={sem ?? null} />
+        </div>
+        <div className="st-dashboard__cell">
+          <InsightsWidget data={data} />
         </div>
         <div className="st-dashboard__cell">
           <Widget id="courses" title={t(`${H}.courses`)} action={<More href={appHref('courses')} label={t(`${H}.toCourses`)} />}>
@@ -330,13 +336,37 @@ function GradesWidget({ data, sem }: { data: AcademicData; sem: Semester | null 
   );
 }
 
+/** Phase 5B: the first three new warnings (titles only); the details and answers are on #app/progress. */
+function InsightsWidget({ data }: { data: AcademicData }) {
+  const { t, fmt } = useApp();
+  const { ctx, list } = useInsights(data);
+  const params = useInsightParams(data);
+  const fresh = list.filter((i) => viewOf(i, data.responses, ctx.now).state === 'new');
+  return (
+    <Widget id="insights" title={t(`${H}.insights.title`)} action={<More href={appHref('progress')} label={t(`${H}.insights.more`)} />}>
+      {fresh.length === 0 ? <EmptyState icon="check" title={t(`${H}.insights.none`)} /> : (
+        <>
+          <ul className="st-list" data-testid="home-insights" data-value={fresh.length}>
+            {fresh.slice(0, 3).map((i) => (
+              <li key={`${i.key}-${i.subject}`} data-insight={i.key}>
+                <a href={appHref('progress')}>{t(`${IN}.rules.${i.key}.title`, params(i))}</a>
+                {i.severity === 'high' && <> <Badge tone="danger">{t(`${IN}.severity.high`)}</Badge></>}
+              </li>
+            ))}
+          </ul>
+          {fresh.length > 3 && <p className="st-small st-muted">{t(`${H}.insights.moreN`, { n: formatNumber(fresh.length - 3, fmt) })}</p>}
+        </>
+      )}
+    </Widget>
+  );
+}
+
 function LockedWidgets() {
   const { t } = useApp();
   return (
     <section className="st-stack pp-section" aria-labelledby="home-locked" data-testid="home-locked">
       <h2 id="home-locked" className="st-section__title">{t(`${H}.locked.title`)}</h2>
       <div className="st-grid">
-        <PlannedNotice title={t('product.student.courses.detail.plannedTitle', { n: '5' })} description={t(`${H}.locked.warnings`)} />
         <PlannedNotice title={t('product.student.courses.detail.plannedTitle', { n: '8' })} description={t(`${H}.locked.notifications`)} />
         <PlannedNotice title={t('product.student.courses.detail.plannedTitle', { n: '8' })} description={t(`${H}.locked.customize`)} />
       </div>

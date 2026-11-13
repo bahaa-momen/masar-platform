@@ -195,6 +195,16 @@ export type GradeComponentInput = Omit<GradeComponent, 'id'>;
 export interface GpaTarget { id: string; semesterId: string | null; target: number }
 export interface GradeScenario { id: string; semesterId: string; name: string; scores: Record<string, number> }
 
+/** Phase 5B (Q-30 … Q-32): the student's warning settings and her answers (the warnings are computed in the browser). */
+export const RULE_KEYS = ['overdue_tasks', 'lecture_backlog', 'exam_unprepared', 'deadline_cluster', 'plan_slipping', 'course_neglected', 'load_rising'] as const;
+export type RuleKey = (typeof RULE_KEYS)[number];
+export const SENSITIVITIES = ['low', 'medium', 'high'] as const;
+export type Sensitivity = (typeof SENSITIVITIES)[number];
+export interface InsightSettings { id: string | null; sensitivity: Sensitivity; disabled: RuleKey[] }
+export const DEFAULT_INSIGHT_SETTINGS: InsightSettings = { id: null, sensitivity: 'medium', disabled: [] };
+export type ResponseStatus = 'accepted' | 'edited' | 'dismissed' | 'snoozed';
+export interface InsightResponse { id: string; ruleKey: RuleKey; subject: string; fingerprint: string; status: ResponseStatus; snoozedUntil: string | null; addedItems: string[] }
+
 export interface AcademicData {
   semesters: Semester[]; courses: Course[]; specializations: Specialization[];
   timetable: TimetableEntry[]; lectures: Lecture[];
@@ -203,6 +213,8 @@ export interface AcademicData {
   goals: Goal[]; plans: WeekPlan[]; items: PlanItem[];
   /** Phase 5A */
   systems: GradingSystem[]; results: CourseResult[]; components: GradeComponent[]; targets: GpaTarget[]; scenarios: GradeScenario[];
+  /** Phase 5B */
+  insightSettings: InsightSettings; responses: InsightResponse[];
 }
 
 export type SemesterInput = Omit<Semester, 'id'>;
@@ -212,7 +224,8 @@ export type CourseInput = Omit<Course, 'id' | 'archivedAt' | 'notes' | 'updatedA
 export type AcademicErrorCode =
   | 'readOnly' | 'duplicateCode' | 'duplicateSemester' | 'duplicateSpecialization' | 'semesterHasCourses' | 'duplicateLecture'
   | 'sessionOpen' | 'overlap' | 'weekOverlap' | 'limit' | 'invalid' | 'notFound' | 'network' | 'unknown'
-  | 'duplicateSystem' | 'duplicateScenario' | 'oneResult' | 'oneTarget' | 'weights' | 'finalTwice' | 'boundaries' | 'retake' | 'scenarioScores';
+  | 'duplicateSystem' | 'duplicateScenario' | 'oneResult' | 'oneTarget' | 'weights' | 'finalTwice' | 'boundaries' | 'retake' | 'scenarioScores'
+  | 'answered';
 
 export class AcademicError extends Error {
   constructor(public code: AcademicErrorCode, message?: string) { super(message ?? code); }
@@ -234,6 +247,7 @@ export function toAcademicError(e: PostgrestError | Error | unknown): AcademicEr
       if (msg.includes('scenarios_name_unique')) return new AcademicError('duplicateScenario', msg);
       if (msg.includes('course_results_owner_course_id_key')) return new AcademicError('oneResult', msg);
       if (msg.includes('targets_one_')) return new AcademicError('oneTarget', msg);
+      if (msg.includes('insight_responses_owner_rule_key_subject_key')) return new AcademicError('answered', msg);
       return new AcademicError('invalid', msg);
     case '23503':
       return new AcademicError(msg.includes('courses_semester_fk') && msg.includes('update or delete on table') ? 'semesterHasCourses' : 'invalid', msg);
@@ -298,7 +312,7 @@ function one<T>(rows: T[]): T {
 export async function loadAcademic(): Promise<AcademicData> {
   const db = browserClient();
   const [semesters, courses, specializations, timetable, lectures, tasks, exams, events, series, sessions, focus, goals, plans, items,
-    systems, results, components, targets, scenarios] = await Promise.all([
+    systems, results, components, targets, scenarios, insightSettings, responses] = await Promise.all([
     run(db.from('semesters').select(SEM_COLS).order('starts_on', { ascending: false })),
     run(db.from('courses').select(COURSE_COLS).order('name')),
     run(db.from('specializations').select('id,name').order('name')),
@@ -324,6 +338,9 @@ export async function loadAcademic(): Promise<AcademicData> {
     loadAll('grade_components', COMPONENT_COLS, 9000),
     loadAll('gpa_targets', TARGET_COLS, 100),
     loadAll('grade_scenarios', SCENARIO_COLS, 1000),
+    // Phase 5B: one settings row; answers capped at 3000.
+    loadAll('insight_settings', INSIGHT_SETTINGS_COLS, 2),
+    loadAll('insight_responses', RESPONSE_COLS, 3100),
   ]);
   return {
     semesters: (semesters as Row[]).map(toSemester),
@@ -336,6 +353,8 @@ export async function loadAcademic(): Promise<AcademicData> {
     goals: goals.map(toGoal), plans: plans.map(toPlan), items: items.map(toItem),
     systems: systems.map(toSystem), results: results.map(toResult), components: components.map(toComponent),
     targets: targets.map(toTarget), scenarios: scenarios.map(toScenario),
+    insightSettings: insightSettings.length ? toInsightSettings(insightSettings[0]) : DEFAULT_INSIGHT_SETTINGS,
+    responses: responses.map(toResponse),
   };
 }
 
@@ -924,4 +943,37 @@ export async function updateScenario(id: string, p: { name?: string; scores?: Re
 }
 export async function deleteScenario(id: string): Promise<void> {
   one(await run(browserClient().from('grade_scenarios').delete().eq('id', id).select('id')) as Row[]);
+}
+
+// ------------------------------------------------------------------ Phase 5B: early warnings (answers and settings)
+
+const INSIGHT_SETTINGS_COLS = 'id,sensitivity,disabled';
+const RESPONSE_COLS = 'id,rule_key,subject,fingerprint,status,snoozed_until,added_items';
+
+export const toInsightSettings = (r: Row): InsightSettings => ({
+  id: String(r.id),
+  sensitivity: (SENSITIVITIES as readonly string[]).includes(String(r.sensitivity)) ? (r.sensitivity as Sensitivity) : 'medium',
+  disabled: Array.isArray(r.disabled) ? (r.disabled as unknown[]).map(String).filter((k): k is RuleKey => (RULE_KEYS as readonly string[]).includes(k)) : [],
+});
+export const toResponse = (r: Row): InsightResponse => ({
+  id: String(r.id), ruleKey: String(r.rule_key) as RuleKey, subject: String(r.subject), fingerprint: String(r.fingerprint),
+  status: (['accepted', 'edited', 'dismissed', 'snoozed'].includes(String(r.status)) ? r.status : 'dismissed') as ResponseStatus,
+  snoozedUntil: isoOrNull(r.snoozed_until), addedItems: Array.isArray(r.added_items) ? (r.added_items as unknown[]).map(String) : [],
+});
+
+/** Q-31 (a): sensitivity and the rules turned off (the row is created the first time). */
+export async function saveInsightSettings(current: InsightSettings, p: Pick<InsightSettings, 'sensitivity' | 'disabled'>): Promise<void> {
+  const db = browserClient();
+  if (current.id) one(await run(db.from('insight_settings').update({ sensitivity: p.sensitivity, disabled: p.disabled }).eq('id', current.id).select('id')) as Row[]);
+  else await run(db.from('insight_settings').insert({ sensitivity: p.sensitivity, disabled: p.disabled }).select('id').single());
+}
+
+/** The student's answer to one warning (rule + subject): created or replaced in place. */
+export async function saveResponse(existing: InsightResponse | undefined, a: Omit<InsightResponse, 'id'>): Promise<InsightResponse> {
+  const row: Row = { fingerprint: a.fingerprint, status: a.status, snoozed_until: a.snoozedUntil, added_items: a.addedItems };
+  if (existing) return toResponse(one(await run(browserClient().from('insight_responses').update(row).eq('id', existing.id).select(RESPONSE_COLS)) as unknown as Row[]));
+  return toResponse(await run(browserClient().from('insight_responses').insert({ rule_key: a.ruleKey, subject: a.subject, ...row }).select(RESPONSE_COLS).single()) as unknown as Row);
+}
+export async function deleteResponse(id: string): Promise<void> {
+  one(await run(browserClient().from('insight_responses').delete().eq('id', id).select('id')) as Row[]);
 }
