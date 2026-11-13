@@ -118,3 +118,25 @@
 :root[data-mode="dark"][data-accent="sapphire"] { --color-brand: #78a7e6; --color-brand-hover: #93baf0; --color-brand-soft: #16263b; --color-on-brand: #06101d; }
 :root[data-mode="dark"][data-accent="plum"]     { --color-brand: #c79bd8; --color-brand-hover: #d6b3e3; --color-brand-soft: #2b1d31; --color-on-brand: #160b1b; }
 :root[data-mode="dark"][data-accent="sand"]     { --color-brand: #dca56d; --color-brand-hover: #e8bb8b; --color-brand-soft: #33261a; --color-on-brand: #1a0f05; }
+
+/* ---- Design phase (DS-1…DS-3, 2026-11-13): the product's "vivid green header" ----
+ * New variables only, used by product/student/theme.css under [data-mode="product"]. The Phase 1
+ * preview never reads them, so it renders exactly as approved (G-1). The header follows the chosen
+ * accent (DS-3 a); gold stays fixed. Text on the header: white / --color-on-hero-muted (AA). */
+:root {
+  --color-hero: #0f6e52;
+  --color-hero-ink: #ffffff;
+  --color-hero-muted: #dcefe6;
+  --color-hero-ring: rgb(255 255 255 / 0.09);
+  --color-hero-gold: #e8c46a;
+  --color-on-hero-gold: #2a1d05;
+  --color-hero-hover: rgb(255 255 255 / 0.14);
+  --color-gold-line: #c9a03f;
+}
+:root[data-accent="sapphire"] { --color-hero: #1d4f8c; }
+:root[data-accent="plum"]     { --color-hero: #6a3577; }
+:root[data-accent="sand"]     { --color-hero: #7a4b1c; }
+:root[data-mode="dark"] { --color-hero: #0c4a38; --color-hero-muted: #c9e3d8; --color-gold-line: #c9a03f; }
+:root[data-mode="dark"][data-accent="sapphire"] { --color-hero: #173f70; }
+:root[data-mode="dark"][data-accent="plum"]     { --color-hero: #4a2453; }
+:root[data-mode="dark"][data-accent="sand"]     { --color-hero: #5a3713; }

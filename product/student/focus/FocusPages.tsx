@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
-import type { ChangeEvent, FormEvent, ReactNode } from 'react';
+import type { ChangeEvent, CSSProperties, FormEvent, ReactNode } from 'react';
 import { useApp } from '../../../src/i18n/I18nProvider';
 import { Badge, Button, Card, Progress, Select, Stat, Switch, TextField } from '../../../src/components/ui';
 import { EmptyState, Skeleton } from '../../../src/components/states';
@@ -198,10 +198,14 @@ function TimerPanel({ data }: { data: AcademicData }) {
           <p className="pc-banner" role="alert" data-testid="focus-away">{t(`${F}.timer.away.desc`, { time: formatClock(ph.since, fmt) })}</p>
         )}
         {clock && (
-          <p className="ff-clock num" data-testid="focus-clock">
-            <span aria-hidden="true">{digits(clock)}</span>
-            <span className="visually-hidden">{t(`${F}.timer.clockSr`, { v: digits(clock) })}</span>
-          </p>
+          <div className={`pr-ring ${ph.phase === 'break' ? 'pr-ring--gold' : ''}`} style={{ '--p': ratio ?? 0 } as CSSProperties}>
+            <div className="pr-ring__inner">
+              <p className="ff-clock num" data-testid="focus-clock">
+                <span aria-hidden="true">{digits(clock)}</span>
+                <span className="visually-hidden">{t(`${F}.timer.clockSr`, { v: digits(clock) })}</span>
+              </p>
+            </div>
+          </div>
         )}
         {ratio !== null && <Progress value={ratio * 100} label={heading} tone={ph.phase === 'break' ? 'gold' : 'brand'} />}
         <dl className="st-dl ff-facts" data-testid="focus-facts">

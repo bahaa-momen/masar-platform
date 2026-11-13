@@ -1,0 +1,142 @@
+/*
+ * Design phase (docs/design-plan.md, DS-1 a): the student app's "vivid green header" look.
+ * Scoped to the real product frame ([data-mode="product"], set by Shell), so the Phase 1 preview —
+ * which shares app.css and components.css — renders exactly as approved (G-1).
+ * Tokens only (P-1), logical properties only (P-2). No new fonts or libraries (Q-1).
+ */
+.st-app[data-mode="product"] {
+  --radius-card: var(--radius-lg);
+}
+
+/* ---------- Header band: every page title sits on the green band ---------- */
+.st-app[data-mode="product"] .st-page-head {
+  /* Decorations are background layers (no pseudo-elements, no stacking context), so a dialog
+     opened from the header's actions still covers the whole page. Placed on the inline-end side. */
+  --hero-x: 6%;
+  background:
+    radial-gradient(circle at calc(var(--hero-x) + 13%) 26px, var(--color-hero-gold) 0 5px, transparent 6px),
+    radial-gradient(circle at var(--hero-x) -40px, var(--color-hero-ring) 0 130px, transparent 131px),
+    var(--color-hero);
+  color: var(--color-hero-ink);
+  border-radius: var(--radius-lg); padding: var(--space-5) var(--space-6);
+  border-block-end: 3px solid var(--color-gold-line);
+  --color-focus: var(--color-hero-gold);
+}
+:root[dir="ltr"] .st-app[data-mode="product"] .st-page-head { --hero-x: 94%; }
+:root[dir="ltr"] .st-app[data-mode="product"] .st-page-head { background:
+    radial-gradient(circle at calc(var(--hero-x) - 13%) 26px, var(--color-hero-gold) 0 5px, transparent 6px),
+    radial-gradient(circle at var(--hero-x) -40px, var(--color-hero-ring) 0 130px, transparent 131px),
+    var(--color-hero); }
+.st-app[data-mode="product"] .st-page-head .ui-menu__list { color: var(--color-ink); --color-focus: var(--color-gold); }
+.st-app[data-mode="product"] .st-page-head .ui-modal-backdrop { --color-focus: var(--color-gold); }
+.st-app[data-mode="product"] .st-page-head__title { color: var(--color-hero-ink); }
+.st-app[data-mode="product"] .st-page-head__desc,
+.st-app[data-mode="product"] .st-page-head .st-muted { color: var(--color-hero-muted); }
+.st-app[data-mode="product"] .st-page-head a:not(.ui-btn) { color: var(--color-hero-ink); }
+.st-app[data-mode="product"] .st-page-head .ui-btn--primary {
+  background: var(--color-hero-gold); border-color: var(--color-hero-gold); color: var(--color-on-hero-gold);
+}
+.st-app[data-mode="product"] .st-page-head .ui-btn--primary:hover { filter: brightness(1.06); background: var(--color-hero-gold); }
+.st-app[data-mode="product"] .st-page-head .ui-btn--ghost { color: var(--color-hero-ink); }
+.st-app[data-mode="product"] .st-page-head .ui-btn--ghost:hover { background: var(--color-hero-hover); }
+.st-app[data-mode="product"] .st-page-head .ui-btn:not(.ui-btn--primary):not(.ui-btn--ghost) { border-color: transparent; }
+.st-app[data-mode="product"] .st-page-head .ui-field__label { color: var(--color-hero-ink); }
+.st-app[data-mode="product"] .st-page-head .ui-field__hint { color: var(--color-hero-muted); }
+
+/* Week chip on the home header (DS-2 a). */
+.pr-week-chip {
+  display: inline-flex; align-items: center; gap: var(--space-1); padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill); background: var(--color-hero-gold); color: var(--color-on-hero-gold);
+  font-size: var(--text-sm); font-weight: var(--weight-semibold); white-space: nowrap;
+}
+
+/* ---------- Frame ---------- */
+.st-app[data-mode="product"] .st-topbar { border-block-end-color: var(--color-line); }
+.st-app[data-mode="product"] .st-sidebar__brand { color: var(--color-brand); }
+.st-app[data-mode="product"] .st-nav__link { border-inline-start: 3px solid transparent; transition: background var(--duration-fast) var(--ease-standard); }
+.st-app[data-mode="product"] .st-nav__link.is-current {
+  border-inline-start-color: var(--color-gold-line); border-start-start-radius: 0; border-end-start-radius: 0;
+}
+.st-app[data-mode="product"] .st-nav__link .ui-icon { color: var(--color-muted); }
+.st-app[data-mode="product"] .st-nav__link.is-current .ui-icon { color: var(--color-brand); }
+.st-app[data-mode="product"] .st-bottombar__item { position: relative; }
+.st-app[data-mode="product"] .st-bottombar__item.is-current::before {
+  content: ''; position: absolute; inset-block-start: 0; inset-inline: 30%; block-size: 3px;
+  border-radius: 0 0 var(--radius-pill) var(--radius-pill); background: var(--color-gold-line);
+}
+
+/* ---------- Shared pieces ---------- */
+.st-app[data-mode="product"] .ui-card { border-radius: var(--radius-lg); }
+.st-app[data-mode="product"] .ui-card__title { display: flex; align-items: center; gap: var(--space-2); }
+.pr-title-icon {
+  inline-size: 32px; block-size: 32px; border-radius: var(--radius-sm); flex: none;
+  display: inline-grid; place-items: center; background: var(--color-brand-soft); color: var(--color-brand);
+}
+.pr-title-icon--gold { background: var(--color-gold-soft); color: var(--color-gold); }
+.pr-title-icon--danger { background: var(--color-danger-soft); color: var(--color-danger); }
+.st-app[data-mode="product"] .ui-table-wrap { border-radius: var(--radius-lg); }
+.st-app[data-mode="product"] .ui-tabs__tab.is-active { border-block-end-color: var(--color-gold-line); border-block-end-width: 3px; }
+.st-app[data-mode="product"] .ui-state { border-radius: var(--radius-lg); background: var(--color-surface); }
+.st-app[data-mode="product"] .ui-state__icon { background: var(--color-brand-soft); color: var(--color-brand); }
+.st-app[data-mode="product"] .ui-state--error .ui-state__icon { background: var(--color-surface); color: var(--color-danger); }
+.st-app[data-mode="product"] .ui-state--success .ui-state__icon { background: var(--color-surface); color: var(--color-success); }
+.st-app[data-mode="product"] .ui-notice--planned { border-radius: var(--radius-lg); }
+.st-app[data-mode="product"] .st-list__row { border-radius: var(--radius-sm); }
+.st-app[data-mode="product"] .st-section__title { display: flex; align-items: center; gap: var(--space-2); }
+.st-app[data-mode="product"] .st-section__title::before {
+  content: ''; inline-size: 4px; block-size: 1.1em; border-radius: var(--radius-pill); background: var(--color-gold-line); flex: none;
+}
+.st-app[data-mode="product"] .st-countdown { color: var(--color-gold); }
+
+/* ---------- Home: the four numbers under the header ---------- */
+.pr-stats { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); }
+.pr-stat {
+  display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); block-size: 100%;
+  background: var(--color-surface); border: 1px solid var(--color-line); border-radius: var(--radius-lg); box-shadow: var(--shadow-1);
+  color: var(--color-ink); text-decoration: none; transition: border-color var(--duration-fast) var(--ease-standard);
+}
+.pr-stat:hover { border-color: var(--color-brand); }
+.pr-stat__icon {
+  inline-size: 40px; block-size: 40px; border-radius: var(--radius-md); flex: none;
+  display: grid; place-items: center; background: var(--color-brand-soft); color: var(--color-brand);
+}
+.pr-stat--gold .pr-stat__icon { background: var(--color-gold-soft); color: var(--color-gold); }
+.pr-stat--danger .pr-stat__icon { background: var(--color-danger-soft); color: var(--color-danger); }
+.pr-stat__text { display: flex; flex-direction: column; min-inline-size: 0; }
+.pr-stat__label { font-size: var(--text-xs); color: var(--color-muted); }
+.pr-stat__value { font-family: var(--font-display); font-size: var(--text-xl); font-weight: var(--weight-bold); line-height: 1.2; overflow-wrap: anywhere; }
+.pr-stat--danger.is-on .pr-stat__value { color: var(--color-danger); }
+.pr-stat__sub { font-size: var(--text-xs); color: var(--color-muted); overflow-wrap: anywhere; }
+
+/* ---------- Sections ---------- */
+/* Courses: a strip in the course colour on each course card / row that carries one. */
+.st-app[data-mode="product"] .ui-card[data-course] { border-inline-start: 4px solid var(--tone, var(--color-line)); }
+/* Focus: the running time sits in a ring. */
+.pr-ring {
+  --p: 0; inline-size: min(240px, 70vw); aspect-ratio: 1; border-radius: var(--radius-pill); margin-inline: auto;
+  display: grid; place-items: center; padding: 14px;
+  background: conic-gradient(var(--color-brand) calc(var(--p) * 1turn), var(--color-surface-2) 0);
+}
+.pr-ring__inner {
+  inline-size: 100%; block-size: 100%; border-radius: var(--radius-pill); background: var(--color-surface);
+  display: grid; place-items: center; text-align: center; padding: var(--space-3);
+}
+
+/* ---------- Small screens ---------- */
+@media (max-width: 900px) {
+  .pr-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 767px) {
+  .st-app[data-mode="product"] .st-page-head { padding: var(--space-4); border-radius: var(--radius-md); }
+  .pr-stats { gap: var(--space-2); }
+  .pr-stat { flex-direction: column; align-items: flex-start; gap: var(--space-2); padding: var(--space-3); }
+  .pr-stat__icon { inline-size: 32px; block-size: 32px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .st-app[data-mode="product"] .st-nav__link, .pr-stat { transition: none; }
+}
+.pr-ring--gold { background: conic-gradient(var(--color-gold) calc(var(--p) * 1turn), var(--color-surface-2) 0); }
+/* A blocked action on the green header (read-only account…): no see-through button on green. */
+.st-app[data-mode="product"] .st-page-head .ui-btn.is-unavailable {
+  opacity: 1; background: var(--color-surface-2); color: var(--color-muted); border: 1px dashed var(--color-line-strong); filter: none;
+}

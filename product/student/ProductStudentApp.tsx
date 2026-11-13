@@ -24,6 +24,7 @@ import { FocusProvider } from './focus/FocusProvider';
 import { FocusIndicator, ProductFocus } from './focus/FocusPages';
 import { ProductPlanner } from './planner/PlannerPages';
 import '../../src/features/app/app.css';
+import './theme.css';
 
 /**
  * Phase 2 student app (P2-2): the real structure with NO sample data. Live sections (PRODUCT_LIVE)

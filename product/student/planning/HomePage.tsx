@@ -3,7 +3,7 @@ import { useApp } from '../../../src/i18n/I18nProvider';
 import { useAuth } from '../../../src/services/auth';
 import { Badge, Card, Progress } from '../../../src/components/ui';
 import { EmptyState, PlannedNotice } from '../../../src/components/states';
-import { Icon } from '../../../src/components/icons/Icon';
+import { Icon, type IconName } from '../../../src/components/icons/Icon';
 import { formatDate, formatNumber, formatPercent } from '../../../src/lib/format';
 import { useNow } from '../../../src/lib/useNow';
 import { zonedParts } from '../../../src/lib/tz';
@@ -11,7 +11,7 @@ import { PageHeader } from '../../../src/features/app/common';
 import { appHref } from '../../../src/features/app/nav';
 import { useAcademic } from '../courses/AcademicProvider';
 import { semesterWeeks } from '../courses/model';
-import type { AcademicData } from '../courses/api';
+import type { AcademicData, Exam } from '../courses/api';
 import { CourseDot, formatClock, useLectureName, useWeekStart } from '../schedule/parts';
 import { activeCourse, courseProgress, lectureNumbers } from '../schedule/model';
 import { daysOf, filterExams, homeSemester, homeTasks, isOverdue, todayLectures } from './model';
@@ -26,8 +26,11 @@ import { ItemDoneButton, P as PL, useItemLabel, useMinutes } from '../planner/pa
 
 const H = 'product.student.home';
 
+const WIDGET_ICON: Record<string, IconName> = { today: 'calendar', tasks: 'tasks', exams: 'flag', events: 'star', study: 'clock', plan: 'map', courses: 'book' };
 function Widget({ id, title, action, children }: { id: string; title: string; action?: ReactNode; children: ReactNode }) {
-  return <Card className={`st-widget st-widget--${id}`} data-widget={id} title={title} headingLevel={2} actions={action}>{children}</Card>;
+  const icon = WIDGET_ICON[id];
+  const head = icon ? <><span className={`pr-title-icon ${id === 'exams' ? 'pr-title-icon--gold' : ''}`}><Icon name={icon} size={18} /></span>{title}</> : title;
+  return <Card className={`st-widget st-widget--${id}`} data-widget={id} title={head} headingLevel={2} actions={action}>{children}</Card>;
 }
 const More = ({ href, label }: { href: string; label: string }) => <a href={href} className="st-link-sm">{label}</a>;
 
@@ -54,7 +57,8 @@ export function HomePage({ data }: { data: AcademicData }) {
   const greet = hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
   const first = (session?.user.fullName ?? '').trim().split(/\s+/)[0] ?? '';
   const sem = homeSemester(data.semesters, today);
-  const week = sem ? semesterWeeks(sem, today).current : null;
+  const weeks = sem ? semesterWeeks(sem, today) : null;
+  const week = weeks ? weeks.current : null;
   const numbers = lectureNumbers(data.lectures);
   const lectures = todayLectures(data.lectures, data.courses, today, tz, now);
   const events = data.events.filter((e) => daysOf(e.startsAt, e.endsAt, e.allDay ? e.timeZone : tz).includes(today)).sort((a, b) => Number(!a.allDay) - Number(!b.allDay) || a.startsAt.localeCompare(b.startsAt));
@@ -76,7 +80,9 @@ export function HomePage({ data }: { data: AcademicData }) {
   return (
     <>
       <PageHeader title={first ? t(`student.home.greet.${greet}`, { name: first }) : t('student.nav.home')}
+        badge={sem && weeks && weeks.current !== null ? <span className="pr-week-chip" data-testid="home-week-chip">{t(`${H}.weekChip`, { n: n(weeks.current), total: n(weeks.total) })}</span> : undefined}
         description={<>{formatDate(now, fmt)}{sem && week !== null && <> · {t('student.home.semesterWeek', { sem: sem.name, n: n(week) })}</>}</>} />
+      <HomeStats data={data} lectures={lectures.filter((x) => !x.l.cancelledAt).length} overdue={tasks.overdue} exam={exams[0]} />
       <nav className="pc-actions pp-quick" aria-label={t(`${H}.quickLabel`)}>
         <a className="ui-btn ui-btn--secondary ui-btn--sm ui-btn-link" href={appHref('tasks')}><Icon name="tasks" size={16} /><span className="ui-btn__label">{t('student.nav.tasks')}</span></a>
         <a className="ui-btn ui-btn--secondary ui-btn--sm ui-btn-link" href={appHref('exams')}><Icon name="flag" size={16} /><span className="ui-btn__label">{t('student.nav.exams')}</span></a>
@@ -189,6 +195,51 @@ export function HomePage({ data }: { data: AcademicData }) {
       </div>
       <LockedWidgets />
     </>
+  );
+}
+
+/**
+ * Design phase: the four numbers under the green header (today's lectures, late tasks, the next
+ * exam, this week's study time). Each one is a link to its section; all come from the same data
+ * and rules as the widgets below (no new calculation).
+ */
+function HomeStats({ data, lectures, overdue, exam }: { data: AcademicData; lectures: number; overdue: number; exam: Exam | undefined }) {
+  const { t, fmt, settings } = useApp();
+  const { today } = useAcademic();
+  const focus = useFocus();
+  const weekStart = useWeekStart();
+  const dur = useDuration();
+  const examName = useExamName();
+  const cd = useCountdown();
+  const now = useNow(30000);
+  const n = (v: number) => formatNumber(v, fmt);
+  const wk = weekRange(today, weekStart);
+  const studied = totals(sessionsIn(data.sessions, wk.from, wk.to, settings.timeZone)).seconds;
+  const goal = focus.settings.weeklyGoalMinutes ?? 0;
+  const S = `${H}.stats`;
+  const items: Array<{ id: string; icon: IconName; tone?: 'gold' | 'danger'; on?: boolean; href: string; label: string; value: string; sub?: string; raw: number | string }> = [
+    { id: 'lectures', icon: 'grad', href: appHref('timetable'), label: t(`${S}.lectures`), value: n(lectures), raw: lectures },
+    { id: 'overdue', icon: 'alert', tone: 'danger', on: overdue > 0, href: appHref('tasks'), label: t(`${S}.overdue`), value: n(overdue), raw: overdue },
+    exam
+      ? { id: 'exam', icon: 'flag', tone: 'gold', href: appHref('exams', exam.id), label: t(`${S}.exam`), value: cd(exam, now), sub: examName(exam, data), raw: exam.id }
+      : { id: 'exam', icon: 'flag', tone: 'gold', href: appHref('exams'), label: t(`${S}.exam`), value: '—', sub: t(`${S}.noExam`), raw: '' },
+    { id: 'study', icon: 'clock', href: appHref('focus'), label: t(`${S}.study`), value: dur(studied), sub: goal > 0 ? t(`${S}.goal`, { v: dur(goal * 60) }) : undefined, raw: studied },
+  ];
+  return (
+    <ul className="pr-stats" aria-label={t(`${S}.label`)} data-testid="home-stats">
+      {items.map((x) => (
+        <li key={x.id}>
+          <a href={x.href} className={`pr-stat ${x.tone ? `pr-stat--${x.tone}` : ''} ${x.on ? 'is-on' : ''}`} data-testid={`home-stat-${x.id}`} data-value={x.raw}>
+            <span className="pr-stat__icon"><Icon name={x.icon} size={20} /></span>
+            <span className="pr-stat__text">
+              <span className="pr-stat__label">{x.label}</span>
+              <span className="pr-stat__value num">{x.value}</span>
+              {x.sub && <span className="pr-stat__sub">{x.sub}</span>}
+            </span>
+          </a>
+        </li>
+      ))}
+    </ul>
   );
 }
 

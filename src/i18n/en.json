@@ -2874,7 +2874,17 @@
           "event": "New event"
         },
         "quickLabel": "Quick add",
-        "examLine": "{name} · {when}"
+        "examLine": "{name} · {when}",
+        "weekChip": "Week {n} of {total}",
+        "stats": {
+          "label": "At a glance",
+          "lectures": "Lectures today",
+          "overdue": "Late tasks",
+          "exam": "Next exam",
+          "noExam": "No coming exams",
+          "study": "Study this week",
+          "goal": "of a {v} goal"
+        }
       },
       "focus": {
         "desc": "A focus timer that measures your actual study time on the server: paused and break time never counts.",
