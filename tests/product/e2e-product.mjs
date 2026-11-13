@@ -1150,6 +1150,17 @@ await test('Exams, events and home (3B-2): exam with countdown and own readiness
   assert(Number(await page.getAttribute('[data-testid=home-overdue]', 'data-count')) >= 1, 'overdue not on the home page');
   assert(await page.locator(`[data-testid=home-exams] [data-exam="${examA}"]`).count() === 1, 'exam not on the home page');
   assert(await page.locator(`[data-testid=home-courses] [data-course="${courseA}"]`).count() === 1, 'current course not on the home page');
+  // Design phase: the four numbers under the header agree with the widgets below; the week chip with the database
+  assert(await page.locator('[data-testid=home-stats] .pr-stat').count() === 4, 'home stats: not four cards');
+  assert(await page.getAttribute('[data-testid=home-stat-overdue]', 'data-value') === await page.getAttribute('[data-testid=home-overdue]', 'data-count'), 'home stats: late tasks differ from the tasks widget');
+  assert(Number(await page.getAttribute('[data-testid=home-stat-lectures]', 'data-value')) === await page.locator('[data-testid=home-lectures] li:not(.is-cancelled)').count(), 'home stats: lectures differ from the timeline');
+  assert(await page.getAttribute('[data-testid=home-stat-exam]', 'data-value') === await page.locator('[data-testid=home-exams] [data-exam]').first().getAttribute('data-exam'), 'home stats: next exam differs');
+  assert((await page.getAttribute('[data-testid=home-stat-exam]', 'href')).endsWith(await page.getAttribute('[data-testid=home-stat-exam]', 'data-value')), 'home stats: exam card does not open the exam');
+  const [wkNow, wkTotal] = sql(`with d as (select (now() at time zone 'Asia/Hebron')::date as today) select (d.today - starts_on) / 7 + 1, ceil((ends_on - starts_on + 1) / 7.0)::int from public.semesters, d where owner = '${studentId}' and is_current and d.today between starts_on and ends_on`).split('|');
+  if (wkNow) {
+    await page.waitForSelector('[data-testid=home-week-chip]');
+    assert(await page.getAttribute('[data-testid=home-week-chip]', 'data-week') === wkNow && await page.getAttribute('[data-testid=home-week-chip]', 'data-total') === wkTotal, `week chip ≠ database (${wkNow}/${wkTotal})`);
+  }
   const lockedText = await page.locator('[data-testid=home-locked]').innerText();
   // Phase 4A: study hours became a real widget; grades (5) and notifications (8) stay locked
   assert(lockedText.includes(tr(`${HK}.locked.grades`)) && lockedText.includes(tr(`${HK}.locked.notifications`)), 'later widgets not shown locked');

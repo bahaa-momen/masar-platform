@@ -80,7 +80,7 @@ export function HomePage({ data }: { data: AcademicData }) {
   return (
     <>
       <PageHeader title={first ? t(`student.home.greet.${greet}`, { name: first }) : t('student.nav.home')}
-        badge={sem && weeks && weeks.current !== null ? <span className="pr-week-chip" data-testid="home-week-chip">{t(`${H}.weekChip`, { n: n(weeks.current), total: n(weeks.total) })}</span> : undefined}
+        badge={sem && weeks && weeks.current !== null ? <span className="pr-week-chip" data-testid="home-week-chip" data-week={weeks.current} data-total={weeks.total}>{t(`${H}.weekChip`, { n: n(weeks.current), total: n(weeks.total) })}</span> : undefined}
         description={<>{formatDate(now, fmt)}{sem && week !== null && <> · {t('student.home.semesterWeek', { sem: sem.name, n: n(week) })}</>}</>} />
       <HomeStats data={data} lectures={lectures.filter((x) => !x.l.cancelledAt).length} overdue={tasks.overdue} exam={exams[0]} />
       <nav className="pc-actions pp-quick" aria-label={t(`${H}.quickLabel`)}>
