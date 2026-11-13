@@ -31,9 +31,16 @@ export const LIMITS = {
   plannedMax: 720, manualMaxMinutes: 720, sessionNote: 2000,
   // Phase 4B (supabase/migrations/20261115000100_academic_4b.sql)
   goalTitle: 200, goalNotes: 1000, goalHoursMax: 2000, goalCountMax: 5000, planNote: 2000, itemTitle: 200, itemMinMinutes: 5, itemMaxMinutes: 720, itemsPerWeek: 200,
+  // Phase 5A (supabase/migrations/20261116000100_academic_5a.sql)
+  systemName: 80, systems: 20, boundaries: 30, letter: 6, maxPointsMax: 10, priorHoursMax: 400, componentName: 80, componentsPerCourse: 30,
+  maxScoreMax: 10000, resultNotes: 1000, scenarioName: 80, scenariosPerSemester: 20,
 } as const;
 
-export interface Semester { id: string; name: string; startsOn: string; endsOn: string; isCurrent: boolean; notes: string }
+export interface Semester {
+  id: string; name: string; startsOn: string; endsOn: string; isCurrent: boolean; notes: string;
+  /** Phase 5A (Q-22 a): the grading system the semester uses; null = the student's default. */
+  gradingSystemId?: string | null;
+}
 export interface Specialization { id: string; name: string }
 export interface Course {
   id: string; semesterId: string; specializationId: string | null;
@@ -160,12 +167,42 @@ export interface PlanItem {
 export type PlanItemInput = Pick<PlanItem, 'day' | 'courseId' | 'lectureId' | 'taskId' | 'examId' | 'title' | 'plannedMinutes'>;
 export type PlanItemPatch = Partial<Pick<PlanItem, 'day' | 'courseId' | 'lectureId' | 'taskId' | 'examId' | 'title' | 'plannedMinutes' | 'position' | 'status'>>;
 
+/** Phase 5A (Q-21 … Q-29): grading systems, course results, grade components, GPA targets, scenarios. */
+export const SYSTEM_KINDS = ['points', 'percent'] as const;
+export const ROUNDINGS = ['none', 'round', 'ceil'] as const;
+export const RETAKES = ['replace', 'all'] as const;
+export const RESULT_MODES = ['graded', 'pass_fail', 'excluded'] as const;
+export type SystemKind = (typeof SYSTEM_KINDS)[number];
+export type Rounding = (typeof ROUNDINGS)[number];
+export type Retake = (typeof RETAKES)[number];
+export type ResultMode = (typeof RESULT_MODES)[number];
+/** A boundary: from `min` % (inclusive) the letter, and its points on a points scale (null on a percent scale). */
+export interface Boundary { letter: string; min: number; points: number | null }
+export interface GradingSystem {
+  id: string; name: string; kind: SystemKind; maxPoints: number | null; boundaries: Boundary[]; rounding: Rounding; retake: Retake | null;
+  isDefault: boolean; priorHours: number | null; priorValue: number | null;
+}
+export type GradingSystemInput = Omit<GradingSystem, 'id'>;
+export interface CourseResult {
+  id: string; courseId: string; mode: ResultMode; officialPercent: number | null; officialLetter: string | null; officialPoints: number | null;
+  officialPass: boolean | null; retakeOf: string | null; notes: string;
+}
+export type CourseResultInput = Omit<CourseResult, 'id'>;
+export interface GradeComponent {
+  id: string; courseId: string; name: string; weight: number; maxScore: number; score: number | null; expected: boolean; isFinal: boolean; position: number;
+}
+export type GradeComponentInput = Omit<GradeComponent, 'id'>;
+export interface GpaTarget { id: string; semesterId: string | null; target: number }
+export interface GradeScenario { id: string; semesterId: string; name: string; scores: Record<string, number> }
+
 export interface AcademicData {
   semesters: Semester[]; courses: Course[]; specializations: Specialization[];
   timetable: TimetableEntry[]; lectures: Lecture[];
   tasks: Task[]; exams: Exam[]; events: CalEvent[]; series: Series[];
   sessions: StudySession[]; focus: FocusSettings;
   goals: Goal[]; plans: WeekPlan[]; items: PlanItem[];
+  /** Phase 5A */
+  systems: GradingSystem[]; results: CourseResult[]; components: GradeComponent[]; targets: GpaTarget[]; scenarios: GradeScenario[];
 }
 
 export type SemesterInput = Omit<Semester, 'id'>;
@@ -174,7 +211,8 @@ export type CourseInput = Omit<Course, 'id' | 'archivedAt' | 'notes' | 'updatedA
 /** What went wrong, in terms the screens can explain (texts: product.student.courses.errors.*). */
 export type AcademicErrorCode =
   | 'readOnly' | 'duplicateCode' | 'duplicateSemester' | 'duplicateSpecialization' | 'semesterHasCourses' | 'duplicateLecture'
-  | 'sessionOpen' | 'overlap' | 'weekOverlap' | 'limit' | 'invalid' | 'notFound' | 'network' | 'unknown';
+  | 'sessionOpen' | 'overlap' | 'weekOverlap' | 'limit' | 'invalid' | 'notFound' | 'network' | 'unknown'
+  | 'duplicateSystem' | 'duplicateScenario' | 'oneResult' | 'oneTarget' | 'weights' | 'finalTwice' | 'boundaries' | 'retake' | 'scenarioScores';
 
 export class AcademicError extends Error {
   constructor(public code: AcademicErrorCode, message?: string) { super(message ?? code); }
@@ -192,6 +230,10 @@ export function toAcademicError(e: PostgrestError | Error | unknown): AcademicEr
       if (msg.includes('lectures_entry_instant')) return new AcademicError('duplicateLecture', msg);
       if (msg.includes('tasks_series_day') || msg.includes('events_series_day')) return new AcademicError('invalid', msg);
       if (msg.includes('sessions_one_open')) return new AcademicError('sessionOpen', msg);
+      if (msg.includes('systems_name_unique')) return new AcademicError('duplicateSystem', msg);
+      if (msg.includes('scenarios_name_unique')) return new AcademicError('duplicateScenario', msg);
+      if (msg.includes('course_results_owner_course_id_key')) return new AcademicError('oneResult', msg);
+      if (msg.includes('targets_one_')) return new AcademicError('oneTarget', msg);
       return new AcademicError('invalid', msg);
     case '23503':
       return new AcademicError(msg.includes('courses_semester_fk') && msg.includes('update or delete on table') ? 'semesterHasCourses' : 'invalid', msg);
@@ -200,7 +242,9 @@ export function toAcademicError(e: PostgrestError | Error | unknown): AcademicEr
     case 'P0002':
       return new AcademicError('notFound', msg);
     case '22023':
-      return new AcademicError(msg.includes('limit:') ? 'limit' : msg.includes('invalid:overlap') ? 'overlap' : msg.includes('invalid:week_overlap') ? 'weekOverlap' : 'invalid', msg);
+      return new AcademicError(msg.includes('limit:') ? 'limit' : msg.includes('invalid:overlap') ? 'overlap' : msg.includes('invalid:week_overlap') ? 'weekOverlap'
+        : msg.includes('invalid:weights') ? 'weights' : msg.includes('invalid:final') ? 'finalTwice' : msg.includes('invalid:boundaries') ? 'boundaries'
+        : msg.includes('invalid:retake') ? 'retake' : msg.includes('invalid:scores') ? 'scenarioScores' : 'invalid', msg);
     case '23514': case '22001': case '22P02': case '22007': case '22008': case '23502':
       return new AcademicError('invalid', msg);
     default:
@@ -212,7 +256,7 @@ export function toAcademicError(e: PostgrestError | Error | unknown): AcademicEr
 type Row = Record<string, unknown>;
 const toSemester = (r: Row): Semester => ({
   id: String(r.id), name: String(r.name), startsOn: String(r.starts_on), endsOn: String(r.ends_on),
-  isCurrent: Boolean(r.is_current), notes: String(r.notes ?? ''),
+  isCurrent: Boolean(r.is_current), notes: String(r.notes ?? ''), gradingSystemId: r.grading_system_id ? String(r.grading_system_id) : null,
 });
 const toCourse = (r: Row): Course => ({
   id: String(r.id), semesterId: String(r.semester_id), specializationId: r.specialization_id ? String(r.specialization_id) : null,
@@ -236,7 +280,7 @@ const toLecture = (r: Row): Lecture => ({
 });
 const ENTRY_COLS = 'id,course_id,weekday,start_time,end_time,time_zone,kind,room,section,notes';
 const LECTURE_COLS = 'id,course_id,timetable_entry_id,source,number,title,topic,starts_at,duration_minutes,room,study_status,attendance,cancelled_at,rescheduled,notes';
-const SEM_COLS = 'id,name,starts_on,ends_on,is_current,notes';
+const SEM_COLS = 'id,name,starts_on,ends_on,is_current,notes,grading_system_id';
 const COURSE_COLS = 'id,semester_id,specialization_id,name,code,section,instructors,description,credits,color,icon,status,archived_at,notes,updated_at';
 
 async function run<T>(p: PromiseLike<{ data: T | null; error: PostgrestError | null }>): Promise<T> {
@@ -253,7 +297,8 @@ function one<T>(rows: T[]): T {
 
 export async function loadAcademic(): Promise<AcademicData> {
   const db = browserClient();
-  const [semesters, courses, specializations, timetable, lectures, tasks, exams, events, series, sessions, focus, goals, plans, items] = await Promise.all([
+  const [semesters, courses, specializations, timetable, lectures, tasks, exams, events, series, sessions, focus, goals, plans, items,
+    systems, results, components, targets, scenarios] = await Promise.all([
     run(db.from('semesters').select(SEM_COLS).order('starts_on', { ascending: false })),
     run(db.from('courses').select(COURSE_COLS).order('name')),
     run(db.from('specializations').select('id,name').order('name')),
@@ -273,6 +318,12 @@ export async function loadAcademic(): Promise<AcademicData> {
     loadAll('semester_goals', GOAL_COLS, 2000),
     loadAll('weekly_plans', PLAN_COLS, 1000),
     loadAll('plan_items', ITEM_COLS, 21000),
+    // Phase 5A: bounded by the per-student caps (20 systems, 400 results, 8000 components, 41 targets, 400 scenarios).
+    loadAll('grading_systems', SYSTEM_COLS, 100),
+    loadAll('course_results', RESULT_COLS, 1000),
+    loadAll('grade_components', COMPONENT_COLS, 9000),
+    loadAll('gpa_targets', TARGET_COLS, 100),
+    loadAll('grade_scenarios', SCENARIO_COLS, 1000),
   ]);
   return {
     semesters: (semesters as Row[]).map(toSemester),
@@ -283,6 +334,8 @@ export async function loadAcademic(): Promise<AcademicData> {
     tasks: tasks.map(toTask), exams: exams.map(toExam), events: events.map(toEvent), series: series.map(toSeries),
     sessions: sessions.map(toSession), focus,
     goals: goals.map(toGoal), plans: plans.map(toPlan), items: items.map(toItem),
+    systems: systems.map(toSystem), results: results.map(toResult), components: components.map(toComponent),
+    targets: targets.map(toTarget), scenarios: scenarios.map(toScenario),
   };
 }
 
@@ -293,6 +346,7 @@ const semesterRow = (s: Partial<SemesterInput>): Row => {
   if (s.endsOn !== undefined) r.ends_on = s.endsOn;
   if (s.isCurrent !== undefined) r.is_current = s.isCurrent;
   if (s.notes !== undefined) r.notes = s.notes;
+  if (s.gradingSystemId !== undefined) r.grading_system_id = s.gradingSystemId;
   return r;
 };
 const courseRow = (c: Partial<Course>): Row => {
@@ -743,4 +797,131 @@ export async function deleteItem(id: string): Promise<void> {
  */
 export async function copyPlan(sourceId: string, weekStart: string, carry: boolean): Promise<number> {
   return Number(await run(browserClient().rpc('plan_copy', { p_source: sourceId, p_week_start: weekStart, p_carry: carry })));
+}
+
+// ------------------------------------------------------------------ Phase 5A: grades and GPA
+
+const SYSTEM_COLS = 'id,name,kind,max_points,boundaries,rounding,retake,is_default,prior_hours,prior_value';
+const RESULT_COLS = 'id,course_id,mode,official_percent,official_letter,official_points,official_pass,retake_of,notes';
+const COMPONENT_COLS = 'id,course_id,name,weight,max_score,score,expected,is_final,position';
+const TARGET_COLS = 'id,semester_id,target';
+const SCENARIO_COLS = 'id,semester_id,name,scores';
+
+const toBoundary = (b: unknown): Boundary => {
+  const o = (b ?? {}) as Record<string, unknown>;
+  return { letter: String(o.letter ?? ''), min: Number(o.min ?? 0), points: o.points === null || o.points === undefined ? null : Number(o.points) };
+};
+export const toSystem = (r: Row): GradingSystem => ({
+  id: String(r.id), name: String(r.name), kind: r.kind === 'percent' ? 'percent' : 'points', maxPoints: numOrNull(r.max_points),
+  boundaries: Array.isArray(r.boundaries) ? (r.boundaries as unknown[]).map(toBoundary) : [],
+  rounding: (ROUNDINGS as readonly string[]).includes(String(r.rounding)) ? (r.rounding as Rounding) : 'none',
+  retake: (RETAKES as readonly string[]).includes(String(r.retake)) ? (r.retake as Retake) : null,
+  isDefault: Boolean(r.is_default), priorHours: numOrNull(r.prior_hours), priorValue: numOrNull(r.prior_value),
+});
+export const toResult = (r: Row): CourseResult => ({
+  id: String(r.id), courseId: String(r.course_id), mode: (RESULT_MODES as readonly string[]).includes(String(r.mode)) ? (r.mode as ResultMode) : 'graded',
+  officialPercent: numOrNull(r.official_percent), officialLetter: strOrNull(r.official_letter), officialPoints: numOrNull(r.official_points),
+  officialPass: r.official_pass === null || r.official_pass === undefined ? null : Boolean(r.official_pass), retakeOf: strOrNull(r.retake_of), notes: String(r.notes ?? ''),
+});
+export const toComponent = (r: Row): GradeComponent => ({
+  id: String(r.id), courseId: String(r.course_id), name: String(r.name), weight: Number(r.weight), maxScore: Number(r.max_score),
+  score: numOrNull(r.score), expected: Boolean(r.expected), isFinal: Boolean(r.is_final), position: Number(r.position ?? 0),
+});
+export const toTarget = (r: Row): GpaTarget => ({ id: String(r.id), semesterId: strOrNull(r.semester_id), target: Number(r.target) });
+export const toScenario = (r: Row): GradeScenario => {
+  const raw = (r.scores && typeof r.scores === 'object' && !Array.isArray(r.scores)) ? r.scores as Record<string, unknown> : {};
+  const scores: Record<string, number> = {};
+  for (const [k, v] of Object.entries(raw)) if (typeof v === 'number' && Number.isFinite(v)) scores[k] = v;
+  return { id: String(r.id), semesterId: String(r.semester_id), name: String(r.name), scores };
+};
+
+const systemRow = (s: Partial<GradingSystemInput>): Row => {
+  const r: Row = {};
+  if (s.name !== undefined) r.name = s.name.trim();
+  if (s.kind !== undefined) r.kind = s.kind;
+  if (s.maxPoints !== undefined) r.max_points = s.maxPoints;
+  if (s.boundaries !== undefined) r.boundaries = s.boundaries.map((b) => ({ letter: b.letter.trim(), min: b.min, ...(b.points === null ? {} : { points: b.points }) }));
+  if (s.rounding !== undefined) r.rounding = s.rounding;
+  if (s.retake !== undefined) r.retake = s.retake;
+  if (s.isDefault !== undefined) r.is_default = s.isDefault;
+  if (s.priorHours !== undefined) r.prior_hours = s.priorHours;
+  if (s.priorValue !== undefined) r.prior_value = s.priorValue;
+  return r;
+};
+export async function createSystem(s: GradingSystemInput): Promise<GradingSystem> {
+  return toSystem(await run(browserClient().from('grading_systems').insert(systemRow(s)).select(SYSTEM_COLS).single()) as unknown as Row);
+}
+/** The kind of a system never changes (results and targets were typed in its scale). */
+export async function updateSystem(id: string, s: Partial<Omit<GradingSystemInput, 'kind'>>): Promise<GradingSystem> {
+  return toSystem(one(await run(browserClient().from('grading_systems').update(systemRow(s)).eq('id', id).select(SYSTEM_COLS)) as unknown as Row[]));
+}
+/** Semesters that used it go back to the default system. */
+export async function deleteSystem(id: string): Promise<void> {
+  one(await run(browserClient().from('grading_systems').delete().eq('id', id).select('id')) as Row[]);
+}
+
+const resultRow = (c: Partial<CourseResultInput>): Row => {
+  const r: Row = {};
+  if (c.courseId !== undefined) r.course_id = c.courseId;
+  if (c.mode !== undefined) r.mode = c.mode;
+  if (c.officialPercent !== undefined) r.official_percent = c.officialPercent;
+  if (c.officialLetter !== undefined) r.official_letter = c.officialLetter ? c.officialLetter.trim() : null;
+  if (c.officialPoints !== undefined) r.official_points = c.officialPoints;
+  if (c.officialPass !== undefined) r.official_pass = c.officialPass;
+  if (c.retakeOf !== undefined) r.retake_of = c.retakeOf;
+  if (c.notes !== undefined) r.notes = c.notes;
+  return r;
+};
+/** One result row per course: created the first time, then updated. */
+export async function saveResult(existingId: string | null, c: CourseResultInput): Promise<CourseResult> {
+  if (existingId) {
+    const { courseId: _c, ...rest } = c;
+    void _c;
+    return toResult(one(await run(browserClient().from('course_results').update(resultRow(rest)).eq('id', existingId).select(RESULT_COLS)) as unknown as Row[]));
+  }
+  return toResult(await run(browserClient().from('course_results').insert(resultRow(c)).select(RESULT_COLS).single()) as unknown as Row);
+}
+
+const componentRow = (c: Partial<GradeComponentInput>): Row => {
+  const r: Row = {};
+  if (c.courseId !== undefined) r.course_id = c.courseId;
+  if (c.name !== undefined) r.name = c.name.trim();
+  if (c.weight !== undefined) r.weight = c.weight;
+  if (c.maxScore !== undefined) r.max_score = c.maxScore;
+  if (c.score !== undefined) r.score = c.score;
+  if (c.expected !== undefined) r.expected = c.expected;
+  if (c.isFinal !== undefined) r.is_final = c.isFinal;
+  if (c.position !== undefined) r.position = c.position;
+  return r;
+};
+export async function createComponent(c: GradeComponentInput): Promise<GradeComponent> {
+  return toComponent(await run(browserClient().from('grade_components').insert(componentRow(c)).select(COMPONENT_COLS).single()) as unknown as Row);
+}
+/** The course of a component never changes. */
+export async function updateComponent(id: string, c: Partial<Omit<GradeComponentInput, 'courseId'>>): Promise<GradeComponent> {
+  return toComponent(one(await run(browserClient().from('grade_components').update(componentRow(c)).eq('id', id).select(COMPONENT_COLS)) as unknown as Row[]));
+}
+export async function deleteComponent(id: string): Promise<void> {
+  one(await run(browserClient().from('grade_components').delete().eq('id', id).select('id')) as Row[]);
+}
+
+/** A semester target (semesterId) or the cumulative one (null): created, updated, or removed (target null). */
+export async function saveTarget(existingId: string | null, semesterId: string | null, target: number | null): Promise<void> {
+  const db = browserClient();
+  if (target === null) { if (existingId) one(await run(db.from('gpa_targets').delete().eq('id', existingId).select('id')) as Row[]); return; }
+  if (existingId) { one(await run(db.from('gpa_targets').update({ target }).eq('id', existingId).select('id')) as Row[]); return; }
+  await run(db.from('gpa_targets').insert({ semester_id: semesterId, target }).select('id').single());
+}
+
+export async function createScenario(semesterId: string, name: string, scores: Record<string, number>): Promise<GradeScenario> {
+  return toScenario(await run(browserClient().from('grade_scenarios').insert({ semester_id: semesterId, name: name.trim(), scores }).select(SCENARIO_COLS).single()) as unknown as Row);
+}
+export async function updateScenario(id: string, p: { name?: string; scores?: Record<string, number> }): Promise<GradeScenario> {
+  const r: Row = {};
+  if (p.name !== undefined) r.name = p.name.trim();
+  if (p.scores !== undefined) r.scores = p.scores;
+  return toScenario(one(await run(browserClient().from('grade_scenarios').update(r).eq('id', id).select(SCENARIO_COLS)) as unknown as Row[]));
+}
+export async function deleteScenario(id: string): Promise<void> {
+  one(await run(browserClient().from('grade_scenarios').delete().eq('id', id).select('id')) as Row[]);
 }

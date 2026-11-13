@@ -1,0 +1,26 @@
+/* Phase 5A — grades section and the course "Grades" tab. Tokens only (P-1), logical properties (P-2). */
+.gr-big { font-family: var(--font-display); font-size: var(--text-2xl); font-weight: var(--weight-bold); line-height: 1.2; margin: 0; }
+.gr-warn { color: var(--color-ink); background: var(--color-warning-soft); padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); }
+.gr-disclaimer {
+  display: flex; gap: var(--space-2); align-items: flex-start; margin: 0; padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md); background: var(--color-gold-soft); color: var(--color-ink); font-size: var(--text-sm);
+}
+.gr-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
+.gr-list { display: flex; flex-direction: column; gap: var(--space-2); }
+.gr-row {
+  display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; padding: var(--space-3);
+  border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface);
+}
+.gr-row__main { flex: 1 1 14rem; min-inline-size: 0; display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
+.gr-row__actions { display: inline-flex; gap: var(--space-1); }
+.gr-bounds { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.gr-bound { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: var(--space-2); align-items: end; }
+.gr-templates { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.gr-answer { margin: 0; padding: var(--space-3); border-radius: var(--radius-md); background: var(--color-surface-2); font-weight: var(--weight-semibold); }
+.gr-answer[data-state="impossible"] { background: var(--color-danger-soft); }
+.gr-answer[data-state="guaranteed"], .gr-answer[data-state="possible"] { background: var(--color-brand-soft); }
+.gr-history { display: flex; gap: var(--space-3); align-items: baseline; flex-wrap: wrap; justify-content: space-between; }
+.gr-save { align-items: end; }
+@media (max-width: 600px) {
+  .gr-bound { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

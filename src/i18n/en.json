@@ -2148,7 +2148,16 @@
           "duplicateLecture": "This slot already has a lecture at the same time.",
           "sessionOpen": "You already have a running session (perhaps from another tab or device), so it is shown now.",
           "overlap": "This session overlaps another recorded session. Change the time or the length.",
-          "weekOverlap": "This week overlaps another week plan (perhaps you changed the first day of the week in your settings). Open the week that contains this day and add to it."
+          "weekOverlap": "This week overlaps another week plan (perhaps you changed the first day of the week in your settings). Open the week that contains this day and add to it.",
+          "duplicateSystem": "You already have a grading system with the same name.",
+          "duplicateScenario": "You already have a scenario with the same name in this semester.",
+          "oneResult": "This course already has a saved result; reload and try again.",
+          "oneTarget": "A target is already saved; reload and edit it.",
+          "weights": "A course's component weights cannot exceed 100%.",
+          "finalTwice": "A course has one final exam only.",
+          "boundaries": "The letter boundaries were not accepted: check letters, percentages and points, and that one letter starts from 0.",
+          "retake": "A repeated course must be from an earlier semester, and a course is repeated only once.",
+          "scenarioScores": "Scenario percentages must be 0 to 100, for this semester's courses."
         },
         "load": {
           "title": "Your courses could not be loaded",
@@ -2866,7 +2875,8 @@
           "studyHours": "Study hours and focus timer — Phase 4",
           "grades": "Grades, GPA and early warnings — Phase 5",
           "notifications": "Notifications and reminders — Phase 8",
-          "customize": "Customising the home page — Phase 8"
+          "customize": "Customising the home page — Phase 8",
+          "warnings": "Early warnings, explained suggestions and the progress page — Phase 5"
         },
         "quick": {
           "task": "New task",
@@ -2884,6 +2894,14 @@
           "noExam": "No coming exams",
           "study": "Study this week",
           "goal": "of a {v} goal"
+        },
+        "grades": {
+          "title": "GPA",
+          "more": "Grades",
+          "noSystem": "Add your grading system to see your GPA.",
+          "semester": "{name}",
+          "semesterNone": "Semester",
+          "cumulative": "Cumulative"
         }
       },
       "focus": {
@@ -3344,6 +3362,334 @@
           "when": "Plan"
         },
         "focusFrom": "From the week plan: {title}"
+      },
+      "grades": {
+        "desc": "Your grades and GPA as you enter them, in the grading system you set.",
+        "disclaimer": "Every number here is an estimate the platform computes from what you entered — not an official result from your university. The official result is the one you type from your transcript.",
+        "semester": "Semester",
+        "percentValue": "{v}%",
+        "pointsValue": "{v} of {max}",
+        "tabs": {
+          "label": "Grades sections",
+          "overview": "GPA",
+          "systems": "Grading systems",
+          "scenarios": "What if?"
+        },
+        "noSemester": {
+          "title": "You have not created a semester yet",
+          "desc": "Grades are computed for a semester's courses. Start by creating your semester and its courses.",
+          "action": "Create a semester"
+        },
+        "noSystem": {
+          "title": "Choose your grading system first",
+          "desc": "To compute your GPA we need the system your university uses: a 4-point GPA, a percentage out of 100, or your own.",
+          "descSystems": "Start from one of the templates above, then adjust it to your university's rules.",
+          "action": "Add a grading system"
+        },
+        "kind": {
+          "official": "Official",
+          "estimate": "Estimate"
+        },
+        "notCounted": {
+          "withdrawn": "Withdrawn — not counted",
+          "excluded": "Not counted in the GPA",
+          "passFail": "Pass/fail — not counted"
+        },
+        "missing": {
+          "noSystem": "No grading system",
+          "noComponents": "No marks yet",
+          "incomplete": "Marks missing",
+          "unknownLetter": "Letter not in the system",
+          "belowScale": "Outside the system's limits"
+        },
+        "avg": {
+          "semesterTitle": "{name} GPA",
+          "cumulativeTitle": "Cumulative GPA",
+          "credits": "{h} credit hours",
+          "none": "No course has an official result or a complete estimate yet.",
+          "estimated": "Estimate: at least one course has no official result.",
+          "official": "From official results you entered.",
+          "missingList": "Not counted yet: {names}.",
+          "system": "Grading system for this semester",
+          "useDefault": "Default system ({name})",
+          "noDefault": "No default system",
+          "howSemester": "Semester GPA = sum of (course value × its credit hours) ÷ sum of credit hours, over courses with an official result or a complete estimate only. A course's value is its letter's points on a points scale, or its percentage on a 100 scale, after the system's rounding rule. Withdrawn, not-counted and pass/fail courses are left out. An estimate is computed only when the weights add up to 100% and every component has a mark (received or expected).",
+          "cuNoDefault": "Choose a default system so the cumulative GPA can be computed.",
+          "cuRetake": "You have a repeated course. Choose in your default grading system how a repeated course counts — we won't assume it for you.",
+          "toSystems": "Grading systems",
+          "prior": "Includes your previous record: {h} hours at {v}.",
+          "replaced": "Earlier attempt not counted for: {names} (retake rule).",
+          "otherScale": "Semesters on another scale, not added to this GPA: {names}.",
+          "howCumulative": "Cumulative GPA on your default system's scale = (previous record × its hours + sum of course values × hours) ÷ all hours. Only semesters on the same scale are added. A repeated course counts by the rule you choose: \"the later attempt replaces the earlier\" or \"both attempts count\"."
+        },
+        "target": {
+          "title": "GPA target",
+          "semester": "Semester target",
+          "cumulative": "Cumulative target",
+          "none": "Not set",
+          "set": "Set a target",
+          "edit": "Edit the target",
+          "remove": "Remove the target",
+          "manage": "Grades page",
+          "value": "Target (up to {max})",
+          "hint": "On the grading system's scale.",
+          "semesterTitle": "{name} GPA target",
+          "cumulativeTitle": "Cumulative target",
+          "possible": "You need a {v} average over the remaining hours ({h} h) to reach the target.",
+          "impossible": "Not possible with these figures: even full marks in the remaining hours ({h} h) are not enough.",
+          "guaranteed": "Reached with these figures, whatever the remaining hours ({h} h) bring.",
+          "reached": "No hours left and the official GPA is {v}: target reached.",
+          "notReached": "No hours left and the official GPA is {v}: target not reached.",
+          "needRetake": "Choose the repeated-course rule in your default system so we can compute what is needed.",
+          "how": "Needed = (target × (known + remaining hours) − sum of the known) ÷ remaining hours. \"Known\" = courses with an official result only (plus your previous record for the cumulative target); estimates are not known because they may change. \"Remaining\" = courses that will count but have no official result yet. Semesters you have not added are not included."
+        },
+        "courses": {
+          "title": "{name} courses",
+          "none": "No courses in this semester.",
+          "course": "Course",
+          "credits": "Hours",
+          "percent": "Percent",
+          "letter": "Letter",
+          "value": "Value",
+          "source": "Source"
+        },
+        "history": {
+          "title": "GPA across semesters",
+          "noSystem": "No grading system"
+        },
+        "templates": {
+          "title": "Add a grading system",
+          "note": "These are generic starting points, not any particular university's rules. Adjust the boundaries and points to your university's regulations.",
+          "points4": {
+            "label": "4-point GPA (generic example)",
+            "name": "4-point GPA"
+          },
+          "percent": {
+            "label": "Percentage out of 100",
+            "name": "Percentage out of 100"
+          },
+          "custom": {
+            "label": "Custom system",
+            "name": "My system"
+          }
+        },
+        "system": {
+          "addTitle": "New grading system",
+          "editTitle": "Edit grading system",
+          "add": "Add the system",
+          "templateNote": "Check the boundaries and points against your university's regulations; the platform does not know them.",
+          "name": "System name",
+          "kindLabel": "Scale",
+          "kind": {
+            "points": "Points and letters",
+            "percent": "Percentage out of 100"
+          },
+          "kindFixed": "cannot change after creation",
+          "maxPoints": "Highest GPA value (e.g. 4 or 5)",
+          "boundaries": "Letter boundaries",
+          "lettersOptional": "Letters (optional)",
+          "boundariesHint": "For each letter: the lowest percentage it starts from, and its points. One letter must start from 0.",
+          "lettersHint": "You can add letters shown next to the percentage, without points.",
+          "letter": "Letter",
+          "min": "From percent",
+          "from": "Starts at",
+          "points": "Points",
+          "addRow": "Add a letter",
+          "removeRow": "Remove row {n}",
+          "rounding": "Rounding before the letter",
+          "roundingHint": "How a course percentage is rounded before it is compared with the boundaries.",
+          "round": {
+            "none": "No rounding",
+            "round": "To the nearest whole number",
+            "ceil": "Always up"
+          },
+          "retake": "Repeated course in the cumulative GPA",
+          "retakeNone": "Not chosen yet",
+          "retakeReplace": "The later attempt replaces the earlier",
+          "retakeAll": "Both attempts count",
+          "retakeHint": "As your university's rules say. If left empty and you have a repeated course, the cumulative GPA is not computed.",
+          "isDefault": "Default system (for semesters without one, and for the cumulative GPA)",
+          "prior": "Your previous record (optional)",
+          "priorHint": "Hours and GPA from before you used the platform, from your transcript, on this system's scale.",
+          "priorHours": "Previous credit hours",
+          "priorValue": "Previous cumulative GPA",
+          "priorLine": "{h} hours at {v}",
+          "priorNone": "None",
+          "usedBy": "Used in",
+          "unused": "No semester",
+          "default": "Default",
+          "linePercent": "Percentage out of 100",
+          "linePoints": "Points out of {max} · {n} letters",
+          "boundariesOf": "{name} boundaries",
+          "noLetters": "No letters.",
+          "edit": "Edit",
+          "makeDefault": "Make default",
+          "delete": "Delete",
+          "deleteTitle": "Delete the system “{name}”?",
+          "deleteDesc": "Semesters that use it go back to the default system. Your marks and components are not deleted."
+        },
+        "course": {
+          "system": "Grading system: {name}",
+          "systemLink": "Grading systems",
+          "noSystem": "No grading system yet.",
+          "addSystem": "Add a grading system",
+          "resultTitle": "Course result",
+          "editResult": "Official result and settings",
+          "estimateNote": "An estimate from your received marks — not an official result.",
+          "estimateExpected": "An estimate that includes expected marks you entered — not an official result.",
+          "pass": {
+            "unknown": "Pass/fail: result not entered yet.",
+            "pass": "Result: pass.",
+            "fail": "Result: fail."
+          },
+          "retakeOf": "This repeats “{name}”.",
+          "repeatedBy": "This course was repeated in “{name}”.",
+          "nowTitle": "Where you are",
+          "current": "Your mark on what is out",
+          "noMarks": "No marks received yet",
+          "earned": "Weighted total so far",
+          "ofHundred": "{v} of 100",
+          "remaining": "Remaining weight",
+          "expected": "Expected result",
+          "expectedMissing": "Needs a mark (received or expected) for {n} component(s).",
+          "expectedWeights": "Weights add up to {w}% only; complete them to 100%.",
+          "how": "Your mark on what is out = sum of (mark ÷ out of × weight) for received components ÷ their weights. The weighted total is your share of 100 so far. Remaining weight = 100 − weights already marked. The expected result is computed only when weights add up to 100% and every component has a received or expected mark. The letter follows your system's boundaries after its rounding rule."
+        },
+        "component": {
+          "listTitle": "Grade components",
+          "add": "Add component",
+          "addTitle": "New component",
+          "editTitle": "Edit component",
+          "name": "Name",
+          "namePh": "e.g. Midterm exam",
+          "weight": "Weight %",
+          "weightHint": "Available: {free}%",
+          "maxScore": "Out of",
+          "score": "Your mark",
+          "scoreHint": "Leave empty if it is not out yet.",
+          "expected": "This is a mark I expect, not out yet",
+          "isFinal": "This is the final exam",
+          "finalTaken": "Another component is already the course's final.",
+          "totalOk": "Weights add up to {w}%.",
+          "totalShort": "Weights add up to {w}% — the expected result is not computed until they reach 100%.",
+          "emptyTitle": "No components yet",
+          "emptyDesc": "Add the course's components and weights as in the syllabus, e.g. quizzes 20%, midterm 30%, final 50%.",
+          "weightLine": "Weight {w}%",
+          "final": "Final",
+          "notOut": "Not out",
+          "scoreLine": "{s} of {m}",
+          "expectedBadge": "Expected",
+          "edit": "Edit {name}",
+          "delete": "Delete {name}",
+          "deleteTitle": "Delete the component “{name}”?",
+          "deleteDesc": "The component and its mark are deleted; this cannot be undone."
+        },
+        "result": {
+          "title": "Course result and settings",
+          "mode": "How the course counts",
+          "modes": {
+            "graded": "Counts in the GPA",
+            "pass_fail": "Pass/fail (not counted)",
+            "excluded": "Not counted in the GPA"
+          },
+          "officialHint": "Enter the official result from your transcript; it replaces the estimate. Leave the fields empty if it is not out.",
+          "percent": "Official percent",
+          "letter": "Official letter",
+          "points": "Official points",
+          "pass": "Result",
+          "passUnknown": "Not out yet",
+          "passed": "Pass",
+          "failed": "Fail",
+          "retake": "This course repeats an earlier one",
+          "retakeNone": "Not a repeat",
+          "retakeHint": "A course from an earlier semester. How it counts is set in your default grading system.",
+          "notes": "Notes"
+        },
+        "final": {
+          "title": "How much do I need in the final?",
+          "by": "Target",
+          "byPercent": "Course percentage",
+          "byLetter": "Letter",
+          "targetPercent": "Course percentage needed",
+          "targetLetter": "Letter",
+          "pickLetter": "Choose the letter",
+          "letterOption": "{l} (from {min}%)",
+          "othersTitle": "Components without a mark",
+          "othersHint": "We don't assume a mark that is not out. Type what you expect for each (%); it is not saved.",
+          "fillLabel": "{name} %",
+          "fillCurrent": "Fill with my current mark ({v}%)",
+          "enterTarget": "Type a target to see what is needed.",
+          "possible": "You need {p}% in the final, i.e. {s} of {m}.",
+          "impossible": "Not possible with these figures: you would need {p}% in the final, more than full marks.",
+          "guaranteed": "Reached with these figures, whatever the final mark.",
+          "needOthers": "Type an expected mark for: {names}.",
+          "noFinal": "Mark which component is the final exam first.",
+          "finalDone": "The final mark is out; the result is above.",
+          "weights": "Complete the weights to 100% first.",
+          "how": "Needed in the final = (target − what the other components give) ÷ the final's weight × 100. Other components use their received or expected marks, or what you type here. Your system's rounding rule: {rounding}. This is a calculation, not a promise of a result."
+        },
+        "scenario": {
+          "note": "A \"what if\" sandbox: change percentages and see the effect. Your real marks never change — not even when you save a scenario.",
+          "saved": "Saved scenario",
+          "fromCurrent": "Start from the current state",
+          "percent": "{name} percentage",
+          "semesterResult": "Semester GPA in this scenario",
+          "cumulativeResult": "Cumulative GPA in this scenario",
+          "name": "Scenario name",
+          "update": "Save changes",
+          "saveNew": "Save as a new scenario",
+          "delete": "Delete scenario",
+          "deleteTitle": "Delete the scenario “{name}”?",
+          "deleteDesc": "Only the scenario is deleted; your marks don't change."
+        },
+        "form": {
+          "cancel": "Cancel",
+          "save": "Save",
+          "fixErrors": "Correct the highlighted fields and try again."
+        },
+        "toast": {
+          "systemAdded": "Grading system added.",
+          "systemSaved": "Grading system saved.",
+          "systemDeleted": "Grading system deleted.",
+          "defaultSet": "Now the default system.",
+          "semesterSystem": "Semester grading system changed.",
+          "componentAdded": "Component added.",
+          "componentSaved": "Component saved.",
+          "componentDeleted": "Component deleted.",
+          "resultSaved": "Course result saved.",
+          "targetSaved": "Target saved.",
+          "targetRemoved": "Target removed.",
+          "scenarioSaved": "Scenario saved.",
+          "scenarioDeleted": "Scenario deleted."
+        },
+        "v": {
+          "required": "This field is required.",
+          "tooLong": "The text is too long.",
+          "maxPoints": "Highest value between 0 and 10 (up to 2 decimals).",
+          "tooMany": "At most 30 letters.",
+          "needZero": "One letter must start from 0%.",
+          "rows": "Fix the highlighted letter rows.",
+          "letter": "A letter of 1 to 6 characters.",
+          "letterTwice": "This letter is repeated.",
+          "min": "A percentage from 0 to 100.",
+          "minTwice": "This percentage is repeated.",
+          "points": "Points from 0 to the highest value.",
+          "priorBoth": "Enter both hours and GPA, or leave both empty.",
+          "priorHours": "Hours from 0.5 to 400 (in half-hour steps).",
+          "priorValue": "A GPA within the system's scale.",
+          "weight": "A weight above 0 and up to 100.",
+          "weightsOver": "The weights would add up to more than 100%.",
+          "maxScore": "A number above 0.",
+          "score": "A whole or decimal number.",
+          "scoreOver": "The mark is higher than its maximum.",
+          "expectedNeedsScore": "Type the expected mark.",
+          "percent": "A percentage from 0 to 100.",
+          "letterUnknown": "This letter is not in the semester's system; enter the percent or points.",
+          "target": "A number above 0 and up to {max}.",
+          "tooManyComponents": "At most 30 components per course.",
+          "tooManySystems": "At most 20 systems.",
+          "tooManyScenarios": "At most 20 scenarios per semester."
+        }
       }
     },
     "settings": {

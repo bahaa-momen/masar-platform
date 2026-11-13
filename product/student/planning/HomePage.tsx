@@ -11,7 +11,7 @@ import { PageHeader } from '../../../src/features/app/common';
 import { appHref } from '../../../src/features/app/nav';
 import { useAcademic } from '../courses/AcademicProvider';
 import { semesterWeeks } from '../courses/model';
-import type { AcademicData, Exam } from '../courses/api';
+import type { AcademicData, Exam, Semester } from '../courses/api';
 import { CourseDot, formatClock, useLectureName, useWeekStart } from '../schedule/parts';
 import { activeCourse, courseProgress, lectureNumbers } from '../schedule/model';
 import { daysOf, filterExams, homeSemester, homeTasks, isOverdue, todayLectures } from './model';
@@ -23,10 +23,12 @@ import { sessionsIn, totals, weekRange, activeSeconds } from '../focus/model';
 import { F, useDuration } from '../focus/parts';
 import { compare, itemsIn, weekOf } from '../planner/model';
 import { ItemDoneButton, P as PL, useItemLabel, useMinutes } from '../planner/parts';
+import { average, cumulative, defaultSystem, semesterLines, systemFor } from '../grades/model';
+import { G, useScaleText } from '../grades/parts';
 
 const H = 'product.student.home';
 
-const WIDGET_ICON: Record<string, IconName> = { today: 'calendar', tasks: 'tasks', exams: 'flag', events: 'star', study: 'clock', plan: 'map', courses: 'book' };
+const WIDGET_ICON: Record<string, IconName> = { today: 'calendar', tasks: 'tasks', exams: 'flag', events: 'star', study: 'clock', plan: 'map', courses: 'book', grades: 'grad' };
 function Widget({ id, title, action, children }: { id: string; title: string; action?: ReactNode; children: ReactNode }) {
   const icon = WIDGET_ICON[id];
   const head = icon ? <><span className={`pr-title-icon ${id === 'exams' ? 'pr-title-icon--gold' : ''}`}><Icon name={icon} size={18} /></span>{title}</> : title;
@@ -170,6 +172,9 @@ export function HomePage({ data }: { data: AcademicData }) {
           <PlanWidget data={data} />
         </div>
         <div className="st-dashboard__cell">
+          <GradesWidget data={data} sem={sem ?? null} />
+        </div>
+        <div className="st-dashboard__cell">
           <Widget id="courses" title={t(`${H}.courses`)} action={<More href={appHref('courses')} label={t(`${H}.toCourses`)} />}>
             {!sem ? <EmptyState icon="book" title={t(`${H}.noSemester`)} /> : courses.length === 0 ? <EmptyState icon="book" title={t(`${H}.noCourses`)} /> : (
               <ul className="st-list" data-testid="home-courses">
@@ -303,13 +308,35 @@ function PlanWidget({ data }: { data: AcademicData }) {
   );
 }
 
+/** Phase 5A: the semester and cumulative averages (estimates labelled), from the grades rules. */
+function GradesWidget({ data, sem }: { data: AcademicData; sem: Semester | null }) {
+  const { t } = useApp();
+  const scale = useScaleText();
+  const sys = sem ? systemFor(sem, data.systems) : null;
+  const avg = sem && sys ? average(semesterLines(data, sem.id, sys)) : null;
+  const cu = cumulative(data);
+  const def = defaultSystem(data.systems);
+  return (
+    <Widget id="grades" title={t(`${H}.grades.title`)} action={<More href={appHref('grades')} label={t(`${H}.grades.more`)} />}>
+      {!data.systems.length ? <EmptyState icon="chart" title={t(`${H}.grades.noSystem`)} /> : (
+        <dl className="st-dl" data-testid="home-grades" data-value={avg?.value ?? ''}>
+          <dt>{sem ? t(`${H}.grades.semester`, { name: sem.name }) : t(`${H}.grades.semesterNone`)}</dt>
+          <dd className="num">{scale(avg?.value ?? null, sys)} {avg?.estimated && <Badge tone="gold">{t(`${G}.kind.estimate`)}</Badge>}</dd>
+          <dt>{t(`${H}.grades.cumulative`)}</dt>
+          <dd className="num">{cu.status === 'ok' ? scale(cu.value, def) : '—'} {cu.status === 'ok' && cu.estimated && <Badge tone="gold">{t(`${G}.kind.estimate`)}</Badge>}</dd>
+        </dl>
+      )}
+    </Widget>
+  );
+}
+
 function LockedWidgets() {
   const { t } = useApp();
   return (
     <section className="st-stack pp-section" aria-labelledby="home-locked" data-testid="home-locked">
       <h2 id="home-locked" className="st-section__title">{t(`${H}.locked.title`)}</h2>
       <div className="st-grid">
-        <PlannedNotice title={t('product.student.courses.detail.plannedTitle', { n: '5' })} description={t(`${H}.locked.grades`)} />
+        <PlannedNotice title={t('product.student.courses.detail.plannedTitle', { n: '5' })} description={t(`${H}.locked.warnings`)} />
         <PlannedNotice title={t('product.student.courses.detail.plannedTitle', { n: '8' })} description={t(`${H}.locked.notifications`)} />
         <PlannedNotice title={t('product.student.courses.detail.plannedTitle', { n: '8' })} description={t(`${H}.locked.customize`)} />
       </div>

@@ -1162,8 +1162,8 @@ await test('Exams, events and home (3B-2): exam with countdown and own readiness
     assert(await page.getAttribute('[data-testid=home-week-chip]', 'data-week') === wkNow && await page.getAttribute('[data-testid=home-week-chip]', 'data-total') === wkTotal, `week chip ≠ database (${wkNow}/${wkTotal})`);
   }
   const lockedText = await page.locator('[data-testid=home-locked]').innerText();
-  // Phase 4A: study hours became a real widget; grades (5) and notifications (8) stay locked
-  assert(lockedText.includes(tr(`${HK}.locked.grades`)) && lockedText.includes(tr(`${HK}.locked.notifications`)), 'later widgets not shown locked');
+  // Phase 4A: study hours became a real widget; Phase 5A: grades too; early warnings (5B) and notifications (8) stay locked
+  assert(lockedText.includes(tr(`${HK}.locked.warnings`)) && lockedText.includes(tr(`${HK}.locked.notifications`)), 'later widgets not shown locked');
   await axeScan(page, 'home', found);
   await page.screenshot({ path: `${SHOTS}/27-home.png` });
   // course tabs are live
@@ -1179,7 +1179,7 @@ await test('Exams, events and home (3B-2): exam with countdown and own readiness
     await page.reload();
     await page.waitForFunction(() => document.documentElement.lang === 'en', null, { timeout: 15000 });
     await page.waitForSelector('[data-testid=home-locked]');
-    assert((await page.locator('[data-testid=home-locked]').innerText()).includes(trEn(`${HK}.locked.grades`)), 'English home texts missing');
+    assert((await page.locator('[data-testid=home-locked]').innerText()).includes(trEn(`${HK}.locked.warnings`)), 'English home texts missing');
     for (const h of [`#app/exams/${examA}`, `#app/tasks/${taskA}`, `#app/calendar/event/${gymFirst}`, '#app/tasks', '#app/calendar']) {
       await go(page, h);
       await page.waitForSelector('#page-title', { timeout: 15000 });
@@ -1577,7 +1577,8 @@ await test('Planner (4B): goals measured from the records (Q-16), free goal done
   const freeGoal = await (async () => { await waitSql(`select count(*) from public.semester_goals where owner = '${studentId}' and kind = 'custom'`, '1', 'free goal not saved'); return sql(`select id from public.semester_goals where owner = '${studentId}' and kind = 'custom'`); })();
   await page.click(`[data-goal="${freeGoal}"] [data-testid=goal-toggle]`);
   await waitSql(`select done || '|' || (done_at is not null) from public.semester_goals where id = '${freeGoal}'`, 'true|true', 'free goal not marked done (with its time)');
-  assert((await page.locator('[data-testid=planner-goals]').innerText()).includes(tr(`${PK}.goals.gpaLocked`)), 'GPA goal not shown locked (Phase 5)');
+  // Phase 5A: the GPA targets replace the 4B "locked" notice
+  assert(await page.locator('[data-testid=planner-goals] [data-testid=planner-gpa-goals]').count() === 1, 'GPA targets not on the goals tab');
   await axeScan(page, 'planner-goals', found);
 
   // weekly plan: validation, a lecture item, a title-only item; done; notes
@@ -1772,6 +1773,212 @@ await test('Planner (4B): another student sees none of it, the owner sees nothin
     assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
     await ctx.close();
     assert(sql(`select count(*) from public.plan_items where owner = '${studentId}'`) === '3', 'a plan item was lost in read-only');
+  } finally {
+    sql(`update public.subscriptions set expires_at = now() + interval '30 days' where student_id = '${studentId}' and status = 'active'`);
+  }
+});
+
+// ------------------------------------------------------------------ Phase 5A: grades and GPA (Q-21 … Q-29)
+const GK = 'product.student.grades';
+let gradeComp = '';
+
+await test('Grades (5A): a system from the generic 4-point template (Q-21), validation; course components with weights (Q-23), current/remaining/expected, the final needed (Q-29); official result (Q-24); semester GPA, target (Q-27), scenario (Q-28); planner and home; English', async () => {
+  sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`);
+  sql(`delete from public.grade_scenarios where owner = '${studentId}'; delete from public.gpa_targets where owner = '${studentId}'; delete from public.grade_components where owner = '${studentId}'; delete from public.course_results where owner = '${studentId}'; update public.semesters set grading_system_id = null where owner = '${studentId}'; delete from public.grading_systems where owner = '${studentId}'`);
+  const semA = sql(`select semester_id from public.courses where id = '${courseA}'`);
+  assert(semA, 'course A has no semester');
+  const { page, ctx, logs } = await newPage();
+  const found = [];
+  const W = (sel, o) => page.waitForSelector(sel, { timeout: 15000, ...o }).catch(async (e) => {
+    const where = await page.evaluate(() => [location.hash, [...document.querySelectorAll('.ui-toast__msg')].map((x) => x.textContent).join(' / '), (document.querySelector('#main')?.textContent ?? '').replace(/\s+/g, ' ').slice(0, 160)].join(' | ')).catch(() => '');
+    throw new Error(`${sel} — ${String(e.message).split('\n')[0]} — at ${where}`);
+  });
+  await login(page, STUDENT);
+  await page.waitForFunction(() => location.hash === '#account');
+  // no system yet: the section says so and points to the systems tab
+  await go(page, '#app/grades');
+  await W('[data-testid=product-grades] [data-testid=grades-disclaimer]');
+  assert(await page.locator('.st-nav__link[data-section=grades] .st-nav__soon').count() === 0, 'grades still marked "soon"');
+  assert((await page.locator('#main').innerText()).includes(tr(`${GK}.noSystem.title`)), 'no-system state missing');
+  // systems: start from the generic 4-point template — it becomes the default (first system)
+  await go(page, '#app/grades/systems');
+  await W('[data-testid=grades-systems]');
+  assert((await page.locator('[data-testid=grades-systems]').innerText()).includes(tr(`${GK}.templates.note`)), 'templates not labelled as generic examples');
+  await page.click('[data-testid=template-points4]');
+  await W('[data-testid=system-form]');
+  assert(await page.locator('[data-testid=system-boundaries] .gr-bound').count() === 5, 'template does not bring 5 letters');
+  await axeScan(page, 'grades-system-form', found);
+  await page.click('[data-testid=system-submit]');
+  await waitClosed(page, 'system-form');
+  await waitSql(`select count(*) || '|' || bool_and(is_default) || '|' || max(kind) || '|' || max(max_points) from public.grading_systems where owner = '${studentId}'`, '1|true|points|4.00', 'system not stored');
+  assert(sql(`select boundaries -> 0 ->> 'letter' from public.grading_systems where owner = '${studentId}'`) === 'A', 'boundaries not stored from the highest');
+  // validation: the custom template without a letter is refused on the screen and nothing is stored
+  await page.click('[data-testid=template-custom]');
+  await W('[data-testid=system-form]');
+  await page.click('[data-testid=system-submit]');
+  await W('[data-testid=system-form] [role=alert]');
+  assert(sql(`select count(*) from public.grading_systems where owner = '${studentId}'`) === '1', 'an invalid system was stored');
+  await page.keyboard.press('Escape');
+  await waitClosed(page, 'system-form');
+  await axeScan(page, 'grades-systems', found);
+  await page.screenshot({ path: `${SHOTS}/40-grades-systems.png` });
+
+  // the course tab: components
+  await go(page, `#app/courses/${courseA}/grades`);
+  await W('[data-testid=course-grades]');
+  const addComp = async (name, weight, max, score, final = false, expected = false) => {
+    await page.click('[data-testid=add-component]');
+    await W('[data-testid=component-form]');
+    await page.fill('input[name=component-name]', name);
+    await page.fill('input[name=component-weight]', weight);
+    await page.fill('input[name=component-max]', max);
+    if (score !== null) await page.fill('input[name=component-score]', score);
+    if (final) await page.click('input[name=component-final] ~ label');
+    if (expected) await page.click('input[name=component-expected] ~ label');
+    await page.click('[data-testid=component-submit]');
+    await waitClosed(page, 'component-form');
+  };
+  await addComp('كويزات', '20', '20', '18');
+  await addComp('النصفي', '30', '100', '70');
+  await addComp('النهائي', '50', '100', null, true);
+  await waitSql(`select count(*) || '|' || sum(weight) || '|' || count(*) filter (where is_final) from public.grade_components where owner = '${studentId}' and course_id = '${courseA}'`, '3|100.00|1', 'components not stored');
+  gradeComp = sql(`select id from public.grade_components where owner = '${studentId}' and is_final`);
+  // over 100 %: refused on the screen
+  await page.click('[data-testid=add-component]');
+  await W('[data-testid=component-form]');
+  await page.fill('input[name=component-name]', 'إضافي');
+  await page.fill('input[name=component-weight]', '10');
+  await page.click('[data-testid=component-submit]');
+  await W('[data-testid=component-form] [role=alert]');
+  assert(sql(`select count(*) from public.grade_components where owner = '${studentId}'`) === '3', 'weights over 100 stored');
+  await page.keyboard.press('Escape');
+  await waitClosed(page, 'component-form');
+  // where the student is: 18/20×20 + 70/100×30 = 39 of 100; 78 % of the 50 % out; 50 % left; no expected result yet
+  await W('[data-testid=calc-earned][data-value="39"]');
+  assert(await page.getAttribute('[data-testid=calc-current]', 'data-value') === '78', 'current mark');
+  assert(await page.getAttribute('[data-testid=calc-remaining]', 'data-value') === '50', 'remaining weight');
+  assert(await page.getAttribute('[data-testid=calc-expected]', 'data-value') === '', 'expected result shown while marks are missing');
+  assert(await page.getAttribute('[data-testid=course-outcome]', 'data-kind') === 'missing', 'outcome not "missing"');
+  // the final needed: 80 % → (80 − 39) ÷ 50 = 82 %; 100 % → impossible; 30 % → guaranteed
+  await page.fill('input[name=final-target]', '80');
+  await W('[data-testid=final-answer][data-state=possible][data-needed="82"]');
+  await page.fill('input[name=final-target]', '100');
+  await W('[data-testid=final-answer][data-state=impossible]');
+  await page.fill('input[name=final-target]', '30');
+  await W('[data-testid=final-answer][data-state=guaranteed]');
+  await page.selectOption('select[name=final-by]', 'letter');
+  await page.selectOption('select[name=final-letter]', 'B');
+  await W('[data-testid=final-answer][data-state=possible][data-needed="82"]');
+  await axeScan(page, 'course-grades', found);
+  // an expected final mark → a complete estimate (84 % → B → 3)
+  await page.click(`[data-component="${gradeComp}"] [aria-label="${tr(`${GK}.component.edit`).replace('{name}', 'النهائي')}"]`);
+  await W('[data-testid=component-form]');
+  await page.fill('input[name=component-score]', '90');
+  await page.click('input[name=component-expected] ~ label');
+  await page.click('[data-testid=component-submit]');
+  await waitClosed(page, 'component-form');
+  await waitSql(`select score || '|' || expected from public.grade_components where id = '${gradeComp}'`, '90.00|true', 'expected final not stored');
+  await W('[data-testid=course-outcome][data-kind=estimate][data-value="3"]');
+  assert(await page.getAttribute('[data-testid=calc-expected]', 'data-value') === '84', 'expected result');
+  await page.screenshot({ path: `${SHOTS}/41-course-grades.png` });
+  // the official result replaces the estimate (91 % → A → 4)
+  await page.click('[data-testid=edit-result]');
+  await W('[data-testid=result-form]');
+  await page.fill('input[name=result-percent]', '91');
+  await page.click('[data-testid=result-submit]');
+  await waitClosed(page, 'result-form');
+  await waitSql(`select mode || '|' || official_percent from public.course_results where course_id = '${courseA}'`, 'graded|91.00', 'official result not stored');
+  await W('[data-testid=course-outcome][data-kind=official][data-value="4"]');
+
+  // overview: the semester GPA from the official result; a target; the other courses listed as missing
+  await go(page, '#app/grades');
+  await page.reload();
+  await W('[data-testid=grades-overview]');
+  if (sql(`select count(*) from public.semesters where owner = '${studentId}'`) !== '1') {
+    await page.selectOption('select[name=grades-semester]', semA);
+  }
+  await W('[data-testid=grades-semester][data-value="4"][data-estimated=false]');
+  assert(await page.locator(`[data-testid=grades-courses] tr[data-course="${courseA}"][data-kind=official]`).count() === 1, 'course A not official in the table');
+  await page.click('[data-testid=set-semester-target]');
+  await W('[data-testid=target-form]');
+  await page.fill('input[name=target-value]', '5');
+  await page.click('[data-testid=target-submit]');
+  await W('[data-testid=target-form] .ui-field__error');
+  await page.fill('input[name=target-value]', '3.5');
+  await page.click('[data-testid=target-submit]');
+  await waitClosed(page, 'target-form');
+  await waitSql(`select target from public.gpa_targets where owner = '${studentId}' and semester_id = '${semA}'`, '3.500', 'target not stored');
+  await W('[data-target=semester] [data-testid=target-need]');
+  await axeScan(page, 'grades-overview', found);
+  await page.screenshot({ path: `${SHOTS}/42-grades-overview.png` });
+  // scenario: 70 % for course A → C → 2; saved by name; the real result is untouched
+  await go(page, '#app/grades/scenarios');
+  await W('[data-testid=grades-scenarios]');
+  if (sql(`select count(*) from public.semesters where owner = '${studentId}'`) !== '1') await page.selectOption('select[name=grades-semester]', semA);
+  await page.fill(`input[name="sc-${courseA}"]`, '70');
+  await W('[data-testid=scenario-semester][data-value="2"]');
+  await page.fill('input[name=scenario-name]', 'أسوأ حال');
+  await page.click('[data-testid=scenario-save]');
+  await waitSql(`select count(*) || '|' || max((scores ->> '${courseA}')) from public.grade_scenarios where owner = '${studentId}'`, '1|70', 'scenario not stored');
+  assert(sql(`select official_percent from public.course_results where course_id = '${courseA}'`) === '91.00', 'the scenario changed a real result');
+  await axeScan(page, 'grades-scenarios', found);
+  // planner goals and home show the GPA (no "locked" notice any more)
+  await go(page, '#app/planner/goals');
+  await W('[data-testid=planner-gpa-goals]');
+  await go(page, '#app/home');
+  await W('[data-testid=home-grades]');
+  assert((await page.locator('[data-testid=home-locked]').innerText()).includes(tr('product.student.home.locked.warnings')), 'early warnings not shown locked (5B)');
+  // English: no missing key (a missing key is a console error)
+  sql(`update public.student_preferences set language = 'en' where user_id = '${studentId}'`);
+  try {
+    await page.reload();
+    await page.waitForFunction(() => document.documentElement.lang === 'en', null, { timeout: 15000 });
+    for (const h of ['#app/grades', '#app/grades/systems', '#app/grades/scenarios', `#app/courses/${courseA}/grades`]) {
+      await go(page, h);
+      await page.waitForSelector('#page-title', { timeout: 15000 });
+      await page.waitForTimeout(300);
+    }
+    assert((await page.locator('#main').innerText()).includes(trEn(`${GK}.final.title`)), 'English grades texts missing');
+  } finally {
+    sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`);
+  }
+  fs.writeFileSync('reports/product/axe-grades.json', JSON.stringify(found, null, 2));
+  for (const v of found) console.log(`      [${v.impact}] ${v.screen}: ${v.id} ×${v.n} (${v.sample})`);
+  const bad = found.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  assert(!bad.length, `axe: ${bad.length} serious/critical: ${[...new Set(bad.map((v) => `${v.screen}:${v.id}`))].join(', ')}`);
+  assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+  await ctx.close();
+});
+
+await test('Grades (5A): another student sees none of it (even with the link), the owner sees nothing; read-only keeps everything visible and every change unavailable', async () => {
+  const o = await newPage();
+  await login(o.page, 'student2@example.com');
+  await o.page.waitForFunction(() => location.hash === '#account');
+  await go(o.page, '#app/grades/systems');
+  await o.page.waitForSelector('[data-testid=grades-systems]', { timeout: 15000 });
+  assert(await o.page.locator('[data-system]').count() === 0, 'the other student sees a grading system');
+  await go(o.page, `#app/courses/${courseA}/grades`);
+  await o.page.waitForTimeout(800);
+  assert(await o.page.locator('[data-testid=course-grades]').count() === 0, 'the other student opens the grades of a course that is not hers');
+  assert(!o.logs.filter((l) => !/Failed to load resource/.test(l)).length, o.logs.join(' | '));
+  await o.ctx.close();
+  const owner = sql(`select id from public.profiles where email = '${OWNER}'`);
+  const seen = sql(`set role authenticated; select set_config('request.jwt.claims', '{"sub":"${owner}","role":"authenticated","aal":"aal2"}', false); select (select count(*) from public.grading_systems) + (select count(*) from public.grade_components) + (select count(*) from public.course_results) + (select count(*) from public.gpa_targets) + (select count(*) from public.grade_scenarios)`).split('\n').filter(Boolean).pop();
+  assert(seen === '0', `the owner at AAL2 sees ${seen} grade rows`);
+  sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);
+  try {
+    const { page, ctx, logs } = await newPage();
+    await login(page, STUDENT);
+    await page.waitForFunction(() => location.hash === '#account');
+    await go(page, `#app/courses/${courseA}/grades`);
+    await page.waitForSelector(`[data-component="${gradeComp}"]`, { timeout: 15000 });
+    for (const sel of ['[data-testid=add-component]', '[data-testid=edit-result]', `[data-component="${gradeComp}"] .ui-icon-btn`]) assert(await disabled(page, sel), `${sel} available in read-only`);
+    await go(page, '#app/grades/systems');
+    await page.waitForSelector('[data-system]', { timeout: 15000 });
+    for (const sel of ['[data-testid=template-points4]', '[data-testid=edit-system]', '[data-testid=delete-system]']) assert(await disabled(page, sel), `${sel} available in read-only`);
+    assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+    await ctx.close();
+    assert(sql(`select count(*) from public.grade_components where owner = '${studentId}'`) === '3', 'a component was lost in read-only');
   } finally {
     sql(`update public.subscriptions set expires_at = now() + interval '30 days' where student_id = '${studentId}' and status = 'active'`);
   }

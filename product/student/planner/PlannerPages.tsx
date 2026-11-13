@@ -2,7 +2,7 @@ import { useLayoutEffect, useState } from 'react';
 import type { ChangeEvent, FormEvent, ReactNode } from 'react';
 import { useApp } from '../../../src/i18n/I18nProvider';
 import { Badge, Button, Card, Progress, Select, Stat, TextArea, Table } from '../../../src/components/ui';
-import { EmptyState, PlannedNotice } from '../../../src/components/states';
+import { EmptyState } from '../../../src/components/states';
 import { Icon } from '../../../src/components/icons/Icon';
 import { formatDate, formatNumber, formatPercent } from '../../../src/lib/format';
 import { useNow } from '../../../src/lib/useNow';
@@ -26,6 +26,7 @@ import {
   busiestWeeks, compare, goalProgress, inRange, itemActualSeconds, itemsIn, majorExams, planRatio, semesterCalendarWeeks, semesterMilestones,
   semesterStudySeconds, unfinished, upcomingDeadlines, weekDays, weekOf, workload, type CompareRow, type WeekLoad,
 } from './model';
+import { GpaGoals } from '../grades/parts';
 import { ConfirmAction, GoalForm, ItemDoneButton, ItemForm, ItemStatusBadge, P, StartFromItem, useGoalValue, useItemLabel, useMinutes } from './parts';
 
 const TABS = ['overview', 'week', 'goals', 'compare'] as const;
@@ -519,7 +520,7 @@ function GoalsTab({ data, sem }: { data: AcademicData; sem: Semester }) {
           })}
         </ul>
       )}
-      <PlannedNotice title={t('product.student.courses.detail.plannedTitle', { n: '5' })} description={t(`${P}.goals.gpaLocked`)} />
+      <GpaGoals data={data} semesterId={sem.id} />
       <HowComputed text={t(`${P}.how.goals`)} />
       <GoalForm open={adding} onClose={() => setAdding(false)} data={data} semester={sem} />
       <GoalForm open={editing !== null} onClose={() => setEditing(null)} data={data} semester={sem} goal={editing ?? undefined} />
