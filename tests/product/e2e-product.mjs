@@ -1997,7 +1997,7 @@ await test('Warnings (5B): overdue tasks → a warning with its evidence and a s
   const itemsBefore = Number(sql(`select count(*) from public.plan_items where owner = '${studentId}'`));
   const { page, ctx, logs } = await newPage();
   const found = [];
-  const card = '[data-testid=insights-list] [data-insight=overdue_tasks]';
+  const card = '[data-testid=insights-list] article[data-insight=overdue_tasks]';
   const W = (sel, o) => page.waitForSelector(sel, { timeout: 15000, ...o }).catch(async (e) => {
     const where = await page.evaluate(() => [location.hash, [...document.querySelectorAll('.ui-toast__msg')].map((x) => x.textContent).join(' / '), (document.querySelector('#main')?.textContent ?? '').replace(/\s+/g, ' ').slice(0, 160)].join(' | ')).catch(() => '');
     throw new Error(`${sel} — ${String(e.message).split('\n')[0]} — at ${where}`);
@@ -2126,7 +2126,7 @@ await test('Warnings (5B): another student sees none of it, the owner sees no se
     await login(page, STUDENT);
     await page.waitForFunction(() => location.hash === '#account');
     await go(page, '#app/progress');
-    const card = '[data-testid=insights-list] [data-insight=overdue_tasks]';
+    const card = '[data-testid=insights-list] article[data-insight=overdue_tasks]';
     await page.waitForSelector(card, { timeout: 15000 });
     for (const sel of ['insight-accept', 'insight-edit', 'insight-later', 'insight-dismiss']) assert(await disabled(page, `${card} [data-testid=${sel}]`), `${sel} available in read-only`);
     await go(page, '#app/progress/settings');
