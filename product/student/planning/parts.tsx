@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { useApp } from '../../../src/i18n/I18nProvider';
 import { Badge, Button, Checkbox, IconButton, Modal, RadioGroup, Select, TextArea, TextField } from '../../../src/components/ui';
@@ -193,7 +193,8 @@ export function TaskForm({ open, onClose, data, task, courseId, examId }: {
   const [scope, setScope] = useState<Scope>('one');
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
+  // layout effect: the form is reset before it is shown, so a quick first click is never undone
+  useLayoutEffect(() => {
     if (!open) return;
     setDraft(task ? taskDraftOf(task, tz) : blank());
     setRule(series ? ruleDraftOf(series) : noRule());
@@ -400,7 +401,8 @@ export function ExamForm({ open, onClose, data, exam, courseId }: { open: boolea
   const [draft, setDraft] = useState<ExamDraft>(blank);
   const [errors, setErrors] = useState<ReturnType<typeof validateExam>>({});
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
+  // layout effect: the form is reset before it is shown, so a quick first click is never undone
+  useLayoutEffect(() => {
     if (!open) return;
     setDraft(exam ? {
       courseId: exam.courseId, kind: exam.kind, title: exam.title, date: dayKey(new Date(exam.startsAt), tz), time: formatHm(exam.startsAt, tz),
@@ -508,7 +510,8 @@ export function EventForm({ open, onClose, data, event, initialDate }: { open: b
   const [scope, setScope] = useState<Scope>('one');
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
+  // layout effect: the form is reset before it is shown, so a quick first click is never undone
+  useLayoutEffect(() => {
     if (!open) return;
     setDraft(event ? eventDraftOf(event, tz) : blank());
     setRule(series ? ruleDraftOf(series) : noRule());
