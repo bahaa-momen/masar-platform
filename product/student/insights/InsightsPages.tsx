@@ -210,7 +210,7 @@ function StatsTab({ data }: { data: AcademicData }) {
           <Card title={t(`${I}.stats.goalsTitle`)} headingLevel={2}>
             {goals.length === 0 ? <p className="st-small st-muted">{t(`${I}.stats.noGoals`)} <a href={appHref('planner', 'goals')}>{t(`${I}.stats.toGoals`)}</a></p> : (
               <ul className="st-plain st-stack" data-testid="progress-goals">
-                {goals.map((g) => { const gp = goalProgress(g, data, sem, settings.timeZone); return <li key={g.id}>{g.title || t(`product.student.planner.goals.kind.${g.kind}`)} · <span className="num">{gp.ratio === null ? (gp.done ? t(`${I}.stats.goalDone`) : '—') : `${formatNumber(Math.min(100, Math.round(gp.ratio * 100)), fmt)}${t(`${I}.pct`)}`}</span></li>; })}
+                {goals.map((g) => { const gp = goalProgress(g, data, sem, settings.timeZone); return <li key={g.id}>{g.title || t(`product.student.planner.goal.kind.${g.kind}`)} · <span className="num">{gp.ratio === null ? (gp.done ? t(`${I}.stats.goalDone`) : '—') : `${formatNumber(Math.min(100, Math.round(gp.ratio * 100)), fmt)}${t(`${I}.pct`)}`}</span></li>; })}
               </ul>
             )}
           </Card>
