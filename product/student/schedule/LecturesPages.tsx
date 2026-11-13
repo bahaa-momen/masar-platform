@@ -14,6 +14,7 @@ import { LIMITS, STUDY_STATUSES, ATTENDANCE, deleteLecture, updateLecture, type 
 import { filterLectures, isBacklog, lectureNumbers, type LectureWhen } from './model';
 import { AttendanceBadge, CourseDot, CourseProgressView, L, LectureForm, LectureRow, LectureStatusControls, S, StudyBadge, formatWhen, minutesText, useLectureName } from './parts';
 import { StartFocusLink } from '../focus/parts';
+import { DeliveryBadge, LectureDelivery, LectureLinks } from './online';
 
 const WHEN: LectureWhen[] = ['all', 'upcoming', 'past', 'backlog', 'cancelled'];
 
@@ -76,7 +77,7 @@ export function LectureList({ data, courseId, initialWhen = 'all' }: { data: Aca
           : <EmptyState icon="search" title={filtered ? t(`${L}.noMatch`) : t(`${L}.empty.title`)} />
       ) : (
         <ul className="ps-lecs" aria-label={t(`${L}.listLabel`, { n: n(shown.length) })}>
-          {shown.map((l) => <LectureRow key={l.id} l={l} n={numbers.get(l.id)} data={data} showCourse={!courseId} />)}
+          {shown.map((l) => <LectureRow key={l.id} l={l} n={numbers.get(l.id)} data={data} showCourse={!courseId} now={now} />)}
         </ul>
       )}
       <LectureForm open={adding} onClose={() => setAdding(false)} data={data} courseId={courseId ?? (course || undefined)} />
@@ -143,9 +144,10 @@ function LectureDetail({ id, data }: { id: string; data: AcademicData }) {
     <div data-lecture-page={l.id}>
       <Crumbs here={title} />
       <PageHeader title={title}
-        badge={<span className="pc-badges">{l.cancelledAt ? <Badge tone="danger">{t(`${L}.cancelled`)}</Badge> : <StudyBadge s={l.studyStatus} />}<AttendanceBadge a={l.attendance} /></span>}
+        badge={<span className="pc-badges">{l.cancelledAt ? <Badge tone="danger">{t(`${L}.cancelled`)}</Badge> : <StudyBadge s={l.studyStatus} />}<AttendanceBadge a={l.attendance} /><DeliveryBadge d={l.delivery} /></span>}
         description={<>{formatWhen(l.startsAt, fmt)} · <CourseDot c={c} /></>}
         actions={<div className="pc-actions">
+          <LectureLinks l={l} now={now} />
           <StartFocusLink kind="lecture" id={l.id} />
           <Button icon="edit" disabledReason={writeReason} onClick={() => setEditing(true)} data-testid="edit-lecture">{t(`${L}.detail.edit`)}</Button>
           <Button icon={l.cancelledAt ? 'play' : 'x'} disabledReason={writeReason} data-testid="cancel-lecture"
@@ -167,6 +169,9 @@ function LectureDetail({ id, data }: { id: string; data: AcademicData }) {
             {l.rescheduled && <><dt>{t(`${L}.rescheduled`)}</dt><dd>{t(`${L}.detail.rescheduledNote`)}</dd></>}
             <dt>{t(`${L}.form.topic`)}</dt><dd className="pc-pre">{l.topic || <span className="st-muted">{t(`${L}.detail.noTopic`)}</span>}</dd>
           </dl>
+        </Card>
+        <Card title={t('product.student.schedule.online.label')} headingLevel={2}>
+          <LectureDelivery l={l} data={data} now={now} />
         </Card>
         <Card title={t(`${L}.detail.status`)} headingLevel={2}>
           <div className="st-stack" data-testid="lecture-status">

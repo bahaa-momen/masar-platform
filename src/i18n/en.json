@@ -2276,7 +2276,49 @@
           "date": "Enter a valid date.",
           "duration": "Duration in minutes, from 5 to 600.",
           "number": "A whole number from 1 to 999.",
-          "duplicateLecture": "This slot already has a lecture at the same time."
+          "duplicateLecture": "This slot already has a lecture at the same time.",
+          "link": "Enter a valid link, like zoom.us/j/123 or youtu.be/abc.",
+          "linkTooLong": "The link is longer than 500 characters."
+        },
+        "online": {
+          "label": "How it is held",
+          "delivery": {
+            "in_person": "In person",
+            "online": "Online (live)",
+            "blended": "Blended (in person and online)",
+            "recorded": "Recorded"
+          },
+          "badge": {
+            "online": "Online",
+            "blended": "Blended",
+            "recorded": "Recorded"
+          },
+          "meetingUrl": "Lecture link",
+          "meetingHint": "Paste the Zoom, Teams or Meet… link. Something like zoom.us/j/123 is enough.",
+          "recordingUrl": "Recording link",
+          "recordingHint": "Paste the YouTube link, or any site with the recording.",
+          "slotHint": "Lectures generated from this slot take its delivery and link. To change one week only, edit that lecture.",
+          "lectureHint": "This change is for this lecture only (a one-week exception).",
+          "join": "Join the lecture",
+          "joinNow": "Join now",
+          "watch": "Watch the recording",
+          "opensNew": "opens in a new tab",
+          "noLink": "No link yet. Add it with “Edit”.",
+          "liveNote": "The lecture is now or soon",
+          "watchPlan": {
+            "add": "Schedule a watch time",
+            "title": "Time to watch the recording",
+            "day": "Day",
+            "minutes": "Duration (minutes)",
+            "minutesHint": "5 to 720 minutes.",
+            "save": "Add to my plan",
+            "toast": "Watch time added to your plan.",
+            "list": "Watch times",
+            "none": "You have not scheduled a time to watch this recording yet.",
+            "hint": "It shows in “Today's plan” on the home page and in the weekly plan, with a “Watch the recording” button. Marking it done does not change the lecture's study status — update it yourself.",
+            "line": "{day} · {minutes}",
+            "done": "Done"
+          }
         }
       },
       "timetable": {

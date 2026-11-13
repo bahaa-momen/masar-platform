@@ -13,6 +13,7 @@ import { useAcademic } from '../courses/AcademicProvider';
 import { semesterWeeks } from '../courses/model';
 import type { AcademicData, Exam, Semester } from '../courses/api';
 import { CourseDot, formatClock, useLectureName, useWeekStart } from '../schedule/parts';
+import { ItemWatchLink, LectureLinks } from '../schedule/online';
 import { activeCourse, courseProgress, lectureNumbers } from '../schedule/model';
 import { daysOf, filterExams, homeSemester, homeTasks, isOverdue, todayLectures } from './model';
 import { PT, PX, TaskDoneButton, useCountdown, useDueText, useExamName } from './parts';
@@ -107,6 +108,7 @@ export function HomePage({ data }: { data: AcademicData }) {
                     </a>
                     {l.cancelledAt ? <Badge tone="danger">{t('product.student.lectures.cancelled')}</Badge>
                       : state !== 'later' && <Badge tone={state === 'now' ? 'success' : state === 'next' ? 'brand' : 'neutral'}>{t(`student.home.state.${state}`)}</Badge>}
+                    <LectureLinks l={l} now={now} />
                   </li>
                 ))}
               </ol>
@@ -304,6 +306,7 @@ function PlanWidget({ data }: { data: AcademicData }) {
                   <p className={`st-list__title ${i.status === 'done' ? 'is-done' : ''}`}>{label.title(i)}</p>
                   <p className="st-small st-muted">{mins(i.plannedMinutes)}</p>
                 </div>
+                <ItemWatchLink i={i} data={data} />
               </li>
             ))}
           </ul>

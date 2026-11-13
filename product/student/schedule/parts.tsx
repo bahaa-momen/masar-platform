@@ -10,12 +10,13 @@ import { useAcademic } from '../courses/AcademicProvider';
 import { formatDay } from '../courses/parts';
 import {
   LIMITS, SLOT_KINDS, createEntry, createLecture, createLectures, deleteEntry, deleteLectures, shiftLectures, updateEntry, updateLecture, zoneOf,
-  type AcademicData, type Attendance, type Course, type Lecture, type SlotKind, type StudyStatus, type TimetableEntry,
+  type AcademicData, type Attendance, type Course, type Lecture, type SlotDelivery, type SlotKind, type StudyStatus, type TimetableEntry,
 } from '../courses/api';
 import {
-  activeCourse, conflictsWith, courseProgress, lectureDraft, lecturesFor, removableOnDelete, shiftPlan, upcomingOf, validateEntry, validateLecture, wallInstant,
+  activeCourse, conflictsWith, courseProgress, deliveryPlan, lectureDraft, lecturesFor, linksFor, linkValue, mergeShifts, removableOnDelete, shiftPlan, upcomingOf, usesMeeting, validateEntry, validateLecture, wallInstant,
   type EntryDraft, type Errors, type LectureDraft,
 } from './model';
+import { DeliveryBadge, DeliveryFields, LectureLinks } from './online';
 import './schedule.css';
 
 export const S = 'product.student.schedule';
@@ -136,7 +137,7 @@ export function EntryForm({ open, onClose, data, semesterId, entry, now }: {
   const v = useV(`${S}.v`);
   const formId = useId();
   const courses = data.courses.filter((c) => c.semesterId === semesterId && activeCourse(c));
-  const blank = (): EntryDraft => ({ courseId: courses.length === 1 ? courses[0].id : '', weekday: '', startTime: '', endTime: '', kind: 'lecture', room: '', section: '', notes: '' });
+  const blank = (): EntryDraft => ({ courseId: courses.length === 1 ? courses[0].id : '', weekday: '', startTime: '', endTime: '', kind: 'lecture', room: '', section: '', notes: '', delivery: 'in_person', meetingUrl: '' });
   const [draft, setDraft] = useState<EntryDraft>(blank);
   const [errors, setErrors] = useState<ReturnType<typeof validateEntry>>({});
   const [gen, setGen] = useState<GenMode>('semester');
@@ -147,7 +148,8 @@ export function EntryForm({ open, onClose, data, semesterId, entry, now }: {
 
   useEffect(() => {
     if (!open) return;
-    setDraft(entry ? { courseId: entry.courseId, weekday: String(entry.weekday), startTime: entry.startTime, endTime: entry.endTime, kind: entry.kind, room: entry.room, section: entry.section, notes: entry.notes } : blank());
+    setDraft(entry ? { courseId: entry.courseId, weekday: String(entry.weekday), startTime: entry.startTime, endTime: entry.endTime, kind: entry.kind, room: entry.room, section: entry.section, notes: entry.notes,
+      delivery: entry.delivery, meetingUrl: entry.meetingUrl } : blank());
     setErrors({}); setGen('semester'); setApplyUpcoming(true); setAccept(false); setAcceptError(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, entry]);
@@ -156,14 +158,16 @@ export function EntryForm({ open, onClose, data, semesterId, entry, now }: {
   const semester = data.semesters.find((s) => s.id === semesterId);
   const zone = entry?.timeZone ?? zoneOf(settings.timeZone);
   const valid = Object.keys(validateEntry(draft)).length === 0;
-  const probe = { id: entry?.id ?? '__new__', courseId: draft.courseId, weekday: Number(draft.weekday), startTime: draft.startTime, endTime: draft.endTime, timeZone: zone, room: draft.room.trim() };
+  const delivery: SlotDelivery = draft.delivery ?? 'in_person';
+  const meetingUrl = usesMeeting(delivery) ? linkValue(draft.meetingUrl) : '';
+  const probe = { id: entry?.id ?? '__new__', courseId: draft.courseId, weekday: Number(draft.weekday), startTime: draft.startTime, endTime: draft.endTime, timeZone: zone, room: draft.room.trim(), delivery, meetingUrl };
   const clashes = valid ? conflictsWith(probe, data.timetable, data.courses, entry?.id) : [];
   const courseName = (id: string) => data.courses.find((c) => c.id === id)?.name ?? '';
   const count = (from?: string) => (valid && semester && !entry ? lecturesFor(probe, semester, [], from).length : 0);
   const fromSemester = count();
   const fromToday = count(today);
   const upcoming = entry ? upcomingOf(entry.id, data.lectures, now) : [];
-  const willMove = entry && valid ? shiftPlan(probe, data.lectures, now, weekStart) : [];
+  const willMove = entry && valid ? mergeShifts(shiftPlan(probe, data.lectures, now, weekStart), deliveryPlan(entry, probe, data.lectures, now)) : [];
   const keptMoved = upcoming.filter((l) => l.rescheduled).length;
 
   const submit = async (e: FormEvent) => {
@@ -173,13 +177,16 @@ export function EntryForm({ open, onClose, data, semesterId, entry, now }: {
     setErrors(errs);
     if (Object.keys(errs).length) return;
     if (clashes.length && !accept) { setAcceptError(true); return; }
-    const input = { weekday: Number(draft.weekday), startTime: draft.startTime, endTime: draft.endTime, timeZone: zone, kind: draft.kind, room: draft.room.trim(), section: draft.section.trim(), notes: draft.notes };
+    const input = { weekday: Number(draft.weekday), startTime: draft.startTime, endTime: draft.endTime, timeZone: zone, kind: draft.kind, room: draft.room.trim(), section: draft.section.trim(), notes: draft.notes, delivery, meetingUrl };
     setBusy(true);
     const code = await act(async () => {
       if (entry) {
         const saved = await updateEntry(entry.id, input);
         // A fresh "now": a lecture that has just started counts as past and is never moved.
-        if (applyUpcoming) await shiftLectures(shiftPlan(saved, data.lectures, new Date(), weekStart));
+        if (applyUpcoming) {
+          const at = new Date();
+          await shiftLectures(mergeShifts(shiftPlan(saved, data.lectures, at, weekStart), deliveryPlan(entry, saved, data.lectures, at)));
+        }
       } else {
         const saved = await createEntry({ ...input, courseId: draft.courseId });
         if (gen !== 'none' && semester) await createLectures(lecturesFor(saved, semester, [], gen === 'today' ? today : undefined));
@@ -226,6 +233,8 @@ export function EntryForm({ open, onClose, data, semesterId, entry, now }: {
           <TextField name="entry-section" label={t(`${T}.form.section`)} maxLength={20} value={draft.section} error={v(errors.section)}
             onChange={(ev: ChangeEvent<HTMLInputElement>) => set('section', ev.target.value)} />
         </div>
+        <DeliveryFields prefix="entry" recorded={false} delivery={delivery} meetingUrl={draft.meetingUrl ?? ''} errors={errors} hint={t(`${S}.online.slotHint`)}
+          onChange={(p) => setDraft((d) => ({ ...d, ...(p.delivery ? { delivery: p.delivery as SlotDelivery } : {}), ...(p.meetingUrl !== undefined ? { meetingUrl: p.meetingUrl } : {}) }))} />
         <TextArea name="entry-notes" label={t(`${T}.form.notes`)} rows={2} maxLength={LIMITS.slotNotes} value={draft.notes} error={v(errors.notes)}
           onChange={(ev: ChangeEvent<HTMLTextAreaElement>) => set('notes', ev.target.value)} />
 
@@ -321,7 +330,7 @@ export function LectureForm({ open, onClose, data, lecture, courseId }: { open: 
   const formId = useId();
   const tz = settings.timeZone;
   const courses = data.courses.filter((c) => (lecture ? c.id === lecture.courseId : !c.archivedAt));
-  const blank = (): LectureDraft => ({ courseId: courseId ?? (courses.length === 1 ? courses[0].id : ''), date: today, time: '', duration: '60', title: '', number: '', topic: '', room: '' });
+  const blank = (): LectureDraft => ({ courseId: courseId ?? (courses.length === 1 ? courses[0].id : ''), date: today, time: '', duration: '60', title: '', number: '', topic: '', room: '', delivery: 'in_person', meetingUrl: '', recordingUrl: '' });
   const [draft, setDraft] = useState<LectureDraft>(blank);
   const [errors, setErrors] = useState<ReturnType<typeof validateLecture>>({});
   const [busy, setBusy] = useState(false);
@@ -340,7 +349,9 @@ export function LectureForm({ open, onClose, data, lecture, courseId }: { open: 
     setErrors(errs);
     if (Object.keys(errs).length) return;
     const startsAt = wallInstant(draft.date, draft.time, tz).toISOString();
-    const base = { number: draft.number.trim() ? Number(draft.number) : null, title: draft.title.trim(), topic: draft.topic, startsAt, durationMinutes: Number(draft.duration), room: draft.room.trim() };
+    const delivery = draft.delivery ?? 'in_person';
+    const base = { number: draft.number.trim() ? Number(draft.number) : null, title: draft.title.trim(), topic: draft.topic, startsAt, durationMinutes: Number(draft.duration), room: draft.room.trim(),
+      delivery, ...linksFor(delivery, draft.meetingUrl, draft.recordingUrl) };
     setBusy(true);
     let createdId = '';
     const code = await act(async () => {
@@ -390,6 +401,8 @@ export function LectureForm({ open, onClose, data, lecture, courseId }: { open: 
           onChange={(ev: ChangeEvent<HTMLInputElement>) => set('title', ev.target.value)} />
         <TextArea name="lecture-topic" label={t(`${L}.form.topic`)} rows={2} maxLength={LIMITS.lectureTopic} value={draft.topic} error={v(errors.topic)}
           onChange={(ev: ChangeEvent<HTMLTextAreaElement>) => set('topic', ev.target.value)} />
+        <DeliveryFields prefix="lecture" recorded delivery={draft.delivery ?? 'in_person'} meetingUrl={draft.meetingUrl ?? ''} recordingUrl={draft.recordingUrl ?? ''} errors={errors}
+          hint={lecture?.entryId ? t(`${S}.online.lectureHint`) : ''} onChange={(p) => setDraft((d) => ({ ...d, ...p }))} />
         <p className="ui-field__hint">{t(`${T}.form.zoneHint`, { zone: t(`${S}.zones.${zoneOf(tz)}`) })}</p>
       </form>
     </Modal>
@@ -420,7 +433,7 @@ export function LectureStatusControls({ l, n, compact = false }: { l: Lecture; n
 }
 
 /** One lecture in a list. */
-export function LectureRow({ l, n, data, showCourse = true }: { l: Lecture; n: number | null | undefined; data: AcademicData; showCourse?: boolean }) {
+export function LectureRow({ l, n, data, showCourse = true, now }: { l: Lecture; n: number | null | undefined; data: AcademicData; showCourse?: boolean; now?: Date }) {
   const { t, fmt } = useApp();
   const name = useLectureName();
   const c = data.courses.find((k) => k.id === l.courseId);
@@ -438,7 +451,9 @@ export function LectureRow({ l, n, data, showCourse = true }: { l: Lecture; n: n
           <AttendanceBadge a={l.attendance} />
           {l.source === 'manual' && <Badge tone="neutral">{t(`${L}.manual`)}</Badge>}
           {l.rescheduled && <Badge tone="neutral">{t(`${L}.rescheduled`)}</Badge>}
+          <DeliveryBadge d={l.delivery} />
         </span>
+        {now && <span className="ps-lec__links"><LectureLinks l={l} now={now} /></span>}
       </div>
       {!l.cancelledAt && <LectureStatusControls l={l} n={n} compact />}
     </li>

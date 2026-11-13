@@ -1,4 +1,4 @@
-import type { Attendance, Course, Lecture, LectureShift, NewLecture, Semester, SlotKind, StudyStatus, TimetableEntry } from '../courses/api';
+import type { Attendance, Course, Delivery, Lecture, LectureShift, NewLecture, Semester, SlotDelivery, SlotKind, StudyStatus, TimetableEntry } from '../courses/api';
 import { addDaysKey, dayKey, daysBetweenKeys, instantFromWall, keyOf, parseKey, startOfWeekKey, weekdayOfKey, zonedParts } from '../../../src/lib/tz';
 import { findConflicts } from '../../../src/lib/conflicts';
 import { isIsoDate } from '../courses/model';
@@ -27,14 +27,55 @@ export function hmIn(iso: string, timeZone: string): string {
   return hmOf(z.hour * 60 + z.minute);
 }
 
+// ------------------------------------------------------------------ L-1: meeting and recording links
+
+/** Same limit as the database (supabase/migrations/20261118000100_academic_l1.sql). */
+export const LINK_MAX = 500;
+/**
+ * L1-1 (b): any web link the student pastes. Without a scheme ("zoom.us/j/1", "youtu.be/x")
+ * https:// is added; http(s) is kept; any other scheme (javascript:, data:, file:, mailto:…) is
+ * refused, because a click on it could run code. No spaces, at most 500 characters once complete,
+ * and a host with a dot ("localhost" alone is not a lecture link).
+ * Returns the link to store ('' when empty) or an error key under product.student.schedule.v.
+ */
+export function normalizeLink(raw: string | undefined): { url: string } | { error: 'link' | 'linkTooLong' } {
+  const v = (raw ?? '').trim();
+  if (!v) return { url: '' };
+  if (/\s/.test(v)) return { error: 'link' };
+  let url: string;
+  if (/^https?:\/\//i.test(v)) url = v;
+  else if (/^[a-z][a-z0-9+.-]*:/i.test(v)) return { error: 'link' };
+  else url = `https://${v.replace(/^\/+/, '')}`;
+  try {
+    const u = new URL(url);
+    if (!/^https?:$/.test(u.protocol) || !/^[^.]+(\.[^.]+)+$/.test(u.hostname)) return { error: 'link' };
+  } catch { return { error: 'link' }; }
+  if (url.length > LINK_MAX) return { error: 'linkTooLong' };
+  return { url };
+}
+export const linkError = (raw: string | undefined): string | undefined => { const r = normalizeLink(raw); return 'error' in r ? r.error : undefined; };
+export const linkValue = (raw: string | undefined): string => { const r = normalizeLink(raw); return 'url' in r ? r.url : ''; };
+/** The link shown for a delivery: online and blended have a meeting link, recorded a recording. */
+export const usesMeeting = (d: Delivery | SlotDelivery): boolean => d === 'online' || d === 'blended';
+/**
+ * L1-3 (a): the join button is always shown; it stands out from 15 minutes before the lecture
+ * until it ends (cancelled lectures never stand out).
+ */
+export const JOIN_EARLY_MINUTES = 15;
+export const joinLive = (l: Pick<Lecture, 'startsAt' | 'durationMinutes' | 'cancelledAt'>, now: Date): boolean => {
+  if (l.cancelledAt) return false;
+  const start = new Date(l.startsAt).getTime();
+  return now.getTime() >= start - JOIN_EARLY_MINUTES * 60000 && now.getTime() < start + l.durationMinutes * 60000;
+};
+
 // ------------------------------------------------------------------ slots: validation and conflicts (Q-10)
 
 export type Errors<K extends string> = Partial<Record<K, string>>;
-export interface EntryDraft { courseId: string; weekday: string; startTime: string; endTime: string; kind: SlotKind; room: string; section: string; notes: string }
+export interface EntryDraft { courseId: string; weekday: string; startTime: string; endTime: string; kind: SlotKind; room: string; section: string; notes: string; delivery?: SlotDelivery; meetingUrl?: string }
 
 /** Error values are text keys under product.student.timetable.v. Same rules as the database. */
-export function validateEntry(d: EntryDraft): Errors<'courseId' | 'weekday' | 'startTime' | 'endTime' | 'room' | 'section' | 'notes'> {
-  const e: Errors<'courseId' | 'weekday' | 'startTime' | 'endTime' | 'room' | 'section' | 'notes'> = {};
+export function validateEntry(d: EntryDraft): Errors<'courseId' | 'weekday' | 'startTime' | 'endTime' | 'room' | 'section' | 'notes' | 'meetingUrl'> {
+  const e: Errors<'courseId' | 'weekday' | 'startTime' | 'endTime' | 'room' | 'section' | 'notes' | 'meetingUrl'> = {};
   if (!d.courseId) e.courseId = 'required';
   if (!/^[0-6]$/.test(d.weekday)) e.weekday = 'required';
   if (!d.startTime) e.startTime = 'required'; else if (!isHm(d.startTime)) e.startTime = 'time';
@@ -48,6 +89,8 @@ export function validateEntry(d: EntryDraft): Errors<'courseId' | 'weekday' | 's
   if (d.room.trim().length > 40) e.room = 'tooLong';
   if (d.section.trim().length > 20) e.section = 'tooLong';
   if (d.notes.length > 500) e.notes = 'tooLong';
+  // L-1: a link is kept only for online / blended slots (an in-person slot saves none).
+  if (d.delivery && usesMeeting(d.delivery)) { const le = linkError(d.meetingUrl); if (le) e.meetingUrl = le; }
   return e;
 }
 
@@ -95,12 +138,14 @@ export function occurrenceDays(weekday: number, semester: Pick<Semester, 'starts
  * time in its zone, skipping days where this slot already has a lecture (so generating again only
  * fills the gaps — e.g. after the semester was extended).
  */
-export function lecturesFor(entry: Pick<TimetableEntry, 'id' | 'courseId' | 'weekday' | 'startTime' | 'endTime' | 'timeZone' | 'room'>,
+export function lecturesFor(entry: Pick<TimetableEntry, 'id' | 'courseId' | 'weekday' | 'startTime' | 'endTime' | 'timeZone' | 'room'> & Partial<Pick<TimetableEntry, 'delivery' | 'meetingUrl'>>,
   semester: Pick<Semester, 'startsOn' | 'endsOn'>, existing: Lecture[], fromKey?: string): NewLecture[] {
   const taken = new Set(existing.filter((l) => l.entryId === entry.id).map((l) => dayKey(new Date(l.startsAt), entry.timeZone)));
   const minutes = slotMinutes(entry);
   return occurrenceDays(entry.weekday, semester, fromKey).filter((k) => !taken.has(k)).map((k) => ({
     courseId: entry.courseId, entryId: entry.id, startsAt: wallInstant(k, entry.startTime, entry.timeZone).toISOString(), durationMinutes: minutes, room: entry.room,
+    // L-1: generated lectures take the slot's delivery and meeting link
+    ...(entry.delivery !== undefined ? { delivery: entry.delivery, meetingUrl: entry.meetingUrl ?? '' } : {}),
   }));
 }
 
@@ -132,6 +177,24 @@ export function shiftPlan(next: Pick<TimetableEntry, 'id' | 'weekday' | 'startTi
     out.push({ id: l.id, startsAt: at.toISOString(), durationMinutes: minutes, room: next.room });
   }
   return out;
+}
+
+/**
+ * L-1: after a slot's delivery or link changed, its upcoming lectures that still carry the slot's
+ * OLD delivery and link take the new ones. A lecture the student changed on its own (another link,
+ * recorded, …) is a one-week exception and stays as it is. Past lectures never change.
+ */
+export function deliveryPlan(prev: Pick<TimetableEntry, 'id' | 'delivery' | 'meetingUrl'>, next: Pick<TimetableEntry, 'delivery' | 'meetingUrl'>, lectures: Lecture[], now: Date): LectureShift[] {
+  if (prev.delivery === next.delivery && prev.meetingUrl === next.meetingUrl) return [];
+  return upcomingOf(prev.id, lectures, now)
+    .filter((l) => l.delivery === prev.delivery && l.meetingUrl === prev.meetingUrl)
+    .map((l) => ({ id: l.id, delivery: next.delivery, meetingUrl: next.meetingUrl }));
+}
+/** One change per lecture: time / room changes and delivery changes merged by lecture id. */
+export function mergeShifts(a: LectureShift[], b: LectureShift[]): LectureShift[] {
+  const out = new Map<string, LectureShift>();
+  for (const x of [...a, ...b]) out.set(x.id, { ...(out.get(x.id) ?? {}), ...x });
+  return [...out.values()];
 }
 
 /** A lecture the student never touched: nothing recorded on it. */
@@ -203,9 +266,9 @@ export function filterLectures(lectures: Lecture[], f: LectureFilter, now: Date)
   return list.sort((a, b) => (f.when === 'upcoming' ? a.startsAt.localeCompare(b.startsAt) : b.startsAt.localeCompare(a.startsAt)));
 }
 
-export interface LectureDraft { courseId: string; date: string; time: string; duration: string; title: string; number: string; topic: string; room: string }
-export function validateLecture(d: LectureDraft): Errors<'courseId' | 'date' | 'time' | 'duration' | 'title' | 'number' | 'topic' | 'room'> {
-  const e: Errors<'courseId' | 'date' | 'time' | 'duration' | 'title' | 'number' | 'topic' | 'room'> = {};
+export interface LectureDraft { courseId: string; date: string; time: string; duration: string; title: string; number: string; topic: string; room: string; delivery?: Delivery; meetingUrl?: string; recordingUrl?: string }
+export function validateLecture(d: LectureDraft): Errors<'courseId' | 'date' | 'time' | 'duration' | 'title' | 'number' | 'topic' | 'room' | 'meetingUrl' | 'recordingUrl'> {
+  const e: Errors<'courseId' | 'date' | 'time' | 'duration' | 'title' | 'number' | 'topic' | 'room' | 'meetingUrl' | 'recordingUrl'> = {};
   if (!d.courseId) e.courseId = 'required';
   if (!d.date) e.date = 'required';
   else if (!isIsoDate(d.date) || d.date < '2000-01-01' || d.date > '2099-12-31') e.date = 'date';
@@ -216,7 +279,14 @@ export function validateLecture(d: LectureDraft): Errors<'courseId' | 'date' | '
   if (d.number.trim() && (!/^\d{1,3}$/.test(d.number.trim()) || Number(d.number) < 1)) e.number = 'number';
   if (d.topic.length > 500) e.topic = 'tooLong';
   if (d.room.trim().length > 40) e.room = 'tooLong';
+  // L-1: only the link that goes with the delivery is checked (and saved)
+  if (d.delivery && usesMeeting(d.delivery)) { const le = linkError(d.meetingUrl); if (le) e.meetingUrl = le; }
+  if (d.delivery === 'recorded') { const le = linkError(d.recordingUrl); if (le) e.recordingUrl = le; }
   return e;
+}
+/** L-1: the links saved for a delivery — the other link is cleared, so nothing hidden stays behind. */
+export function linksFor(delivery: Delivery, meetingUrl: string | undefined, recordingUrl: string | undefined): { meetingUrl: string; recordingUrl: string } {
+  return { meetingUrl: usesMeeting(delivery) ? linkValue(meetingUrl) : '', recordingUrl: delivery === 'recorded' ? linkValue(recordingUrl) : '' };
 }
 
 /** Draft values of an existing lecture, in `timeZone`. */
@@ -224,6 +294,7 @@ export function lectureDraft(l: Lecture, timeZone: string): LectureDraft {
   return {
     courseId: l.courseId, date: dayKey(new Date(l.startsAt), timeZone), time: hmIn(l.startsAt, timeZone), duration: String(l.durationMinutes),
     title: l.title, number: l.number === null ? '' : String(l.number), topic: l.topic, room: l.room,
+    delivery: l.delivery, meetingUrl: l.meetingUrl, recordingUrl: l.recordingUrl,
   };
 }
 

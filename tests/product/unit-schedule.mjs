@@ -23,8 +23,8 @@ const results = [];
 const test = (name, fn) => { try { fn(); results.push([name, true]); console.log(`PASS  ${name}`); } catch (e) { results.push([name, false]); console.log(`FAIL  ${name}\n      ${e.message.split('\n')[0]}`); } };
 const HEB = 'Asia/Hebron';
 const course = (o) => ({ id: 'c1', semesterId: 's1', specializationId: null, name: 'Circuits', code: '', section: '', instructors: [], description: '', credits: 3, color: 'brand', icon: 'book', status: 'in_progress', archivedAt: null, notes: '', updatedAt: '', ...o });
-const entry = (o) => ({ id: 'e1', courseId: 'c1', weekday: 1, startTime: '08:00', endTime: '09:30', timeZone: HEB, kind: 'lecture', room: 'B201', section: '', notes: '', ...o });
-const lec = (o) => ({ id: 'l1', courseId: 'c1', entryId: 'e1', source: 'timetable', number: null, title: '', topic: '', startsAt: '2026-11-02T06:00:00.000Z', durationMinutes: 90, room: 'B201', studyStatus: 'not_started', attendance: 'unrecorded', cancelledAt: null, rescheduled: false, notes: '', ...o });
+const entry = (o) => ({ id: 'e1', courseId: 'c1', weekday: 1, startTime: '08:00', endTime: '09:30', timeZone: HEB, kind: 'lecture', room: 'B201', section: '', notes: '', delivery: 'in_person', meetingUrl: '', ...o });
+const lec = (o) => ({ id: 'l1', courseId: 'c1', entryId: 'e1', source: 'timetable', number: null, title: '', topic: '', startsAt: '2026-11-02T06:00:00.000Z', durationMinutes: 90, room: 'B201', studyStatus: 'not_started', attendance: 'unrecorded', cancelledAt: null, rescheduled: false, notes: '', delivery: 'in_person', meetingUrl: '', recordingUrl: '', ...o });
 const fall = { startsOn: '2026-10-12', endsOn: '2027-02-05' };
 const local = (iso, tz = HEB) => new Intl.DateTimeFormat('en-GB', { timeZone: tz, weekday: 'short', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso));
 
@@ -173,6 +173,75 @@ test('gridHours and time helpers', () => {
   assert.deepEqual(m.gridHours([entry({ startTime: '08:30', endTime: '09:15' }), entry({ startTime: '13:00', endTime: '14:40' })]), { from: 480, to: 900 });
   assert.equal(m.hmIn('2026-10-19T05:00:00.000Z', HEB), '08:00');
   assert.equal(m.slotMinutes(entry()), 90);
+});
+
+// ------------------------------------------------------------------ Section L-1: online and recorded lectures
+test('L1-1 normalizeLink: any web link (https:// added when missing); other schemes, spaces, no host and over 500 refused', () => {
+  assert.deepEqual(m.normalizeLink(''), { url: '' });
+  assert.deepEqual(m.normalizeLink('  '), { url: '' });
+  assert.deepEqual(m.normalizeLink(' https://zoom.us/j/1?pwd=x '), { url: 'https://zoom.us/j/1?pwd=x' });
+  assert.deepEqual(m.normalizeLink('zoom.us/j/123'), { url: 'https://zoom.us/j/123' });
+  assert.deepEqual(m.normalizeLink('youtu.be/abc'), { url: 'https://youtu.be/abc' });
+  assert.deepEqual(m.normalizeLink('www.youtube.com/watch?v=1&t=2'), { url: 'https://www.youtube.com/watch?v=1&t=2' });
+  assert.deepEqual(m.normalizeLink('http://meet.google.com/a-b'), { url: 'http://meet.google.com/a-b' });
+  assert.deepEqual(m.normalizeLink('HTTPS://Teams.Microsoft.com/l/x'), { url: 'HTTPS://Teams.Microsoft.com/l/x' });
+  for (const bad of ['javascript:alert(1)', 'JavaScript:x', 'data:text/html,x', 'file:///etc/passwd', 'mailto:a@b.co', 'https://a b', 'localhost', 'https://x', 'zoom']) {
+    assert.deepEqual(m.normalizeLink(bad), { error: 'link' }, bad);
+  }
+  assert.deepEqual(m.normalizeLink(`https://a.co/${'x'.repeat(490)}`), { error: 'linkTooLong' });
+  assert.deepEqual(m.normalizeLink(`a.co/${'x'.repeat(487)}`), { url: `https://a.co/${'x'.repeat(487)}` }, '500 characters once https:// is added');
+});
+test('L-1 validateEntry / validateLecture: the link that goes with the delivery is checked', () => {
+  const ok = { courseId: 'c1', weekday: '1', startTime: '08:00', endTime: '09:30', kind: 'lecture', room: '', section: '', notes: '' };
+  assert.deepEqual(m.validateEntry({ ...ok, delivery: 'online', meetingUrl: '' }), {}, 'a link is optional');
+  assert.equal(m.validateEntry({ ...ok, delivery: 'online', meetingUrl: 'javascript:x' }).meetingUrl, 'link');
+  assert.equal(m.validateEntry({ ...ok, delivery: 'blended', meetingUrl: 'bad link' }).meetingUrl, 'link');
+  assert.deepEqual(m.validateEntry({ ...ok, delivery: 'in_person', meetingUrl: 'javascript:x' }), {}, 'in person: the hidden link is ignored (and not saved)');
+  const lok = { courseId: 'c1', date: '2026-11-02', time: '08:00', duration: '60', title: '', number: '', topic: '', room: '' };
+  assert.deepEqual(m.validateLecture(lok), {});
+  assert.equal(m.validateLecture({ ...lok, delivery: 'recorded', recordingUrl: 'data:x' }).recordingUrl, 'link');
+  assert.deepEqual(m.validateLecture({ ...lok, delivery: 'recorded', recordingUrl: 'youtu.be/x', meetingUrl: 'bad' }), {});
+  assert.equal(m.validateLecture({ ...lok, delivery: 'online', meetingUrl: 'bad' }).meetingUrl, 'link');
+});
+test('L-1 linksFor: only the link of the chosen delivery is saved, the other is cleared', () => {
+  assert.deepEqual(m.linksFor('online', ' zoom.us/j/1 ', 'youtu.be/x'), { meetingUrl: 'https://zoom.us/j/1', recordingUrl: '' });
+  assert.deepEqual(m.linksFor('recorded', 'zoom.us/j/1', 'youtu.be/x'), { meetingUrl: '', recordingUrl: 'https://youtu.be/x' });
+  assert.deepEqual(m.linksFor('in_person', 'zoom.us/j/1', 'youtu.be/x'), { meetingUrl: '', recordingUrl: '' });
+});
+test('L-1 lecturesFor: generated lectures take the slot delivery and link', () => {
+  const list = m.lecturesFor(entry({ delivery: 'online', meetingUrl: 'https://zoom.us/j/1' }), { startsOn: '2026-10-19', endsOn: '2026-11-02' }, []);
+  assert.equal(list.length, 3);
+  assert.ok(list.every((l) => l.delivery === 'online' && l.meetingUrl === 'https://zoom.us/j/1'));
+  const old = m.lecturesFor({ id: 'e1', courseId: 'c1', weekday: 1, startTime: '08:00', endTime: '09:30', timeZone: HEB, room: '' }, { startsOn: '2026-10-19', endsOn: '2026-10-19' }, []);
+  assert.equal('delivery' in old[0], false, 'without a delivery nothing is sent (database default)');
+});
+test('L-1 deliveryPlan: upcoming lectures still on the old delivery/link follow; exceptions and past ones stay', () => {
+  const now = new Date('2026-11-01T00:00:00Z');
+  const prev = entry({ delivery: 'online', meetingUrl: 'https://zoom.us/j/1' });
+  const lectures = [
+    lec({ id: 'past', startsAt: '2026-10-26T06:00:00.000Z', delivery: 'online', meetingUrl: 'https://zoom.us/j/1' }),
+    lec({ id: 'a', startsAt: '2026-11-02T06:00:00.000Z', delivery: 'online', meetingUrl: 'https://zoom.us/j/1' }),
+    lec({ id: 'b', startsAt: '2026-11-09T06:00:00.000Z', delivery: 'online', meetingUrl: 'https://zoom.us/j/1', rescheduled: true }),
+    lec({ id: 'rec', startsAt: '2026-11-16T06:00:00.000Z', delivery: 'recorded', recordingUrl: 'https://youtu.be/x' }),
+    lec({ id: 'other', startsAt: '2026-11-23T06:00:00.000Z', delivery: 'online', meetingUrl: 'https://zoom.us/j/OTHER' }),
+    lec({ id: 'slot2', entryId: 'e2', startsAt: '2026-11-03T06:00:00.000Z', delivery: 'online', meetingUrl: 'https://zoom.us/j/1' }),
+  ];
+  assert.deepEqual(m.deliveryPlan(prev, { delivery: 'online', meetingUrl: 'https://zoom.us/j/2' }, lectures, now),
+    [{ id: 'a', delivery: 'online', meetingUrl: 'https://zoom.us/j/2' }, { id: 'b', delivery: 'online', meetingUrl: 'https://zoom.us/j/2' }]);
+  assert.deepEqual(m.deliveryPlan(prev, { delivery: 'online', meetingUrl: 'https://zoom.us/j/1' }, lectures, now), [], 'nothing changed');
+  assert.deepEqual(m.deliveryPlan(prev, { delivery: 'in_person', meetingUrl: '' }, lectures, now).map((x) => x.id), ['a', 'b']);
+});
+test('L-1 mergeShifts: one change per lecture', () => {
+  assert.deepEqual(m.mergeShifts([{ id: 'a', startsAt: 's', durationMinutes: 60, room: 'r' }], [{ id: 'a', delivery: 'online', meetingUrl: 'u' }, { id: 'b', delivery: 'online', meetingUrl: 'u' }]),
+    [{ id: 'a', startsAt: 's', durationMinutes: 60, room: 'r', delivery: 'online', meetingUrl: 'u' }, { id: 'b', delivery: 'online', meetingUrl: 'u' }]);
+});
+test('L1-3 joinLive: stands out from 15 minutes before until the end; never for a cancelled lecture', () => {
+  const l = lec({ startsAt: '2026-11-02T06:00:00.000Z', durationMinutes: 90 });
+  assert.equal(m.joinLive(l, new Date('2026-11-02T05:44:59Z')), false);
+  assert.equal(m.joinLive(l, new Date('2026-11-02T05:45:00Z')), true);
+  assert.equal(m.joinLive(l, new Date('2026-11-02T07:29:59Z')), true);
+  assert.equal(m.joinLive(l, new Date('2026-11-02T07:30:00Z')), false);
+  assert.equal(m.joinLive({ ...l, cancelledAt: '2026-11-01T00:00:00Z' }, new Date('2026-11-02T06:10:00Z')), false);
 });
 
 const passed = results.filter(([, ok]) => ok).length;

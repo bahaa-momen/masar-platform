@@ -13,3 +13,10 @@
 .ps-sr-label .ui-field__label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .st-cal__ev.is-cancelled a { text-decoration: line-through; color: var(--color-muted); }
 .ps-muted-legend { font-style: italic; }
+
+/* Section L-1: online / recorded lectures */
+.ps-url { overflow-wrap: anywhere; max-inline-size: 100%; }
+.ps-out { white-space: nowrap; }
+.ps-delivery { display: inline-flex; }
+.ps-lec__links { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block-start: var(--space-1); }
+.st-tt__online { font-size: var(--text-xs); font-weight: 600; }

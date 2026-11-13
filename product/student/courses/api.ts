@@ -34,6 +34,8 @@ export const LIMITS = {
   // Phase 5A (supabase/migrations/20261116000100_academic_5a.sql)
   systemName: 80, systems: 20, boundaries: 30, letter: 6, maxPointsMax: 10, priorHoursMax: 400, componentName: 80, componentsPerCourse: 30,
   maxScoreMax: 10000, resultNotes: 1000, scenarioName: 80, scenariosPerSemester: 20,
+  // Section L-1 (supabase/migrations/20261118000100_academic_l1.sql)
+  link: 500,
 } as const;
 
 export interface Semester {
@@ -53,6 +55,11 @@ export const SLOT_KINDS = ['lecture', 'lab', 'tutorial'] as const;
 export const STUDY_STATUSES = ['not_started', 'in_progress', 'done'] as const;
 export const ATTENDANCE = ['unrecorded', 'attended', 'absent'] as const;
 export const TIME_ZONES = ['Asia/Hebron', 'Asia/Gaza', 'Asia/Amman'] as const;
+/** Section L-1: how a weekly slot is held; one lecture can also be 'recorded'. */
+export const SLOT_DELIVERIES = ['in_person', 'online', 'blended'] as const;
+export const LECTURE_DELIVERIES = ['in_person', 'online', 'blended', 'recorded'] as const;
+export type SlotDelivery = (typeof SLOT_DELIVERIES)[number];
+export type Delivery = (typeof LECTURE_DELIVERIES)[number];
 export type SlotKind = (typeof SLOT_KINDS)[number];
 export type StudyStatus = (typeof STUDY_STATUSES)[number];
 export type Attendance = (typeof ATTENDANCE)[number];
@@ -62,6 +69,8 @@ export const zoneOf = (tz: string): TimeZoneId => ((TIME_ZONES as readonly strin
 export interface TimetableEntry {
   id: string; courseId: string; weekday: number; startTime: string; endTime: string; timeZone: TimeZoneId;
   kind: SlotKind; room: string; section: string; notes: string;
+  /** Section L-1: in person / online / blended, and the meeting link ('' = none). */
+  delivery: SlotDelivery; meetingUrl: string;
 }
 export type TimetableInput = Omit<TimetableEntry, 'id'>;
 
@@ -70,10 +79,13 @@ export interface Lecture {
   id: string; courseId: string; entryId: string | null; source: 'timetable' | 'manual'; number: number | null;
   title: string; topic: string; startsAt: string; durationMinutes: number; room: string;
   studyStatus: StudyStatus; attendance: Attendance; cancelledAt: string | null; rescheduled: boolean; notes: string;
+  /** Section L-1: this lecture's own delivery and links (a one-week exception is just these values). */
+  delivery: Delivery; meetingUrl: string; recordingUrl: string;
 }
-export type LectureInput = Pick<Lecture, 'courseId' | 'number' | 'title' | 'topic' | 'startsAt' | 'durationMinutes' | 'room'>;
-export type NewLecture = Pick<Lecture, 'courseId' | 'entryId' | 'startsAt' | 'durationMinutes' | 'room'>;
-export interface LectureShift { id: string; startsAt: string; durationMinutes: number; room: string }
+export type LectureInput = Pick<Lecture, 'courseId' | 'number' | 'title' | 'topic' | 'startsAt' | 'durationMinutes' | 'room' | 'delivery' | 'meetingUrl' | 'recordingUrl'>;
+export type NewLecture = Pick<Lecture, 'courseId' | 'entryId' | 'startsAt' | 'durationMinutes' | 'room'> & Partial<Pick<Lecture, 'delivery' | 'meetingUrl'>>;
+/** Q-7 + L-1: what changes on one upcoming lecture after a slot change (an absent field stays as is). */
+export interface LectureShift { id: string; startsAt?: string; durationMinutes?: number; room?: string; delivery?: Delivery; meetingUrl?: string }
 
 /** Phase 3B-2: tasks, exams, personal events and milestones, recurrence series (Q-8 a). */
 export const PRIORITIES = ['high', 'medium', 'low'] as const;
@@ -284,6 +296,7 @@ const hm = (v: unknown): string => String(v ?? '').slice(0, 5);
 const toEntry = (r: Row): TimetableEntry => ({
   id: String(r.id), courseId: String(r.course_id), weekday: Number(r.weekday), startTime: hm(r.start_time), endTime: hm(r.end_time),
   timeZone: zoneOf(String(r.time_zone)), kind: r.kind as SlotKind, room: String(r.room ?? ''), section: String(r.section ?? ''), notes: String(r.notes ?? ''),
+  delivery: ((SLOT_DELIVERIES as readonly string[]).includes(String(r.delivery)) ? r.delivery : 'in_person') as SlotDelivery, meetingUrl: String(r.meeting_url ?? ''),
 });
 const toLecture = (r: Row): Lecture => ({
   id: String(r.id), courseId: String(r.course_id), entryId: r.timetable_entry_id ? String(r.timetable_entry_id) : null,
@@ -291,9 +304,11 @@ const toLecture = (r: Row): Lecture => ({
   title: String(r.title ?? ''), topic: String(r.topic ?? ''), startsAt: new Date(String(r.starts_at)).toISOString(), durationMinutes: Number(r.duration_minutes),
   room: String(r.room ?? ''), studyStatus: r.study_status as StudyStatus, attendance: r.attendance as Attendance,
   cancelledAt: r.cancelled_at ? String(r.cancelled_at) : null, rescheduled: Boolean(r.rescheduled), notes: String(r.notes ?? ''),
+  delivery: ((LECTURE_DELIVERIES as readonly string[]).includes(String(r.delivery)) ? r.delivery : 'in_person') as Delivery,
+  meetingUrl: String(r.meeting_url ?? ''), recordingUrl: String(r.recording_url ?? ''),
 });
-const ENTRY_COLS = 'id,course_id,weekday,start_time,end_time,time_zone,kind,room,section,notes';
-const LECTURE_COLS = 'id,course_id,timetable_entry_id,source,number,title,topic,starts_at,duration_minutes,room,study_status,attendance,cancelled_at,rescheduled,notes';
+const ENTRY_COLS = 'id,course_id,weekday,start_time,end_time,time_zone,kind,room,section,notes,delivery,meeting_url';
+const LECTURE_COLS = 'id,course_id,timetable_entry_id,source,number,title,topic,starts_at,duration_minutes,room,study_status,attendance,cancelled_at,rescheduled,notes,delivery,meeting_url,recording_url';
 const SEM_COLS = 'id,name,starts_on,ends_on,is_current,notes,grading_system_id';
 const COURSE_COLS = 'id,semester_id,specialization_id,name,code,section,instructors,description,credits,color,icon,status,archived_at,notes,updated_at';
 
@@ -440,6 +455,8 @@ const entryRow = (e: Partial<TimetableInput>): Row => {
   if (e.room !== undefined) r.room = e.room.trim();
   if (e.section !== undefined) r.section = e.section.trim();
   if (e.notes !== undefined) r.notes = e.notes;
+  if (e.delivery !== undefined) r.delivery = e.delivery;
+  if (e.meetingUrl !== undefined) r.meeting_url = e.meetingUrl.trim();
   return r;
 };
 
@@ -460,6 +477,7 @@ export async function createLectures(list: NewLecture[]): Promise<number> {
   const rows = list.map((l) => ({
     course_id: l.courseId, timetable_entry_id: l.entryId, source: l.entryId ? 'timetable' : 'manual',
     starts_at: l.startsAt, duration_minutes: l.durationMinutes, room: l.room.trim(),
+    ...(l.delivery !== undefined ? { delivery: l.delivery } : {}), ...(l.meetingUrl !== undefined ? { meeting_url: l.meetingUrl.trim() } : {}),
   }));
   return (await run(browserClient().from('lectures').insert(rows).select('id')) as Row[]).length;
 }
@@ -467,7 +485,15 @@ export async function createLectures(list: NewLecture[]): Promise<number> {
 /** Q-7 (a): moves upcoming lectures after a slot change — one atomic call (public.lectures_shift). */
 export async function shiftLectures(list: LectureShift[]): Promise<number> {
   if (!list.length) return 0;
-  const items = list.map((l) => ({ id: l.id, starts_at: l.startsAt, duration_minutes: l.durationMinutes, room: l.room.trim() }));
+  const items = list.map((l) => {
+    const r: Row = { id: l.id };
+    if (l.startsAt !== undefined) r.starts_at = l.startsAt;
+    if (l.durationMinutes !== undefined) r.duration_minutes = l.durationMinutes;
+    if (l.room !== undefined) r.room = l.room.trim();
+    if (l.delivery !== undefined) r.delivery = l.delivery;
+    if (l.meetingUrl !== undefined) r.meeting_url = l.meetingUrl.trim();
+    return r;
+  });
   return Number(await run(browserClient().rpc('lectures_shift', { p_items: items })));
 }
 
@@ -478,11 +504,12 @@ export async function deleteLectures(ids: string[]): Promise<number> {
 }
 
 export async function createLecture(l: LectureInput): Promise<Lecture> {
-  const row = { course_id: l.courseId, source: 'manual', number: l.number, title: l.title.trim(), topic: l.topic, starts_at: l.startsAt, duration_minutes: l.durationMinutes, room: l.room.trim() };
+  const row = { course_id: l.courseId, source: 'manual', number: l.number, title: l.title.trim(), topic: l.topic, starts_at: l.startsAt, duration_minutes: l.durationMinutes, room: l.room.trim(),
+    delivery: l.delivery, meeting_url: l.meetingUrl.trim(), recording_url: l.recordingUrl.trim() };
   return toLecture(await run(browserClient().from('lectures').insert(row).select(LECTURE_COLS).single()) as Row);
 }
 
-export type LecturePatch = Partial<Pick<Lecture, 'number' | 'title' | 'topic' | 'startsAt' | 'durationMinutes' | 'room' | 'studyStatus' | 'attendance' | 'cancelledAt' | 'rescheduled' | 'notes'>>;
+export type LecturePatch = Partial<Pick<Lecture, 'number' | 'title' | 'topic' | 'startsAt' | 'durationMinutes' | 'room' | 'studyStatus' | 'attendance' | 'cancelledAt' | 'rescheduled' | 'notes' | 'delivery' | 'meetingUrl' | 'recordingUrl'>>;
 export async function updateLecture(id: string, p: LecturePatch): Promise<Lecture> {
   const r: Row = {};
   if (p.number !== undefined) r.number = p.number;
@@ -496,6 +523,9 @@ export async function updateLecture(id: string, p: LecturePatch): Promise<Lectur
   if (p.cancelledAt !== undefined) r.cancelled_at = p.cancelledAt;
   if (p.rescheduled !== undefined) r.rescheduled = p.rescheduled;
   if (p.notes !== undefined) r.notes = p.notes;
+  if (p.delivery !== undefined) r.delivery = p.delivery;
+  if (p.meetingUrl !== undefined) r.meeting_url = p.meetingUrl.trim();
+  if (p.recordingUrl !== undefined) r.recording_url = p.recordingUrl.trim();
   return toLecture(one(await run(browserClient().from('lectures').update(r).eq('id', id).select(LECTURE_COLS)) as Row[]));
 }
 export async function deleteLecture(id: string): Promise<void> {

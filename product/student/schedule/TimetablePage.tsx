@@ -15,6 +15,7 @@ import { defaultSemesterId } from '../courses/model';
 import { formatDay } from '../courses/parts';
 import { activeCourse, gridHours, lecturesFor, minutesOf, semesterSlots, timetableConflicts, upcomingOf } from './model';
 import { CourseDot, DeleteEntry, EntryForm, S, T, formatWall, useWeekStart } from './parts';
+import { DeliveryBadge, EntryLink } from './online';
 
 const SLOT = 30;
 
@@ -75,12 +76,16 @@ function SlotDetails({ entry, data, now, onClose, onEdit, onDelete, onGenerate }
         <dl className="st-dl">
           <dt>{t('student.timetable.when')}</dt><dd>{t(`student.weekdays.long.${entry.weekday}`)} · <bdi>{formatWall(entry.startTime, fmt)}</bdi> – <bdi>{formatWall(entry.endTime, fmt)}</bdi></dd>
           <dt>{t('student.timetable.kindLabel')}</dt><dd>{t(`student.timetable.kind.${entry.kind}`)}</dd>
+          <dt>{t('product.student.schedule.online.label')}</dt><dd data-testid="slot-delivery" data-delivery={entry.delivery}>{t(`product.student.schedule.online.delivery.${entry.delivery}`)}</dd>
           <dt>{t(`${T}.form.room`)}</dt><dd>{entry.room ? <bdi dir="ltr">{entry.room}</bdi> : t(`${T}.details.none`)}</dd>
           <dt>{t(`${T}.form.section`)}</dt><dd>{entry.section || t(`${T}.details.none`)}</dd>
           <dt>{t(`${T}.details.zone`)}</dt><dd>{t(`${S}.zones.${entry.timeZone}`)}</dd>
           <dt>{t(`${T}.details.lectures`)}</dt><dd data-testid="slot-lecture-count">{t(`${T}.details.lectureCount`, { n: n(total), up: n(upcoming) })}</dd>
           {entry.notes && <><dt>{t(`${T}.form.notes`)}</dt><dd className="pc-pre">{entry.notes}</dd></>}
         </dl>
+        {entry.delivery !== 'in_person' && (entry.meetingUrl
+          ? <div className="pc-actions"><EntryLink e={entry} /><bdi dir="ltr" className="st-small st-muted ps-url">{entry.meetingUrl}</bdi></div>
+          : <p className="st-small st-muted">{t('product.student.schedule.online.noLink')}</p>)}
         {missing > 0 && (
           <div className="ps-box">
             <p className="st-small">{t(`${T}.details.missing`, { n: n(missing), ahead: n(missingAhead) })}</p>
@@ -127,6 +132,7 @@ function Grid({ slots, data, days, today, conflictIds, onOpen }: { slots: Timeta
             <span className="st-tt__name">{c?.name}</span>
             <span className="st-small num st-tt__time"><bdi>{formatWall(e.startTime, fmt)}</bdi><span className="st-tt__end"> – <bdi>{formatWall(e.endTime, fmt)}</bdi></span></span>
             {e.room && <span className="st-small" dir="ltr">{e.room}</span>}
+            {e.delivery !== 'in_person' && <span className="st-tt__online" data-testid="slot-online">{t(`product.student.schedule.online.badge.${e.delivery}`)}</span>}
             {/* Read after the visible text (the accessible name contains what is shown). */}
             <span className="visually-hidden">{`${t('student.common.listSep')}${extra}`}</span>
           </button>
@@ -219,6 +225,8 @@ export function TimetablePage({ data }: { data: AcademicData }) {
                       <CourseDot c={data.courses.find((c) => c.id === e.courseId)} />
                       <span className="st-small st-muted"> · {t(`student.timetable.kind.${e.kind}`)}{e.room && <> · <bdi dir="ltr">{e.room}</bdi></>}</span>
                     </button>
+                    <DeliveryBadge d={e.delivery} />
+                    <EntryLink e={e} />
                     {conflictIds.has(e.id) && <Badge tone="danger">{t('student.timetable.conflict')}</Badge>}
                   </li>
                 ))}</ul>

@@ -2142,6 +2142,128 @@ await test('Warnings (5B): another student sees none of it, the owner sees no se
   }
 });
 
+await test('Online lectures (L-1): slot online with a link (javascript: refused, https:// added), generated lectures inherit it; one lecture recorded with its link and a watch time in the plan (L1-2); slot link change follows upcoming lectures only, the exception stays; join stands out at lecture time (L1-3); watch link on home, done does not change study status (L1-4)', async () => {
+  sql(`update public.student_preferences set language = 'ar', week_starts_on = 6, time_zone = 'Asia/Hebron' where user_id = '${studentId}'`);
+  const sem = sql(`select semester_id from public.courses where id = '${courseA}'`);
+  const courseL = sql(`insert into public.courses (owner, semester_id, name, code, color) values ('${studentId}', '${sem}', 'محاضرات عن بعد', 'EE410', 'gold') returning id`).split('\n')[0];
+  const today = sql(`select (now() at time zone 'Asia/Hebron')::date`);
+  let entryL = '';
+  const { page, ctx, logs } = await newPage();
+  const found = [];
+  const W = (sel, o) => page.waitForSelector(sel, { timeout: 15000, ...o });
+  try {
+    await login(page, STUDENT);
+    await page.waitForFunction(() => location.hash === '#account');
+    await go(page, '#app/timetable');
+    await W('[data-testid=product-timetable] [data-testid=add-entry]');
+    await page.click('[data-testid=add-entry]');
+    await W('[data-testid=entry-form]');
+    await page.selectOption('select[name=entry-course]', courseL);
+    await page.selectOption('select[name=entry-weekday]', '4');
+    await page.fill('input[name=entry-start]', '19:00');
+    await page.fill('input[name=entry-end]', '20:00');
+    assert(await page.locator('input[name=entry-meeting-url]').count() === 0, 'link field shown for an in-person slot');
+    await page.selectOption('select[name=entry-delivery]', 'online');
+    await W('input[name=entry-meeting-url]');
+    // L1-1: a link that is not a web link is refused before anything is saved
+    await page.fill('input[name=entry-meeting-url]', 'javascript:alert(1)');
+    if (await page.locator('[data-testid=entry-conflict]').count()) await page.locator('input[name=entry-accept-conflict]').check({ force: true });
+    await page.click('[data-testid=entry-submit]');
+    await W('input[name=entry-meeting-url][aria-invalid=true]');
+    assert(sql(`select count(*) from public.timetable_entries where course_id = '${courseL}'`) === '0', 'slot saved with a javascript: link');
+    await page.fill('input[name=entry-meeting-url]', 'zoom.us/j/123');
+    await axeScan(page, 'entry-form-online', found);
+    await page.click('[data-testid=entry-submit]');
+    await waitClosed(page, 'entry-form');
+    entryL = sql(`select id from public.timetable_entries where course_id = '${courseL}'`);
+    assert(/^[0-9a-f-]{36}$/.test(entryL), `online slot not stored: ${entryL}`);
+    assert(sql(`select delivery || '|' || meeting_url from public.timetable_entries where id = '${entryL}'`) === 'online|https://zoom.us/j/123', 'slot delivery/link (https:// added)');
+    const total = Number(sql(`select count(*) from public.lectures where timetable_entry_id = '${entryL}'`));
+    assert(total > 0, 'no lectures generated');
+    assert(sql(`select count(*) from public.lectures where timetable_entry_id = '${entryL}' and (delivery <> 'online' or meeting_url <> 'https://zoom.us/j/123')`) === '0', 'a generated lecture did not inherit the link');
+    // the grid marks the slot, the details open the link in a new tab, safely
+    await W(`.st-tt__slot[data-entry="${entryL}"] [data-testid=slot-online]`);
+    await page.click(`.st-tt__slot[data-entry="${entryL}"]`);
+    await W('[data-testid=slot-details] [data-testid=join-slot]');
+    const a = page.locator('[data-testid=slot-details] [data-testid=join-slot]');
+    assert(await a.getAttribute('href') === 'https://zoom.us/j/123' && await a.getAttribute('target') === '_blank' && (await a.getAttribute('rel')).includes('noopener'), 'slot join link');
+    await page.keyboard.press('Escape');
+    await waitClosed(page, 'slot-details');
+    // one upcoming lecture becomes recorded (a one-week exception) with its link
+    const ups = sql(`select id from public.lectures where timetable_entry_id = '${entryL}' and starts_at > now() order by starts_at`).split('\n').filter(Boolean);
+    assert(ups.length >= 3, `need 3 upcoming lectures, got ${ups.length}`);
+    const [recId, liveId] = ups;
+    await go(page, `#app/lectures/${recId}`);
+    await W('[data-testid=lecture-delivery][data-delivery=online]');
+    await page.click('[data-testid=edit-lecture]');
+    await W('[data-testid=lecture-form]');
+    await page.selectOption('select[name=lecture-delivery]', 'recorded');
+    await W('input[name=lecture-recording-url]');
+    await page.fill('input[name=lecture-recording-url]', 'data:text/html,x');
+    await page.click('[data-testid=lecture-submit]');
+    await W('input[name=lecture-recording-url][aria-invalid=true]');
+    await page.fill('input[name=lecture-recording-url]', 'youtu.be/abc');
+    await page.click('[data-testid=lecture-submit]');
+    await waitClosed(page, 'lecture-form');
+    await waitSql(`select delivery || '|' || recording_url || '|' || meeting_url from public.lectures where id = '${recId}'`, 'recorded|https://youtu.be/abc|', 'recorded lecture not saved (or meeting link kept)');
+    await W('[data-testid=lecture-delivery][data-delivery=recorded] [data-testid=watch-recording]');
+    assert(await page.locator('[data-testid=watch-recording]').first().getAttribute('href') === 'https://youtu.be/abc', 'watch link');
+    // L1-2: a watch time = a plan item linked to the lecture
+    await page.click('[data-testid=watch-add]');
+    await W('[data-testid=watch-form]');
+    await page.fill('input[name=watch-day]', today);
+    await page.fill('input[name=watch-minutes]', '1000');
+    await page.click('[data-testid=watch-submit]');
+    await W('input[name=watch-minutes][aria-invalid=true]');
+    await page.fill('input[name=watch-minutes]', '45');
+    await axeScan(page, 'watch-form', found);
+    await page.click('[data-testid=watch-submit]');
+    await waitClosed(page, 'watch-form');
+    await waitSql(`select count(*) from public.plan_items where lecture_id = '${recId}' and day = '${today}' and planned_minutes = 45`, '1', 'watch time not added to the plan');
+    await W(`[data-testid=watch-times] [data-day="${today}"]`);
+    await axeScan(page, 'lecture-recorded', found);
+    // the slot link changes: upcoming lectures still on the old link follow; the exception and past lectures stay
+    await go(page, '#app/timetable');
+    await W(`.st-tt__slot[data-entry="${entryL}"]`);
+    await page.click(`.st-tt__slot[data-entry="${entryL}"]`);
+    await W('[data-testid=slot-details]');
+    await page.click('[data-testid=edit-entry]');
+    await W('[data-testid=entry-form]');
+    await page.fill('input[name=entry-meeting-url]', 'https://zoom.us/j/456');
+    await page.click('[data-testid=entry-submit]');
+    await waitClosed(page, 'entry-form');
+    await waitSql(`select count(*) from public.lectures where timetable_entry_id = '${entryL}' and starts_at > now() and id <> '${recId}' and meeting_url <> 'https://zoom.us/j/456'`, '0', 'upcoming lectures did not follow the new link');
+    assert(sql(`select delivery || '|' || recording_url from public.lectures where id = '${recId}'`) === 'recorded|https://youtu.be/abc', 'the one-week exception was overwritten');
+    assert(sql(`select count(*) from public.lectures where timetable_entry_id = '${entryL}' and starts_at < now() and meeting_url <> 'https://zoom.us/j/123'`) === '0', 'a past lecture changed');
+    // L1-3: at lecture time the join button stands out (home and lecture list)
+    sql(`update public.lectures set starts_at = now() - interval '5 minutes', rescheduled = true where id = '${liveId}'`);
+    await go(page, '#app/home');
+    await W(`[data-testid=home-lectures] [data-lecture="${liveId}"] [data-testid=join-lecture][data-live=true]`);
+    assert(await page.locator(`[data-testid=home-lectures] [data-lecture="${liveId}"] [data-testid=join-lecture]`).getAttribute('href') === 'https://zoom.us/j/456', 'home join link');
+    // L1-2 / L1-4: the watch time on home has the recording link; marking it done leaves the lecture status alone
+    const row = page.locator('[data-testid=home-plan-items] li', { has: page.locator('[data-testid=item-watch]') });
+    await row.first().waitFor({ timeout: 15000 });
+    assert(await row.first().locator('[data-testid=item-watch]').getAttribute('href') === 'https://youtu.be/abc', 'home watch link');
+    await axeScan(page, 'home-online', found);
+    await row.first().locator('[data-testid=item-done]').click();
+    await waitSql(`select status from public.plan_items where lecture_id = '${recId}' and day = '${today}'`, 'done', 'watch item not marked done');
+    assert(sql(`select study_status from public.lectures where id = '${recId}'`) === 'not_started', 'L1-4: the lecture study status changed');
+    // the list shows the badges
+    await go(page, `#app/courses/${courseL}/lectures`);
+    await W(`[data-lecture="${recId}"] [data-testid=delivery-badge][data-delivery=recorded]`);
+    fs.writeFileSync('reports/product/axe-online.json', JSON.stringify(found, null, 2));
+    for (const v of found) console.log(`      [${v.impact}] ${v.screen}: ${v.id} ×${v.n} (${v.sample})`);
+    const bad = found.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    assert(!bad.length, `axe: ${bad.length} serious/critical: ${[...new Set(bad.map((v) => `${v.screen}:${v.id}`))].join(', ')}`);
+    assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+    await page.screenshot({ path: `${SHOTS}/60-online-lectures.png` });
+    return `${total} online lectures, exception kept, join live, watch time done`;
+  } finally {
+    await ctx.close();
+    sql(`delete from public.plan_items where course_id = '${courseL}'; delete from public.lectures where course_id = '${courseL}'; delete from public.timetable_entries where course_id = '${courseL}'; delete from public.courses where id = '${courseL}'`);
+  }
+});
+
 await test('Student: expiry → read-only for 72 h, then locked (server clock), nothing deleted', async () => {
   sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`); // Phase 3A: no cascade from an earlier failure
   sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);
