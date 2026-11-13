@@ -1985,26 +1985,6 @@ await test('Grades (5A): another student sees none of it (even with the link), t
   }
 });
 
-await test('Student: expiry → read-only for 72 h, then locked (server clock), nothing deleted', async () => {
-  sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`); // Phase 3A: no cascade from an earlier failure
-  sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);
-  const { page, ctx } = await newPage();
-  await login(page, STUDENT);
-  await page.waitForFunction(() => location.hash === '#account');
-  await page.waitForSelector('#page-title');
-  assert((await title(page)) === tr('auth.account.readOnly.title'), `title: ${await title(page)}`);
-  assert(await page.locator('.acct-demo').count() === 0, 'sample items shown');
-  assert(sql(`select private.access_state('${studentId}')`) === 'read_only', 'server state not read_only');
-  sql(`update public.subscriptions set expires_at = now() - interval '73 hours' where student_id = '${studentId}' and status = 'active'`);
-  await page.reload();
-  await page.waitForSelector('#page-title');
-  assert((await title(page)) === tr('auth.account.locked.title'), `title: ${await title(page)}`);
-  assert(sql(`select private.access_state('${studentId}')`) === 'locked', 'server state not locked');
-  assert(sql(`select count(*) from public.student_preferences where user_id = '${studentId}'`) === '1', 'data deleted');
-  await page.screenshot({ path: `${SHOTS}/10-locked.png` });
-  await ctx.close();
-});
-
 // ------------------------------------------------------------------ Phase 5B: early warnings, explained suggestions, progress (Q-30 … Q-32)
 const IK = 'product.student.insights';
 let lateTasks = [];
@@ -2160,6 +2140,26 @@ await test('Warnings (5B): another student sees none of it, the owner sees no se
     sql(`delete from public.insight_responses where owner = '${studentId}'; delete from public.insight_settings where owner = '${studentId}'`);
     if (lateTasks.length) sql(`delete from public.tasks where id in (${lateTasks.map((x) => `'${x}'`).join(',')})`);
   }
+});
+
+await test('Student: expiry → read-only for 72 h, then locked (server clock), nothing deleted', async () => {
+  sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`); // Phase 3A: no cascade from an earlier failure
+  sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);
+  const { page, ctx } = await newPage();
+  await login(page, STUDENT);
+  await page.waitForFunction(() => location.hash === '#account');
+  await page.waitForSelector('#page-title');
+  assert((await title(page)) === tr('auth.account.readOnly.title'), `title: ${await title(page)}`);
+  assert(await page.locator('.acct-demo').count() === 0, 'sample items shown');
+  assert(sql(`select private.access_state('${studentId}')`) === 'read_only', 'server state not read_only');
+  sql(`update public.subscriptions set expires_at = now() - interval '73 hours' where student_id = '${studentId}' and status = 'active'`);
+  await page.reload();
+  await page.waitForSelector('#page-title');
+  assert((await title(page)) === tr('auth.account.locked.title'), `title: ${await title(page)}`);
+  assert(sql(`select private.access_state('${studentId}')`) === 'locked', 'server state not locked');
+  assert(sql(`select count(*) from public.student_preferences where user_id = '${studentId}'`) === '1', 'data deleted');
+  await page.screenshot({ path: `${SHOTS}/10-locked.png` });
+  await ctx.close();
 });
 
 // ------------------------------------------------------------------ password reset
