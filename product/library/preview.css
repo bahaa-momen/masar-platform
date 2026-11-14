@@ -1,0 +1,9 @@
+/* Phase 6C: the file preview and its open button, shared by the student library and the admin public library (moved from product/student/library/library.css). */
+.lb-row__open { background: none; border: 0; padding: 0; font: inherit; font-weight: var(--weight-semibold); text-align: start; cursor: pointer; color: var(--color-brand); }
+.lb-row__open:hover, a.lb-row__name:hover { text-decoration: underline; }
+.lb-error { color: var(--color-danger); }
+.lb-preview { display: flex; flex-direction: column; gap: var(--space-2); }
+.lb-preview__frame { inline-size: 100%; block-size: min(70vh, 48rem); border: 1px solid var(--color-line); border-radius: var(--radius-sm); background: var(--color-surface); }
+.lb-preview__img { max-inline-size: 100%; max-block-size: 70vh; object-fit: contain; align-self: center; }
+.lb-preview__media { inline-size: 100%; max-block-size: 70vh; }
+.lb-preview__text { margin: 0; max-block-size: 60vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding: var(--space-3); background: var(--color-surface-2); border-radius: var(--radius-sm); font-size: var(--text-sm); }

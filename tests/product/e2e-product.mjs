@@ -2554,6 +2554,147 @@ await test('Library (6B): tags (suggested + own), favourite, link to a course fr
   return 'tags, favourite, links, search, by course, attach and upload-attach, Q-41 general + own limit';
 });
 
+await test('Public library (6C): the owner (library.manage by default) adds a file — refused without the rights confirmation, then uploaded straight to the private bucket and published, a second one stays a draft; the student browses by university, searches (Arabic forms), previews and downloads through signed links, sees no draft, saves a shortcut (no space used) that shows in her search; hide → her shortcut says unavailable; delete removes the object for real; audit; axe', async () => {
+  sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`);
+  const UNI = 'جامعة بيرزيت';
+  const found = [];
+  let pub = '';
+  let draft = '';
+  // 1. the owner adds two files
+  const o = await ownerPage();
+  try {
+    const W = (sel, opt) => o.page.waitForSelector(sel, { timeout: 20000, ...opt });
+    await go(o.page, '#admin/library');
+    await W('[data-testid=public-library-admin]');
+    await W('[data-testid=pl-space][data-quota="1073741824"]');
+    await o.page.click('[data-testid=pl-add]');
+    await W('[data-testid=pl-form]');
+    await o.page.setInputFiles('[data-testid=pl-file]', [{ name: 'ملخص الإحصاء.txt', mimeType: 'text/plain', buffer: Buffer.from('ملخص الفصل الأول: الوسط والوسيط', 'utf8') }]);
+    await W('[data-testid=pl-picked]');
+    assert(await o.page.inputValue('input[name=pl-title]') === 'ملخص الإحصاء', 'title not suggested from the file name');
+    await o.page.fill('input[name=pl-university]', UNI);
+    await o.page.fill('input[name=pl-specialization]', 'علم الحاسوب');
+    await o.page.fill('input[name=pl-courseName]', 'الإحصاء');
+    await o.page.fill('input[name=pl-courseCode]', 'STAT101');
+    await o.page.fill('input[name=pl-author]', 'د. أحمد');
+    await o.page.fill('input[name=pl-tags]', 'ملخص، نهائي');
+    // Q-46: no upload without the confirmation
+    await o.page.click('[data-testid=pl-save]');
+    await W('input[name=pl-rights][aria-invalid=true]');
+    assert(sql(`select count(*) from public.public_library_items`) === '0', 'an item was created without the rights confirmation');
+    await axeScan(o.page, 'admin-library-form', found);
+    await o.page.check('input[name=pl-rights]', { force: true });
+    await o.page.click('[data-testid=pl-save]');
+    await waitSql(`select count(*) from public.public_library_items where status = 'published' and university = '${UNI}'`, '1', 'the file was not uploaded and published', 30000);
+    pub = sql(`select id from public.public_library_items where status = 'published'`);
+    assert(sql(`select count(*) from storage.objects where bucket_id = 'public-library' and name = 'items/${pub}'`) === '1', 'no stored object in the public bucket');
+    assert(sql(`select tags::text from public.public_library_items where id = '${pub}'`) === '{ملخص,نهائي}', 'tags (Arabic comma) not stored');
+    await W(`[data-pl="${pub}"][data-status=published]`);
+    // a second file, kept as a draft
+    await o.page.click('[data-testid=pl-add]');
+    await W('[data-testid=pl-form]');
+    await o.page.setInputFiles('[data-testid=pl-file]', [{ name: 'draft-guide.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%draft\n', 'utf8') }]);
+    await o.page.fill('input[name=pl-title]', 'دليل قيد المراجعة');
+    await o.page.check('input[name=pl-rights]', { force: true });
+    await o.page.uncheck('input[name=pl-publish-now]', { force: true });
+    await o.page.click('[data-testid=pl-save]');
+    await waitSql(`select count(*) from public.public_library_items where status = 'draft'`, '1', 'the draft was not uploaded', 30000);
+    draft = sql(`select id from public.public_library_items where status = 'draft'`);
+    await W(`[data-pl="${draft}"][data-status=draft]`);
+    // preview before publishing (staff)
+    await o.page.click(`[data-pl="${pub}"] [data-testid=pl-open]`);
+    await W('[data-testid=pl-preview-text]');
+    assert((await o.page.locator('[data-testid=pl-preview-text]').innerText()).includes('الوسيط'), 'staff preview text');
+    await o.page.keyboard.press('Escape');
+    await axeScan(o.page, 'admin-library', found);
+    await o.page.screenshot({ path: `${SHOTS}/66-public-library-admin.png` });
+  } finally { await o.ctx.close(); }
+  // 2. the student
+  const { page, ctx, logs } = await newPage();
+  const W = (sel, opt) => page.waitForSelector(sel, { timeout: 20000, ...opt });
+  try {
+    await login(page, STUDENT);
+    await page.waitForFunction(() => location.hash === '#account');
+    await go(page, '#app/library/public');
+    await W('[data-testid=public-library]');
+    await W(`[data-pub="${pub}"]`);
+    assert(await page.locator(`[data-pub="${draft}"]`).count() === 0, 'the student sees a draft');
+    assert((await page.locator(`[data-pub="${pub}"]`).innerText()).includes(tr('product.student.library.pub.source')), 'source line missing');
+    await page.selectOption('select[name=pub-uni]', UNI);
+    await W(`[data-testid=pub-list] [data-pub="${pub}"]`);
+    await page.fill('input[name=pub-q]', 'الاحصاء'); // without hamza
+    await W(`[data-testid=pub-list] [data-pub="${pub}"]`);
+    await page.click(`[data-pub="${pub}"] [data-testid=pub-open]`);
+    await W('[data-testid=pub-preview-text]');
+    assert((await page.locator('[data-testid=pub-preview-text]').innerText()).includes('الوسط'), 'student preview text');
+    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.click('[data-testid=pub-preview-download]')]);
+    assert(dl.suggestedFilename().endsWith('.txt'), `download name ${dl.suggestedFilename()}`);
+    await page.keyboard.press('Escape');
+    await axeScan(page, 'public-library', found);
+    // save a shortcut
+    const usedBefore = sql(`select coalesce(sum(size_bytes), 0) from public.files where owner = '${studentId}'`);
+    await page.click(`[data-pub="${pub}"] [data-testid=pub-save]`);
+    await waitSql(`select count(*) from public.public_library_saves where owner = '${studentId}' and item_id = '${pub}'`, '1', 'save not stored');
+    await W(`[data-pub="${pub}"] [data-testid=pub-unsave]`);
+    assert(sql(`select coalesce(sum(size_bytes), 0) from public.files where owner = '${studentId}'`) === usedBefore, 'a shortcut used space');
+    await go(page, '#app/library/saved');
+    await W(`[data-testid=public-saved] [data-pub="${pub}"]`);
+    await axeScan(page, 'public-saved', found);
+    // Q-45: it shows in her own library search too
+    await go(page, '#app/library');
+    await W('input[name=lib-search]');
+    await page.fill('input[name=lib-search]', 'STAT101');
+    await W(`[data-testid=saved-hits] [data-pub="${pub}"]`);
+    // no access without a login (anon) — the object needs a signed link
+    const anon = await fetch(`${process.env.SUPABASE_URL || 'http://127.0.0.1:54321'}/storage/v1/object/public/public-library/items/${pub}`);
+    assert(anon.status >= 400, `anonymous read of the object: HTTP ${anon.status}`);
+    await page.screenshot({ path: `${SHOTS}/67-public-library-student.png` });
+  } finally { await ctx.close(); }
+  // 3. the owner hides the file, then deletes both
+  const o2 = await ownerPage();
+  try {
+    const W2 = (sel, opt) => o2.page.waitForSelector(sel, { timeout: 20000, ...opt });
+    await go(o2.page, '#admin/library');
+    await W2(`[data-pl="${pub}"] [data-testid=pl-hide]`);
+    await o2.page.click(`[data-pl="${pub}"] [data-testid=pl-hide]`);
+    await waitSql(`select status from public.public_library_items where id = '${pub}'`, 'draft', 'hide not stored');
+  } finally { await o2.ctx.close(); }
+  const s2 = await newPage();
+  try {
+    await login(s2.page, STUDENT);
+    await s2.page.waitForFunction(() => location.hash === '#account');
+    await go(s2.page, '#app/library/saved');
+    await s2.page.waitForSelector('[data-testid=public-saved] [data-gone=true]', { timeout: 20000 });
+    await go(s2.page, '#app/library/public');
+    await s2.page.waitForSelector('[data-testid=public-library]', { timeout: 20000 });
+    assert(await s2.page.locator(`[data-pub="${pub}"]`).count() === 0, 'a hidden file is still listed');
+  } finally { await s2.ctx.close(); }
+  const o3 = await ownerPage();
+  try {
+    const W3 = (sel, opt) => o3.page.waitForSelector(sel, { timeout: 20000, ...opt });
+    await go(o3.page, '#admin/library');
+    for (const id of [pub, draft]) {
+      await W3(`[data-pl="${id}"] [data-testid=pl-delete]`);
+      await o3.page.click(`[data-pl="${id}"] [data-testid=pl-delete]`);
+      await o3.page.click('[data-testid=pl-delete-confirm]');
+      await waitSql(`select count(*) from public.public_library_items where id = '${id}'`, '0', 'delete failed');
+    }
+    assert(sql(`select count(*) from storage.objects where bucket_id = 'public-library'`) === '0', 'objects left in the public bucket');
+    assert(sql(`select count(*) from public.public_library_saves where owner = '${studentId}' and item_id is null`) === '1', 'the student\'s shortcut was deleted');
+    assert(sql(`select string_agg(action, ',' order by id) from public.audit_log where target_kind = 'library' and target_id = '${pub}'`) === 'library.upload,library.publish,library.unpublish,library.delete', 'audit trail');
+    await go(o3.page, '#admin/audit');
+    await o3.page.waitForSelector('[data-audit="library.upload"]', { timeout: 20000 });
+    assert((await o3.page.locator('main').innerText()).includes(tr('admin.audit.actions.library.upload')), 'audit label missing');
+  } finally { await o3.ctx.close(); }
+  sql(`delete from public.public_library_saves where owner = '${studentId}'`);
+  fs.writeFileSync('reports/product/axe-public-library-6c.json', JSON.stringify(found, null, 2));
+  for (const v of found) console.log(`      [${v.impact}] ${v.screen}: ${v.id} ×${v.n} (${v.sample})`);
+  const bad = found.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  assert(!bad.length, `axe: ${bad.length} serious/critical: ${[...new Set(bad.map((v) => `${v.screen}:${v.id}`))].join(', ')}`);
+  assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+  return 'rights, upload + publish, draft hidden, browse/search/preview/download, save + search, hide, delete, audit';
+});
+
 await test('Student: expiry → read-only for 72 h, then locked (server clock), nothing deleted', async () => {
   sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`); // Phase 3A: no cascade from an earlier failure
   sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);

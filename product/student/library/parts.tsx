@@ -11,6 +11,7 @@ import {
 } from '../courses/api';
 import { ACCEPT, TAG_SUGGESTIONS, kindOf, linksOf, planUploads, previewOf, tagError, usedBytes } from './model';
 import { uploadOne } from './upload';
+import '../../library/preview.css';
 
 /** Texts: product.student.library.* */
 export const LB = 'product.student.library';

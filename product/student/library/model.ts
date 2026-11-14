@@ -1,4 +1,6 @@
 import type { AcademicData, FileLink, LibFile, LibFolder, LinkKind } from '../courses/api';
+import { extOf, typeOf, kindOf, fold } from '../../library/shared';
+import type { FileKind } from '../../library/shared';
 
 /**
  * Phase 6A — the library's pure rules (plan docs/phase6-plan.md; Q-35 … Q-40 a). No React, no
@@ -13,48 +15,9 @@ export const NAME_MAX = { file: 200, folder: 120 } as const;
 /** An upload left unfinished (tab closed…) for this long is cleaned up on the next visit. */
 export const STALE_UPLOAD_MS = 60 * 60 * 1000;
 
-export type FileKind = 'pdf' | 'image' | 'doc' | 'slides' | 'sheet' | 'text' | 'audio' | 'video';
-
-/**
- * Q-38 (a): the approved academic types, by extension → the content type stored (the browser's own
- * guess is not trusted: it is often empty for .md or .heic). Anything else is refused.
- */
-const TYPES: Record<string, { mime: string; kind: FileKind }> = {
-  pdf: { mime: 'application/pdf', kind: 'pdf' },
-  jpg: { mime: 'image/jpeg', kind: 'image' }, jpeg: { mime: 'image/jpeg', kind: 'image' }, png: { mime: 'image/png', kind: 'image' },
-  webp: { mime: 'image/webp', kind: 'image' }, gif: { mime: 'image/gif', kind: 'image' }, heic: { mime: 'image/heic', kind: 'image' }, heif: { mime: 'image/heif', kind: 'image' },
-  doc: { mime: 'application/msword', kind: 'doc' }, docx: { mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', kind: 'doc' },
-  odt: { mime: 'application/vnd.oasis.opendocument.text', kind: 'doc' }, rtf: { mime: 'application/rtf', kind: 'doc' },
-  ppt: { mime: 'application/vnd.ms-powerpoint', kind: 'slides' }, pptx: { mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', kind: 'slides' },
-  odp: { mime: 'application/vnd.oasis.opendocument.presentation', kind: 'slides' },
-  xls: { mime: 'application/vnd.ms-excel', kind: 'sheet' }, xlsx: { mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', kind: 'sheet' },
-  ods: { mime: 'application/vnd.oasis.opendocument.spreadsheet', kind: 'sheet' },
-  txt: { mime: 'text/plain', kind: 'text' }, md: { mime: 'text/markdown', kind: 'text' }, csv: { mime: 'text/csv', kind: 'text' },
-  mp3: { mime: 'audio/mpeg', kind: 'audio' }, m4a: { mime: 'audio/mp4', kind: 'audio' }, wav: { mime: 'audio/wav', kind: 'audio' },
-  ogg: { mime: 'audio/ogg', kind: 'audio' }, oga: { mime: 'audio/ogg', kind: 'audio' }, weba: { mime: 'audio/webm', kind: 'audio' }, aac: { mime: 'audio/aac', kind: 'audio' },
-  mp4: { mime: 'video/mp4', kind: 'video' }, m4v: { mime: 'video/mp4', kind: 'video' }, webm: { mime: 'video/webm', kind: 'video' }, mov: { mime: 'video/quicktime', kind: 'video' },
-};
-/** For the file picker's accept attribute. */
-export const ACCEPT = Object.keys(TYPES).map((e) => `.${e}`).join(',');
-
-export const extOf = (name: string): string => { const m = /\.([a-z0-9]{1,8})$/i.exec(name.trim()); return m ? m[1].toLowerCase() : ''; };
-export const typeOf = (name: string): { mime: string; kind: FileKind } | null => TYPES[extOf(name)] ?? null;
-const KIND_BY_MIME = new Map(Object.values(TYPES).map((v) => [v.mime, v.kind]));
-export const kindOf = (mime: string): FileKind => KIND_BY_MIME.get(mime) ?? 'doc';
-
-/**
- * Q-40 (a): what opens inside the site. Office files are downloaded (showing them would mean
- * sending the file to an outside viewer).
- */
-export type PreviewKind = 'pdf' | 'image' | 'audio' | 'video' | 'text' | null;
-export function previewOf(mime: string): PreviewKind {
-  const k = kindOf(mime);
-  if (k === 'pdf' || k === 'audio' || k === 'video' || k === 'text') return k;
-  // HEIC/HEIF do not display in most browsers
-  if (k === 'image') return mime === 'image/heic' || mime === 'image/heif' ? null : 'image';
-  return null;
-}
-
+// The approved types, preview kinds and search folding are shared with the admin public library (6C).
+export { ACCEPT, extOf, typeOf, kindOf, previewOf, fold, formatBytes, tagError, TAG_MAX, TAGS_PER_FILE } from '../../library/shared';
+export type { FileKind, PreviewKind } from '../../library/shared';
 // ------------------------------------------------------------------ names
 
 /** Error key under product.student.library.v, or undefined. Same rules as the database. */
@@ -185,31 +148,11 @@ export function planUploads(picked: Array<{ name: string; size: number }>, exist
 export const staleUploads = (files: LibFile[], now: Date): LibFile[] =>
   files.filter((f) => f.status === 'uploading' && now.getTime() - new Date(f.createdAt).getTime() > STALE_UPLOAD_MS);
 
-/** Bytes as "820 KB", "12.5 MB", "1.2 GB" in the student's numerals. */
-export function formatBytes(n: number, locale: string): string {
-  const unit = n >= 1024 ** 3 ? 'gigabyte' : n >= 1024 ** 2 ? 'megabyte' : n >= 1024 ? 'kilobyte' : 'byte';
-  const v = unit === 'gigabyte' ? n / 1024 ** 3 : unit === 'megabyte' ? n / 1024 ** 2 : unit === 'kilobyte' ? n / 1024 : n;
-  return new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'short', maximumFractionDigits: v < 10 && unit !== 'byte' ? 1 : 0 }).format(v);
-}
-
 // ------------------------------------------------------------------ Phase 6B: tags, search, links
 
-export const TAG_MAX = 30;
-export const TAGS_PER_FILE = 10;
 /** Suggested tags (§20: Exam, Assignment, Revision, Summary) — keys under product.student.library.tagSuggest. */
 export const TAG_SUGGESTIONS = ['exam', 'assignment', 'revision', 'summary'] as const;
 
-/** Error key under product.student.library.v for a new tag, or undefined. Same rules as the database. */
-export function tagError(tag: string, existing: string[]): string | undefined {
-  const v = tag.trim();
-  if (!v) return 'required';
-  if (v.length > TAG_MAX) return 'tagLong';
-  // eslint-disable-next-line no-control-regex
-  if (/[\u0000-\u001f]/.test(v)) return 'chars';
-  if (existing.some((x) => x.toLowerCase() === v.toLowerCase())) return 'tagTwice';
-  if (existing.length >= TAGS_PER_FILE) return 'tagMany';
-  return undefined;
-}
 /** Every tag the student uses, most used first. */
 export function allTags(files: LibFile[]): string[] {
   const n = new Map<string, number>();
@@ -237,12 +180,6 @@ export type SortKey = 'new' | 'old' | 'name' | 'size';
 export interface FileQuery { text: string; kind: FileKind | ''; tag: string; favorites: boolean; sort: SortKey }
 export const EMPTY_QUERY: FileQuery = { text: '', kind: '', tag: '', favorites: false, sort: 'new' };
 export const queryActive = (q: FileQuery): boolean => !!(q.text.trim() || q.kind || q.tag || q.favorites);
-
-/** Lower-case, Arabic letter forms unified (alef forms, teh marbuta, alef maksura), diacritics removed — so a search finds what the student meant. */
-export function fold(s: string): string {
-  return s.toLowerCase().normalize('NFKD').replace(/[\u064B-\u065F\u0670\u0640]/g, '')
-    .replace(/[\u0622\u0623\u0625]/g, '\u0627').replace(/\u0629/g, '\u0647').replace(/\u0649/g, '\u064A');
-}
 
 /**
  * §20 (6–9): search by file name, tag, the linked course (name, code), its instructors and its

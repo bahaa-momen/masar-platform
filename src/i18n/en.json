@@ -786,7 +786,8 @@
       "access": "Exceptional access",
       "locked": "Locked for this role",
       "pending": "Waiting for decision {id}",
-      "later": "Built in phase {n}"
+      "later": "Built in phase {n}",
+      "library": "Public library"
     },
     "perm": {
       "missing": "Unavailable: needs the “{perm}” permission."
@@ -830,6 +831,9 @@
       },
       "access": {
         "exceptional": "Exceptional access to a student's content"
+      },
+      "library": {
+        "manage": "Manage the public library"
       }
     },
     "forbidden": {
@@ -1189,7 +1193,8 @@
         "feedback": "Feedback",
         "staff": "Staff",
         "settings": "Settings",
-        "account": "Account"
+        "account": "Account",
+        "library": "Public library"
       },
       "actions": {
         "student": {
@@ -1234,13 +1239,21 @@
         },
         "settings": {
           "update": "Platform settings changed",
-          "storage_quota": "Changed the general storage limit"
+          "storage_quota": "Changed the general storage limit",
+          "library_quota": "Changed the public library space limit"
         },
         "account": {
           "register": "Account created"
         },
         "owner": {
           "bootstrap": "Owner set (one time)"
+        },
+        "library": {
+          "upload": "Uploaded a file to the public library",
+          "update": "Edited a public library file",
+          "publish": "Published a public library file",
+          "unpublish": "Hid a public library file",
+          "delete": "Deleted a public library file"
         }
       }
     },
@@ -2167,7 +2180,8 @@
           "folderCycle": "A folder cannot move inside itself or one of its sub-folders.",
           "folderNotEmpty": "The folder still has files in it. Reload the page and try again.",
           "uploadFailed": "The file could not be uploaded and nothing was saved. Try again.",
-          "alreadyLinked": "The file is already linked to this."
+          "alreadyLinked": "The file is already linked to this.",
+          "alreadySaved": "This file is already in your library."
         },
         "load": {
           "title": "Your courses could not be loaded",
@@ -4043,7 +4057,9 @@
           "label": "View",
           "folders": "Folders",
           "courses": "By course",
-          "favorites": "Favourites"
+          "favorites": "Favourites",
+          "public": "Public library",
+          "saved": "Saved from public"
         },
         "linkCount": "linked to {n}",
         "search": {
@@ -4130,6 +4146,41 @@
           "courseFiles": "Course files",
           "others": "Files of the course's tasks and exams",
           "unlinked": "{n} files not linked to any course — they are in “Folders”."
+        },
+        "pub": {
+          "title": "Public library",
+          "desc": "Official files the platform team publishes for every subscriber: summaries, past exams, guides. Saving one to your library is a shortcut and uses none of your space.",
+          "source": "Source: platform team",
+          "author": "Summary by: {name}",
+          "general": "General",
+          "empty": "The public library is empty for now",
+          "emptyDesc": "Files appear here when the platform team publishes them.",
+          "browse": "Browse and search",
+          "search": "Search the public library",
+          "searchHint": "By title, course or its code, specialization, university, tag or author.",
+          "university": "University",
+          "specialization": "Specialization",
+          "course": "Course",
+          "allUni": "All universities",
+          "allSpec": "All specializations",
+          "allCourse": "All courses",
+          "sortBy": {
+            "new": "Newest first",
+            "title": "By title",
+            "size": "Largest first"
+          },
+          "count": "{n} files",
+          "save": "Add to my library",
+          "saved": "In my library",
+          "added": "Added to your library (a shortcut; uses none of your space).",
+          "removed": "Removed from your library.",
+          "savedTitle": "Saved from the public library",
+          "savedDesc": "Shortcuts to public library files. When the team updates a file you see the new version automatically.",
+          "savedEmpty": "Nothing saved yet",
+          "savedEmptyDesc": "Open “Public library” and press “Add to my library” next to any file.",
+          "gone": "This file is no longer available in the public library.",
+          "remove": "Remove from my library",
+          "inSearch": "From the public library ({n})"
         }
       }
     },
@@ -4181,6 +4232,106 @@
         "failed": "Could not save. Try again.",
         "loadError": "Could not load the storage numbers.",
         "loading": "Loading…"
+      },
+      "library": {
+        "desc": "One official library for every subscriber. What you publish here every subscribed student sees (read and download only); drafts are seen only by the library team. Nobody here sees who saved a file.",
+        "add": "Add a file",
+        "addTitle": "Add a file to the public library",
+        "editTitle": "Edit “{title}”",
+        "loading": "Loading…",
+        "loadError": "The public library could not be loaded. Refresh the page.",
+        "space": "Public library space",
+        "spaceLine": "{used} of {total}",
+        "perFile": "up to {size} per file",
+        "over": "More is used than the current limit: nothing is deleted, but nothing new can be uploaded until it is under.",
+        "quotaLabel": "Space limit (GB)",
+        "quotaHint": "From 0.1 to 50. Now: {now}. Lowering it deletes nothing. The Supabase free plan has 1 GB for the whole project.",
+        "quotaSave": "Save the limit",
+        "quotaRange": "Enter a number from 0.1 to 50.",
+        "quotaSaved": "The public library limit was saved.",
+        "search": "Search by title, course, university or tag",
+        "statusLabel": "Status",
+        "status": {
+          "published": "Published",
+          "draft": "Draft (hidden)",
+          "uploading": "Unfinished upload"
+        },
+        "caption": "{n} files",
+        "empty": "No files here",
+        "emptyDesc": "Press “Add a file” to upload the first one.",
+        "where": "University · specialization · course",
+        "general": "General",
+        "size": "Size",
+        "date": "Date",
+        "by": "Summary by: {name}",
+        "publish": "Publish",
+        "hide": "Hide",
+        "edit": "Edit",
+        "delete": "Delete",
+        "published": "“{title}” is published to every subscriber.",
+        "hidden": "“{title}” is hidden. Students who saved it see it as unavailable.",
+        "f": {
+          "title": "Title",
+          "description": "Description (optional)",
+          "university": "University (optional)",
+          "specialization": "Specialization (optional)",
+          "courseName": "Course name (optional)",
+          "courseCode": "Course code (optional)",
+          "author": "Author or source (optional)",
+          "tags": "Tags (optional)"
+        },
+        "whereHint": "Always write it the same way so students can browse by it. Empty = “General”.",
+        "tagsHint": "Separate with commas. Up to 10 tags, 30 characters each.",
+        "pickFile": "Choose the file",
+        "changeFile": "Change the file",
+        "sending": "Uploading…",
+        "cancelUpload": "Cancel the upload",
+        "upload": "Upload",
+        "save": "Save",
+        "saved": "Changes saved.",
+        "rights": "I confirm I have the right to publish this file to students (I own it, its owner allowed it, or it is free to publish).",
+        "publishNow": "Publish as soon as the upload finishes (otherwise it stays a draft)",
+        "addedPublished": "The file is uploaded and published to every subscriber.",
+        "addedDraft": "The file is uploaded as a draft. Publish it when ready.",
+        "deleteTitle": "Delete a public library file",
+        "deleteText": "“{title}” will be deleted from storage for good. Students who saved it will see it is no longer available. This cannot be undone.",
+        "deleted": "“{title}” was deleted.",
+        "v": {
+          "required": "This field is required.",
+          "tooLong": "The text is too long.",
+          "chars": "It has characters that are not allowed.",
+          "tagLong": "A tag is up to {max} characters.",
+          "tagTwice": "Duplicate tag.",
+          "tagMany": "Up to {n} tags.",
+          "rights": "You cannot upload without this confirmation.",
+          "file": "Choose a file.",
+          "type": "This type is not allowed. Allowed: PDF, images, Office and OpenDocument files, text, audio and video.",
+          "size": "The file is larger than {size}."
+        },
+        "errors": {
+          "forbidden": "You do not hold “Manage the public library”, or your two-step session ended.",
+          "notFound": "The file no longer exists. The list was refreshed.",
+          "rights": "You cannot upload without confirming the right to publish.",
+          "storageFull": "Not enough public library space for this file. Delete files or raise the limit (owner).",
+          "invalid": "Some details are not valid. Check the fields.",
+          "state": "Not done: the state changed. The list was refreshed.",
+          "uploadFailed": "The upload failed. Try again.",
+          "network": "No connection. Check the internet and try again.",
+          "aborted": "Upload cancelled."
+        },
+        "kind": {
+          "pdf": "PDF",
+          "image": "Image",
+          "doc": "Document",
+          "slides": "Slides",
+          "sheet": "Spreadsheet",
+          "text": "Text",
+          "audio": "Audio",
+          "video": "Video"
+        },
+        "close": "Close",
+        "download": "Download",
+        "noPreview": "This type has no preview inside the site. Download it to open it."
       }
     },
     "mfa": {

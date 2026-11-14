@@ -29,10 +29,10 @@ function useAdminPath(): AdminPath | null {
 function SideNav({ current, onNavigate }: { current: string; onNavigate?: () => void }) {
   const { t } = useApp();
   const { can } = useAdmin();
-  const { later } = useContext(ModeContext);
+  const { later, PublicLibrary } = useContext(ModeContext);
   return (
     <ul className="ad-nav__list">
-      {ADMIN_SECTIONS.map((s) => {
+      {ADMIN_SECTIONS.filter((s) => !s.productOnly || PublicLibrary).map((s) => {
         const locked = Boolean(s.pending) || Boolean(later[s.id]) || !can(s.perm);
         return (
           <li key={s.id}>
@@ -134,15 +134,17 @@ function Shell({ current, children }: { current: string; children: ReactNode }) 
 function Inner() {
   const { t, brandName } = useApp();
   const { can, actor, me } = useAdmin();
-  const { later } = useContext(ModeContext);
+  const { later, PublicLibrary } = useContext(ModeContext);
   const path = useAdminPath();
-  const first = ADMIN_SECTIONS.find((s) => !s.pending && !later[s.id] && can(s.perm))?.id ?? 'overview';
+  const sections = ADMIN_SECTIONS.filter((s) => !s.productOnly || PublicLibrary);
+  const first = sections.find((s) => !s.pending && !later[s.id] && can(s.perm))?.id ?? 'overview';
 
   useEffect(() => {
     if (!path && /^#admin\/?$/.test(window.location.hash)) window.location.replace(adminHref(first));
   }, [path, first]);
 
-  const section = path ? adminSection(path.section) : null;
+  const found = path ? adminSection(path.section) : null;
+  const section = found && (!found.productOnly || PublicLibrary) ? found : null;
   useEffect(() => {
     const what = !path ? '' : section ? t(`admin.nav.${section.id}`) : t('admin.notFound.title');
     document.title = t('admin.titles.page', { page: what, name: brandName });
@@ -178,12 +180,13 @@ function Inner() {
  * Phase 1E admin dashboard (#admin/...). With no props: the labelled in-memory simulation (preview).
  * Phase 2 passes the live store (real tables and RPCs) and `live`.
  */
-export function AdminApp({ Provider = AdminStoreProvider, live = false, later = {}, StaffActions, StudentStorage, StorageQuotaSetting }: {
+export function AdminApp({ Provider = AdminStoreProvider, live = false, later = {}, StaffActions, StudentStorage, StorageQuotaSetting, PublicLibrary }: {
   Provider?: ComponentType<{ children: ReactNode }>; live?: boolean; later?: AdminMode['later']; StaffActions?: AdminMode['StaffActions'];
   StudentStorage?: AdminMode['StudentStorage']; StorageQuotaSetting?: AdminMode['StorageQuotaSetting'];
+  PublicLibrary?: AdminMode['PublicLibrary'];
 } = {}) {
   return (
-    <ModeContext.Provider value={{ live, later, StaffActions, StudentStorage, StorageQuotaSetting }}>
+    <ModeContext.Provider value={{ live, later, StaffActions, StudentStorage, StorageQuotaSetting, PublicLibrary }}>
       <Provider>
         <Inner />
       </Provider>

@@ -10,6 +10,13 @@ import { ContactPage } from './Contact';
 import { AuditPage } from './Audit';
 import { SettingsPage } from './Settings';
 import { AdminNotFound } from './Misc';
+import { useAdminMode } from '../mode';
+
+/** Phase 6C: the public library page comes from the running mode (product only). */
+function LibrarySection() {
+  const { PublicLibrary } = useAdminMode();
+  return PublicLibrary ? <PublicLibrary /> : <AdminNotFound />;
+}
 
 /** Section → page. `id` is the optional second path segment (#admin/students/:id). */
 export const ADMIN_PAGES: Record<AdminSectionId, (id: string | null) => ReactNode> = {
@@ -22,5 +29,6 @@ export const ADMIN_PAGES: Record<AdminSectionId, (id: string | null) => ReactNod
   contact: (id) => (id ? <AdminNotFound /> : <ContactPage />),
   audit: (id) => (id ? <AdminNotFound /> : <AuditPage />),
   settings: (id) => (id ? <AdminNotFound /> : <SettingsPage />),
+  library: (id) => (id ? <AdminNotFound /> : <LibrarySection />),
   access: () => <AdminNotFound />,
 };

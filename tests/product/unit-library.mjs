@@ -18,6 +18,7 @@ registerHooks({
   },
 });
 const m = await import('../../product/student/library/model.ts');
+const sh = await import('../../product/library/shared.ts');
 
 const results = [];
 const test = (name, fn) => { try { fn(); results.push([name, true]); console.log(`PASS  ${name}`); } catch (e) { results.push([name, false]); console.log(`FAIL  ${name}\n      ${e.message.split('\n').slice(0, 4).join(' | ')}`); } };
@@ -188,6 +189,66 @@ test('Q-41: the upload check uses the limit the owner set', () => {
   const MB = 1024 * 1024;
   assert.deepEqual(m.planUploads([{ name: 'x.pdf', size: 10 * MB }], [], 0, 5 * MB), [{ error: 'quota' }]);
   assert.equal(m.planUploads([{ name: 'x.pdf', size: 10 * MB }], [], 0, 20 * MB)[0].name, 'x.pdf');
+});
+
+// ---------------------------------------------------------------- Phase 6C: the public library (product/library/shared.ts)
+const it = (id, o = {}) => ({ id, title: id, description: '', university: '', specialization: '', courseName: '', courseCode: '', tags: [], author: '',
+  fileName: `${id}.pdf`, mimeType: 'application/pdf', sizeBytes: 100, storagePath: `items/${id}`, status: 'published', createdAt: '2026-11-14T00:00:00Z',
+  updatedAt: '2026-11-14T00:00:00Z', publishedAt: '2026-11-14T00:00:00Z', ...o });
+const BZU = '\u062c\u0627\u0645\u0639\u0629 \u0628\u064a\u0631\u0632\u064a\u062a'; // Birzeit University
+const NAJAH = '\u062c\u0627\u0645\u0639\u0629 \u0627\u0644\u0646\u062c\u0627\u062d'; // An-Najah University
+const items = [
+  it('a', { title: '\u0645\u0644\u062e\u0635 \u0627\u0644\u0625\u062d\u0635\u0627\u0621', university: BZU, specialization: 'CS', courseName: 'Statistics', courseCode: 'STAT 101', tags: ['final'], publishedAt: '2026-11-10T00:00:00Z', sizeBytes: 5 }),
+  it('b', { title: 'Calculus guide', university: NAJAH, specialization: 'Math', courseName: 'Calculus', author: 'Dr. Sami', mimeType: 'video/mp4', publishedAt: '2026-11-12T00:00:00Z', sizeBytes: 50 }),
+  it('c', { title: 'General tips', publishedAt: '2026-11-11T00:00:00Z' }),
+];
+test('6C search: title, course code, tag, author — Arabic letter forms unified (hamza, alef)', () => {
+  assert.deepEqual(sh.searchPublic(items, { ...sh.EMPTY_PUBLIC_QUERY, text: '\u0627\u062d\u0635\u0627\u0621' }).map((x) => x.id), ['a'], 'alef without hamza finds the word with hamza');
+  assert.deepEqual(sh.searchPublic(items, { ...sh.EMPTY_PUBLIC_QUERY, text: 'stat 101' }).map((x) => x.id), ['a']);
+  assert.deepEqual(sh.searchPublic(items, { ...sh.EMPTY_PUBLIC_QUERY, text: 'final' }).map((x) => x.id), ['a']);
+  assert.deepEqual(sh.searchPublic(items, { ...sh.EMPTY_PUBLIC_QUERY, text: 'sami' }).map((x) => x.id), ['b']);
+});
+test('Q-47 filters: university → specialization → course, and type; sorted newest first by default', () => {
+  assert.deepEqual(sh.searchPublic(items, sh.EMPTY_PUBLIC_QUERY).map((x) => x.id), ['b', 'c', 'a']);
+  assert.deepEqual(sh.searchPublic(items, { ...sh.EMPTY_PUBLIC_QUERY, university: BZU }).map((x) => x.id), ['a']);
+  assert.deepEqual(sh.searchPublic(items, { ...sh.EMPTY_PUBLIC_QUERY, course: 'Statistics (STAT 101)' }).map((x) => x.id), ['a']);
+  assert.deepEqual(sh.searchPublic(items, { ...sh.EMPTY_PUBLIC_QUERY, kind: 'video' }).map((x) => x.id), ['b']);
+  assert.deepEqual(sh.searchPublic(items, { ...sh.EMPTY_PUBLIC_QUERY, sort: 'size' }).map((x) => x.id), ['c', 'b', 'a']);
+  const f = sh.publicFacets(items, { university: NAJAH, specialization: '' });
+  assert.equal(f.universities.length, 3, 'every university is offered (the empty one = general, last)');
+  assert.equal(f.universities[2], '');
+  assert.deepEqual(f.specializations, ['Math']);
+  assert.deepEqual(f.courses, ['Calculus']);
+});
+test('Q-45 saves: shortcuts show the current item; hidden or deleted ones are unavailable; saved items join the search', () => {
+  const saves = [
+    { id: 's1', itemId: 'a', title: 'old title', createdAt: '2026-11-13T00:00:00Z' },
+    { id: 's2', itemId: null, title: 'deleted one', createdAt: '2026-11-14T00:00:00Z' },
+    { id: 's3', itemId: 'd', title: 'hidden one', createdAt: '2026-11-12T00:00:00Z' },
+  ];
+  const v = sh.savedItems(saves, [...items, it('d', { status: 'draft' })]);
+  assert.deepEqual(v.map((x) => [x.save.id, x.item?.id ?? null]), [['s2', null], ['s1', 'a'], ['s3', null]]);
+  assert.equal(v[1].item.title, items[0].title, 'the current title, not the one saved');
+  assert.deepEqual(sh.searchSaved(saves, items, 'stat').map((x) => x.id), ['a']);
+  assert.deepEqual(sh.searchSaved(saves, items, ''), [], 'no text, no saved hits');
+  assert.deepEqual(sh.searchSaved(saves, items, 'calculus'), [], 'only what she saved');
+});
+test('Q-46 form: title required, limits as the database, tags checked, the rights confirmation when adding', () => {
+  const f = { ...sh.EMPTY_PUBLIC_FORM, title: 'x' };
+  assert.deepEqual(sh.publicFormErrors(f, true, true), {});
+  assert.equal(sh.publicFormErrors(f, true, false).rights, 'rights');
+  assert.equal(sh.publicFormErrors(f, false, false).rights, undefined, 'editing needs no new confirmation');
+  assert.equal(sh.publicFormErrors({ ...f, title: '  ' }, false, false).title, 'required');
+  assert.equal(sh.publicFormErrors({ ...f, courseCode: 'x'.repeat(41) }, false, false).courseCode, 'tooLong');
+  assert.equal(sh.publicFormErrors({ ...f, tagsText: 'a, A' }, false, false).tags, 'tagTwice');
+  assert.equal(sh.publicFormErrors({ ...f, tagsText: Array.from({ length: 11 }, (_, i) => `t${i}`).join(',') }, false, false).tags, 'tagMany');
+  assert.deepEqual(sh.parseTags('a, b\u060C c,, '), ['a', 'b', 'c'], 'comma or Arabic comma');
+  assert.equal(sh.formOf(items[0]).tagsText, 'final');
+});
+test('6C shared module: the student library re-exports the same rules', () => {
+  assert.equal(m.typeOf, sh.typeOf);
+  assert.equal(m.fold, sh.fold);
+  assert.equal(m.formatBytes, sh.formatBytes);
 });
 
 const failed = results.filter(([, ok]) => !ok).length;

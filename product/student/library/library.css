@@ -16,19 +16,11 @@
   border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface);
 }
 .lb-row__name { flex: 1 1 12rem; min-inline-size: 0; overflow-wrap: anywhere; font-weight: var(--weight-semibold); color: var(--color-ink); text-decoration: none; }
-.lb-row__open { background: none; border: 0; padding: 0; font: inherit; font-weight: var(--weight-semibold); text-align: start; cursor: pointer; color: var(--color-brand); }
-.lb-row__open:hover, a.lb-row__name:hover { text-decoration: underline; }
 .lb-row__meta { flex: 1 1 100%; order: 3; display: inline-flex; flex-wrap: wrap; gap: var(--space-1); align-items: center; }
 .lb-row__actions { display: inline-flex; gap: var(--space-1); }
 .lb-uploads { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
 .lb-uploads__head { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
 .lb-uploads__name { flex: 1 1 10rem; min-inline-size: 0; overflow-wrap: anywhere; font-weight: var(--weight-semibold); }
-.lb-error { color: var(--color-danger); }
-.lb-preview { display: flex; flex-direction: column; gap: var(--space-2); }
-.lb-preview__frame { inline-size: 100%; block-size: min(70vh, 48rem); border: 1px solid var(--color-line); border-radius: var(--radius-sm); background: var(--color-surface); }
-.lb-preview__img { max-inline-size: 100%; max-block-size: 70vh; object-fit: contain; align-self: center; }
-.lb-preview__media { inline-size: 100%; max-block-size: 70vh; }
-.lb-preview__text { margin: 0; max-block-size: 60vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding: var(--space-3); background: var(--color-surface-2); border-radius: var(--radius-sm); font-size: var(--text-sm); }
 
 /* Phase 6B */
 .lb-views { display: flex; flex-wrap: wrap; gap: var(--space-2); }
@@ -46,3 +38,5 @@
 .lb-tree__group { padding-inline-start: var(--space-4); margin-block-start: var(--space-2); }
 .lb-tree__files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); }
 .lb-tree__files .lb-row__open { display: inline-flex; gap: var(--space-1); align-items: center; font-weight: var(--weight-regular); }
+/* Phase 6C: a public item's description under its details */
+.lb-row__desc { flex: 1 1 100%; order: 4; margin: 0; color: var(--color-muted); overflow-wrap: anywhere; }

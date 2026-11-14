@@ -1,6 +1,7 @@
 import type { PostgrestError } from '@supabase/supabase-js';
 import { browserClient } from '../../supabase/client';
 import { getText, putObject } from '../../supabase/storage';
+import type { PublicItem, PublicSave } from '../../library/shared';
 
 /**
  * Phase 3A data access: the student's own semesters, courses and specializations.
@@ -232,6 +233,8 @@ export interface AcademicData {
   folders: LibFolder[]; files: LibFile[];
   /** Phase 6B: links of files to courses / lectures / tasks / exams; the student's limit in bytes (Q-41) */
   fileLinks: FileLink[]; storageQuota: number;
+  /** Phase 6C: the published items of the public library (Q-47 a) and the student's shortcuts (Q-45 a) */
+  publicItems: PublicItem[]; publicSaves: PublicSave[];
 }
 
 /** Phase 6B: one file ↔ one course, lecture, task or exam. */
@@ -257,7 +260,8 @@ export type AcademicErrorCode =
   | 'sessionOpen' | 'overlap' | 'weekOverlap' | 'limit' | 'invalid' | 'notFound' | 'network' | 'unknown'
   | 'duplicateSystem' | 'duplicateScenario' | 'oneResult' | 'oneTarget' | 'weights' | 'finalTwice' | 'boundaries' | 'retake' | 'scenarioScores'
   | 'answered'
-  | 'duplicateName' | 'alreadyLinked' | 'storageFull' | 'folderDepth' | 'folderCycle' | 'folderNotEmpty' | 'uploadFailed';
+  | 'duplicateName' | 'alreadyLinked' | 'storageFull' | 'folderDepth' | 'folderCycle' | 'folderNotEmpty' | 'uploadFailed'
+  | 'alreadySaved';
 
 export class AcademicError extends Error {
   constructor(public code: AcademicErrorCode, message?: string) { super(message ?? code); }
@@ -282,6 +286,7 @@ export function toAcademicError(e: PostgrestError | Error | unknown): AcademicEr
       if (msg.includes('insight_responses_owner_rule_key_subject_key')) return new AcademicError('answered', msg);
       if (msg.includes('files_name_unique') || msg.includes('folders_name_unique')) return new AcademicError('duplicateName', msg);
       if (msg.includes('file_links_unique')) return new AcademicError('alreadyLinked', msg);
+      if (msg.includes('public_library_saves_owner_item_id_key')) return new AcademicError('alreadySaved', msg);
       return new AcademicError('invalid', msg);
     case '23503':
       if (msg.includes('files_folder_fk') && msg.includes('update or delete on table')) return new AcademicError('folderNotEmpty', msg);
@@ -353,7 +358,8 @@ function one<T>(rows: T[]): T {
 export async function loadAcademic(): Promise<AcademicData> {
   const db = browserClient();
   const [semesters, courses, specializations, timetable, lectures, tasks, exams, events, series, sessions, focus, goals, plans, items,
-    systems, results, components, targets, scenarios, insightSettings, responses, folders, files, fileLinks, storageQuota] = await Promise.all([
+    systems, results, components, targets, scenarios, insightSettings, responses, folders, files, fileLinks, storageQuota,
+    publicItems, publicSaves] = await Promise.all([
     run(db.from('semesters').select(SEM_COLS).order('starts_on', { ascending: false })),
     run(db.from('courses').select(COURSE_COLS).order('name')),
     run(db.from('specializations').select('id,name').order('name')),
@@ -388,6 +394,9 @@ export async function loadAcademic(): Promise<AcademicData> {
     // Phase 6B
     loadAll('file_links', LINK_COLS, 30100),
     run(browserClient().rpc('my_storage_quota')),
+    // Phase 6C: what the database lets this student read (published items; her own shortcuts, at most 5000)
+    loadAll('public_library_items', PUBLIC_COLS, 20000),
+    loadAll('public_library_saves', SAVE_COLS, 5100),
   ]);
   return {
     semesters: (semesters as Row[]).map(toSemester),
@@ -404,6 +413,7 @@ export async function loadAcademic(): Promise<AcademicData> {
     responses: responses.map(toResponse),
     folders: folders.map(toFolder), files: files.map(toFile),
     fileLinks: fileLinks.map(toLink), storageQuota: Number(storageQuota) || 2147483648,
+    publicItems: publicItems.map(toPublicItem).filter((i) => i.status === 'published'), publicSaves: publicSaves.map(toSave),
   };
 }
 
@@ -1134,6 +1144,40 @@ export async function signedLink(f: Pick<LibFile, 'storagePath' | 'name'>, downl
   const { data, error } = await browserClient().storage.from(BUCKET).createSignedUrl(f.storagePath, 300, download ? { download: f.name } : undefined);
   if (error || !data?.signedUrl) throw toAcademicError(error ?? new Error('notFound'));
   return data.signedUrl;
+}
+
+// ------------------------------------------------------------------ Phase 6C: the public library
+
+const PUBLIC_COLS = 'id,title,description,university,specialization,course_name,course_code,tags,author,file_name,mime_type,size_bytes,storage_path,status,created_at,updated_at,published_at';
+const SAVE_COLS = 'id,item_id,title,created_at';
+const PUBLIC_BUCKET = 'public-library';
+export const toPublicItem = (r: Row): PublicItem => ({
+  id: String(r.id), title: String(r.title), description: String(r.description ?? ''),
+  university: String(r.university ?? ''), specialization: String(r.specialization ?? ''), courseName: String(r.course_name ?? ''), courseCode: String(r.course_code ?? ''),
+  tags: Array.isArray(r.tags) ? (r.tags as unknown[]).map(String) : [], author: String(r.author ?? ''),
+  fileName: String(r.file_name), mimeType: String(r.mime_type), sizeBytes: Number(r.size_bytes), storagePath: String(r.storage_path),
+  status: r.status === 'published' ? 'published' : r.status === 'draft' ? 'draft' : 'uploading',
+  createdAt: String(r.created_at), updatedAt: String(r.updated_at), publishedAt: r.published_at ? String(r.published_at) : null,
+});
+const toSave = (r: Row): PublicSave => ({ id: String(r.id), itemId: r.item_id ? String(r.item_id) : null, title: String(r.title ?? ''), createdAt: String(r.created_at) });
+
+/** Q-45 (a): "Add to my library" — a shortcut (the database checks the item is published). */
+export async function savePublic(itemId: string): Promise<void> {
+  await run(browserClient().from('public_library_saves').insert({ item_id: itemId }).select('id'));
+}
+export async function unsavePublic(saveId: string): Promise<void> {
+  one(await run(browserClient().from('public_library_saves').delete().eq('id', saveId).select('id')) as Row[]);
+}
+/** A 5-minute signed link to a published item (view, or download under its file name). */
+export async function publicLink(i: Pick<PublicItem, 'storagePath' | 'fileName'>, download: boolean): Promise<string> {
+  const { data, error } = await browserClient().storage.from(PUBLIC_BUCKET).createSignedUrl(i.storagePath, 300, download ? { download: i.fileName } : undefined);
+  if (error || !data?.signedUrl) throw toAcademicError(error ?? new Error('notFound'));
+  return data.signedUrl;
+}
+export async function publicText(i: Pick<PublicItem, 'storagePath' | 'fileName'>, max = 200000): Promise<string> {
+  const body = await getText(await publicLink(i, false));
+  if (body === null) throw new AcademicError('network');
+  return body.length > max ? `${body.slice(0, max)}\n…` : body;
 }
 
 /** Phase 6B: link a file to a course, lecture, task or exam (the student's own, checked by the database). */

@@ -1,7 +1,7 @@
 import type { IconName } from '../../components/icons/Icon';
 import type { PermKey } from './model';
 
-export type AdminSectionId = 'overview' | 'students' | 'subscriptions' | 'support' | 'feedback' | 'staff' | 'contact' | 'audit' | 'settings' | 'access';
+export type AdminSectionId = 'overview' | 'students' | 'subscriptions' | 'support' | 'feedback' | 'staff' | 'contact' | 'audit' | 'settings' | 'library' | 'access';
 
 export interface AdminSection {
   id: AdminSectionId;
@@ -10,6 +10,8 @@ export interface AdminSection {
   perm: PermKey;
   /** Shown locked for everyone until a pending decision is approved. */
   pending?: string;
+  /** Phase 6C: exists only where the running mode provides the page (the product); hidden in the preview. */
+  productOnly?: boolean;
 }
 
 export const ADMIN_SECTIONS: AdminSection[] = [
@@ -22,6 +24,7 @@ export const ADMIN_SECTIONS: AdminSection[] = [
   { id: 'contact', icon: 'chat', perm: 'contact.own' },
   { id: 'audit', icon: 'log', perm: 'audit.view' },
   { id: 'settings', icon: 'settings', perm: 'settings.manage' },
+  { id: 'library', icon: 'folder', perm: 'library.manage', productOnly: true },
   { id: 'access', icon: 'lock', perm: 'access.exceptional', pending: 'D-05' },
 ];
 

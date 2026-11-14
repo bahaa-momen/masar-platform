@@ -21,6 +21,9 @@ import {
 } from './model';
 import { FavoriteButton, FileDetailsDialog, FilePreviewDialog, LB, TagList, useDownload } from './parts';
 import { uploadOne } from './upload';
+import { PublicPreviewDialog, PublicRow, PublicView, SavedView } from './public';
+import { searchSaved, type PublicItem } from '../../library/shared';
+import '../../library/preview.css';
 import './library.css';
 
 export { LB };
@@ -33,7 +36,7 @@ export const KIND_ICON: Record<FileKind, IconName> = { pdf: 'book', image: 'eye'
  * to the private Supabase bucket (never through Netlify).
  */
 export function ProductLibrary({ rest }: { rest: string[] }) {
-  const view: View = rest[0] === 'courses' ? 'courses' : rest[0] === 'favorites' ? 'favorites' : 'folders';
+  const view: View = rest[0] === 'courses' ? 'courses' : rest[0] === 'favorites' ? 'favorites' : rest[0] === 'public' ? 'public' : rest[0] === 'saved' ? 'saved' : 'folders';
   return (
     <AcademicProvider>
       <div className="st-page" data-page="library" data-testid="product-library" data-view={view}>
@@ -43,7 +46,7 @@ export function ProductLibrary({ rest }: { rest: string[] }) {
   );
 }
 
-type View = 'folders' | 'courses' | 'favorites';
+type View = 'folders' | 'courses' | 'favorites' | 'public' | 'saved';
 
 /** "Lecture 3 · title" for a lecture id. */
 export function useLectureLabel(data: AcademicData): (id: string) => string {
@@ -68,7 +71,11 @@ function Library({ data, folderId: wanted, view }: { data: AcademicData; folderI
   const download = useDownload();
   const [query, setQuery] = useState<FileQuery>(EMPTY_QUERY);
   const q: FileQuery = view === 'favorites' ? { ...query, favorites: true } : query;
-  const searching = view !== 'courses' && (view === 'favorites' || queryActive(q));
+  const own = view === 'folders' || view === 'courses' || view === 'favorites';
+  const searching = own && view !== 'courses' && (view === 'favorites' || queryActive(q));
+  // Q-45 (a): the student's saved public items show in her search too
+  const savedHits = useMemo(() => (searching && view !== 'favorites' ? searchSaved(data.publicSaves, data.publicItems, q.text) : []), [searching, view, data.publicSaves, data.publicItems, q.text]);
+  const [pubOpen, setPubOpen] = useState<PublicItem | null>(null);
   const results = useMemo(() => (searching ? searchFiles(data, q) : []), [searching, data, q]);
   const quota = data.storageQuota;
   const { writeReason, reload } = useAcademic();
@@ -150,16 +157,25 @@ function Library({ data, folderId: wanted, view }: { data: AcademicData; folderI
       </Card>
 
       <nav className="lb-views" aria-label={t(`${LB}.views.label`)}>
-        {(['folders', 'courses', 'favorites'] as const).map((v) => (
+        {(['folders', 'courses', 'favorites', 'public', 'saved'] as const).map((v) => (
           <a key={v} className={`ui-btn ui-btn--sm ui-btn-link ${view === v ? 'ui-btn--primary' : 'ui-btn--ghost'}`} aria-current={view === v ? 'page' : undefined}
             href={v === 'folders' ? appHref('library') : appHref('library', v)} data-testid={`view-${v}`}>
             <span className="ui-btn__label">{t(`${LB}.views.${v}`)}</span>
           </a>
         ))}
       </nav>
-      {view !== 'courses' && <SearchBar q={query} onChange={setQuery} tags={allTags(data.files)} hideFav={view === 'favorites'} />}
+      {view === 'public' && <PublicView data={data} />}
+      {view === 'saved' && <SavedView data={data} />}
+      {own && view !== 'courses' && <SearchBar q={query} onChange={setQuery} tags={allTags(data.files)} hideFav={view === 'favorites'} />}
       {view === 'courses' && <ByCourseView data={data} lectureName={lectureName} onOpen={(f) => setDialog({ kind: 'preview', file: f })} />}
       {searching && <Results files={results} data={data} locale={locale} onOpen={(f) => setDialog({ kind: 'preview', file: f })} onDetails={(f) => setDialog({ kind: 'details', file: f })} onDownload={(f) => { void download(f); }} fav={view === 'favorites'} />}
+      {savedHits.length > 0 && (
+        <section className="st-stack" aria-labelledby="saved-hits-h" data-testid="saved-hits">
+          <h2 id="saved-hits-h" className="st-section__title">{t(`${LB}.pub.inSearch`, { n: savedHits.length })}</h2>
+          <ul className="lb-list">{savedHits.map((i) => <PublicRow key={i.id} item={i} data={data} onOpen={setPubOpen} />)}</ul>
+        </section>
+      )}
+      <PublicPreviewDialog item={pubOpen} onClose={() => setPubOpen(null)} />
       {view === 'folders' && !searching && <>
       <nav className="lb-crumbs" aria-label={t(`${LB}.crumbs`)} data-testid="library-crumbs">
         <ol>
