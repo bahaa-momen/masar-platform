@@ -39,7 +39,7 @@ let running: { attemptId: string; ids: string[]; back: string } | null = null;
 export interface StartOptions { scope: AttemptScope; courseId: string | null; examId: string | null; questions: Question[]; back: string }
 export function useStartQuiz() {
   const { t } = useApp();
-  const { errorText, writeReason } = useAcademic();
+  const { errorText, writeReason, reload } = useAcademic();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const start = async (o: StartOptions) => {
@@ -49,6 +49,8 @@ export function useStartQuiz() {
     try {
       const a = await startAttempt({ scope: o.scope, courseId: o.courseId, examId: o.examId, questionCount: o.questions.length });
       running = { attemptId: a.id, ids: o.questions.map((q) => q.id), back: o.back };
+      // the quiz page reads the attempt from the loaded data
+      await reload().catch(() => {});
       window.location.hash = appHref('review', 'quiz', a.id);
     } catch (e) {
       toast.show(errorText(toAcademicError(e).code), 'error');
