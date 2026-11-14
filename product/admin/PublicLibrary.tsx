@@ -101,7 +101,7 @@ export function PublicLibrary() {
               { key: 'size', header: t(`${L}.size`), numeric: true, render: (r) => <span dir="ltr">{formatBytes(r.sizeBytes, locale)}</span> },
               { key: 'date', header: t(`${L}.date`), render: (r) => formatDate(new Date(r.publishedAt ?? r.createdAt), fmt, 'short') },
               { key: 'actions', header: t('admin.common.action'), render: (r) => (
-                <span className="ad-row-actions">
+                <span className="ad-row-actions" data-pl-actions={r.id}>
                   {r.status === 'draft' && <Button size="sm" variant="primary" loading={busyId === r.id} onClick={() => { void publish(r, true); }} data-testid="pl-publish">{t(`${L}.publish`)}</Button>}
                   {r.status === 'published' && <Button size="sm" loading={busyId === r.id} onClick={() => { void publish(r, false); }} data-testid="pl-hide">{t(`${L}.hide`)}</Button>}
                   {r.status !== 'uploading' && <Button size="sm" variant="ghost" icon="edit" onClick={() => setDialog({ kind: 'edit', item: r })} data-testid="pl-edit">{t(`${L}.edit`)}</Button>}

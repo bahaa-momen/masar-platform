@@ -2655,8 +2655,8 @@ await test('Public library (6C): the owner (library.manage by default) adds a fi
   try {
     const W2 = (sel, opt) => o2.page.waitForSelector(sel, { timeout: 20000, ...opt }).catch((e) => { throw new Error(`hide: ${sel}: ${String(e.message).split('\n')[0]}`); });
     await go(o2.page, '#admin/library');
-    await W2(`[data-pl="${pub}"] [data-testid=pl-hide]`);
-    await o2.page.click(`[data-pl="${pub}"] [data-testid=pl-hide]`);
+    await W2(`[data-pl-actions="${pub}"] [data-testid=pl-hide]`);
+    await o2.page.click(`[data-pl-actions="${pub}"] [data-testid=pl-hide]`);
     await waitSql(`select status from public.public_library_items where id = '${pub}'`, 'draft', 'hide not stored');
   } finally { await o2.ctx.close(); }
   const s2 = await newPage();
@@ -2674,8 +2674,8 @@ await test('Public library (6C): the owner (library.manage by default) adds a fi
     const W3 = (sel, opt) => o3.page.waitForSelector(sel, { timeout: 20000, ...opt }).catch((e) => { throw new Error(`delete: ${sel}: ${String(e.message).split('\n')[0]}`); });
     await go(o3.page, '#admin/library');
     for (const id of [pub, draft]) {
-      await W3(`[data-pl="${id}"] [data-testid=pl-delete]`);
-      await o3.page.click(`[data-pl="${id}"] [data-testid=pl-delete]`);
+      await W3(`[data-pl-actions="${id}"] [data-testid=pl-delete]`);
+      await o3.page.click(`[data-pl-actions="${id}"] [data-testid=pl-delete]`);
       await o3.page.click('[data-testid=pl-delete-confirm]');
       await waitSql(`select count(*) from public.public_library_items where id = '${id}'`, '0', 'delete failed');
     }
