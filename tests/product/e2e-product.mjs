@@ -3035,7 +3035,7 @@ await test('Practice (7B): questions of the three kinds (Q-50) with validation; 
     await page.click('[data-testid=quiz-finish]');
     await W('[data-testid=quiz-run][data-state=done][data-correct="0"][data-partial="1"][data-wrong="2"]');
     await axeScan(page, 'practice-quiz-result', found);
-    assert(sql(`select count(*) || '|' || (select finished_at is not null from public.practice_attempts where id = '${attempt1}') from public.attempt_answers where attempt_id = '${attempt1}'`) === '3|t', 'quiz 1 not stored');
+    assert(sql(`select count(*) || '|' || (select finished_at is not null from public.practice_attempts where id = '${attempt1}') from public.attempt_answers where attempt_id = '${attempt1}'`) === '3|true', 'quiz 1 not stored');
     // the browser's claim cannot make a wrong option right: the stored mcq answer is wrong
     assert(sql(`select result from public.attempt_answers a join public.practice_questions q on q.id = a.question_id where a.attempt_id = '${attempt1}' and q.kind = 'mcq'`) === 'wrong', 'mcq result');
     // 5. retry the wrong ones: the right option now, "false" again (wrong), the short one correct
