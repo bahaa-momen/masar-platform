@@ -33,6 +33,7 @@ function useBytes() {
 
 export function StorageQuotaSetting() {
   const { t, fmt } = useApp();
+  const { reset } = useAdmin();
   const { client } = useProductAuth();
   const toast = useToast();
   const [mb, setMb] = useState<number | null>(null);
@@ -55,6 +56,7 @@ export function StorageQuotaSetting() {
     if (e) { toast.show(t(`${Q}.failed`), 'error'); return; }
     toast.show(t(`${Q}.savedDefault`, { gb: formatNumber(gb(v), fmt) }), 'success');
     await load();
+    reset(); // the dashboard reloads (the audit log shows the change)
   };
   return (
     <div className="ad-stack" data-testid="storage-default" data-mb={mb ?? ''}>
@@ -70,7 +72,7 @@ interface Info { used_bytes: number; quota_bytes: number; default_mb: number; cu
 export function StudentStorage({ studentId }: { studentId: string }) {
   const { t, fmt } = useApp();
   const { client } = useProductAuth();
-  const { can } = useAdmin();
+  const { can, reset } = useAdmin();
   const toast = useToast();
   const bytes = useBytes();
   const [info, setInfo] = useState<Info | null>(null);
@@ -95,6 +97,7 @@ export function StudentStorage({ studentId }: { studentId: string }) {
     toast.show(t(mbValue === null ? `${Q}.resetDone` : `${Q}.savedStudent`, { gb: formatNumber(gb(mbValue ?? 0), fmt) }), 'success');
     setOpen(false);
     await load();
+    reset(); // the dashboard reloads (the audit log shows the change)
   };
   const submit = () => {
     const v = toMb(text);
