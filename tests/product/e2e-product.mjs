@@ -2563,7 +2563,7 @@ await test('Public library (6C): the owner (library.manage by default) adds a fi
   // 1. the owner adds two files
   const o = await ownerPage();
   try {
-    const W = (sel, opt) => o.page.waitForSelector(sel, { timeout: 20000, ...opt });
+    const W = (sel, opt) => o.page.waitForSelector(sel, { timeout: 20000, ...opt }).catch((e) => { throw new Error(`admin: ${sel}: ${String(e.message).split('\n')[0]}`); });
     await go(o.page, '#admin/library');
     await W('[data-testid=public-library-admin]');
     await W('[data-testid=pl-space][data-quota="1073741824"]');
@@ -2611,7 +2611,7 @@ await test('Public library (6C): the owner (library.manage by default) adds a fi
   } finally { await o.ctx.close(); }
   // 2. the student
   const { page, ctx, logs } = await newPage();
-  const W = (sel, opt) => page.waitForSelector(sel, { timeout: 20000, ...opt });
+  const W = (sel, opt) => page.waitForSelector(sel, { timeout: 20000, ...opt }).catch((e) => { throw new Error(`student: ${sel}: ${String(e.message).split('\n')[0]}`); });
   try {
     await login(page, STUDENT);
     await page.waitForFunction(() => location.hash === '#account');
@@ -2653,7 +2653,7 @@ await test('Public library (6C): the owner (library.manage by default) adds a fi
   // 3. the owner hides the file, then deletes both
   const o2 = await ownerPage();
   try {
-    const W2 = (sel, opt) => o2.page.waitForSelector(sel, { timeout: 20000, ...opt });
+    const W2 = (sel, opt) => o2.page.waitForSelector(sel, { timeout: 20000, ...opt }).catch((e) => { throw new Error(`hide: ${sel}: ${String(e.message).split('\n')[0]}`); });
     await go(o2.page, '#admin/library');
     await W2(`[data-pl="${pub}"] [data-testid=pl-hide]`);
     await o2.page.click(`[data-pl="${pub}"] [data-testid=pl-hide]`);
@@ -2664,14 +2664,14 @@ await test('Public library (6C): the owner (library.manage by default) adds a fi
     await login(s2.page, STUDENT);
     await s2.page.waitForFunction(() => location.hash === '#account');
     await go(s2.page, '#app/library/saved');
-    await s2.page.waitForSelector('[data-testid=public-saved] [data-gone=true]', { timeout: 20000 });
+    await s2.page.waitForSelector('[data-testid=public-saved] [data-gone=true]', { timeout: 20000 }).catch(() => { throw new Error('saved: gone row missing'); });
     await go(s2.page, '#app/library/public');
     await s2.page.waitForSelector('[data-testid=public-library]', { timeout: 20000 });
     assert(await s2.page.locator(`[data-pub="${pub}"]`).count() === 0, 'a hidden file is still listed');
   } finally { await s2.ctx.close(); }
   const o3 = await ownerPage();
   try {
-    const W3 = (sel, opt) => o3.page.waitForSelector(sel, { timeout: 20000, ...opt });
+    const W3 = (sel, opt) => o3.page.waitForSelector(sel, { timeout: 20000, ...opt }).catch((e) => { throw new Error(`delete: ${sel}: ${String(e.message).split('\n')[0]}`); });
     await go(o3.page, '#admin/library');
     for (const id of [pub, draft]) {
       await W3(`[data-pl="${id}"] [data-testid=pl-delete]`);
@@ -2683,7 +2683,7 @@ await test('Public library (6C): the owner (library.manage by default) adds a fi
     assert(sql(`select count(*) from public.public_library_saves where owner = '${studentId}' and item_id is null`) === '1', 'the student\'s shortcut was deleted');
     assert(sql(`select string_agg(action, ',' order by id) from public.audit_log where target_kind = 'library' and target_id = '${pub}'`) === 'library.upload,library.publish,library.unpublish,library.delete', 'audit trail');
     await go(o3.page, '#admin/audit');
-    await o3.page.waitForSelector('[data-audit="library.upload"]', { timeout: 20000 });
+    await o3.page.waitForSelector('[data-audit="library.upload"]', { timeout: 20000 }).catch(() => { throw new Error('audit row missing'); });
     assert((await o3.page.locator('main').innerText()).includes(tr('admin.audit.actions.library.upload')), 'audit label missing');
   } finally { await o3.ctx.close(); }
   sql(`delete from public.public_library_saves where owner = '${studentId}'`);
