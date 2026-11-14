@@ -15,9 +15,9 @@ PSQL="psql -h /tmp -p $PORT -U postgres -d postgres -v ON_ERROR_STOP=1 -q"
 $PSQL -f "$ROOT/supabase/tests/local/00_supabase_shim.sql"
 for f in "$ROOT"/supabase/migrations/*.sql; do $PSQL -f "$f"; done
 OUT="$DATA/out.txt"
-if $PSQL -t -A -f "$ROOT/supabase/tests/rls_isolation.test.sql" -f "$ROOT/supabase/tests/academic_3a.test.sql" -f "$ROOT/supabase/tests/academic_3b1.test.sql" -f "$ROOT/supabase/tests/academic_3b2.test.sql" -f "$ROOT/supabase/tests/academic_4a.test.sql" -f "$ROOT/supabase/tests/academic_4b.test.sql" -f "$ROOT/supabase/tests/academic_5a.test.sql" -f "$ROOT/supabase/tests/academic_5b.test.sql" -f "$ROOT/supabase/tests/academic_l1.test.sql" -f "$ROOT/supabase/tests/academic_6a.test.sql" >"$OUT" 2>&1; then
+if $PSQL -t -A -f "$ROOT/supabase/tests/rls_isolation.test.sql" -f "$ROOT/supabase/tests/academic_3a.test.sql" -f "$ROOT/supabase/tests/academic_3b1.test.sql" -f "$ROOT/supabase/tests/academic_3b2.test.sql" -f "$ROOT/supabase/tests/academic_4a.test.sql" -f "$ROOT/supabase/tests/academic_4b.test.sql" -f "$ROOT/supabase/tests/academic_5a.test.sql" -f "$ROOT/supabase/tests/academic_5b.test.sql" -f "$ROOT/supabase/tests/academic_l1.test.sql" -f "$ROOT/supabase/tests/academic_6a.test.sql" -f "$ROOT/supabase/tests/academic_6b.test.sql" >"$OUT" 2>&1; then
   grep -v '^$' "$OUT" | tail -1
 else
-  grep -v '^$' "$OUT" | tail -5
+  grep -v "^$" "$OUT" | grep -E "ERROR|FAIL" | tail -5
   exit 1
 fi
