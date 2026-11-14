@@ -2158,7 +2158,13 @@
           "boundaries": "The letter boundaries were not accepted: check letters, percentages and points, and that one letter starts from 0.",
           "retake": "A repeated course must be from an earlier semester, and a course is repeated only once.",
           "scenarioScores": "Scenario percentages must be 0 to 100, for this semester's courses.",
-          "answered": "You already answered this warning. Your data was reloaded."
+          "answered": "You already answered this warning. Your data was reloaded.",
+          "duplicateName": "There is already a file or folder with this name here. Choose another name.",
+          "storageFull": "Your space is full (2 GB). Delete files you no longer need, then try again.",
+          "folderDepth": "Not possible: folders go 8 levels deep at most.",
+          "folderCycle": "A folder cannot move inside itself or one of its sub-folders.",
+          "folderNotEmpty": "The folder still has files in it. Reload the page and try again.",
+          "uploadFailed": "The file could not be uploaded and nothing was saved. Try again."
         },
         "load": {
           "title": "Your courses could not be loaded",
@@ -3938,6 +3944,93 @@
           "howShares": "Study share: a course's session time in the last 14 days out of all your study time.",
           "noSemester": "No current semester.",
           "week": "The current week starts {from}."
+        }
+      },
+      "library": {
+        "desc": "Your study files in one safe place: upload once, open them from any device after signing in. No one else sees them, not even the admins.",
+        "top": "Library",
+        "crumbs": "Where you are in the library",
+        "listLabel": "Folders and files",
+        "newFolder": "New folder",
+        "renameFolder": "Rename folder",
+        "renameFile": "Rename file",
+        "name": "Name",
+        "keepExt": "The file extension (like .pdf) stays, so its type stays right.",
+        "folderHint": "For example “Electric Circuits” or “Exams”.",
+        "save": "Save",
+        "cancel": "Cancel",
+        "close": "Close",
+        "rename": "Rename",
+        "move": "Move",
+        "delete": "Delete",
+        "download": "Download",
+        "moveTitle": "Move “{name}”",
+        "moveTo": "Move it to",
+        "chooseTarget": "Choose where",
+        "noTarget": "There is nowhere else to move it.",
+        "moveHint": "A folder cannot go inside itself, and folders go {n} levels deep at most.",
+        "deleteFileTitle": "Delete “{name}”",
+        "deleteFolderTitle": "Delete folder “{name}”",
+        "deleteFileText": "The file will be deleted from storage for good. It cannot be recovered.",
+        "deleteFolderText": "The folder and everything in it will be deleted for good: {files} files and {folders} sub-folders. It cannot be recovered.",
+        "folderCount": "{n} sub-folders · {files} files",
+        "folderGone": "This folder was not found — maybe it was deleted. This is the top of the library.",
+        "unfinished": "Upload not finished",
+        "noPreview": "This type cannot be shown inside the site. Download it and open it on your device.",
+        "loading": "Loading…",
+        "kind": {
+          "pdf": "PDF",
+          "image": "Image",
+          "doc": "Document",
+          "slides": "Presentation",
+          "sheet": "Spreadsheet",
+          "text": "Text",
+          "audio": "Audio",
+          "video": "Video"
+        },
+        "space": {
+          "title": "Space used",
+          "line": "You used {used} of {total}",
+          "perFile": "one file up to {size}"
+        },
+        "empty": {
+          "title": "Nothing here yet",
+          "desc": "Upload your files or drop them here, or create a folder to organise them.",
+          "readOnly": "No files here."
+        },
+        "upload": {
+          "button": "Upload files",
+          "busy": "Wait until the current upload finishes.",
+          "dropHint": "Drop files here, or press “Upload files”. Allowed: PDF, images, Word, PowerPoint and Excel, text, audio, video.",
+          "title": "Uploads",
+          "clear": "Hide the list",
+          "cancel": "Cancel",
+          "progress": "Uploading {name}",
+          "doneToast": "{n} files uploaded.",
+          "state": {
+            "waiting": "Waiting",
+            "sending": "Uploading…",
+            "done": "Uploaded ✓",
+            "cancelled": "Cancelled — nothing was saved"
+          },
+          "err": {
+            "type": "Type not allowed. Allowed: PDF, images, Word, PowerPoint and Excel, text, audio, video.",
+            "size": "The file is over 50 MB. For a long video, put its YouTube link on the lecture.",
+            "quota": "Not enough space left for this file (the limit is 2 GB).",
+            "empty": "The file name is not valid."
+          }
+        },
+        "toast": {
+          "folderCreated": "Folder created.",
+          "renamed": "Renamed.",
+          "moved": "Moved.",
+          "deleted": "Deleted for good."
+        },
+        "v": {
+          "required": "Type a name.",
+          "tooLong": "The name is too long.",
+          "chars": "The name has characters that are not allowed, like / or \\.",
+          "depth": "You reached the deepest folder level ({n} levels)."
         }
       }
     },

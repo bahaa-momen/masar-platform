@@ -2264,6 +2264,158 @@ await test('Online lectures (L-1): slot online with a link (javascript: refused,
   }
 });
 
+await test('Library (6A): folders and a sub-folder; upload PDF + image + text (a program refused), names made unique; real objects in the private bucket; preview (PDF, image, text) and download through short-lived signed links; rename keeps the extension; move; another device sees it; no access without her login (anon, the owner); folder delete removes the objects for real; axe', async () => {
+  sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`);
+  const api = process.env.SUPABASE_URL || 'http://127.0.0.1:54321';
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  const objects = () => Number(sql(`select count(*) from storage.objects where bucket_id = 'library' and name like '${studentId}/%'`));
+  const before = objects();
+  const { page, ctx, logs } = await newPage();
+  const found = [];
+  const W = (sel, o) => page.waitForSelector(sel, { timeout: 20000, ...o });
+  let topId = '';
+  try {
+    await login(page, STUDENT);
+    await page.waitForFunction(() => location.hash === '#account');
+    await go(page, '#app/library');
+    await W('[data-testid=product-library] [data-testid=library-space]');
+    await axeScan(page, 'library-empty', found);
+    // folders
+    await page.click('[data-testid=add-folder]');
+    await W('[data-testid=name-form]');
+    await page.fill('input[name=lib-name]', 'a/b');
+    await page.click('[data-testid=name-submit]');
+    await W('input[name=lib-name][aria-invalid=true]');
+    await page.fill('input[name=lib-name]', 'الدوائر الكهربائية');
+    await page.click('[data-testid=name-submit]');
+    await waitClosed(page, 'name-form');
+    topId = sql(`select id from public.library_folders where owner = '${studentId}' and name = 'الدوائر الكهربائية'`);
+    assert(/^[0-9a-f-]{36}$/.test(topId), 'folder not stored');
+    await page.click(`[data-folder="${topId}"] a`);
+    await page.waitForFunction((id) => location.hash === `#app/library/f/${id}`, topId);
+    await page.click('[data-testid=add-folder]');
+    await W('[data-testid=name-form]');
+    await page.fill('input[name=lib-name]', 'المحاضرات');
+    await page.click('[data-testid=name-submit]');
+    await waitClosed(page, 'name-form');
+    const subId = sql(`select id from public.library_folders where owner = '${studentId}' and parent_id = '${topId}'`);
+    await page.click(`[data-folder="${subId}"] a`);
+    await W(`[data-testid=library-crumbs] a[href="#app/library/f/${subId}"][aria-current=page]`);
+    // upload: three approved files and one program
+    const pdf = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n');
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+    const txt = Buffer.from('ملخص المحاضرة الأولى: قانون أوم V = I × R\n', 'utf8');
+    await page.setInputFiles('[data-testid=upload-input]', [
+      { name: 'lecture1.pdf', mimeType: 'application/pdf', buffer: pdf },
+      { name: 'board.png', mimeType: 'image/png', buffer: png },
+      { name: 'notes.txt', mimeType: 'text/plain', buffer: txt },
+      { name: 'setup.exe', mimeType: 'application/octet-stream', buffer: Buffer.from('MZ') },
+    ]);
+    await W('[data-testid=upload-list] [data-upload-name="setup.exe"][data-upload-state=error]');
+    await page.waitForFunction(() => document.querySelectorAll('[data-testid=upload-list] [data-upload-state=done]').length === 3, null, { timeout: 30000 });
+    await waitSql(`select count(*) from public.files where owner = '${studentId}' and folder_id = '${subId}' and status = 'ready'`, '3', 'three ready files');
+    assert(sql(`select string_agg(name || ':' || size_bytes || ':' || mime_type, ',' order by name) from public.files where folder_id = '${subId}'`)
+      === `board.png:${png.length}:image/png,lecture1.pdf:${pdf.length}:application/pdf,notes.txt:${txt.length}:text/plain`, 'names, real sizes and types');
+    assert(objects() === before + 3, `objects in storage: ${objects() - before}`);
+    assert(sql(`select count(*) from public.files f join storage.objects o on o.bucket_id = 'library' and o.name = f.storage_path where f.folder_id = '${subId}'`) === '3', 'every file has its object at {owner}/{id}');
+    // the same name again → "(2)"
+    await page.click('[data-testid=upload-clear]');
+    await page.setInputFiles('[data-testid=upload-input]', [{ name: 'lecture1.pdf', mimeType: 'application/pdf', buffer: pdf }]);
+    await W('[data-testid=upload-list] [data-upload-name="lecture1 (2).pdf"][data-upload-state=done]', { timeout: 30000 });
+    await waitSql(`select count(*) from public.files where folder_id = '${subId}' and name = 'lecture1 (2).pdf' and status = 'ready'`, '1', 'unique name');
+    const pdfId = sql(`select id from public.files where folder_id = '${subId}' and name = 'lecture1.pdf'`);
+    const txtId = sql(`select id from public.files where folder_id = '${subId}' and name = 'notes.txt'`);
+    const pngId = sql(`select id from public.files where folder_id = '${subId}' and name = 'board.png'`);
+    const dupId = sql(`select id from public.files where folder_id = '${subId}' and name = 'lecture1 (2).pdf'`);
+    await axeScan(page, 'library-files', found);
+    // preview: text, image, PDF (signed links)
+    await page.click(`[data-file="${txtId}"] [data-testid=file-open]`);
+    await W('[data-testid=preview-text]');
+    assert((await page.locator('[data-testid=preview-text]').innerText()).includes('قانون أوم'), 'text preview');
+    await page.keyboard.press('Escape');
+    await page.click(`[data-file="${pngId}"] [data-testid=file-open]`);
+    await W('[data-testid=preview-image]');
+    await page.waitForFunction(() => { const i = document.querySelector('[data-testid=preview-image]'); return i && i.complete && i.naturalWidth === 1; }, null, { timeout: 15000 });
+    await page.keyboard.press('Escape');
+    await page.click(`[data-file="${pdfId}"] [data-testid=file-open]`);
+    await W('[data-testid=preview-pdf]');
+    const signed = await page.locator('[data-testid=preview-pdf]').getAttribute('src');
+    assert(/\/storage\/v1\/object\/sign\/library\/.+\?token=/.test(signed), `not a signed link: ${signed}`);
+    const viaLink = Buffer.from(await (await fetch(signed)).arrayBuffer());
+    assert(viaLink.equals(pdf), 'the signed link gives back the stored bytes');
+    await axeScan(page, 'library-preview', found);
+    // download under the file's own name
+    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.click('[data-testid=preview-download]')]);
+    assert(dl.suggestedFilename() === 'lecture1.pdf', `download name: ${dl.suggestedFilename()}`);
+    await page.keyboard.press('Escape');
+    // no access without her login: anonymous, the public URL, and the owner (AAL1 token)
+    const path_ = sql(`select storage_path from public.files where id = '${pdfId}'`);
+    const anonSign = await fetch(`${api}/storage/v1/object/sign/library/${path_}`, { method: 'POST', headers: { apikey: key, 'Content-Type': 'application/json' }, body: JSON.stringify({ expiresIn: 60 }) });
+    assert(!anonSign.ok, `anon could sign: ${anonSign.status}`);
+    const pub = await fetch(`${api}/storage/v1/object/public/library/${path_}`);
+    assert(!pub.ok, `public URL works: ${pub.status}`);
+    const tok = await (await fetch(`${api}/auth/v1/token?grant_type=password`, { method: 'POST', headers: { apikey: key, 'Content-Type': 'application/json' }, body: JSON.stringify({ email: OWNER, password: PASS }) })).json();
+    const ownerGet = await fetch(`${api}/storage/v1/object/authenticated/library/${path_}`, { headers: { apikey: key, Authorization: `Bearer ${tok.access_token}` } });
+    assert(!ownerGet.ok, `the owner could read a student file: ${ownerGet.status}`);
+    const ownerSign = await fetch(`${api}/storage/v1/object/sign/library/${path_}`, { method: 'POST', headers: { apikey: key, Authorization: `Bearer ${tok.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ expiresIn: 60 }) });
+    assert(!ownerSign.ok, `the owner could sign a student file: ${ownerSign.status}`);
+    // rename keeps the extension; move to the folder above
+    await page.click(`[data-file="${dupId}"] [data-testid=file-rename]`);
+    await W('[data-testid=name-form]');
+    await page.fill('input[name=lib-name]', 'مراجعة');
+    await page.click('[data-testid=name-submit]');
+    await waitClosed(page, 'name-form');
+    await waitSql(`select name from public.files where id = '${dupId}'`, 'مراجعة.pdf', 'rename keeps .pdf');
+    await page.click(`[data-file="${dupId}"] [data-testid=file-move]`);
+    await page.selectOption('select[name=lib-move-to]', topId);
+    await page.click('[data-testid=move-submit]');
+    await waitSql(`select folder_id from public.files where id = '${dupId}'`, topId, 'file moved');
+    assert(sql(`select count(*) from storage.objects where bucket_id = 'library' and name = (select storage_path from public.files where id = '${dupId}')`) === '1', 'moving keeps the object');
+    // another device (a new browser session) sees the files
+    {
+      const other = await newPage({ width: 390, height: 844 });
+      try {
+        await login(other.page, STUDENT);
+        await other.page.waitForFunction(() => location.hash === '#account');
+        await go(other.page, `#app/library/f/${subId}`);
+        await other.page.waitForSelector(`[data-file="${txtId}"] [data-testid=file-open]`, { timeout: 20000 });
+        await other.page.click(`[data-file="${txtId}"] [data-testid=file-open]`);
+        await other.page.waitForSelector('[data-testid=preview-text]', { timeout: 20000 });
+        assert((await other.page.locator('[data-testid=preview-text]').innerText()).includes('قانون أوم'), 'other device text');
+        await other.page.screenshot({ path: `${SHOTS}/63-library-mobile.png` });
+      } finally { await other.ctx.close(); }
+    }
+    // a folder cannot move inside its own sub-folder (not offered)
+    await go(page, '#app/library');
+    await W(`[data-folder="${topId}"] [data-testid=folder-move]`);
+    await page.click(`[data-folder="${topId}"] [data-testid=folder-move]`);
+    await W('[data-testid=move-none]');
+    await page.keyboard.press('Escape');
+    // delete the top folder: every object under it goes for real, and the old signed link stops working
+    await page.click(`[data-folder="${topId}"] [data-testid=folder-delete]`);
+    await W('[data-testid=delete-text]');
+    assert(/4/.test(await page.locator('[data-testid=delete-text]').innerText()), 'the confirmation counts the 4 files');
+    await page.click('[data-testid=delete-confirm]');
+    await waitSql(`select count(*) from public.library_folders where owner = '${studentId}'`, '0', 'folders deleted');
+    assert(sql(`select count(*) from public.files where owner = '${studentId}'`) === '0', 'file rows deleted');
+    assert(objects() === before, `objects left in storage: ${objects() - before}`);
+    const after = await fetch(signed);
+    assert(!after.ok, `the signed link still serves a deleted file: ${after.status}`);
+    await W('[data-testid=product-library] .ui-state');
+    fs.writeFileSync('reports/product/axe-library.json', JSON.stringify(found, null, 2));
+    for (const v of found) console.log(`      [${v.impact}] ${v.screen}: ${v.id} ×${v.n} (${v.sample})`);
+    const bad = found.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    assert(!bad.length, `axe: ${bad.length} serious/critical: ${[...new Set(bad.map((v) => `${v.screen}:${v.id}`))].join(', ')}`);
+    assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+    await page.screenshot({ path: `${SHOTS}/62-library.png` });
+    return '4 files uploaded (1 refused), preview, download, moved, other device, deleted for real';
+  } finally {
+    await ctx.close();
+    // safety net: nothing of this test stays (rows only — objects are removed by the app above)
+    sql(`delete from public.files where owner = '${studentId}'; delete from public.library_folders where owner = '${studentId}' and parent_id is null`);
+  }
+});
+
 await test('Student: expiry → read-only for 72 h, then locked (server clock), nothing deleted', async () => {
   sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`); // Phase 3A: no cascade from an earlier failure
   sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);

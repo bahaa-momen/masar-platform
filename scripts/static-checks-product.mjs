@@ -42,11 +42,12 @@ const storageRe = /localStorage|sessionStorage|indexedDB|document\.cookie/;
 check('P-6 No browser storage in app/, product/, src/ (session cookie only via product/supabase/client.ts)',
   lines(code([...product, ...src])).filter(([, , l]) => !isComment(l) && storageRe.test(l)).map(fmt));
 
-// P-7. Network: Supabase SDK value imports only in product/supabase/; fetch() only in product/admin/api.ts.
+// P-7. Network: Supabase SDK value imports only in product/supabase/; fetch() only in product/admin/api.ts
+// and (Phase 6A, uploads with progress + text preview) product/supabase/storage.ts.
 check('P-7a @supabase value imports only in product/supabase/', lines(code([...product, ...src]))
   .filter(([f, , l]) => /from\s+['"]@supabase\//.test(l) && !/^\s*import\s+type\b/.test(l) && !f.startsWith('product/supabase/')).map(fmt));
-check('P-7b fetch() only in product/admin/api.ts', lines(code([...product, ...src]))
-  .filter(([f, , l]) => !isComment(l) && /\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket\(/.test(l) && f !== 'product/admin/api.ts').map(fmt));
+check('P-7b fetch() only in product/admin/api.ts and product/supabase/storage.ts', lines(code([...product, ...src]))
+  .filter(([f, , l]) => !isComment(l) && /\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket\(/.test(l) && f !== 'product/admin/api.ts' && f !== 'product/supabase/storage.ts').map(fmt));
 
 // P-8. Secrets never in the repository's code (the secret key lives in Netlify only).
 const secretRe = /sb_secret_[A-Za-z0-9]|eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.|service_role["']?\s*[:=]\s*["'][A-Za-z0-9]/;

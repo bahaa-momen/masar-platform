@@ -28,7 +28,7 @@
     "failures": []
   },
   {
-    "name": "P-7b fetch() only in product/admin/api.ts",
+    "name": "P-7b fetch() only in product/admin/api.ts and product/supabase/storage.ts",
     "failures": []
   },
   {
@@ -76,7 +76,7 @@
     "failures": []
   },
   {
-    "name": "P-17 Academic tables use exactly the owner + content-gate policies, no staff policy (22 tables)",
+    "name": "P-17 Academic tables use exactly the owner + content-gate policies, no staff policy (24 tables)",
     "failures": []
   },
   {

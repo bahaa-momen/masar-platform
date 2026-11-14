@@ -1,5 +1,6 @@
 import type { PostgrestError } from '@supabase/supabase-js';
 import { browserClient } from '../../supabase/client';
+import { getText, putObject } from '../../supabase/storage';
 
 /**
  * Phase 3A data access: the student's own semesters, courses and specializations.
@@ -227,6 +228,16 @@ export interface AcademicData {
   systems: GradingSystem[]; results: CourseResult[]; components: GradeComponent[]; targets: GpaTarget[]; scenarios: GradeScenario[];
   /** Phase 5B */
   insightSettings: InsightSettings; responses: InsightResponse[];
+  /** Phase 6A: the library */
+  folders: LibFolder[]; files: LibFile[];
+}
+
+/** Phase 6A: a folder of the library (null parent = at the top). */
+export interface LibFolder { id: string; parentId: string | null; name: string; createdAt: string; updatedAt: string }
+/** Phase 6A: a stored file; its object is at `storagePath` in the private bucket `library`. */
+export interface LibFile {
+  id: string; folderId: string | null; name: string; mimeType: string; sizeBytes: number; storagePath: string;
+  status: 'uploading' | 'ready'; createdAt: string; updatedAt: string;
 }
 
 export type SemesterInput = Omit<Semester, 'id'>;
@@ -237,7 +248,8 @@ export type AcademicErrorCode =
   | 'readOnly' | 'duplicateCode' | 'duplicateSemester' | 'duplicateSpecialization' | 'semesterHasCourses' | 'duplicateLecture'
   | 'sessionOpen' | 'overlap' | 'weekOverlap' | 'limit' | 'invalid' | 'notFound' | 'network' | 'unknown'
   | 'duplicateSystem' | 'duplicateScenario' | 'oneResult' | 'oneTarget' | 'weights' | 'finalTwice' | 'boundaries' | 'retake' | 'scenarioScores'
-  | 'answered';
+  | 'answered'
+  | 'duplicateName' | 'storageFull' | 'folderDepth' | 'folderCycle' | 'folderNotEmpty' | 'uploadFailed';
 
 export class AcademicError extends Error {
   constructor(public code: AcademicErrorCode, message?: string) { super(message ?? code); }
@@ -260,14 +272,19 @@ export function toAcademicError(e: PostgrestError | Error | unknown): AcademicEr
       if (msg.includes('course_results_owner_course_id_key')) return new AcademicError('oneResult', msg);
       if (msg.includes('targets_one_')) return new AcademicError('oneTarget', msg);
       if (msg.includes('insight_responses_owner_rule_key_subject_key')) return new AcademicError('answered', msg);
+      if (msg.includes('files_name_unique') || msg.includes('folders_name_unique')) return new AcademicError('duplicateName', msg);
       return new AcademicError('invalid', msg);
     case '23503':
+      if (msg.includes('files_folder_fk') && msg.includes('update or delete on table')) return new AcademicError('folderNotEmpty', msg);
       return new AcademicError(msg.includes('courses_semester_fk') && msg.includes('update or delete on table') ? 'semesterHasCourses' : 'invalid', msg);
     case '42501':
       return new AcademicError('readOnly', msg);
     case 'P0002':
       return new AcademicError('notFound', msg);
     case '22023':
+      if (msg.includes('limit:storage')) return new AcademicError('storageFull', msg);
+      if (msg.includes('invalid:folder_depth')) return new AcademicError('folderDepth', msg);
+      if (msg.includes('invalid:folder_cycle')) return new AcademicError('folderCycle', msg);
       return new AcademicError(msg.includes('limit:') ? 'limit' : msg.includes('invalid:overlap') ? 'overlap' : msg.includes('invalid:week_overlap') ? 'weekOverlap'
         : msg.includes('invalid:weights') ? 'weights' : msg.includes('invalid:final') ? 'finalTwice' : msg.includes('invalid:boundaries') ? 'boundaries'
         : msg.includes('invalid:retake') ? 'retake' : msg.includes('invalid:scores') ? 'scenarioScores' : 'invalid', msg);
@@ -327,7 +344,7 @@ function one<T>(rows: T[]): T {
 export async function loadAcademic(): Promise<AcademicData> {
   const db = browserClient();
   const [semesters, courses, specializations, timetable, lectures, tasks, exams, events, series, sessions, focus, goals, plans, items,
-    systems, results, components, targets, scenarios, insightSettings, responses] = await Promise.all([
+    systems, results, components, targets, scenarios, insightSettings, responses, folders, files] = await Promise.all([
     run(db.from('semesters').select(SEM_COLS).order('starts_on', { ascending: false })),
     run(db.from('courses').select(COURSE_COLS).order('name')),
     run(db.from('specializations').select('id,name').order('name')),
@@ -356,6 +373,9 @@ export async function loadAcademic(): Promise<AcademicData> {
     // Phase 5B: one settings row; answers capped at 3000.
     loadAll('insight_settings', INSIGHT_SETTINGS_COLS, 2),
     loadAll('insight_responses', RESPONSE_COLS, 3100),
+    // Phase 6A: bounded by the per-student caps (2000 folders, 10000 files).
+    loadAll('library_folders', FOLDER_COLS, 2100),
+    loadAll('files', FILE_COLS, 10100),
   ]);
   return {
     semesters: (semesters as Row[]).map(toSemester),
@@ -370,6 +390,7 @@ export async function loadAcademic(): Promise<AcademicData> {
     targets: targets.map(toTarget), scenarios: scenarios.map(toScenario),
     insightSettings: insightSettings.length ? toInsightSettings(insightSettings[0]) : DEFAULT_INSIGHT_SETTINGS,
     responses: responses.map(toResponse),
+    folders: folders.map(toFolder), files: files.map(toFile),
   };
 }
 
@@ -1006,4 +1027,90 @@ export async function saveResponse(existing: InsightResponse | undefined, a: Omi
 }
 export async function deleteResponse(id: string): Promise<void> {
   one(await run(browserClient().from('insight_responses').delete().eq('id', id).select('id')) as Row[]);
+}
+
+// ------------------------------------------------------------------ Phase 6A: the library
+
+const FOLDER_COLS = 'id,parent_id,name,created_at,updated_at';
+const FILE_COLS = 'id,folder_id,name,mime_type,size_bytes,storage_path,status,created_at,updated_at';
+const BUCKET = 'library';
+const toFolder = (r: Row): LibFolder => ({
+  id: String(r.id), parentId: r.parent_id ? String(r.parent_id) : null, name: String(r.name), createdAt: String(r.created_at), updatedAt: String(r.updated_at),
+});
+const toFile = (r: Row): LibFile => ({
+  id: String(r.id), folderId: r.folder_id ? String(r.folder_id) : null, name: String(r.name), mimeType: String(r.mime_type),
+  sizeBytes: Number(r.size_bytes), storagePath: String(r.storage_path), status: r.status === 'ready' ? 'ready' : 'uploading',
+  createdAt: String(r.created_at), updatedAt: String(r.updated_at),
+});
+
+export async function createFolder(parentId: string | null, name: string): Promise<LibFolder> {
+  return toFolder(await run(browserClient().from('library_folders').insert({ parent_id: parentId, name: name.trim() }).select(FOLDER_COLS).single()) as unknown as Row);
+}
+export async function updateFolder(id: string, p: { name?: string; parentId?: string | null }): Promise<LibFolder> {
+  const row: Row = {};
+  if (p.name !== undefined) row.name = p.name.trim();
+  if (p.parentId !== undefined) row.parent_id = p.parentId;
+  return toFolder(one(await run(browserClient().from('library_folders').update(row).eq('id', id).select(FOLDER_COLS)) as unknown as Row[]));
+}
+/** Deletes a folder (its sub-folders go with it); its files must already be deleted (deleteFiles). */
+export async function deleteFolder(id: string): Promise<void> {
+  one(await run(browserClient().from('library_folders').delete().eq('id', id).select('id')) as Row[]);
+}
+
+/** Step 1 of an upload: the file row, 'uploading'; the database decides where its object goes. */
+export async function createFileRow(f: { folderId: string | null; name: string; mimeType: string; sizeBytes: number }): Promise<LibFile> {
+  return toFile(await run(browserClient().from('files')
+    .insert({ folder_id: f.folderId, name: f.name.trim(), mime_type: f.mimeType, size_bytes: f.sizeBytes }).select(FILE_COLS).single()) as unknown as Row);
+}
+/**
+ * Step 2: the object, straight from the browser to Supabase Storage (not through Netlify), with
+ * progress and cancel. Never overwrites (x-upsert: false). Resolves when stored; rejects with
+ * 'aborted' when cancelled, or an AcademicError.
+ */
+export async function uploadObject(f: LibFile, body: Blob, onProgress: (sent: number, total: number) => void, signal: AbortSignal): Promise<void> {
+  const { data } = await browserClient().auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new AcademicError('readOnly');
+  const res = await putObject(BUCKET, f.storagePath, f.mimeType, body, token, onProgress, signal);
+  if (res === 'aborted') throw new Error('aborted');
+  if (res === 'network') throw new AcademicError('network');
+  if (res.ok) return;
+  if (res.status === 413 || /too large|exceeded the maximum/i.test(res.text)) throw new AcademicError('invalid', res.text);
+  if (res.status === 401 || res.status === 403 || /row-level security|Unauthorized/i.test(res.text)) throw new AcademicError('readOnly', res.text);
+  throw new AcademicError('uploadFailed', `${res.status} ${res.text}`);
+}
+/** The text of a small text file (preview), through a signed link. */
+export async function fileText(f: Pick<LibFile, 'storagePath' | 'name'>, max = 200000): Promise<string> {
+  const body = await getText(await signedLink(f, false));
+  if (body === null) throw new AcademicError('network');
+  return body.length > max ? `${body.slice(0, max)}\n…` : body;
+}
+/** Step 3: the database reads the stored size and marks the file ready. */
+export async function finalizeFile(id: string): Promise<number> {
+  return Number(await run(browserClient().rpc('files_finalize', { p_id: id })));
+}
+export async function updateFile(id: string, p: { name?: string; folderId?: string | null }): Promise<LibFile> {
+  const row: Row = {};
+  if (p.name !== undefined) row.name = p.name.trim();
+  if (p.folderId !== undefined) row.folder_id = p.folderId;
+  return toFile(one(await run(browserClient().from('files').update(row).eq('id', id).select(FILE_COLS)) as unknown as Row[]));
+}
+/**
+ * Q-39 (a): deletes for real — the objects first (so nothing stays stored unseen), then the rows.
+ * If removing the objects fails, nothing is deleted from the list and the error is shown.
+ */
+export async function deleteFiles(list: Array<Pick<LibFile, 'id' | 'storagePath'>>): Promise<void> {
+  const db = browserClient();
+  for (let i = 0; i < list.length; i += 500) {
+    const part = list.slice(i, i + 500);
+    const { error } = await db.storage.from(BUCKET).remove(part.map((f) => f.storagePath));
+    if (error) throw toAcademicError(error);
+    await run(db.from('files').delete().in('id', part.map((f) => f.id)).select('id'));
+  }
+}
+/** A short-lived signed link (5 minutes) to view, or to download under the file's own name. */
+export async function signedLink(f: Pick<LibFile, 'storagePath' | 'name'>, download: boolean): Promise<string> {
+  const { data, error } = await browserClient().storage.from(BUCKET).createSignedUrl(f.storagePath, 300, download ? { download: f.name } : undefined);
+  if (error || !data?.signedUrl) throw toAcademicError(error ?? new Error('notFound'));
+  return data.signedUrl;
 }
