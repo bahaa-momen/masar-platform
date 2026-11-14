@@ -2717,7 +2717,7 @@ await test('Review (7A): empty state → a deck on a course; card validation, "s
     await page.waitForFunction(() => location.hash === '#account');
     // the section is open (no "phase 7" lock) and starts empty
     await go(page, '#app/review');
-    await W('[data-testid=product-review]');
+    await W('[data-testid=product-review] [data-testid=deck-add]');
     assert(await page.locator('[data-testid=product-planned]').count() === 0, 'review still locked');
     assert(await page.locator('.st-nav__link[data-section=review] .st-nav__soon').count() === 0, 'review still marked "soon"');
     assert((await page.locator('#main').innerText()).includes(tr(`${RV}.empty.title`)), 'empty state missing');
@@ -2895,7 +2895,7 @@ await test('Review (7A): another student sees none of it (even with the deck lin
     await login(o.page, 'student2@example.com');
     await o.page.waitForFunction(() => location.hash === '#account');
     await go(o.page, '#app/review');
-    await o.page.waitForSelector('[data-testid=product-review]', { timeout: 15000 });
+    await o.page.waitForSelector('[data-testid=product-review] [data-testid=deck-add], [data-testid=review-today]', { timeout: 15000 });
     await o.page.waitForTimeout(500);
     const txt = await o.page.locator('#main').innerText();
     assert(!txt.includes('دوائر — أساسيات') && !txt.includes('قانون أوم'), 'the other student sees the first student\'s deck');
