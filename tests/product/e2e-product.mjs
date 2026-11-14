@@ -2731,7 +2731,7 @@ await test('Review (7A): empty state → a deck on a course; card validation, "s
     await page.click('[data-testid=deck-save]');
     await page.waitForFunction(() => location.hash.startsWith('#app/review/deck/'), null, { timeout: 15000 });
     rvDeck = await page.evaluate(() => location.hash.split('/')[3]);
-    await waitSql(`select name || '|' || (course_id = '${courseA}') from public.flashcard_decks where id = '${rvDeck}'`, 'دوائر — أساسيات|t', 'deck not stored with its course');
+    await waitSql(`select name || '|' || (course_id = '${courseA}') from public.flashcard_decks where id = '${rvDeck}'`, 'دوائر — أساسيات|true', 'deck not stored with its course');
     // a card: both sides required (nothing stored), then two cards with "save and add another"
     await W('[data-testid=card-add]');
     await page.click('[data-testid=card-add]');
