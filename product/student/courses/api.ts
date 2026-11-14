@@ -210,14 +210,17 @@ export interface GpaTarget { id: string; semesterId: string | null; target: numb
 export interface GradeScenario { id: string; semesterId: string; name: string; scores: Record<string, number> }
 
 /** Phase 5B (Q-30 … Q-32): the student's warning settings and her answers (the warnings are computed in the browser). */
-export const RULE_KEYS = ['overdue_tasks', 'lecture_backlog', 'exam_unprepared', 'deadline_cluster', 'plan_slipping', 'course_neglected', 'load_rising'] as const;
+export const RULE_KEYS = ['overdue_tasks', 'lecture_backlog', 'exam_unprepared', 'deadline_cluster', 'plan_slipping', 'course_neglected', 'load_rising', 'review_weak'] as const;
 export type RuleKey = (typeof RULE_KEYS)[number];
+/** Phase 7B: 'review_plan' = a review plan accepted from an exam's review page (stored like a warning's answer, never a rule to turn off). */
+export const INSIGHT_KEYS = [...RULE_KEYS, 'review_plan'] as const;
+export type InsightKey = (typeof INSIGHT_KEYS)[number];
 export const SENSITIVITIES = ['low', 'medium', 'high'] as const;
 export type Sensitivity = (typeof SENSITIVITIES)[number];
 export interface InsightSettings { id: string | null; sensitivity: Sensitivity; disabled: RuleKey[] }
 export const DEFAULT_INSIGHT_SETTINGS: InsightSettings = { id: null, sensitivity: 'medium', disabled: [] };
 export type ResponseStatus = 'accepted' | 'edited' | 'dismissed' | 'snoozed';
-export interface InsightResponse { id: string; ruleKey: RuleKey; subject: string; fingerprint: string; status: ResponseStatus; snoozedUntil: string | null; addedItems: string[] }
+export interface InsightResponse { id: string; ruleKey: InsightKey; subject: string; fingerprint: string; status: ResponseStatus; snoozedUntil: string | null; addedItems: string[] }
 
 // ------------------------------------------------------------------ Phase 7A (supabase/migrations/20261122000100_review_7a.sql)
 export const RATINGS = ['again', 'hard', 'easy'] as const;
@@ -237,6 +240,21 @@ export const DEFAULT_REVIEW_SETTINGS: ReviewSettings = { id: null, newPerDay: 20
 /** The review log read with the data: the last 120 days (stats and "new cards today" need no more). */
 export const REVIEW_LOG_DAYS = 120;
 
+// ------------------------------------------------------------------ Phase 7B (supabase/migrations/20261123000100_practice_7b.sql)
+export const QUESTION_KINDS = ['mcq', 'true_false', 'short'] as const;
+export type QuestionKind = (typeof QUESTION_KINDS)[number];
+export interface Question {
+  id: string; courseId: string | null; lectureId: string | null; kind: QuestionKind; prompt: string;
+  /** mcq options; correct = their index (mcq), 1 true / 0 false (true_false), null (short) */
+  options: string[]; correct: number | null; answer: string; explanation: string; topic: string; createdAt: string;
+}
+export type QuestionInput = Omit<Question, 'id' | 'createdAt'>;
+export const ATTEMPT_SCOPES = ['all', 'course', 'lecture', 'topic', 'mistakes', 'exam'] as const;
+export type AttemptScope = (typeof ATTEMPT_SCOPES)[number];
+export interface Attempt { id: string; scope: AttemptScope; courseId: string | null; examId: string | null; questionCount: number; startedAt: string; finishedAt: string | null }
+export type AnswerResult = 'correct' | 'partial' | 'wrong';
+export interface Answer { id: string; attemptId: string; questionId: string; result: AnswerResult; chosen: number | null; response: string; answeredOn: string; answeredAt: string }
+
 export interface AcademicData {
   semesters: Semester[]; courses: Course[]; specializations: Specialization[];
   timetable: TimetableEntry[]; lectures: Lecture[];
@@ -255,6 +273,8 @@ export interface AcademicData {
   publicItems: PublicItem[]; publicSaves: PublicSave[];
   /** Phase 7A: decks, cards, the recent review log, the daily limit (Q-53) */
   decks: Deck[]; cards: Flashcard[]; cardReviews: CardReview[]; reviewSettings: ReviewSettings;
+  /** Phase 7B: questions, quizzes and the answers of the last 120 days (REVIEW_LOG_DAYS) */
+  questions: Question[]; attempts: Attempt[]; answers: Answer[];
 }
 
 /** Phase 6B: one file ↔ one course, lecture, task or exam. */
@@ -282,7 +302,8 @@ export type AcademicErrorCode =
   | 'answered'
   | 'duplicateName' | 'alreadyLinked' | 'storageFull' | 'folderDepth' | 'folderCycle' | 'folderNotEmpty' | 'uploadFailed'
   | 'alreadySaved'
-  | 'duplicateDeck' | 'cardLecture' | 'deckLectures' | 'stale';
+  | 'duplicateDeck' | 'cardLecture' | 'deckLectures' | 'stale'
+  | 'questionLecture' | 'attemptClosed';
 
 export class AcademicError extends Error {
   constructor(public code: AcademicErrorCode, message?: string) { super(message ?? code); }
@@ -324,6 +345,8 @@ export function toAcademicError(e: PostgrestError | Error | unknown): AcademicEr
       if (msg.includes('invalid:card_lecture')) return new AcademicError('cardLecture', msg);
       if (msg.includes('invalid:deck_lectures')) return new AcademicError('deckLectures', msg);
       if (msg.includes('invalid:stale')) return new AcademicError('stale', msg);
+      if (msg.includes('invalid:question_lecture')) return new AcademicError('questionLecture', msg);
+      if (msg.includes('invalid:attempt_closed')) return new AcademicError('attemptClosed', msg);
       return new AcademicError(msg.includes('limit:') ? 'limit' : msg.includes('invalid:overlap') ? 'overlap' : msg.includes('invalid:week_overlap') ? 'weekOverlap'
         : msg.includes('invalid:weights') ? 'weights' : msg.includes('invalid:final') ? 'finalTwice' : msg.includes('invalid:boundaries') ? 'boundaries'
         : msg.includes('invalid:retake') ? 'retake' : msg.includes('invalid:scores') ? 'scenarioScores' : 'invalid', msg);
@@ -384,7 +407,7 @@ export async function loadAcademic(): Promise<AcademicData> {
   const db = browserClient();
   const [semesters, courses, specializations, timetable, lectures, tasks, exams, events, series, sessions, focus, goals, plans, items,
     systems, results, components, targets, scenarios, insightSettings, responses, folders, files, fileLinks, storageQuota,
-    publicItems, publicSaves, decks, cards, cardReviews, reviewSettings] = await Promise.all([
+    publicItems, publicSaves, decks, cards, cardReviews, reviewSettings, questions, attempts, answers] = await Promise.all([
     run(db.from('semesters').select(SEM_COLS).order('starts_on', { ascending: false })),
     run(db.from('courses').select(COURSE_COLS).order('name')),
     run(db.from('specializations').select('id,name').order('name')),
@@ -425,8 +448,12 @@ export async function loadAcademic(): Promise<AcademicData> {
     // Phase 7A: bounded by the per-student caps (200 decks, 5000 cards); the log of the last 120 days.
     loadAll('flashcard_decks', DECK_COLS, 300),
     loadAll('flashcards', CARD_COLS, 5100),
-    loadRecentReviews(),
+    loadRecent('card_reviews', CARD_REVIEW_COLS, 'reviewed_on'),
     loadAll('review_settings', REVIEW_SETTINGS_COLS, 2),
+    // Phase 7B: bounded by the per-student caps (3000 questions, 5000 quizzes); the answers of the last 120 days.
+    loadAll('practice_questions', QUESTION_COLS, 3100),
+    loadAll('practice_attempts', ATTEMPT_COLS, 5100),
+    loadRecent('attempt_answers', ANSWER_COLS, 'answered_on'),
   ]);
   return {
     semesters: (semesters as Row[]).map(toSemester),
@@ -446,6 +473,7 @@ export async function loadAcademic(): Promise<AcademicData> {
     publicItems: publicItems.map(toPublicItem).filter((i) => i.status === 'published'), publicSaves: publicSaves.map(toSave),
     decks: decks.map(toDeck), cards: cards.map(toCard), cardReviews: cardReviews.map(toCardReview),
     reviewSettings: reviewSettings.length ? { id: String(reviewSettings[0].id), newPerDay: Number(reviewSettings[0].new_per_day) } : DEFAULT_REVIEW_SETTINGS,
+    questions: questions.map(toQuestion), attempts: attempts.map(toAttempt), answers: answers.map(toAnswer),
   };
 }
 
@@ -1062,7 +1090,7 @@ export const toInsightSettings = (r: Row): InsightSettings => ({
   disabled: Array.isArray(r.disabled) ? (r.disabled as unknown[]).map(String).filter((k): k is RuleKey => (RULE_KEYS as readonly string[]).includes(k)) : [],
 });
 export const toResponse = (r: Row): InsightResponse => ({
-  id: String(r.id), ruleKey: String(r.rule_key) as RuleKey, subject: String(r.subject), fingerprint: String(r.fingerprint),
+  id: String(r.id), ruleKey: String(r.rule_key) as InsightKey, subject: String(r.subject), fingerprint: String(r.fingerprint),
   status: (['accepted', 'edited', 'dismissed', 'snoozed'].includes(String(r.status)) ? r.status : 'dismissed') as ResponseStatus,
   snoozedUntil: isoOrNull(r.snoozed_until), addedItems: Array.isArray(r.added_items) ? (r.added_items as unknown[]).map(String) : [],
 });
@@ -1242,11 +1270,12 @@ const toCardReview = (r: Row): CardReview => ({
   intervalBefore: Number(r.interval_before), intervalAfter: Number(r.interval_after), dueAfter: String(r.due_after),
   reviewedOn: String(r.reviewed_on), reviewedAt: String(r.reviewed_at),
 });
-async function loadRecentReviews(): Promise<Row[]> {
+/** A log table's rows of the last REVIEW_LOG_DAYS days (7A reviews, 7B answers). */
+async function loadRecent(table: string, cols: string, dayCol: string): Promise<Row[]> {
   const since = new Date(Date.now() - REVIEW_LOG_DAYS * 864e5).toISOString().slice(0, 10);
   const out: Row[] = [];
   for (let from = 0; from < 60000; from += 1000) {
-    const page = await run(browserClient().from('card_reviews').select(CARD_REVIEW_COLS).gte('reviewed_on', since).order('id').range(from, from + 999)) as unknown as Row[];
+    const page = await run(browserClient().from(table).select(cols).gte(dayCol, since).order('id').range(from, from + 999)) as unknown as Row[];
     out.push(...page);
     if (page.length < 1000) break;
   }
@@ -1306,4 +1335,63 @@ export async function saveReviewSettings(current: ReviewSettings, newPerDay: num
   const db = browserClient();
   if (current.id) one(await run(db.from('review_settings').update({ new_per_day: newPerDay }).eq('id', current.id).select('id')) as Row[]);
   else await run(db.from('review_settings').insert({ new_per_day: newPerDay }).select('id').single());
+}
+
+// ------------------------------------------------------------------ Phase 7B: practice questions and quizzes
+
+const QUESTION_COLS = 'id,course_id,lecture_id,kind,prompt,options,correct,answer,explanation,topic,created_at';
+const ATTEMPT_COLS = 'id,scope,course_id,exam_id,question_count,started_at,finished_at';
+const ANSWER_COLS = 'id,attempt_id,question_id,result,chosen,response,answered_on,answered_at';
+const toQuestion = (r: Row): Question => ({
+  id: String(r.id), courseId: strOrNull(r.course_id), lectureId: strOrNull(r.lecture_id),
+  kind: (QUESTION_KINDS as readonly string[]).includes(String(r.kind)) ? (r.kind as QuestionKind) : 'short',
+  prompt: String(r.prompt), options: Array.isArray(r.options) ? (r.options as unknown[]).map(String) : [],
+  correct: r.correct === null || r.correct === undefined ? null : Number(r.correct), answer: String(r.answer ?? ''),
+  explanation: String(r.explanation ?? ''), topic: String(r.topic ?? ''), createdAt: String(r.created_at),
+});
+const toAttempt = (r: Row): Attempt => ({
+  id: String(r.id), scope: (ATTEMPT_SCOPES as readonly string[]).includes(String(r.scope)) ? (r.scope as AttemptScope) : 'all',
+  courseId: strOrNull(r.course_id), examId: strOrNull(r.exam_id), questionCount: Number(r.question_count),
+  startedAt: String(r.started_at), finishedAt: strOrNull(r.finished_at),
+});
+const toAnswer = (r: Row): Answer => ({
+  id: String(r.id), attemptId: String(r.attempt_id), questionId: String(r.question_id),
+  result: r.result === 'correct' || r.result === 'partial' ? r.result : 'wrong',
+  chosen: r.chosen === null || r.chosen === undefined ? null : Number(r.chosen), response: String(r.response ?? ''),
+  answeredOn: String(r.answered_on), answeredAt: String(r.answered_at),
+});
+const questionRow = (q: Partial<QuestionInput>): Row => {
+  const r: Row = {};
+  if (q.courseId !== undefined) r.course_id = q.courseId;
+  if (q.lectureId !== undefined) r.lecture_id = q.lectureId;
+  if (q.kind !== undefined) r.kind = q.kind;
+  if (q.prompt !== undefined) r.prompt = q.prompt;
+  if (q.options !== undefined) r.options = q.options.map((o) => o.trim());
+  if (q.correct !== undefined) r.correct = q.correct;
+  if (q.answer !== undefined) r.answer = q.answer;
+  if (q.explanation !== undefined) r.explanation = q.explanation;
+  if (q.topic !== undefined) r.topic = q.topic.trim();
+  return r;
+};
+export async function createQuestion(q: QuestionInput): Promise<Question> {
+  return toQuestion(await run(browserClient().from('practice_questions').insert(questionRow(q)).select(QUESTION_COLS).single()) as unknown as Row);
+}
+export async function updateQuestion(id: string, q: Partial<QuestionInput>): Promise<void> {
+  one(await run(browserClient().from('practice_questions').update(questionRow(q)).eq('id', id).select('id')) as Row[]);
+}
+/** Deletes the question with its answers (the database cascades). */
+export async function deleteQuestion(id: string): Promise<void> {
+  one(await run(browserClient().from('practice_questions').delete().eq('id', id).select('id')) as Row[]);
+}
+export async function startAttempt(a: Pick<Attempt, 'scope' | 'courseId' | 'examId' | 'questionCount'>): Promise<Attempt> {
+  return toAttempt(await run(browserClient().from('practice_attempts')
+    .insert({ scope: a.scope, course_id: a.courseId, exam_id: a.examId, question_count: a.questionCount }).select(ATTEMPT_COLS).single()) as unknown as Row);
+}
+/** One answer; for multiple choice and true/false the database decides the result (returned). */
+export async function answerQuestion(attemptId: string, questionId: string, a: { chosen: number | null; response: string; result: AnswerResult }, day: string): Promise<Answer> {
+  return toAnswer(await run(browserClient().from('attempt_answers')
+    .insert({ attempt_id: attemptId, question_id: questionId, chosen: a.chosen, response: a.response, result: a.result, answered_on: day }).select(ANSWER_COLS).single()) as unknown as Row);
+}
+export async function finishAttempt(id: string): Promise<void> {
+  one(await run(browserClient().from('practice_attempts').update({ finished_at: new Date().toISOString() }).eq('id', id).select('id')) as Row[]);
 }

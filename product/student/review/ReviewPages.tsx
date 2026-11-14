@@ -20,15 +20,18 @@ import {
   sessionOrder, todayQueue, type Scope,
 } from './model';
 import { BulkDialog, CardDialog, DeckDialog, DueText, R, StateBadge, WhyText } from './parts';
+import { ExamReview, QuestionsTab, QuizRunner, WeakTab } from './QuizPages';
 import './review.css';
 
-const TABS = ['today', 'decks', 'settings'] as const;
+const TABS = ['today', 'decks', 'questions', 'weak', 'settings'] as const;
 type Tab = (typeof TABS)[number];
 
 /**
  * Phase 7A — flashcards and spaced repetition (§18): #app/review (today), #app/review/decks,
  * #app/review/settings, #app/review/deck/<id>, and a review session at #app/review/session
  * (all decks), #app/review/session/deck/<id> or #app/review/session/course/<id>.
+ * Phase 7B — practice (§19): #app/review/questions, #app/review/weak, a quiz at
+ * #app/review/quiz/<attempt>, and the review page of an exam at #app/review/exam/<exam>.
  */
 export function ProductReview({ rest }: { rest: string[] }) {
   return (
@@ -47,6 +50,8 @@ function ReviewRoutes({ rest, data }: { rest: string[]; data: AcademicData }) {
     return <Session key={rest.join('/')} data={data} scope={scope} />;
   }
   if (rest[0] === 'deck' && rest[1]) return <DeckPage key={rest[1]} id={rest[1]} data={data} />;
+  if (rest[0] === 'quiz' && rest[1]) return <QuizRunner key={rest[1]} data={data} attemptId={rest[1]} />;
+  if (rest[0] === 'exam' && rest[1]) return <ExamReview key={rest[1]} data={data} examId={rest[1]} />;
   const tab: Tab = (TABS as readonly string[]).includes(rest[0] ?? '') ? (rest[0] as Tab) : 'today';
   return (
     <>
@@ -55,6 +60,8 @@ function ReviewRoutes({ rest, data }: { rest: string[]; data: AcademicData }) {
         items={[
           { id: 'today', label: t(`${R}.tabs.today`), content: <TodayTab data={data} /> },
           { id: 'decks', label: t(`${R}.tabs.decks`), content: <DecksTab data={data} /> },
+          { id: 'questions', label: t(`${R}.tabs.questions`), content: <QuestionsTab data={data} /> },
+          { id: 'weak', label: t(`${R}.tabs.weak`), content: <WeakTab data={data} /> },
           { id: 'settings', label: t(`${R}.tabs.settings`), content: <SettingsTab data={data} /> },
         ]} />
     </>

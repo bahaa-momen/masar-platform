@@ -2942,6 +2942,205 @@ await test('Review (7A): another student sees none of it (even with the deck lin
   }
 });
 
+// ------------------------------------------------------------------ Phase 7B: practice questions, quizzes, weak topics
+const QZ = 'product.student.review.quiz';
+let qzExam = '';
+await test('Practice (7B): questions of the three kinds (Q-50) with validation; a quiz — a wrong option is marked wrong by the database, true/false, a short answer graded by the student; result and "retry the wrong ones"; weak topic (Q-51) on its tab and in "my mistakes"; an exam page → review page with the weak topic, a pre-exam quiz and a review plan added to the week on confirm and undone (Q-52); the review_weak warning (Q-55); revision activity on the progress page; axe', async () => {
+  sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`);
+  sql(`delete from public.practice_attempts where owner = '${studentId}'; delete from public.practice_questions where owner = '${studentId}'; delete from public.insight_responses where owner = '${studentId}' and rule_key in ('review_weak','review_plan')`);
+  const courseState = sql(`select coalesce(archived_at::text, '') || '|' || status from public.courses where id = '${courseA}'`);
+  sql(`update public.courses set archived_at = null, status = 'in_progress' where id = '${courseA}'`);
+  qzExam = sql(`insert into public.exams (owner, course_id, kind, title, starts_at) values ('${studentId}', '${courseA}', 'midterm', 'امتحان-المراجعة', now() + interval '4 days') returning id`).split('\n')[0];
+  const itemsBefore = Number(sql(`select count(*) from public.plan_items where owner = '${studentId}'`));
+  const { page, ctx, logs } = await newPage();
+  const found = [];
+  const W = (sel, o) => page.waitForSelector(sel, { timeout: 20000, ...o }).catch(async (e) => {
+    const where = await page.evaluate(() => [location.hash, [...document.querySelectorAll('.ui-toast__msg')].map((x) => x.textContent).join(' / '), (document.querySelector('#main')?.textContent ?? '').replace(/\s+/g, ' ').slice(0, 160)].join(' | ')).catch(() => '');
+    throw new Error(`${sel} — ${String(e.message).split('\n')[0]} — at ${where}`);
+  });
+  const kindOf = (id) => sql(`select kind from public.practice_questions where id = '${id}'`);
+  // answers one quiz question: mcq → option `opt`, true_false → `tf`, short → self-grade `self`
+  const answerOne = async ({ opt, tf, self }) => {
+    await W('[data-testid=quiz-run][data-state=question]');
+    const id = await page.getAttribute('[data-testid=quiz-run]', 'data-question');
+    const kind = kindOf(id);
+    if (kind === 'mcq') { await page.locator('input[name=quiz-choice] ~ label').nth(opt).click(); await page.click('[data-testid=quiz-check]'); }
+    else if (kind === 'true_false') await page.click(tf ? '[data-testid=quiz-true]' : '[data-testid=quiz-false]');
+    else { await page.fill('textarea[name=quiz-typed]', 'الجهد يساوي التيار في المقاومة'); await page.click('[data-testid=quiz-show-model]'); await W('[data-testid=quiz-model]'); await page.click(`[data-testid=quiz-self-${self}]`); }
+    await W('[data-testid=quiz-run][data-state=feedback] [data-testid=quiz-feedback]');
+    const result = await page.getAttribute('[data-testid=quiz-feedback]', 'data-result');
+    return { id, kind, result };
+  };
+  try {
+    await login(page, STUDENT);
+    await page.waitForFunction(() => location.hash === '#account');
+    await go(page, '#app/review/questions');
+    await W('[data-testid=review-questions] [data-testid=question-add]');
+    assert((await page.locator('#main').innerText()).includes(tr(`${QZ}.emptyTitle`)), 'empty state missing');
+    // 1. multiple choice: nothing filled → errors, nothing stored; then three options, the second right
+    await page.click('[data-testid=question-add]');
+    await W('[data-testid=question-form]');
+    await page.click('[data-testid=question-save]');
+    await W('[data-testid=question-form] .ui-field.has-error');
+    await W('[data-testid=question-options] [role=alert]');
+    assert(sql(`select count(*) from public.practice_questions where owner = '${studentId}'`) === '0', 'an invalid question was stored');
+    await page.fill('textarea[name=question-prompt]', 'ما وحدة قياس المقاومة؟');
+    await page.fill('input[name=question-option-0]', 'الفولت');
+    await page.fill('input[name=question-option-1]', 'الأوم');
+    await page.click('[data-testid=option-add]');
+    await page.fill('input[name=question-option-2]', 'الأمبير');
+    await page.locator('input[name=question-correct]').nth(1).check();
+    await page.fill('input[name=question-topic]', 'الوحدات');
+    await page.selectOption('select[name=question-course]', courseA);
+    await axeScan(page, 'practice-question-form', found);
+    await page.click('[data-testid=question-save]');
+    await waitClosed(page, 'question-form');
+    await waitSql(`select kind || '|' || cardinality(options) || '|' || correct || '|' || topic from public.practice_questions where owner = '${studentId}'`, 'mcq|3|1|الوحدات', 'mcq not stored');
+    // 2. true/false (true is right) and 3. a short answer, both on «كيرشوف»
+    await page.click('[data-testid=question-add]');
+    await W('[data-testid=question-form]');
+    await page.selectOption('select[name=question-kind]', 'true_false');
+    await page.fill('textarea[name=question-prompt]', 'قانون كيرشوف للتيار يتعلق بالتيارات عند العقدة');
+    await page.click('input[name=question-tf][value="1"] ~ label');
+    await page.fill('input[name=question-topic]', 'كيرشوف');
+    await page.selectOption('select[name=question-course]', courseA);
+    await page.click('[data-testid=question-save]');
+    await waitClosed(page, 'question-form');
+    await page.click('[data-testid=question-add]');
+    await W('[data-testid=question-form]');
+    await page.selectOption('select[name=question-kind]', 'short');
+    await page.fill('textarea[name=question-prompt]', 'اذكر قانون كيرشوف للجهد');
+    await page.click('[data-testid=question-save]');
+    await W('[data-testid=question-form] .ui-field.has-error');
+    await page.fill('textarea[name=question-answer]', 'مجموع الجهود في أي حلقة مغلقة يساوي صفرًا');
+    await page.fill('input[name=question-topic]', 'كيرشوف');
+    await page.selectOption('select[name=question-course]', courseA);
+    await page.click('[data-testid=question-save]');
+    await waitClosed(page, 'question-form');
+    await waitSql(`select string_agg(kind, ',' order by kind) from public.practice_questions where owner = '${studentId}'`, 'mcq,short,true_false', 'three kinds not stored');
+    await W('[data-testid=question-list] [data-question]');
+    await axeScan(page, 'practice-questions', found);
+    // 4. a quiz of all three: wrong option, "false" (wrong), short partly right
+    await page.click('[data-testid=quiz-go]');
+    await page.waitForFunction(() => location.hash.startsWith('#app/review/quiz/'), null, { timeout: 15000 });
+    const attempt1 = await page.evaluate(() => location.hash.split('/')[3]);
+    const r1 = [];
+    for (let k = 0; k < 3; k += 1) {
+      r1.push(await answerOne({ opt: 0, tf: false, self: 'partial' }));
+      if (k === 0) await axeScan(page, 'practice-quiz-feedback', found);
+      await page.click('[data-testid=quiz-next]');
+    }
+    assert(r1.find((x) => x.kind === 'mcq').result === 'wrong' && r1.find((x) => x.kind === 'true_false').result === 'wrong' && r1.find((x) => x.kind === 'short').result === 'partial', `quiz 1 results ${JSON.stringify(r1)}`);
+    await W('[data-testid=quiz-finish]');
+    await page.click('[data-testid=quiz-finish]');
+    await W('[data-testid=quiz-run][data-state=done][data-correct="0"][data-partial="1"][data-wrong="2"]');
+    await axeScan(page, 'practice-quiz-result', found);
+    assert(sql(`select count(*) || '|' || (select finished_at is not null from public.practice_attempts where id = '${attempt1}') from public.attempt_answers where attempt_id = '${attempt1}'`) === '3|t', 'quiz 1 not stored');
+    // the browser's claim cannot make a wrong option right: the stored mcq answer is wrong
+    assert(sql(`select result from public.attempt_answers a join public.practice_questions q on q.id = a.question_id where a.attempt_id = '${attempt1}' and q.kind = 'mcq'`) === 'wrong', 'mcq result');
+    // 5. retry the wrong ones: the right option now, "false" again (wrong), the short one correct
+    await W('[data-testid=quiz-retry]');
+    await page.click('[data-testid=quiz-retry]');
+    await page.waitForFunction((a) => location.hash.startsWith('#app/review/quiz/') && !location.hash.endsWith(a), attempt1, { timeout: 15000 });
+    for (let k = 0; k < 3; k += 1) { await answerOne({ opt: 1, tf: false, self: 'correct' }); await page.click('[data-testid=quiz-next]'); }
+    await page.click('[data-testid=quiz-finish]');
+    await W('[data-testid=quiz-run][data-state=done][data-correct="2"][data-wrong="1"]');
+    // 6. weak topic: «كيرشوف» = 2 wrong + ½ + 0 of 4 = 62.5% (shown 63) (Q-51); «الوحدات» only 2 attempts
+    await go(page, '#app/review/weak');
+    await W('[data-testid=review-weak][data-count="1"] [data-weak="كيرشوف"][data-pct="63"][data-n="4"]');
+    await axeScan(page, 'practice-weak', found);
+    await go(page, '#app/review/questions');
+    await W('[data-testid=quiz-start][data-mistakes="1"]');
+    // 7. the exam page → review page: the weak topic, the pre-exam quiz, the review plan (Q-52)
+    await go(page, `#app/exams/${qzExam}`);
+    await W('[data-testid=exam-review-link]');
+    await page.click('[data-testid=exam-review-link]');
+    await W(`[data-testid=exam-review][data-exam="${qzExam}"][data-weak="1"]`);
+    await W('[data-testid=exam-weak]');
+    await W('[data-testid=exam-quiz]');
+    const planCard = `[data-insight=review_plan][data-subject="${qzExam}"]`;
+    await W(`${planCard}[data-state=new] [data-testid=insight-plan]`);
+    await axeScan(page, 'practice-exam-review', found);
+    assert(Number(sql(`select count(*) from public.plan_items where owner = '${studentId}'`)) === itemsBefore, 'items added before confirming');
+    await page.click(`${planCard} [data-testid=insight-accept]`);
+    await W('[data-testid=insight-preview]');
+    await page.click('[data-testid=preview-confirm]');
+    await waitSql(`select count(*) from public.plan_items where owner = '${studentId}' and course_id = '${courseA}' and title = 'كيرشوف'`, '1', 'review item not added');
+    await waitSql(`select status || '|' || cardinality(added_items) from public.insight_responses where owner = '${studentId}' and rule_key = 'review_plan' and subject = '${qzExam}'`, 'accepted|1', 'review plan answer not stored');
+    await W(`${planCard} [data-testid=insight-undo]`);
+    await page.click(`${planCard} [data-testid=insight-undo]`);
+    await waitSql(`select count(*) from public.plan_items where owner = '${studentId}' and title = 'كيرشوف'`, '0', 'undo left the review item');
+    assert(Number(sql(`select count(*) from public.plan_items where owner = '${studentId}'`)) === itemsBefore, 'undo did not remove exactly the added items');
+    // the pre-exam quiz starts with the weak topic's questions
+    await W('[data-testid=exam-quiz]');
+    await page.click('[data-testid=exam-quiz]');
+    await page.waitForFunction(() => location.hash.startsWith('#app/review/quiz/'), null, { timeout: 15000 });
+    await W('[data-testid=quiz-run][data-state=question]');
+    const firstQ = await page.getAttribute('[data-testid=quiz-run]', 'data-question');
+    assert(sql(`select topic from public.practice_questions where id = '${firstQ}'`) === 'كيرشوف', 'the weak topic does not come first');
+    assert(sql(`select scope || '|' || (exam_id = '${qzExam}') from public.practice_attempts where owner = '${studentId}' order by started_at desc limit 1`) === 'exam|true', 'pre-exam quiz scope');
+    await page.click('[data-testid=quiz-stop]');
+    await W('[data-testid=quiz-run][data-state=done]');
+    // 8. Q-55: the warning on the progress page; 9. revision activity
+    await go(page, '#app/progress');
+    await W(`[data-testid=insights-list] [data-insight=review_weak][data-subject="${qzExam}"]`);
+    await go(page, '#app/progress/stats');
+    await W('[data-testid=progress-revision][data-answers="6"]');
+    await go(page, '#app/progress/settings');
+    await W('[data-rule=review_weak]');
+  } finally {
+    await ctx.close();
+    sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`);
+    const [arch, status] = courseState.split('|');
+    sql(`update public.courses set archived_at = ${arch ? `'${arch}'` : 'null'}, status = '${status}' where id = '${courseA}'`);
+  }
+  fs.writeFileSync('reports/product/axe-practice-7b.json', JSON.stringify(found, null, 2));
+  for (const v of found) console.log(`      [${v.impact}] ${v.screen}: ${v.id} ×${v.n} (${v.sample})`);
+  const bad = found.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  assert(!bad.length, `axe: ${bad.length} serious/critical: ${[...new Set(bad.map((v) => `${v.screen}:${v.id}`))].join(', ')}`);
+  assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+  return 'three kinds, quiz (db-graded choice, self-graded short), retry, weak topic, mistakes, exam review + plan/undo, warning, activity';
+});
+
+await test('Practice (7B): another student sees none of it, the owner sees nothing; read-only keeps the questions visible with every change, every quiz and every plan unavailable, nothing written', async () => {
+  assert(qzExam, 'no exam from the previous test');
+  const o = await newPage();
+  try {
+    await login(o.page, 'student2@example.com');
+    await o.page.waitForFunction(() => location.hash === '#account');
+    await go(o.page, '#app/review/questions');
+    await o.page.waitForSelector('[data-testid=review-questions] [data-testid=question-add]', { timeout: 15000 });
+    await o.page.waitForTimeout(500);
+    const txt = await o.page.locator('#main').innerText();
+    assert(!txt.includes('ما وحدة قياس المقاومة') && !txt.includes('كيرشوف'), 'the other student sees the first student\'s questions');
+    assert(!o.logs.filter((l) => !/Failed to load resource/.test(l)).length, o.logs.join(' | '));
+  } finally { await o.ctx.close(); }
+  const owner = sql(`select id from public.profiles where email = '${OWNER}'`);
+  const seen = sql(`set role authenticated; select set_config('request.jwt.claims', '{"sub":"${owner}","role":"authenticated","aal":"aal2"}', false); select (select count(*) from public.practice_questions) + (select count(*) from public.practice_attempts) + (select count(*) from public.attempt_answers)`).split('\n').filter(Boolean).pop();
+  assert(seen === '0', `the owner at AAL2 sees ${seen} practice rows`);
+  const before = sql(`select (select count(*) from public.practice_attempts where owner = '${studentId}') || '|' || (select count(*) from public.attempt_answers where owner = '${studentId}') || '|' || (select count(*) from public.plan_items where owner = '${studentId}')`);
+  sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);
+  try {
+    const { page, ctx, logs } = await newPage();
+    await login(page, STUDENT);
+    await page.waitForFunction(() => location.hash === '#account');
+    await go(page, '#app/review/questions');
+    await page.waitForSelector('[data-testid=question-list] [data-question]', { timeout: 15000 });
+    for (const sel of ['question-add', 'quiz-go', 'question-edit', 'question-delete']) assert(await disabled(page, `[data-testid=${sel}]`), `${sel} available in read-only`);
+    await go(page, `#app/review/exam/${qzExam}`);
+    await page.waitForSelector('[data-testid=exam-review] [data-testid=exam-quiz]', { timeout: 15000 });
+    assert(await disabled(page, '[data-testid=exam-quiz]'), 'pre-exam quiz available in read-only');
+    assert(await disabled(page, '[data-insight=review_plan] [data-testid=insight-accept]'), 'review plan available in read-only');
+    assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+    await ctx.close();
+    assert(sql(`select (select count(*) from public.practice_attempts where owner = '${studentId}') || '|' || (select count(*) from public.attempt_answers where owner = '${studentId}') || '|' || (select count(*) from public.plan_items where owner = '${studentId}')`) === before, 'something was written in read-only');
+  } finally {
+    sql(`update public.subscriptions set expires_at = now() + interval '30 days' where student_id = '${studentId}' and status = 'active'`);
+    sql(`delete from public.practice_attempts where owner = '${studentId}'; delete from public.practice_questions where owner = '${studentId}'; delete from public.insight_responses where owner = '${studentId}' and rule_key in ('review_weak','review_plan')`);
+    sql(`delete from public.exams where id = '${qzExam}'`);
+  }
+});
+
 await test('Student: expiry → read-only for 72 h, then locked (server clock), nothing deleted', async () => {
   sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`); // Phase 3A: no cascade from an earlier failure
   sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);

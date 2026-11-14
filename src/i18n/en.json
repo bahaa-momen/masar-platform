@@ -2186,7 +2186,9 @@
           "duplicateDeck": "You already have a deck with this name. Choose another name.",
           "cardLecture": "This lecture is not of the deck's course.",
           "deckLectures": "The deck's course cannot change: some of its cards are linked to lectures of another course. Remove those links first.",
-          "stale": "This card just changed (perhaps on another device). The page was refreshed; answer again."
+          "stale": "This card just changed (perhaps on another device). The page was refreshed; answer again.",
+          "questionLecture": "This lecture is not of the question's course.",
+          "attemptClosed": "This quiz is over; start a new one."
         },
         "load": {
           "title": "Your courses could not be loaded",
@@ -3899,6 +3901,21 @@
             "why": "The plan may be larger than the time you have; a smaller, doable plan works better.",
             "plan": "Review the size of this week's plan.",
             "limit": "Warns when you complete under {ratio}% of the plan two weeks in a row (with at least 3 items)."
+          },
+          "review_weak": {
+            "short": "Exam soon with weak topics or piled-up cards",
+            "title": "{exam} in {days} days",
+            "detected": "The exam's course has {weak} weak topics ({topics}) and {due} cards due.",
+            "why": "The exam is within {window} days, and its course has topics you stumble on or {minDue} or more cards due.",
+            "plan": "Review each weak topic on a day before the exam (30 minutes), or the course every day if no topic is weak.",
+            "limit": "Warns when an exam is within {days} days and its course has a weak topic or at least {due} cards due."
+          },
+          "review_plan": {
+            "short": "Review plan for an exam",
+            "title": "Review plan for {exam}",
+            "detected": "{days} days left; the course has {weak} weak topics and {due} cards due.",
+            "why": "Spreading the review over the days before the exam keeps it from piling up on the last day.",
+            "plan": "A 30-minute review item for each weak topic from today to the day before the exam, or a daily course review if no topic is weak."
           }
         },
         "settings": {
@@ -3951,7 +3968,16 @@
           "toGrades": "Grades",
           "revisionTitle": "Revision activity",
           "revisionLocked": "Comes with the revision tools — Phase 7.",
-          "how": "All numbers come from your records only. Lectures: those past and marked studied. Tasks: those due in the period and done. Study time: finished focus sessions."
+          "how": "All numbers come from your records only. Lectures: those past and marked studied. Tasks: those due in the period and done. Study time: finished focus sessions.",
+          "revisionNone": "No reviews or quizzes in this period.",
+          "toReview": "To Review",
+          "cardReviews": "Card reviews",
+          "quizAnswers": "Quiz answers",
+          "rightShare": "{v} right",
+          "quizzes": "Quizzes finished",
+          "revisionDays": "Days with review",
+          "weakNow": "Weak topics now",
+          "revisionHow": "From your review and answer log only (last 120 days). A partly right answer counts half."
         },
         "load": {
           "weeksTitle": "Load of the coming weeks",
@@ -4194,7 +4220,9 @@
           "label": "Review sections",
           "today": "Today",
           "decks": "Decks",
-          "settings": "Settings"
+          "settings": "Settings",
+          "questions": "Questions",
+          "weak": "Weak topics"
         },
         "start": "Start review",
         "nothingNow": "Nothing is due now.",
@@ -4355,7 +4383,10 @@
         "v": {
           "required": "This field is required.",
           "tooLong": "The text is too long.",
-          "duplicate": "You already have a deck with this name."
+          "duplicate": "You already have a deck with this name.",
+          "options": "Write 2 to 6 options, none empty.",
+          "optionsSame": "Two options are the same.",
+          "correct": "Choose the right answer."
         },
         "toast": {
           "deckCreated": "Deck created.",
@@ -4368,6 +4399,112 @@
           "cardDeleted": "Card deleted.",
           "bulkAdded": "{n} cards added.",
           "settingsSaved": "Settings saved."
+        },
+        "quiz": {
+          "new": "New question",
+          "edit": "Edit question",
+          "emptyTitle": "No practice questions yet",
+          "emptyDesc": "Write questions from your lectures: multiple choice, true or false, or a short answer you compare with your model answer. Then test yourself.",
+          "course": "Course",
+          "allCourses": "All courses",
+          "search": "Search the questions",
+          "startTitle": "Quick quiz",
+          "size": "Number of questions",
+          "sizeN": "{n} questions",
+          "onlyMistakes": "My mistakes only ({n})",
+          "pool": "Questions available: {n}; the quiz takes {take} of them in a random order.",
+          "start": "Start quiz",
+          "noQuestions": "No questions in this choice.",
+          "listTitle": "Questions ({n})",
+          "wasWrong": "Wrong last time",
+          "kind": {
+            "mcq": "Multiple choice",
+            "true_false": "True or false",
+            "short": "Short answer"
+          },
+          "kindLabel": "Question type",
+          "prompt": "Question",
+          "options": "Options",
+          "optionsHint": "{min} to {max} different options. Pick the circle next to the right one.",
+          "optionN": "Option {n}",
+          "markRight": "Option {n} is right",
+          "removeOption": "Remove option {n}",
+          "addOption": "Add option",
+          "rightAnswer": "Right answer",
+          "true": "True",
+          "false": "False",
+          "model": "Model answer",
+          "modelHint": "You compare your answer with it and grade yourself after answering.",
+          "explanation": "Explanation (optional)",
+          "deleteTitle": "Delete the question?",
+          "deleteDesc": "The question and all your answers to it will be deleted for good.",
+          "toast": {
+            "added": "Question added.",
+            "saved": "Question saved.",
+            "deleted": "Question deleted."
+          },
+          "title": "Quick quiz",
+          "progress": "Question {i} of {n}",
+          "stop": "End quiz",
+          "choose": "Choose an answer",
+          "chooseFirst": "Choose an answer first.",
+          "check": "Check",
+          "yourAnswer": "Your answer",
+          "yourAnswerHint": "Optional: write it before you see the model answer.",
+          "showModel": "Show the model answer",
+          "selfGrade": "Compare your answer with the model: how was it?",
+          "result": {
+            "correct": "Correct",
+            "partial": "Partly correct",
+            "wrong": "Wrong"
+          },
+          "rightIs": "Right answer:",
+          "modelIs": "Model answer:",
+          "next": "Next",
+          "toResult": "Result",
+          "allAnswered": "You answered every question.",
+          "finish": "Finish the quiz",
+          "resultTitle": "Quiz result",
+          "score": "Score: {a} of {b}",
+          "scoreLine": "Correct {c} · Partly {p} · Wrong {w}",
+          "scoreNote": "A partly correct answer counts half. This is practice, not an official mark.",
+          "reviewWrong": "Review your mistakes",
+          "retry": "Retry the wrong ones ({n})",
+          "back": "Back",
+          "notFound": "Quiz not found",
+          "notFoundDesc": "It may have been deleted.",
+          "backToQuestions": "To the questions",
+          "lostTitle": "This quiz's order was lost",
+          "overTitle": "This quiz is over",
+          "lostDesc": "Your answers were saved ({n}). After a page reload the same quiz cannot go on; finish it and start a new one.",
+          "weak": {
+            "rule": "A topic is “weak” when {pct}% or more of its last {last} attempts were errors, with {min} attempts at least. An attempt = an answer to a question (partly right = half an error) or a card review (“Needs review” = an error).",
+            "noneTitle": "No weak topics now",
+            "noneDesc": "No topic is over the limit. Topics come from the questions and cards that have one.",
+            "noDataDesc": "Give your questions and cards a topic and answer them; the topics you stumble on will show here.",
+            "fact": "{e} errors in the last {n} attempts ({pct}%)",
+            "quiz": "Quiz on this topic ({n})",
+            "note": "These are numbers from your answers only, not a judgement of your ability. They change with every new attempt."
+          },
+          "exam": {
+            "open": "Review session",
+            "title": "Review: {name}",
+            "days": "{n} days to the exam",
+            "past": "The exam date has passed.",
+            "notFound": "Exam not found",
+            "notFoundDesc": "It may have been deleted.",
+            "toExams": "To the exams",
+            "weakTitle": "Weak topics in the course",
+            "noWeak": "No weak topics in this course now.",
+            "cardsTitle": "Cards",
+            "due": "Cards due in the course's decks: {n}",
+            "quizTitle": "Course questions",
+            "quizLine": "Course questions: {n} · Wrong last time: {m}",
+            "quiz": "Pre-exam quiz ({n})",
+            "weakFirst": "Questions of the weak topics come first.",
+            "planTitle": "Review in your weekly plan",
+            "noPlan": "No plan: the exam date has passed."
+          }
         }
       }
     },

@@ -130,6 +130,7 @@ function ExamDetail({ id, data }: { id: string; data: AcademicData }) {
         description={<>{formatWhen(x.startsAt, fmt)} · <CourseDot c={c} /></>}
         actions={<div className="pc-actions">
           <StartFocusLink kind="exam" id={x.id} />
+          <a className="ui-btn ui-btn--secondary ui-btn-link" href={appHref('review', 'exam', x.id)} data-testid="exam-review-link"><span className="ui-btn__label">{t('product.student.review.quiz.exam.open')}</span></a>
           <Button icon="edit" disabledReason={writeReason} onClick={() => setEditing(true)} data-testid="edit-exam">{t(`${PX}.detail.edit`)}</Button>
           <Button icon="trash" variant="danger" disabledReason={writeReason} onClick={() => setDeleting(true)} data-testid="delete-exam">{t(`${PX}.detail.delete`)}</Button>
         </div>} />

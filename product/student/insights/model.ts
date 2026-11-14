@@ -1,10 +1,11 @@
-import type { AcademicData, Exam, InsightResponse, InsightSettings, Lecture, PlanItemInput, RuleKey, Semester, Sensitivity, Task } from '../courses/api';
+import type { AcademicData, Exam, InsightKey, InsightResponse, InsightSettings, Lecture, PlanItemInput, RuleKey, Semester, Sensitivity, Task } from '../courses/api';
 import { addDaysKey, dayKey, daysBetweenKeys, startOfWeekKey } from '../../../src/lib/tz';
 import { countsTowardsLoad } from '../courses/model';
 import { daysUntil, examPhase, homeSemester, isOpen, isOverdue, taskDay } from '../planning/model';
 import { isBacklog } from '../schedule/model';
 import { itemsIn, weekOf, workload } from '../planner/model';
 import { sessionsIn } from '../focus/model';
+import { dueInCourse, reviewPlan, weakTopics, type ReviewData } from '../review/practice';
 
 /**
  * Phase 5B pure rules (no React, no network) — unit-tested by tests/product/unit-insights.mjs.
@@ -16,7 +17,7 @@ import { sessionsIn } from '../focus/model';
  * Thresholds depend on the sensitivity she chose (Q-31 a) and are shown in "why".
  */
 
-export const RULES: readonly RuleKey[] = ['exam_unprepared', 'overdue_tasks', 'lecture_backlog', 'deadline_cluster', 'course_neglected', 'load_rising', 'plan_slipping'];
+export const RULES: readonly RuleKey[] = ['exam_unprepared', 'review_weak', 'overdue_tasks', 'lecture_backlog', 'deadline_cluster', 'course_neglected', 'load_rising', 'plan_slipping'];
 
 /** The limits of each rule per sensitivity (shown to the student in "why"). */
 export const THRESHOLDS = {
@@ -27,6 +28,8 @@ export const THRESHOLDS = {
   plan_slipping: { low: { ratio: 0.3 }, medium: { ratio: 0.5 }, high: { ratio: 0.6 } },
   course_neglected: { low: { factor: 0.25 }, medium: { factor: 0.4 }, high: { factor: 0.5 } },
   load_rising: { low: { factor: 2 }, medium: { factor: 1.5 }, high: { factor: 1.3 } },
+  // Phase 7B (Q-55 a): an exam within `days` days and weak topics in its course, or at least `due` cards due
+  review_weak: { low: { days: 5, due: 30 }, medium: { days: 7, due: 20 }, high: { days: 10, due: 10 } },
 } as const;
 
 /** Fixed parts of the rules (not affected by the sensitivity). */
@@ -37,7 +40,7 @@ export interface Evidence { kind: EvidenceKind; id: string; day?: string; value?
 /** A suggested plan item (Q-32): becomes a 4B plan item only after the student confirms the preview. */
 export type Suggestion = PlanItemInput;
 export interface Insight {
-  key: RuleKey;
+  key: InsightKey;
   /** what it is about: a course / exam id, a day, or 'all' */
   subject: string;
   severity: 'attention' | 'high';
@@ -102,7 +105,7 @@ export function recentSeconds(data: Pick<AcademicData, 'sessions'>, c: Ctx, days
 
 // ------------------------------------------------------------------ the seven rules
 
-type Data = Pick<AcademicData, 'semesters' | 'courses' | 'lectures' | 'tasks' | 'exams' | 'items' | 'sessions'>;
+type Data = Pick<AcademicData, 'semesters' | 'courses' | 'lectures' | 'tasks' | 'exams' | 'items' | 'sessions'> & ReviewData;
 
 function examUnprepared(data: Data, c: Ctx, s: Sensitivity, backlog: Map<string, Lecture[]>): Insight[] {
   const t = THRESHOLDS.exam_unprepared[s];
@@ -261,6 +264,41 @@ function planSlipping(data: Data, c: Ctx, s: Sensitivity): Insight[] {
   }];
 }
 
+// ------------------------------------------------------------------ Phase 7B: review before an exam (Q-55 a, Q-52 a)
+
+function reviewInsight(key: 'review_weak' | 'review_plan', c: Ctx, x: Exam, d: number, weak: ReturnType<typeof weakTopics>, due: number, window: number, minDue: number): Insight {
+  const examDay = dayKey(new Date(x.startsAt), c.zone);
+  return {
+    key, subject: x.id, severity: key === 'review_weak' && d <= 3 ? 'high' : 'attention',
+    params: { days: d, weak: weak.length, due, window, minDue, topics: weak.slice(0, 4).map((w) => w.topic).join(' · ') },
+    evidence: [{ kind: 'exam', id: x.id, value: d }, { kind: 'course', id: x.courseId }],
+    plan: reviewPlan(weak, x, c.today, examDay),
+    fingerprint: fp([x.id, x.startsAt, ...weak.map((w) => `${w.key}:${Math.round(w.rate * 10)}`), Math.floor(due / 5)]),
+  };
+}
+
+/** Q-55 (a): an exam soon, with weak topics in its course or many cards due. */
+function reviewWeak(data: Data, c: Ctx, s: Sensitivity): Insight[] {
+  const t = THRESHOLDS.review_weak[s];
+  const out: Insight[] = [];
+  for (const x of upcomingExams(data, c.now)) {
+    const d = daysUntil(x.startsAt, c.today, c.zone);
+    if (d > t.days) break;
+    const weak = weakTopics(data, x.courseId);
+    const due = dueInCourse(data.decks ?? [], data.cards ?? [], x.courseId, c.today);
+    if (!weak.length && due < t.due) continue;
+    out.push(reviewInsight('review_weak', c, x, d, weak, due, t.days, t.due));
+  }
+  return out;
+}
+
+/** Q-52 (a): the review plan offered on an exam's review page, whatever the rules say (null once the exam is past). */
+export function reviewPlanInsight(data: Data, c: Ctx, x: Exam): Insight | null {
+  if (examPhase(x, c.now) !== 'upcoming') return null;
+  const d = daysUntil(x.startsAt, c.today, c.zone);
+  return reviewInsight('review_plan', c, x, d, weakTopics(data, x.courseId), dueInCourse(data.decks ?? [], data.cards ?? [], x.courseId, c.today), 0, 0);
+}
+
 /** Every warning that applies now, most urgent first (the student's turned-off rules left out). */
 export function computeInsights(data: Data, c: Ctx, settings: Pick<InsightSettings, 'sensitivity' | 'disabled'>): Insight[] {
   const s = settings.sensitivity;
@@ -271,6 +309,7 @@ export function computeInsights(data: Data, c: Ctx, settings: Pick<InsightSettin
   const covered = new Set(exams.map((i) => data.exams.find((x) => x.id === i.subject)?.courseId ?? ''));
   const all = [
     ...exams,
+    ...(on('review_weak') ? reviewWeak(data, c, s) : []),
     ...(on('overdue_tasks') ? overdueTasks(data, c, s) : []),
     ...(on('lecture_backlog') ? lectureBacklog(data, c, s, backlog, covered) : []),
     ...(on('deadline_cluster') ? deadlineCluster(data, c, s) : []),
@@ -278,7 +317,7 @@ export function computeInsights(data: Data, c: Ctx, settings: Pick<InsightSettin
     ...(on('load_rising') ? loadRising(data, c, s) : []),
     ...(on('plan_slipping') ? planSlipping(data, c, s) : []),
   ];
-  return all.sort((a, b) => (a.severity === b.severity ? RULES.indexOf(a.key) - RULES.indexOf(b.key) : a.severity === 'high' ? -1 : 1));
+  return all.sort((a, b) => (a.severity === b.severity ? RULES.indexOf(a.key as RuleKey) - RULES.indexOf(b.key as RuleKey) : a.severity === 'high' ? -1 : 1));
 }
 
 // ------------------------------------------------------------------ the student's answers (Q-30 a)

@@ -5,7 +5,7 @@ import { Badge, Button, Card, Checkbox, RadioGroup, Select } from '../../../src/
 import { EmptyState } from '../../../src/components/states';
 import { Icon } from '../../../src/components/icons/Icon';
 import { formatDate, formatNumber } from '../../../src/lib/format';
-import { noonOf } from '../../../src/lib/tz';
+import { dayKey, noonOf } from '../../../src/lib/tz';
 import { PageHeader } from '../../../src/features/app/common';
 import { RoutedTabs } from '../../../src/features/app/RoutedTabs';
 import { appHref } from '../../../src/features/app/nav';
@@ -23,6 +23,7 @@ import { average, semesterLines, systemFor } from '../grades/model';
 import { useScaleText } from '../grades/parts';
 import { THRESHOLDS, computeInsights, periodRange, rates, ratio, recentSeconds, viewOf, type Ctx, type Insight, type Period } from './model';
 import { I, InsightCard } from './parts';
+import { reviewActivity } from '../review/practice';
 
 const TABS = ['warnings', 'stats', 'load', 'settings'] as const;
 type Tab = (typeof TABS)[number];
@@ -223,10 +224,32 @@ function StatsTab({ data }: { data: AcademicData }) {
           )}
         </Card>
         <Card title={t(`${I}.stats.revisionTitle`)} headingLevel={2}>
-          <p className="st-small st-muted">{t(`${I}.stats.revisionLocked`)}</p>
+          <RevisionActivity data={data} from={r.from} to={r.to} ids={period === 'semester' ? ids : null} />
         </Card>
       </div>
       <HowComputed text={t(`${I}.stats.how`)} />
+    </div>
+  );
+}
+
+/** Phase 7B (§27: revision activity): card reviews and quiz answers in the period, from the student's log only. */
+function RevisionActivity({ data, from, to, ids }: { data: AcademicData; from: string; to: string; ids: Set<string> | null }) {
+  const { t, fmt, settings } = useApp();
+  const a = reviewActivity(data, from, to, (iso) => dayKey(new Date(iso), settings.timeZone), ids);
+  const n = (v: number) => formatNumber(v, fmt);
+  if (!a.reviews && !a.answers && !a.quizzes) {
+    return <p className="st-small st-muted" data-testid="progress-revision" data-reviews={0}>{t(`${I}.stats.revisionNone`)} <a href={appHref('review')}>{t(`${I}.stats.toReview`)}</a></p>;
+  }
+  return (
+    <div className="st-stack">
+      <dl className="st-dl" data-testid="progress-revision" data-reviews={a.reviews} data-answers={a.answers}>
+        <dt>{t(`${I}.stats.cardReviews`)}</dt><dd className="num">{n(a.reviews)}</dd>
+        <dt>{t(`${I}.stats.quizAnswers`)}</dt><dd className="num">{n(a.answers)}{a.correctShare !== null && <> · {t(`${I}.stats.rightShare`, { v: `${n(Math.round(a.correctShare * 100))}${t(`${I}.pct`)}` })}</>}</dd>
+        <dt>{t(`${I}.stats.quizzes`)}</dt><dd className="num">{n(a.quizzes)}</dd>
+        <dt>{t(`${I}.stats.revisionDays`)}</dt><dd className="num">{n(a.days)}</dd>
+        <dt>{t(`${I}.stats.weakNow`)}</dt><dd className="num">{a.weak > 0 ? <a href={appHref('review', 'weak')}>{n(a.weak)}</a> : n(0)}</dd>
+      </dl>
+      <p className="st-small st-muted">{t(`${I}.stats.revisionHow`)}</p>
     </div>
   );
 }

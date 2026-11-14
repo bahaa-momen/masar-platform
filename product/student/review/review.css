@@ -49,3 +49,17 @@
   .rv-answers .ui-btn { flex: 1 1 0; min-inline-size: 0; }
   .rv-flash { padding: var(--space-4); }
 }
+
+/* Phase 7B — questions and quizzes */
+.rv-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: var(--space-3); align-items: end; }
+.rv-options { border: 0; padding: 0; margin: 0; }
+.rv-option { display: flex; align-items: flex-end; gap: var(--space-2); }
+.rv-option > .ui-field { flex: 1 1 auto; min-inline-size: 0; }
+.rv-option__radio { inline-size: 1.25rem; block-size: 1.25rem; margin-block-end: var(--space-3); accent-color: var(--color-brand); flex: none; }
+.rv-feedback { padding: var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--color-line); background: var(--color-surface-2); }
+.rv-feedback--correct { border-color: var(--color-success); }
+.rv-feedback--wrong { border-color: var(--color-danger); }
+.rv-feedback--partial { border-color: var(--color-gold-line); }
+.rv-feedback__title { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-2); font-weight: var(--weight-semibold); }
+.rv-right { gap: var(--space-1); }
+.rv-right p { margin: 0; }
