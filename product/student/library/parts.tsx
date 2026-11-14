@@ -137,7 +137,8 @@ export function FileDetailsDialog({ file, data, onClose, lectureName }: { file: 
     if (err) { setTagErr(t(`${LB}.v.${err}`, { n: 10, max: 30 })); return; }
     setTagErr(undefined);
     const code = await saveTags([...tagsNow(), value.trim()]);
-    if (!code) setTag('');
+    // clear the field only if it still holds what was added (a suggestion click must not wipe what she is typing)
+    if (!code) setTag((cur) => (cur.trim() === value.trim() ? '' : cur));
   };
   return (
     <Modal open onClose={onClose} title={t(`${LB}.details.title`, { name: current.name })}
