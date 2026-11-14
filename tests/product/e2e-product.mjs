@@ -1378,6 +1378,8 @@ await test('Focus (4A): start linked to a lecture, the timer keeps running acros
   const man = sql(`select active_seconds || '|' || coalesce(course_id::text, 'null') || '|' || ${hebronHm('started_at')} || '|' || to_char(started_at at time zone 'Asia/Hebron', 'YYYY-MM-DD') from public.study_sessions where owner = '${studentId}' and source = 'manual'`);
   assert(man === `5400|${courseA}|09:00|${isoIn(-1)}`, `manual session fields: ${man}`);
   sessionManual = sql(`select id from public.study_sessions where owner = '${studentId}' and source = 'manual'`);
+  // yesterday is outside "this week" when today is the student's first day of the week: show everything
+  await page.selectOption('select[name=history-when]', 'all');
   await W(`[data-session="${sessionManual}"][data-source=manual]`);
   await page.click('[data-testid=add-manual]');
   await W('[data-testid=session-form]');
