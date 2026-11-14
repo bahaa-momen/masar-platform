@@ -2773,8 +2773,9 @@ await test('Review (7A): empty state → a deck on a course; card validation, "s
     await waitSql(`select count(*) || '|' || count(*) filter (where topic = 'كيرشوف') || '|' || count(*) filter (where topic = 'الدوائر') from public.flashcards where owner = '${studentId}'`, '5|2|1', 'bulk cards not stored with their topics');
     await W('[data-testid=deck-stats][data-total="5"][data-new="5"]');
     // search with Arabic letter forms
-    await page.fill('input[name=card-search]', 'اوم');
-    await WF('search "اوم" did not leave 2 cards', () => document.querySelectorAll('[data-testid=card-list] [data-card]').length === 2, null);
+    // «وحده» finds «وحدة» (teh marbuta folded)
+    await page.fill('input[name=card-search]', 'وحده');
+    await WF('search "وحده" did not leave 1 card', () => document.querySelectorAll('[data-testid=card-list] [data-card]').length === 1, null);
     await page.fill('input[name=card-search]', '');
     await axeScan(page, 'review-deck', found);
     // the lecture page and the course tab
