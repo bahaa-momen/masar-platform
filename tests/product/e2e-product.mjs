@@ -2712,6 +2712,10 @@ await test('Review (7A): empty state → a deck on a course; card validation, "s
     const where = await page.evaluate(() => [location.hash, [...document.querySelectorAll('.ui-toast__msg')].map((x) => x.textContent).join(' / '), (document.querySelector('#main')?.textContent ?? '').replace(/\s+/g, ' ').slice(0, 160)].join(' | ')).catch(() => '');
     throw new Error(`${sel} — ${String(e.message).split('\n')[0]} — at ${where}`);
   });
+  const WF = (label, fn, arg) => page.waitForFunction(fn, arg, { timeout: 10000 }).catch(async () => {
+    const where = await page.evaluate(() => [location.hash, [...document.querySelectorAll('.ui-toast__msg')].map((x) => x.textContent).join(' / ')].join(' | ')).catch(() => '');
+    throw new Error(`${label} — at ${where}`);
+  });
   try {
     await login(page, STUDENT);
     await page.waitForFunction(() => location.hash === '#account');
@@ -2747,7 +2751,7 @@ await test('Review (7A): empty state → a deck on a course; card validation, "s
     await axeScan(page, 'review-card-form', found);
     await page.click('[data-testid=card-save-next]');
     await waitSql(`select count(*) from public.flashcards where owner = '${studentId}' and lecture_id = '${lec}' and topic = 'قانون أوم'`, '1', 'first card not stored with topic and lecture');
-    await page.waitForFunction(() => document.querySelector('textarea[name=card-front]')?.value === '', null, { timeout: 10000 });
+    await WF('"save and add another" did not clear the question', () => document.querySelector('textarea[name=card-front]')?.value === '', null);
     assert(await page.inputValue('input[name=card-topic]') === 'قانون أوم', '"add another" did not keep the topic');
     await page.fill('textarea[name=card-front]', 'وحدة المقاومة؟');
     await page.fill('textarea[name=card-back]', 'الأوم');
@@ -2770,7 +2774,7 @@ await test('Review (7A): empty state → a deck on a course; card validation, "s
     await W('[data-testid=deck-stats][data-total="5"][data-new="5"]');
     // search with Arabic letter forms
     await page.fill('input[name=card-search]', 'اوم');
-    await page.waitForFunction(() => document.querySelectorAll('[data-testid=card-list] [data-card]').length === 2, null, { timeout: 10000 });
+    await WF('search "اوم" did not leave 2 cards', () => document.querySelectorAll('[data-testid=card-list] [data-card]').length === 2, null);
     await page.fill('input[name=card-search]', '');
     await axeScan(page, 'review-deck', found);
     // the lecture page and the course tab
