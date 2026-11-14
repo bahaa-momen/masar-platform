@@ -116,18 +116,27 @@ export function FileDetailsDialog({ file, data, onClose, lectureName }: { file: 
   const [kind, setKind] = useState<LinkKind>('course');
   const [target, setTarget] = useState('');
   useEffect(() => { if (file) { setTag(''); setTagErr(undefined); setKind('course'); setTarget(''); } }, [file?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 7A fix: the tags being saved, until the reload shows them — a quick second add/remove builds on
+  // them instead of the older list (which would silently drop the first change).
+  const pending = useRef<string[] | null>(null);
   if (!file) return <Modal open={false} onClose={onClose} title="">{null}</Modal>;
   const current = data.files.find((f) => f.id === file.id) ?? file;
   const links = linksOf(data.fileLinks, current.id);
   const taken = new Set(links.filter((l) => l.kind === kind).map((l) => l.targetId));
   const options = linkOptions(data, kind, taken, lectureName);
-  const saveTags = (tags: string[]) => act(() => updateFile(current.id, { tags }), t(`${LB}.tags.saved`));
+  const tagsNow = () => pending.current ?? current.tags;
+  const saveTags = async (tags: string[]) => {
+    pending.current = tags;
+    const code = await act(() => updateFile(current.id, { tags }), t(`${LB}.tags.saved`));
+    if (pending.current === tags) pending.current = null;
+    return code;
+  };
   const addTag = async (value: string, e?: FormEvent) => {
     e?.preventDefault();
-    const err = tagError(value, current.tags);
+    const err = tagError(value, tagsNow());
     if (err) { setTagErr(t(`${LB}.v.${err}`, { n: 10, max: 30 })); return; }
     setTagErr(undefined);
-    const code = await saveTags([...current.tags, value.trim()]);
+    const code = await saveTags([...tagsNow(), value.trim()]);
     if (!code) setTag('');
   };
   return (
@@ -141,7 +150,7 @@ export function FileDetailsDialog({ file, data, onClose, lectureName }: { file: 
               {current.tags.map((x) => (
                 <li key={x}><Badge tone="brand"><bdi>{x}</bdi></Badge>
                   <IconButton icon="x" size="sm" label={t(`${LB}.tags.remove`, { tag: x })} disabledReason={writeReason} data-testid="tag-remove"
-                    onClick={() => { void saveTags(current.tags.filter((y) => y !== x)); }} /></li>
+                    onClick={() => { void saveTags(tagsNow().filter((y) => y !== x)); }} /></li>
               ))}
             </ul>
           )}
