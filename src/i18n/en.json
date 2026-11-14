@@ -1199,7 +1199,8 @@
           "reactivate": "Account reactivated",
           "delete": "Permanently deleted",
           "responsible": "Responsible staff changed",
-          "invite_resent": "Invitation re-sent"
+          "invite_resent": "Invitation re-sent",
+          "storage_quota": "Changed a student's storage limit"
         },
         "sub": {
           "create": "Subscription created",
@@ -1232,7 +1233,8 @@
           "message": "Opening message changed"
         },
         "settings": {
-          "update": "Platform settings changed"
+          "update": "Platform settings changed",
+          "storage_quota": "Changed the general storage limit"
         },
         "account": {
           "register": "Account created"
@@ -2164,7 +2166,8 @@
           "folderDepth": "Not possible: folders go 8 levels deep at most.",
           "folderCycle": "A folder cannot move inside itself or one of its sub-folders.",
           "folderNotEmpty": "The folder still has files in it. Reload the page and try again.",
-          "uploadFailed": "The file could not be uploaded and nothing was saved. Try again."
+          "uploadFailed": "The file could not be uploaded and nothing was saved. Try again.",
+          "alreadyLinked": "The file is already linked to this."
         },
         "load": {
           "title": "Your courses could not be loaded",
@@ -3991,7 +3994,8 @@
         "space": {
           "title": "Space used",
           "line": "You used {used} of {total}",
-          "perFile": "one file up to {size}"
+          "perFile": "one file up to {size}",
+          "over": "You are over your current space limit. All your files are kept, but new uploads are not possible until you delete some."
         },
         "empty": {
           "title": "Nothing here yet",
@@ -4030,7 +4034,102 @@
           "required": "Type a name.",
           "tooLong": "The name is too long.",
           "chars": "The name has characters that are not allowed, like / or \\.",
-          "depth": "You reached the deepest folder level ({n} levels)."
+          "depth": "You reached the deepest folder level ({n} levels).",
+          "tagLong": "The tag is longer than {max} characters.",
+          "tagTwice": "This tag is already on the file.",
+          "tagMany": "A file can have at most {n} tags."
+        },
+        "views": {
+          "label": "View",
+          "folders": "Folders",
+          "courses": "By course",
+          "favorites": "Favourites"
+        },
+        "linkCount": "linked to {n}",
+        "search": {
+          "label": "Search your files",
+          "hint": "By name, tag, course or its code, instructor, specialization, or the title of the linked lecture / task / exam.",
+          "kind": "Type",
+          "anyKind": "All types",
+          "tag": "Tag",
+          "anyTag": "All tags",
+          "sort": "Order",
+          "sortBy": {
+            "new": "Newest first",
+            "old": "Oldest first",
+            "name": "By name",
+            "size": "Largest first"
+          },
+          "favs": "Favourites only",
+          "clear": "Clear search",
+          "count": "{n} files",
+          "none": "No results",
+          "noneDesc": "Try another word or remove some filters."
+        },
+        "fav": {
+          "add": "Add to favourites",
+          "remove": "Remove from favourites",
+          "added": "Added to favourites.",
+          "removed": "Removed from favourites.",
+          "count": "{n} favourite files",
+          "empty": "No favourites yet",
+          "emptyDesc": "Press the star next to any file to find it here quickly."
+        },
+        "details": {
+          "open": "Tags and links",
+          "title": "“{name}”: tags and links"
+        },
+        "tags": {
+          "title": "Tags",
+          "none": "No tags yet.",
+          "new": "New tag",
+          "add": "Add",
+          "remove": "Remove tag {tag}",
+          "suggest": "Suggested:",
+          "saved": "Tags saved."
+        },
+        "tagSuggest": {
+          "exam": "Exam",
+          "assignment": "Assignment",
+          "revision": "Revision",
+          "summary": "Summary"
+        },
+        "links": {
+          "title": "Linked to",
+          "none": "Not linked to any course, lecture, task or exam.",
+          "kind": "Link it to",
+          "target": "Choose",
+          "choose": "Choose what to link it to",
+          "add": "Link",
+          "added": "File linked.",
+          "remove": "Unlink",
+          "removed": "Unlinked (the file stays in the library).",
+          "many": "You reached the most links for a file (12).",
+          "course": "Course",
+          "lecture": "Lecture",
+          "task": "Task",
+          "exam": "Exam"
+        },
+        "attach": {
+          "title": "Files",
+          "none": "No linked files yet.",
+          "fromLibrary": "Attach a file from your library",
+          "choose": "Choose a file",
+          "add": "Attach",
+          "upload": "Upload a new file and attach it",
+          "uploaded": "“{name}” uploaded and attached; it is also at the top of your library.",
+          "unlink": "Detach (stays in the library)",
+          "openLibrary": "Open the library"
+        },
+        "byCourse": {
+          "desc": "Built automatically from the links: specialization → course → lecture → files.",
+          "empty": "No files linked to courses yet",
+          "emptyDesc": "Link a file to a course or lecture (the “Tags and links” button next to it) to see it here.",
+          "noSpec": "No specialization",
+          "instructors": "Instructor: {names}",
+          "courseFiles": "Course files",
+          "others": "Files of the course's tasks and exams",
+          "unlinked": "{n} files not linked to any course — they are in “Folders”."
         }
       }
     },
@@ -4056,7 +4155,33 @@
     },
     "admin": {
       "loadError": "The dashboard data could not be loaded. Reload the page.",
-      "deleteLater": "Account deletion waits for decision D-08 (retention and deletion)."
+      "deleteLater": "Account deletion waits for decision D-08 (retention and deletion).",
+      "storage": {
+        "title": "Storage",
+        "used": "Space used",
+        "limit": "Limit",
+        "custom": "this student's own limit",
+        "general": "the general limit",
+        "reason": "Reason",
+        "over": "Uses more than the current limit: the files are kept, and no new upload is possible until under the limit.",
+        "numbersOnly": "Numbers only — the team never sees file names or contents.",
+        "edit": "Change the limit",
+        "reset": "Back to the general limit ({gb} GB)",
+        "editTitle": "This student's own storage limit",
+        "studentLabel": "Limit (GB)",
+        "studentHint": "0.5 to 50. Lowering it deletes no file.",
+        "reasonLabel": "Reason (optional, shown in the audit log)",
+        "save": "Save",
+        "savedStudent": "This student's limit is now {gb} GB.",
+        "resetDone": "The student is back on the general limit.",
+        "savedDefault": "The general limit is now {gb} GB for every student (except own limits).",
+        "defaultLabel": "General limit (GB)",
+        "defaultHint": "0.5 to 50; applies at once to every student without an own limit. Lowering it deletes no file.",
+        "range": "Type a number from 0.5 to 50.",
+        "failed": "Could not save. Try again.",
+        "loadError": "Could not load the storage numbers.",
+        "loading": "Loading…"
+      }
     },
     "mfa": {
       "pageTitle": "Two-step verification — admin dashboard",

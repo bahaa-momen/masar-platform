@@ -6,12 +6,17 @@ import type { Staff } from './model';
 /**
  * Phase 2: how the dashboard runs. Preview (default): the labelled 1E simulation.
  * Product: `live` hides the preview-only controls, `later` locks sections built in a later
- * phase, and `StaffActions` adds server-side actions to a staff member's page (P2-7 MFA reset).
+ * phase, and `StaffActions` adds server-side actions to a staff member's page (P2-7 MFA reset);
+ * `StudentStorage` / `StorageQuotaSetting` (6B, Q-41) add the storage limit controls. The preview passes none.
  */
 export interface AdminMode {
   live: boolean;
   later: Partial<Record<AdminSectionId, string>>;
   StaffActions?: ComponentType<{ staff: Staff }>;
+  /** Phase 6B (Q-41), product only: a student's storage (numbers) and the owner's own-limit control. */
+  StudentStorage?: ComponentType<{ studentId: string }>;
+  /** Phase 6B (Q-41), product only: the general storage limit in the settings. */
+  StorageQuotaSetting?: ComponentType;
 }
 export const AdminModeContext = createContext<AdminMode>({ live: false, later: {} });
 export const useAdminMode = (): AdminMode => useContext(AdminModeContext);

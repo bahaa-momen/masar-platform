@@ -15,6 +15,7 @@ import { filterLectures, isBacklog, lectureNumbers, type LectureWhen } from './m
 import { AttendanceBadge, CourseDot, CourseProgressView, L, LectureForm, LectureRow, LectureStatusControls, S, StudyBadge, formatWhen, minutesText, useLectureName } from './parts';
 import { StartFocusLink } from '../focus/parts';
 import { DeliveryBadge, LectureDelivery, LectureLinks } from './online';
+import { LinkedFiles } from '../library/parts';
 
 const WHEN: LectureWhen[] = ['all', 'upcoming', 'past', 'backlog', 'cancelled'];
 
@@ -170,6 +171,9 @@ function LectureDetail({ id, data }: { id: string; data: AcademicData }) {
             <dt>{t(`${L}.form.topic`)}</dt><dd className="pc-pre">{l.topic || <span className="st-muted">{t(`${L}.detail.noTopic`)}</span>}</dd>
           </dl>
         </Card>
+        <Card title={t('product.student.library.attach.title')} headingLevel={2}>
+          <LinkedFiles data={data} kind="lecture" targetId={l.id} />
+        </Card>
         <Card title={t('product.student.schedule.online.label')} headingLevel={2}>
           <LectureDelivery l={l} data={data} now={now} />
         </Card>
@@ -184,7 +188,6 @@ function LectureDetail({ id, data }: { id: string; data: AcademicData }) {
           <div className="st-stack" data-testid="lecture-locked">
             {/* Q-9 (a): shown locked with their phase; no fields that do nothing. */}
             <PlannedNotice title={t('product.student.courses.detail.plannedTitle', { n: '8' })} description={t(`${L}.detail.reminders`)} />
-            <PlannedNotice title={t('product.student.courses.detail.plannedTitle', { n: '6' })} description={t(`${L}.detail.attachments`)} />
           </div>
         </Card>
       </div>

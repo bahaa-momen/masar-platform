@@ -23,7 +23,7 @@ const results = [];
 const test = (name, fn) => { try { fn(); results.push([name, true]); console.log(`PASS  ${name}`); } catch (e) { results.push([name, false]); console.log(`FAIL  ${name}\n      ${e.message.split('\n').slice(0, 4).join(' | ')}`); } };
 
 const fo = (id, parentId = null, name = id) => ({ id, parentId, name, createdAt: '2026-11-14T00:00:00Z', updatedAt: '2026-11-14T00:00:00Z' });
-const fi = (id, folderId = null, o = {}) => ({ id, folderId, name: `${id}.pdf`, mimeType: 'application/pdf', sizeBytes: 100, storagePath: `u/${id}`, status: 'ready', createdAt: '2026-11-14T00:00:00Z', updatedAt: '2026-11-14T00:00:00Z', ...o });
+const fi = (id, folderId = null, o = {}) => ({ id, folderId, name: `${id}.pdf`, mimeType: 'application/pdf', sizeBytes: 100, storagePath: `u/${id}`, status: 'ready', createdAt: '2026-11-14T00:00:00Z', updatedAt: '2026-11-14T00:00:00Z', tags: [], isFavorite: false, ...o });
 
 test('Q-38 types: approved extensions map to their stored type (case-insensitive); programs and unknown types are refused', () => {
   assert.deepEqual(m.typeOf('Lecture 1.PDF'), { mime: 'application/pdf', kind: 'pdf' });
@@ -114,6 +114,80 @@ test('space used, stale uploads (over an hour), sizes in text', () => {
   assert.equal(m.formatBytes(1536, 'en'), '1.5 kB');
   assert.equal(m.formatBytes(52428800, 'en'), '50 MB');
   assert.equal(m.formatBytes(2147483648, 'en'), '2 GB');
+});
+
+// ------------------------------------------------------------------ Phase 6B
+const data = () => {
+  const courses = [
+    { id: 'c1', name: 'الدوائر الكهربائية', code: 'EE201', instructors: ['د. حازم'], specializationId: 's1' },
+    { id: 'c2', name: 'Calculus', code: 'MATH101', instructors: [], specializationId: null },
+  ];
+  const lectures = [{ id: 'l1', courseId: 'c1', title: 'قانون أوم', startsAt: '2026-11-02T08:00:00Z' }, { id: 'l0', courseId: 'c1', title: 'مقدمة', startsAt: '2026-10-26T08:00:00Z' }];
+  const tasks = [{ id: 't1', courseId: 'c2', title: 'Homework 3' }];
+  const exams = [{ id: 'x1', courseId: 'c1', title: 'Midterm' }];
+  const files = [
+    fi('a', null, { name: 'ملخص.pdf', tags: ['امتحان'], isFavorite: true, createdAt: '2026-11-03T00:00:00Z', sizeBytes: 10 }),
+    fi('b', 'f1', { name: 'board.png', mimeType: 'image/png', tags: [], isFavorite: false, createdAt: '2026-11-01T00:00:00Z', sizeBytes: 30 }),
+    fi('c', null, { name: 'hw.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', tags: ['واجب', 'امتحان'], isFavorite: false, createdAt: '2026-11-02T00:00:00Z', sizeBytes: 20 }),
+    fi('d', null, { name: 'half.pdf', status: 'uploading', tags: [], isFavorite: true }),
+  ];
+  const fileLinks = [
+    { id: 'k1', fileId: 'a', kind: 'lecture', targetId: 'l1' }, { id: 'k2', fileId: 'a', kind: 'course', targetId: 'c1' },
+    { id: 'k3', fileId: 'b', kind: 'exam', targetId: 'x1' }, { id: 'k4', fileId: 'c', kind: 'task', targetId: 't1' },
+    { id: 'k5', fileId: 'd', kind: 'course', targetId: 'c1' },
+  ];
+  return { courses, lectures, tasks, exams, files, fileLinks, specializations: [{ id: 's1', name: 'هندسة كهربائية' }], folders: [] };
+};
+test('6B tags: rules (required, 30 characters, no twice in any case, at most 10); most used first', () => {
+  assert.equal(m.tagError(' ', []), 'required');
+  assert.equal(m.tagError('x'.repeat(31), []), 'tagLong');
+  assert.equal(m.tagError('Exam', ['exam']), 'tagTwice');
+  assert.equal(m.tagError('new', ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']), 'tagMany');
+  assert.equal(m.tagError('مراجعة', ['امتحان']), undefined);
+  assert.deepEqual(m.allTags(data().files), ['امتحان', 'واجب']);
+});
+test('6B search: name, tag, course name/code, instructor, specialization, linked title; Arabic letter forms folded; filters and sorts; unfinished never shown', () => {
+  const d = data();
+  const ids = (q) => m.searchFiles(d, { ...m.EMPTY_QUERY, ...q }).map((f) => f.id);
+  assert.deepEqual(ids({}), ['a', 'c', 'b'], 'all ready files, newest first');
+  assert.deepEqual(ids({ text: 'ملخص' }), ['a']);
+  assert.deepEqual(ids({ text: 'EE201' }), ['a', 'b'], 'course code (direct, through lecture or exam)');
+  assert.deepEqual(ids({ text: 'حازم' }), ['a', 'b'], 'instructor');
+  assert.deepEqual(ids({ text: 'هندسه كهربائيه' }), ['a', 'b'], 'specialization, with ة/ه folded');
+  assert.deepEqual(ids({ text: 'قانون اوم' }), ['a'], 'lecture title, with أ/ا folded');
+  assert.deepEqual(ids({ text: 'homework' }), ['c'], 'task title, any letter case');
+  assert.deepEqual(ids({ text: 'calculus' }), ['c'], 'course through the task');
+  assert.deepEqual(ids({ text: 'امتحان' }), ['a', 'c'], 'tag');
+  assert.deepEqual(ids({ text: 'zzz' }), []);
+  assert.deepEqual(ids({ kind: 'image' }), ['b']);
+  assert.deepEqual(ids({ tag: 'واجب' }), ['c']);
+  assert.deepEqual(ids({ favorites: true }), ['a'], 'the unfinished favourite is not shown');
+  assert.deepEqual(ids({ sort: 'old' }), ['b', 'c', 'a']);
+  assert.deepEqual(ids({ sort: 'size' }), ['b', 'c', 'a']);
+  assert.equal(m.queryActive(m.EMPTY_QUERY), false);
+  assert.equal(m.queryActive({ ...m.EMPTY_QUERY, text: ' x ' }), true);
+});
+test('6B links: course of a link (direct, lecture, task, exam); files linked to one record', () => {
+  const d = data();
+  assert.deepEqual(d.fileLinks.map((l) => m.courseOfLink(l, d)), ['c1', 'c1', 'c1', 'c2', 'c1']);
+  assert.deepEqual(m.filesLinkedTo(d, 'course', 'c1').map((x) => x.file.id), ['a'], 'ready files only');
+  assert.deepEqual(m.filesLinkedTo(d, 'exam', 'x1').map((x) => x.link.id), ['k3']);
+  assert.deepEqual(m.unlinkedFiles({ ...d, fileLinks: d.fileLinks.filter((l) => l.fileId !== 'c') }).map((f) => f.id), ['c']);
+});
+test('Q-37 by course: specialization → course → lecture → files, from links only; no specialization last', () => {
+  const g = m.byCourse(data());
+  assert.deepEqual(g.map((x) => x.specializationId), ['s1', null]);
+  const c1 = g[0].courses[0];
+  assert.equal(c1.courseId, 'c1');
+  assert.deepEqual(c1.files.map((f) => f.id), ['a'], 'direct course link (the unfinished file is left out)');
+  assert.deepEqual(c1.lectures.map((x) => [x.lectureId, x.files.map((f) => f.id)]), [['l1', ['a']]]);
+  assert.deepEqual(c1.others.map((f) => f.id), ['b'], 'through the exam');
+  assert.deepEqual(g[1].courses.map((c) => [c.courseId, c.others.map((f) => f.id)]), [['c2', ['c']]]);
+});
+test('Q-41: the upload check uses the limit the owner set', () => {
+  const MB = 1024 * 1024;
+  assert.deepEqual(m.planUploads([{ name: 'x.pdf', size: 10 * MB }], [], 0, 5 * MB), [{ error: 'quota' }]);
+  assert.equal(m.planUploads([{ name: 'x.pdf', size: 10 * MB }], [], 0, 20 * MB)[0].name, 'x.pdf');
 });
 
 const failed = results.filter(([, ok]) => !ok).length;

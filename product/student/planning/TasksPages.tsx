@@ -1,3 +1,4 @@
+import { LinkedFiles } from '../library/parts';
 import { useState } from 'react';
 import type { ChangeEvent } from 'react';
 import { useApp } from '../../../src/i18n/I18nProvider';
@@ -150,10 +151,12 @@ function TaskDetail({ id, data }: { id: string; data: AcademicData }) {
         <Card title={t(`${PT}.detail.description`)} headingLevel={2}>
           <p className="pc-pre">{x.description || <span className="st-muted">{t(`${PT}.detail.noDescription`)}</span>}</p>
         </Card>
+        <Card title={t('product.student.library.attach.title')} headingLevel={2}>
+          <LinkedFiles data={data} kind="task" targetId={x.id} />
+        </Card>
         <Card title={t(`${PT}.detail.later`)} headingLevel={2}>
           <div className="st-stack" data-testid="task-locked">
             <PlannedNotice title={t('product.student.courses.detail.plannedTitle', { n: '8' })} description={t(`${PT}.detail.reminders`)} />
-            <PlannedNotice title={t('product.student.courses.detail.plannedTitle', { n: '6' })} description={t(`${PT}.detail.attachments`)} />
           </div>
         </Card>
       </div>

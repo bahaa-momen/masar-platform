@@ -230,7 +230,13 @@ export interface AcademicData {
   insightSettings: InsightSettings; responses: InsightResponse[];
   /** Phase 6A: the library */
   folders: LibFolder[]; files: LibFile[];
+  /** Phase 6B: links of files to courses / lectures / tasks / exams; the student's limit in bytes (Q-41) */
+  fileLinks: FileLink[]; storageQuota: number;
 }
+
+/** Phase 6B: one file ↔ one course, lecture, task or exam. */
+export type LinkKind = 'course' | 'lecture' | 'task' | 'exam';
+export interface FileLink { id: string; fileId: string; kind: LinkKind; targetId: string }
 
 /** Phase 6A: a folder of the library (null parent = at the top). */
 export interface LibFolder { id: string; parentId: string | null; name: string; createdAt: string; updatedAt: string }
@@ -238,6 +244,8 @@ export interface LibFolder { id: string; parentId: string | null; name: string; 
 export interface LibFile {
   id: string; folderId: string | null; name: string; mimeType: string; sizeBytes: number; storagePath: string;
   status: 'uploading' | 'ready'; createdAt: string; updatedAt: string;
+  /** Phase 6B */
+  tags: string[]; isFavorite: boolean;
 }
 
 export type SemesterInput = Omit<Semester, 'id'>;
@@ -249,7 +257,7 @@ export type AcademicErrorCode =
   | 'sessionOpen' | 'overlap' | 'weekOverlap' | 'limit' | 'invalid' | 'notFound' | 'network' | 'unknown'
   | 'duplicateSystem' | 'duplicateScenario' | 'oneResult' | 'oneTarget' | 'weights' | 'finalTwice' | 'boundaries' | 'retake' | 'scenarioScores'
   | 'answered'
-  | 'duplicateName' | 'storageFull' | 'folderDepth' | 'folderCycle' | 'folderNotEmpty' | 'uploadFailed';
+  | 'duplicateName' | 'alreadyLinked' | 'storageFull' | 'folderDepth' | 'folderCycle' | 'folderNotEmpty' | 'uploadFailed';
 
 export class AcademicError extends Error {
   constructor(public code: AcademicErrorCode, message?: string) { super(message ?? code); }
@@ -273,6 +281,7 @@ export function toAcademicError(e: PostgrestError | Error | unknown): AcademicEr
       if (msg.includes('targets_one_')) return new AcademicError('oneTarget', msg);
       if (msg.includes('insight_responses_owner_rule_key_subject_key')) return new AcademicError('answered', msg);
       if (msg.includes('files_name_unique') || msg.includes('folders_name_unique')) return new AcademicError('duplicateName', msg);
+      if (msg.includes('file_links_unique')) return new AcademicError('alreadyLinked', msg);
       return new AcademicError('invalid', msg);
     case '23503':
       if (msg.includes('files_folder_fk') && msg.includes('update or delete on table')) return new AcademicError('folderNotEmpty', msg);
@@ -344,7 +353,7 @@ function one<T>(rows: T[]): T {
 export async function loadAcademic(): Promise<AcademicData> {
   const db = browserClient();
   const [semesters, courses, specializations, timetable, lectures, tasks, exams, events, series, sessions, focus, goals, plans, items,
-    systems, results, components, targets, scenarios, insightSettings, responses, folders, files] = await Promise.all([
+    systems, results, components, targets, scenarios, insightSettings, responses, folders, files, fileLinks, storageQuota] = await Promise.all([
     run(db.from('semesters').select(SEM_COLS).order('starts_on', { ascending: false })),
     run(db.from('courses').select(COURSE_COLS).order('name')),
     run(db.from('specializations').select('id,name').order('name')),
@@ -376,6 +385,9 @@ export async function loadAcademic(): Promise<AcademicData> {
     // Phase 6A: bounded by the per-student caps (2000 folders, 10000 files).
     loadAll('library_folders', FOLDER_COLS, 2100),
     loadAll('files', FILE_COLS, 10100),
+    // Phase 6B
+    loadAll('file_links', LINK_COLS, 30100),
+    run(browserClient().rpc('my_storage_quota')),
   ]);
   return {
     semesters: (semesters as Row[]).map(toSemester),
@@ -391,6 +403,7 @@ export async function loadAcademic(): Promise<AcademicData> {
     insightSettings: insightSettings.length ? toInsightSettings(insightSettings[0]) : DEFAULT_INSIGHT_SETTINGS,
     responses: responses.map(toResponse),
     folders: folders.map(toFolder), files: files.map(toFile),
+    fileLinks: fileLinks.map(toLink), storageQuota: Number(storageQuota) || 2147483648,
   };
 }
 
@@ -1032,7 +1045,8 @@ export async function deleteResponse(id: string): Promise<void> {
 // ------------------------------------------------------------------ Phase 6A: the library
 
 const FOLDER_COLS = 'id,parent_id,name,created_at,updated_at';
-const FILE_COLS = 'id,folder_id,name,mime_type,size_bytes,storage_path,status,created_at,updated_at';
+const FILE_COLS = 'id,folder_id,name,mime_type,size_bytes,storage_path,status,created_at,updated_at,tags,is_favorite';
+const LINK_COLS = 'id,file_id,course_id,lecture_id,task_id,exam_id';
 const BUCKET = 'library';
 const toFolder = (r: Row): LibFolder => ({
   id: String(r.id), parentId: r.parent_id ? String(r.parent_id) : null, name: String(r.name), createdAt: String(r.created_at), updatedAt: String(r.updated_at),
@@ -1041,7 +1055,12 @@ const toFile = (r: Row): LibFile => ({
   id: String(r.id), folderId: r.folder_id ? String(r.folder_id) : null, name: String(r.name), mimeType: String(r.mime_type),
   sizeBytes: Number(r.size_bytes), storagePath: String(r.storage_path), status: r.status === 'ready' ? 'ready' : 'uploading',
   createdAt: String(r.created_at), updatedAt: String(r.updated_at),
+  tags: Array.isArray(r.tags) ? (r.tags as unknown[]).map(String) : [], isFavorite: Boolean(r.is_favorite),
 });
+const toLink = (r: Row): FileLink => {
+  const kind: LinkKind = r.course_id ? 'course' : r.lecture_id ? 'lecture' : r.task_id ? 'task' : 'exam';
+  return { id: String(r.id), fileId: String(r.file_id), kind, targetId: String(r[`${kind}_id`]) };
+};
 
 export async function createFolder(parentId: string | null, name: string): Promise<LibFolder> {
   return toFolder(await run(browserClient().from('library_folders').insert({ parent_id: parentId, name: name.trim() }).select(FOLDER_COLS).single()) as unknown as Row);
@@ -1089,8 +1108,10 @@ export async function fileText(f: Pick<LibFile, 'storagePath' | 'name'>, max = 2
 export async function finalizeFile(id: string): Promise<number> {
   return Number(await run(browserClient().rpc('files_finalize', { p_id: id })));
 }
-export async function updateFile(id: string, p: { name?: string; folderId?: string | null }): Promise<LibFile> {
+export async function updateFile(id: string, p: { name?: string; folderId?: string | null; tags?: string[]; isFavorite?: boolean }): Promise<LibFile> {
   const row: Row = {};
+  if (p.tags !== undefined) row.tags = p.tags.map((x) => x.trim());
+  if (p.isFavorite !== undefined) row.is_favorite = p.isFavorite;
   if (p.name !== undefined) row.name = p.name.trim();
   if (p.folderId !== undefined) row.folder_id = p.folderId;
   return toFile(one(await run(browserClient().from('files').update(row).eq('id', id).select(FILE_COLS)) as unknown as Row[]));
@@ -1113,4 +1134,12 @@ export async function signedLink(f: Pick<LibFile, 'storagePath' | 'name'>, downl
   const { data, error } = await browserClient().storage.from(BUCKET).createSignedUrl(f.storagePath, 300, download ? { download: f.name } : undefined);
   if (error || !data?.signedUrl) throw toAcademicError(error ?? new Error('notFound'));
   return data.signedUrl;
+}
+
+/** Phase 6B: link a file to a course, lecture, task or exam (the student's own, checked by the database). */
+export async function addFileLink(fileId: string, kind: LinkKind, targetId: string): Promise<void> {
+  await run(browserClient().from('file_links').insert({ file_id: fileId, [`${kind}_id`]: targetId }).select('id'));
+}
+export async function removeFileLink(id: string): Promise<void> {
+  one(await run(browserClient().from('file_links').delete().eq('id', id).select('id')) as Row[]);
 }

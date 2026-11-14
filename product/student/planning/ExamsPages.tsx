@@ -1,3 +1,4 @@
+import { LinkedFiles } from '../library/parts';
 import { useState } from 'react';
 import type { ChangeEvent } from 'react';
 import { useApp } from '../../../src/i18n/I18nProvider';
@@ -157,10 +158,12 @@ function ExamDetail({ id, data }: { id: string; data: AcademicData }) {
         <Card title={t(`${PX}.detail.notes`)} headingLevel={2}>
           <p className="pc-pre">{x.notes || <span className="st-muted">{t(`${PX}.detail.noNotes`)}</span>}</p>
         </Card>
+        <Card title={t('product.student.library.attach.title')} headingLevel={2}>
+          <LinkedFiles data={data} kind="exam" targetId={x.id} />
+        </Card>
         <Card title={t(`${PX}.detail.later`)} headingLevel={2}>
           <div className="st-stack" data-testid="exam-locked">
             <PlannedNotice title={t('product.student.courses.detail.plannedTitle', { n: '8' })} description={t(`${PX}.detail.reminders`)} />
-            <PlannedNotice title={t('product.student.courses.detail.plannedTitle', { n: '6' })} description={t(`${PX}.detail.files`)} />
           </div>
         </Card>
       </div>

@@ -584,9 +584,9 @@ const countWeekdays = (from, to, wd) => {
   for (let d = new Date(`${from}T00:00:00Z`); d <= new Date(`${to}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 1)) if (d.getUTCDay() === wd) n++;
   return n;
 };
-const waitSql = async (q, want, msg) => {
+const waitSql = async (q, want, msg, ms = 9000) => {
   let got = '';
-  for (let i = 0; i < 30; i++) { got = sql(q); if (got === want) return; await sleep(300); }
+  for (let i = 0; i < Math.ceil(ms / 300); i++) { got = sql(q); if (got === want) return; await sleep(300); }
   throw new Error(`${msg}: got ${got}, want ${want}`);
 };
 
@@ -733,7 +733,8 @@ await test('Lectures (3B-1): backlog, status and attendance, one-lecture edit/ca
   await go(page, `#app/lectures/${lecUp}`);
   await page.waitForSelector('[data-testid=lecture-info]');
   const locked = await page.locator('[data-testid=lecture-locked]').innerText();
-  assert(locked.includes(tr(`${LE}.detail.reminders`)) && locked.includes(tr(`${LE}.detail.attachments`)), 'reminders/attachments not shown as locked (Q-9)');
+  assert(locked.includes(tr(`${LE}.detail.reminders`)), 'reminders not shown as locked (Q-9)');
+  assert(await page.locator('[data-testid=linked-files][data-kind=lecture]').count() === 1, 'lecture files section missing (6B)');
   await page.selectOption(`[data-testid=lecture-status] select[name="attendance-${lecUp}"]`, 'attended');
   await waitSql(`select attendance from public.lectures where id = '${lecUp}'`, 'attended', 'attendance not stored');
   await page.fill('textarea[name=lecture-notes]', 'مراجعة قانون كيرشوف.');
@@ -2416,6 +2417,141 @@ await test('Library (6A): folders and a sub-folder; upload PDF + image + text (a
     // safety net: nothing of this test stays (rows only — objects are removed by the app above)
     sql(`delete from public.files where owner = '${studentId}'; delete from public.library_folders where owner = '${studentId}' and parent_id is null`);
   }
+});
+
+await test('Library (6B): tags (suggested + own), favourite, link to a course from the file; search by course code / tag / Arabic forms; filters; by-course view; course Files tab attaches from the library; lecture page uploads and attaches a new file; unlink keeps the file; Q-41: owner sets the general and one student\'s limit (audited), the student sees it, admin sees numbers only; axe', async () => {
+  sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`);
+  const mk = (name, mime, size) => {
+    const id = sql(`insert into public.files (owner, name, mime_type, size_bytes) values ('${studentId}', '${name}', '${mime}', ${size}) returning id`).split('\n')[0];
+    sql(`update public.files set status = 'ready' where id = '${id}'`);
+    return id;
+  };
+  const fA = mk('ملخص الفصل الأول.pdf', 'application/pdf', 2048);
+  const fB = mk('board.png', 'image/png', 4096);
+  const code = sql(`select coalesce(nullif(code, ''), name) from public.courses where id = '${courseA}'`);
+  const lec = sql(`select id from public.lectures where course_id = '${courseA}' and cancelled_at is null order by starts_at limit 1`);
+  const { page, ctx, logs } = await newPage();
+  const found = [];
+  const W = (sel, o) => page.waitForSelector(sel, { timeout: 20000, ...o });
+  let uploadedId = '';
+  try {
+    await login(page, STUDENT);
+    await page.waitForFunction(() => location.hash === '#account');
+    await go(page, '#app/library');
+    await W(`[data-testid=library-space][data-quota="2147483648"]`);
+    // details: suggested tag, own tag (twice refused), link to the course
+    await page.click(`[data-file="${fA}"] [data-testid=file-details-open]`);
+    await W('[data-testid=file-details]');
+    await page.locator('[data-testid=tag-suggest]').first().click();
+    await waitSql(`select array_length(tags, 1) from public.files where id = '${fA}'`, '1', 'suggested tag not saved');
+    await page.fill('input[name=lib-tag]', 'فصل1');
+    await page.click('[data-testid=tag-add]');
+    await waitSql(`select array_length(tags, 1) from public.files where id = '${fA}'`, '2', 'own tag not saved');
+    await page.fill('input[name=lib-tag]', 'فصل1');
+    await page.click('[data-testid=tag-add]');
+    await W('input[name=lib-tag][aria-invalid=true]');
+    await page.selectOption('select[name=lib-link-kind]', 'course');
+    await page.selectOption('select[name=lib-link-target]', courseA);
+    await page.click('[data-testid=link-add]');
+    await waitSql(`select count(*) from public.file_links where file_id = '${fA}' and course_id = '${courseA}'`, '1', 'course link not saved');
+    await W(`[data-testid=file-details] [data-link-kind=course]`);
+    await axeScan(page, 'library-details', found);
+    await page.click('[data-testid=details-close]');
+    // favourite
+    await page.click(`[data-file="${fA}"] [data-testid=file-fav]`);
+    await waitSql(`select is_favorite from public.files where id = '${fA}'`, 't', 'favourite not saved');
+    await go(page, '#app/library/favorites');
+    await W(`[data-testid=library-results] [data-file="${fA}"]`);
+    assert(await page.locator(`[data-testid=library-results] [data-file="${fB}"]`).count() === 0, 'non-favourite listed in favourites');
+    // search: course code, tag, Arabic letter forms; filter by type
+    await go(page, '#app/library');
+    await W('input[name=lib-search]');
+    await page.fill('input[name=lib-search]', code);
+    await W(`[data-testid=library-results] [data-file="${fA}"]`);
+    assert(await page.locator(`[data-testid=library-results] [data-file="${fB}"]`).count() === 0, 'search by course code found an unlinked file');
+    await page.fill('input[name=lib-search]', 'فصل1');
+    await W(`[data-testid=library-results][data-count="1"] [data-file="${fA}"]`);
+    await page.fill('input[name=lib-search]', 'ملخص الفصل الاول');
+    await W(`[data-testid=library-results] [data-file="${fA}"]`);
+    await page.fill('input[name=lib-search]', '');
+    await page.selectOption('select[name=lib-kind]', 'image');
+    await W(`[data-testid=library-results][data-count="1"] [data-file="${fB}"]`);
+    await axeScan(page, 'library-search', found);
+    await page.click('[data-testid=search-clear]');
+    await W('[data-testid=library-crumbs]');
+    // by course
+    await go(page, '#app/library/courses');
+    await W(`[data-testid=library-by-course] [data-course="${courseA}"] [data-file="${fA}"]`);
+    await axeScan(page, 'library-by-course', found);
+    // course Files tab: attach B from the library
+    await go(page, `#app/courses/${courseA}/files`);
+    await W(`[data-testid=linked-files][data-kind=course] [data-file="${fA}"]`);
+    await page.selectOption('select[name=attach-course]', fB);
+    await page.click('[data-testid=attach-add]');
+    await waitSql(`select count(*) from public.file_links where file_id = '${fB}' and course_id = '${courseA}'`, '1', 'attach from library failed');
+    await W(`[data-testid=linked-files][data-kind=course] [data-file="${fB}"]`);
+    // unlink keeps the file
+    await page.click(`[data-testid=linked-files] [data-file="${fB}"] [data-testid=file-unlink]`);
+    await waitSql(`select count(*) from public.file_links where file_id = '${fB}'`, '0', 'unlink failed');
+    assert(sql(`select count(*) from public.files where id = '${fB}'`) === '1', 'unlink deleted the file');
+    // lecture page: upload a new file and attach it (real object)
+    await go(page, `#app/lectures/${lec}`);
+    await W('[data-testid=linked-files][data-kind=lecture]');
+    await page.setInputFiles('[data-testid=attach-input]', [{ name: 'lecture-notes.txt', mimeType: 'text/plain', buffer: Buffer.from('ملاحظات المحاضرة', 'utf8') }]);
+    await waitSql(`select count(*) from public.file_links l join public.files f on f.id = l.file_id where l.lecture_id = '${lec}' and f.name = 'lecture-notes.txt' and f.status = 'ready'`, '1', 'upload + attach on the lecture failed', 30000);
+    uploadedId = sql(`select id from public.files where owner = '${studentId}' and name = 'lecture-notes.txt'`);
+    assert(sql(`select count(*) from storage.objects where bucket_id = 'library' and name = '${studentId}/${uploadedId}'`) === '1', 'no stored object for the attached upload');
+    await W(`[data-testid=linked-files][data-kind=lecture] [data-file="${uploadedId}"]`);
+    await page.click(`[data-testid=linked-files][data-kind=lecture] [data-file="${uploadedId}"] [data-testid=file-open]`);
+    await W('[data-testid=preview-text]');
+    await page.keyboard.press('Escape');
+    await axeScan(page, 'lecture-files', found);
+    fs.writeFileSync('reports/product/axe-library-6b.json', JSON.stringify(found, null, 2));
+    for (const v of found) console.log(`      [${v.impact}] ${v.screen}: ${v.id} ×${v.n} (${v.sample})`);
+    const bad = found.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    assert(!bad.length, `axe: ${bad.length} serious/critical: ${[...new Set(bad.map((v) => `${v.screen}:${v.id}`))].join(', ')}`);
+    assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+    await page.screenshot({ path: `${SHOTS}/64-library-6b.png` });
+  } finally {
+    await ctx.close();
+  }
+  // Q-41: the owner sets the general limit and this student's own limit
+  const o = await ownerPage();
+  try {
+    await go(o.page, '#admin/settings');
+    await o.page.waitForSelector('[data-testid=storage-default][data-mb="2048"]', { timeout: 20000 });
+    await o.page.fill('input[name=storage-default-gb]', '60');
+    await o.page.click('[data-testid=storage-default-save]');
+    await o.page.waitForSelector('input[name=storage-default-gb][aria-invalid=true]');
+    await o.page.fill('input[name=storage-default-gb]', '3');
+    await o.page.click('[data-testid=storage-default-save]');
+    await waitSql(`select storage_quota_mb from public.platform_settings where id = 1`, '3072', 'general limit not saved');
+    await go(o.page, `#admin/students/${studentId}`);
+    await o.page.waitForSelector('[data-testid=student-storage][data-quota="3221225472"]', { timeout: 20000 });
+    assert(!(await o.page.locator('[data-testid=student-storage]').innerText()).includes('ملخص'), 'admin sees a file name');
+    await o.page.click('[data-testid=student-quota-edit]');
+    await o.page.fill('input[name=student-quota-gb]', '5');
+    await o.page.fill('input[name=student-quota-reason]', 'تسجيلات محاضرات');
+    await o.page.click('[data-testid=student-quota-save]');
+    await o.page.waitForSelector('[data-testid=student-storage][data-custom="5120"]', { timeout: 20000 });
+    assert(sql(`select count(*) from public.audit_log where action = 'student.storage_quota' and target_id = '${studentId}'`) === '1'
+      && sql(`select count(*) from public.audit_log where action = 'settings.storage_quota'`) === '1', 'limit changes not audited');
+    await go(o.page, '#admin/audit');
+    await o.page.waitForSelector('[data-audit]');
+    assert((await o.page.locator('main').innerText()).includes(tr('admin.audit.actions.student.storage_quota')), 'audit label missing');
+  } finally { await o.ctx.close(); }
+  // the student sees her own limit
+  const s2 = await newPage();
+  try {
+    await login(s2.page, STUDENT);
+    await s2.page.waitForFunction(() => location.hash === '#account');
+    await go(s2.page, '#app/library');
+    await s2.page.waitForSelector('[data-testid=library-space][data-quota="5368709120"]', { timeout: 20000 });
+  } finally { await s2.ctx.close(); }
+  // back to the general 2 GB for the later tests; the files of this test go (objects through the API are not needed: only one was stored)
+  sql(`delete from public.storage_quota_overrides where student_id = '${studentId}'; update public.platform_settings set storage_quota_mb = 2048 where id = 1`);
+  sql(`delete from public.files where owner = '${studentId}' and id in ('${fA}', '${fB}')`);
+  return 'tags, favourite, links, search, by course, attach and upload-attach, Q-41 general + own limit';
 });
 
 await test('Student: expiry → read-only for 72 h, then locked (server clock), nothing deleted', async () => {

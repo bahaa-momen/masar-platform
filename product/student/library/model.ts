@@ -1,11 +1,11 @@
-import type { LibFile, LibFolder } from '../courses/api';
+import type { AcademicData, FileLink, LibFile, LibFolder, LinkKind } from '../courses/api';
 
 /**
  * Phase 6A — the library's pure rules (plan docs/phase6-plan.md; Q-35 … Q-40 a). No React, no
  * network: unit-tested in tests/product/unit-library.mjs. The database enforces the same limits.
  */
 
-/** Q-35 (a) = D-06: 50 MB per file, 2 GB per student (same numbers as the migration). */
+/** Q-35 (a) = D-06: 50 MB per file; 2 GB per student by default — since 6B (Q-41) the owner sets the limit (data.storageQuota). */
 export const MAX_FILE_BYTES = 52428800;
 export const QUOTA_BYTES = 2147483648;
 export const MAX_DEPTH = 8;
@@ -165,9 +165,9 @@ export type UploadCheck = { name: string; mime: string; size: number } | { error
  * file, the 2 GB left (counting the files picked before it in the same batch), and the name made
  * unique in that folder.
  */
-export function planUploads(picked: Array<{ name: string; size: number }>, existingNames: string[], used: number): UploadCheck[] {
+export function planUploads(picked: Array<{ name: string; size: number }>, existingNames: string[], used: number, quota: number = QUOTA_BYTES): UploadCheck[] {
   const taken = [...existingNames];
-  let room = QUOTA_BYTES - used;
+  let room = quota - used;
   return picked.map((p) => {
     const t = typeOf(p.name);
     if (!t) return { error: 'type' as const };
@@ -191,3 +191,135 @@ export function formatBytes(n: number, locale: string): string {
   const v = unit === 'gigabyte' ? n / 1024 ** 3 : unit === 'megabyte' ? n / 1024 ** 2 : unit === 'kilobyte' ? n / 1024 : n;
   return new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'short', maximumFractionDigits: v < 10 && unit !== 'byte' ? 1 : 0 }).format(v);
 }
+
+// ------------------------------------------------------------------ Phase 6B: tags, search, links
+
+export const TAG_MAX = 30;
+export const TAGS_PER_FILE = 10;
+/** Suggested tags (§20: Exam, Assignment, Revision, Summary) — keys under product.student.library.tagSuggest. */
+export const TAG_SUGGESTIONS = ['exam', 'assignment', 'revision', 'summary'] as const;
+
+/** Error key under product.student.library.v for a new tag, or undefined. Same rules as the database. */
+export function tagError(tag: string, existing: string[]): string | undefined {
+  const v = tag.trim();
+  if (!v) return 'required';
+  if (v.length > TAG_MAX) return 'tagLong';
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u001f]/.test(v)) return 'chars';
+  if (existing.some((x) => x.toLowerCase() === v.toLowerCase())) return 'tagTwice';
+  if (existing.length >= TAGS_PER_FILE) return 'tagMany';
+  return undefined;
+}
+/** Every tag the student uses, most used first. */
+export function allTags(files: LibFile[]): string[] {
+  const n = new Map<string, number>();
+  for (const f of files) for (const t of f.tags) n.set(t, (n.get(t) ?? 0) + 1);
+  return [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ar')).map(([t]) => t);
+}
+
+/** Which course a link belongs to (direct, or through its lecture, task or exam). */
+export function courseOfLink(l: FileLink, data: Pick<AcademicData, 'lectures' | 'tasks' | 'exams'>): string | null {
+  if (l.kind === 'course') return l.targetId;
+  if (l.kind === 'lecture') return data.lectures.find((x) => x.id === l.targetId)?.courseId ?? null;
+  if (l.kind === 'task') return data.tasks.find((x) => x.id === l.targetId)?.courseId ?? null;
+  return data.exams.find((x) => x.id === l.targetId)?.courseId ?? null;
+}
+export const linksOf = (links: FileLink[], fileId: string): FileLink[] => links.filter((l) => l.fileId === fileId);
+/** Files linked to one record. */
+export function filesLinkedTo(data: Pick<AcademicData, 'files' | 'fileLinks'>, kind: LinkKind, targetId: string): Array<{ file: LibFile; link: FileLink }> {
+  const byId = new Map(data.files.map((f) => [f.id, f]));
+  return data.fileLinks.filter((l) => l.kind === kind && l.targetId === targetId)
+    .map((link) => ({ file: byId.get(link.fileId), link })).filter((x): x is { file: LibFile; link: FileLink } => !!x.file && x.file.status === 'ready')
+    .sort((a, b) => a.file.name.localeCompare(b.file.name, 'ar'));
+}
+
+export type SortKey = 'new' | 'old' | 'name' | 'size';
+export interface FileQuery { text: string; kind: FileKind | ''; tag: string; favorites: boolean; sort: SortKey }
+export const EMPTY_QUERY: FileQuery = { text: '', kind: '', tag: '', favorites: false, sort: 'new' };
+export const queryActive = (q: FileQuery): boolean => !!(q.text.trim() || q.kind || q.tag || q.favorites);
+
+/** Lower-case, Arabic letter forms unified (alef forms, teh marbuta, alef maksura), diacritics removed — so a search finds what the student meant. */
+export function fold(s: string): string {
+  return s.toLowerCase().normalize('NFKD').replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+    .replace(/[\u0622\u0623\u0625]/g, '\u0627').replace(/\u0629/g, '\u0647').replace(/\u0649/g, '\u064A');
+}
+
+/**
+ * §20 (6–9): search by file name, tag, the linked course (name, code), its instructors and its
+ * specialization, and the linked lecture / task / exam title; filter by type, tag, favourites;
+ * sort by date, name or size. Unfinished uploads never show here.
+ */
+export function searchFiles(data: Pick<AcademicData, 'files' | 'fileLinks' | 'courses' | 'lectures' | 'tasks' | 'exams' | 'specializations'>, q: FileQuery): LibFile[] {
+  const words = fold(q.text).split(/\s+/).filter(Boolean);
+  const courses = new Map(data.courses.map((c) => [c.id, c]));
+  const specs = new Map(data.specializations.map((x) => [x.id, x.name]));
+  const titleOf = (l: FileLink): string => (l.kind === 'lecture' ? data.lectures.find((x) => x.id === l.targetId)?.title
+    : l.kind === 'task' ? data.tasks.find((x) => x.id === l.targetId)?.title
+      : l.kind === 'exam' ? data.exams.find((x) => x.id === l.targetId)?.title : '') ?? '';
+  const out = data.files.filter((f) => {
+    if (f.status !== 'ready') return false;
+    if (q.kind && kindOf(f.mimeType) !== q.kind) return false;
+    if (q.tag && !f.tags.some((t) => t.toLowerCase() === q.tag.toLowerCase())) return false;
+    if (q.favorites && !f.isFavorite) return false;
+    if (!words.length) return true;
+    const parts = [f.name, ...f.tags];
+    for (const l of linksOf(data.fileLinks, f.id)) {
+      parts.push(titleOf(l));
+      const c = courses.get(courseOfLink(l, data) ?? '');
+      if (c) parts.push(c.name, c.code, ...c.instructors, c.specializationId ? specs.get(c.specializationId) ?? '' : '');
+    }
+    const hay = fold(parts.join(' \u0001 '));
+    return words.every((w) => hay.includes(w));
+  });
+  const by: Record<SortKey, (a: LibFile, b: LibFile) => number> = {
+    new: (a, b) => b.createdAt.localeCompare(a.createdAt),
+    old: (a, b) => a.createdAt.localeCompare(b.createdAt),
+    name: (a, b) => a.name.localeCompare(b.name, 'ar'),
+    size: (a, b) => b.sizeBytes - a.sizeBytes,
+  };
+  return out.sort(by[q.sort]);
+}
+
+export interface CourseGroup {
+  courseId: string; files: LibFile[];
+  lectures: Array<{ lectureId: string; files: LibFile[] }>;
+  others: LibFile[]; // through a task or an exam of the course
+}
+export interface SpecGroup { specializationId: string | null; courses: CourseGroup[] }
+/**
+ * Q-37 (a): the automatic view "specialization → course (its instructors) → lecture → files",
+ * built from the links only. A file linked twice in one course shows once at each place.
+ */
+export function byCourse(data: Pick<AcademicData, 'files' | 'fileLinks' | 'courses' | 'lectures' | 'tasks' | 'exams'>): SpecGroup[] {
+  const ready = new Map(data.files.filter((f) => f.status === 'ready').map((f) => [f.id, f]));
+  const groups = new Map<string, CourseGroup>();
+  const get = (cid: string) => { let g = groups.get(cid); if (!g) { g = { courseId: cid, files: [], lectures: [], others: [] }; groups.set(cid, g); } return g; };
+  const add = (list: LibFile[], f: LibFile) => { if (!list.includes(f)) list.push(f); };
+  for (const l of data.fileLinks) {
+    const f = ready.get(l.fileId);
+    const cid = courseOfLink(l, data);
+    if (!f || !cid || !data.courses.some((c) => c.id === cid)) continue;
+    const g = get(cid);
+    if (l.kind === 'course') add(g.files, f);
+    else if (l.kind === 'lecture') {
+      let lg = g.lectures.find((x) => x.lectureId === l.targetId);
+      if (!lg) { lg = { lectureId: l.targetId, files: [] }; g.lectures.push(lg); }
+      add(lg.files, f);
+    } else add(g.others, f);
+  }
+  const startOf = (id: string) => data.lectures.find((x) => x.id === id)?.startsAt ?? '';
+  const specs = new Map<string | null, SpecGroup>();
+  for (const c of [...data.courses].sort((a, b) => a.name.localeCompare(b.name, 'ar'))) {
+    const g = groups.get(c.id);
+    if (!g) continue;
+    g.lectures.sort((a, b) => startOf(a.lectureId).localeCompare(startOf(b.lectureId)));
+    const sid = c.specializationId;
+    let sg = specs.get(sid);
+    if (!sg) { sg = { specializationId: sid, courses: [] }; specs.set(sid, sg); }
+    sg.courses.push(g);
+  }
+  return [...specs.values()].sort((a, b) => (a.specializationId === null ? 1 : 0) - (b.specializationId === null ? 1 : 0));
+}
+/** Ready files with no link at all (for "not linked yet"). */
+export const unlinkedFiles = (data: Pick<AcademicData, 'files' | 'fileLinks'>): LibFile[] =>
+  data.files.filter((f) => f.status === 'ready' && !data.fileLinks.some((l) => l.fileId === f.id));

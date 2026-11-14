@@ -2,6 +2,7 @@ import { AdminApp } from '../../src/features/admin/AdminApp';
 import { MfaGate } from './MfaGate';
 import { LiveAdminStoreProvider } from './liveStore';
 import { StaffMfaReset } from './StaffMfaReset';
+import { StorageQuotaSetting, StudentStorage } from './StorageQuota';
 
 /** Sections built in a later phase on real data (Phase 0 roadmap). */
 const LATER = { support: '10', feedback: '10', contact: '10' } as const;
@@ -10,7 +11,8 @@ const LATER = { support: '10', feedback: '10', contact: '10' } as const;
 export function AdminArea() {
   return (
     <MfaGate>
-      <AdminApp Provider={LiveAdminStoreProvider} live later={LATER} StaffActions={StaffMfaReset} />
+      <AdminApp Provider={LiveAdminStoreProvider} live later={LATER} StaffActions={StaffMfaReset}
+        StudentStorage={StudentStorage} StorageQuotaSetting={StorageQuotaSetting} />
     </MfaGate>
   );
 }

@@ -10,6 +10,7 @@ import { adminHref } from '../nav';
 import { AdminPage, PermButton, PRESET_DAYS, SimTag, SubBadge, fieldError, useAdminText, useRun } from '../ui';
 import { SubActions, SubHistory } from './Subscriptions';
 import { useProductMode } from '../../../lib/productMode';
+import { useAdminMode } from '../mode';
 
 const STATUS_TONE: Record<StudentStatus, 'neutral' | 'success' | 'danger'> = { pending: 'neutral', active: 'success', suspended: 'danger' };
 export function StudentStatusBadge({ status }: { status: StudentStatus }) {
@@ -148,6 +149,7 @@ function DeleteDialog({ st, onClose }: { st: Student; onClose: () => void }) {
  * shown here. Opening the page records an "admin access" entry in the audit log.
  */
 export function StudentDetail({ id }: { id: string }) {
+  const { StudentStorage } = useAdminMode();
   const { t, tx, when, day, staffName, fmt } = useAdminText();
   const { state, now, dispatch, actorId, can } = useAdmin();
   const product = useProductMode(); // Phase 2: deletion waits for D-08
@@ -186,11 +188,12 @@ export function StudentDetail({ id }: { id: string }) {
             <dt>{t('admin.nav.subscriptions')}</dt><dd>{current ? <SubBadge view={subView(current, now, soon)} /> : t('admin.students.noSub')}</dd>
             <dt>{t('admin.students.created')}</dt><dd>{day(st.createdAt)} · {staffName(st.createdBy)}</dd>
             <dt>{t('admin.students.responsible')}</dt><dd>{staffName(st.responsible)}</dd>
-            <dt>{t('admin.students.storage')}</dt><dd>{t('admin.students.mb', { n: formatNumber(st.storageMb, fmt) })}</dd>
+            {!StudentStorage && <><dt>{t('admin.students.storage')}</dt><dd>{t('admin.students.mb', { n: formatNumber(st.storageMb, fmt) })}</dd></>}
             <dt>{t('admin.students.lastActive')}</dt><dd>{when(st.lastActiveAt)}</dd>
           </dl>
           <p className="ad-small ad-muted" data-testid="privacy-note">{t('admin.students.privacy')}</p>
         </Card>
+        {StudentStorage && <StudentStorage studentId={st.id} />}
         <Card title={t('admin.students.manage')} headingLevel={2}>
           <div className="ad-stack">
             <div className="ad-actions">
