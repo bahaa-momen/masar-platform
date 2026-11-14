@@ -1,4 +1,5 @@
 import { LinkedFiles } from '../library/parts';
+import { CourseReview } from '../review/parts';
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, ReactNode } from 'react';
 import { useApp } from '../../../src/i18n/I18nProvider';
@@ -149,7 +150,7 @@ function CoursesList({ data }: { data: AcademicData }) {
 
 // ------------------------------------------------------------------ detail
 
-const TABS = ['overview', 'notes', 'lectures', 'tasks', 'exams', 'files', 'grades'] as const;
+const TABS = ['overview', 'notes', 'lectures', 'tasks', 'exams', 'files', 'grades', 'review'] as const;
 // Phase 3B-1: lectures are live; Phase 3B-2: tasks and exams are live; Phase 5A: grades are live.
 const PLANNED: Record<string, string> = {};
 
@@ -248,6 +249,7 @@ function CourseDetail({ id, tab, data }: { id: string; tab?: string; data: Acade
     tasks: <div data-testid="course-tasks"><TaskList data={data} courseId={c.id} /></div>,
     exams: <div data-testid="course-exams"><ExamList data={data} courseId={c.id} /></div>,
     files: <LinkedFiles data={data} kind="course" targetId={c.id} />, grades: <CourseGrades c={c} data={data} />,
+    review: <CourseReview courseId={c.id} data={data} />,
   };
   for (const k of Object.keys(PLANNED) as Array<keyof typeof content>) {
     content[k] = <PlannedNotice title={t(`${P}.detail.plannedTitle`, { n: PLANNED[k] })} description={t(`${P}.detail.planned.${k}`)} />;

@@ -219,6 +219,24 @@ export const DEFAULT_INSIGHT_SETTINGS: InsightSettings = { id: null, sensitivity
 export type ResponseStatus = 'accepted' | 'edited' | 'dismissed' | 'snoozed';
 export interface InsightResponse { id: string; ruleKey: RuleKey; subject: string; fingerprint: string; status: ResponseStatus; snoozedUntil: string | null; addedItems: string[] }
 
+// ------------------------------------------------------------------ Phase 7A (supabase/migrations/20261122000100_review_7a.sql)
+export const RATINGS = ['again', 'hard', 'easy'] as const;
+export type Rating = (typeof RATINGS)[number];
+export interface Deck { id: string; name: string; description: string; courseId: string | null; archivedAt: string | null; createdAt: string }
+export type DeckInput = Pick<Deck, 'name' | 'description' | 'courseId'>;
+export interface Flashcard {
+  id: string; deckId: string; lectureId: string | null; front: string; back: string; topic: string;
+  /** the schedule (Q-48 a); dueOn null = new */
+  reps: number; lapses: number; intervalDays: number; ease: number; dueOn: string | null;
+  lastReviewedAt: string | null; lastRating: Rating | null; reviewCount: number; createdAt: string;
+}
+export type CardInput = Pick<Flashcard, 'deckId' | 'lectureId' | 'front' | 'back' | 'topic'>;
+export interface CardReview { id: string; cardId: string; rating: Rating; wasNew: boolean; intervalBefore: number; intervalAfter: number; dueAfter: string; reviewedOn: string; reviewedAt: string }
+export interface ReviewSettings { id: string | null; newPerDay: number }
+export const DEFAULT_REVIEW_SETTINGS: ReviewSettings = { id: null, newPerDay: 20 };
+/** The review log read with the data: the last 120 days (stats and "new cards today" need no more). */
+export const REVIEW_LOG_DAYS = 120;
+
 export interface AcademicData {
   semesters: Semester[]; courses: Course[]; specializations: Specialization[];
   timetable: TimetableEntry[]; lectures: Lecture[];
@@ -235,6 +253,8 @@ export interface AcademicData {
   fileLinks: FileLink[]; storageQuota: number;
   /** Phase 6C: the published items of the public library (Q-47 a) and the student's shortcuts (Q-45 a) */
   publicItems: PublicItem[]; publicSaves: PublicSave[];
+  /** Phase 7A: decks, cards, the recent review log, the daily limit (Q-53) */
+  decks: Deck[]; cards: Flashcard[]; cardReviews: CardReview[]; reviewSettings: ReviewSettings;
 }
 
 /** Phase 6B: one file ↔ one course, lecture, task or exam. */
@@ -261,7 +281,8 @@ export type AcademicErrorCode =
   | 'duplicateSystem' | 'duplicateScenario' | 'oneResult' | 'oneTarget' | 'weights' | 'finalTwice' | 'boundaries' | 'retake' | 'scenarioScores'
   | 'answered'
   | 'duplicateName' | 'alreadyLinked' | 'storageFull' | 'folderDepth' | 'folderCycle' | 'folderNotEmpty' | 'uploadFailed'
-  | 'alreadySaved';
+  | 'alreadySaved'
+  | 'duplicateDeck' | 'cardLecture' | 'deckLectures' | 'stale';
 
 export class AcademicError extends Error {
   constructor(public code: AcademicErrorCode, message?: string) { super(message ?? code); }
@@ -287,6 +308,7 @@ export function toAcademicError(e: PostgrestError | Error | unknown): AcademicEr
       if (msg.includes('files_name_unique') || msg.includes('folders_name_unique')) return new AcademicError('duplicateName', msg);
       if (msg.includes('file_links_unique')) return new AcademicError('alreadyLinked', msg);
       if (msg.includes('public_library_saves_owner_item_id_key')) return new AcademicError('alreadySaved', msg);
+      if (msg.includes('flashcard_decks_name_unique')) return new AcademicError('duplicateDeck', msg);
       return new AcademicError('invalid', msg);
     case '23503':
       if (msg.includes('files_folder_fk') && msg.includes('update or delete on table')) return new AcademicError('folderNotEmpty', msg);
@@ -299,6 +321,9 @@ export function toAcademicError(e: PostgrestError | Error | unknown): AcademicEr
       if (msg.includes('limit:storage')) return new AcademicError('storageFull', msg);
       if (msg.includes('invalid:folder_depth')) return new AcademicError('folderDepth', msg);
       if (msg.includes('invalid:folder_cycle')) return new AcademicError('folderCycle', msg);
+      if (msg.includes('invalid:card_lecture')) return new AcademicError('cardLecture', msg);
+      if (msg.includes('invalid:deck_lectures')) return new AcademicError('deckLectures', msg);
+      if (msg.includes('invalid:stale')) return new AcademicError('stale', msg);
       return new AcademicError(msg.includes('limit:') ? 'limit' : msg.includes('invalid:overlap') ? 'overlap' : msg.includes('invalid:week_overlap') ? 'weekOverlap'
         : msg.includes('invalid:weights') ? 'weights' : msg.includes('invalid:final') ? 'finalTwice' : msg.includes('invalid:boundaries') ? 'boundaries'
         : msg.includes('invalid:retake') ? 'retake' : msg.includes('invalid:scores') ? 'scenarioScores' : 'invalid', msg);
@@ -359,7 +384,7 @@ export async function loadAcademic(): Promise<AcademicData> {
   const db = browserClient();
   const [semesters, courses, specializations, timetable, lectures, tasks, exams, events, series, sessions, focus, goals, plans, items,
     systems, results, components, targets, scenarios, insightSettings, responses, folders, files, fileLinks, storageQuota,
-    publicItems, publicSaves] = await Promise.all([
+    publicItems, publicSaves, decks, cards, cardReviews, reviewSettings] = await Promise.all([
     run(db.from('semesters').select(SEM_COLS).order('starts_on', { ascending: false })),
     run(db.from('courses').select(COURSE_COLS).order('name')),
     run(db.from('specializations').select('id,name').order('name')),
@@ -397,6 +422,11 @@ export async function loadAcademic(): Promise<AcademicData> {
     // Phase 6C: what the database lets this student read (published items; her own shortcuts, at most 5000)
     loadAll('public_library_items', PUBLIC_COLS, 20000),
     loadAll('public_library_saves', SAVE_COLS, 5100),
+    // Phase 7A: bounded by the per-student caps (200 decks, 5000 cards); the log of the last 120 days.
+    loadAll('flashcard_decks', DECK_COLS, 300),
+    loadAll('flashcards', CARD_COLS, 5100),
+    loadRecentReviews(),
+    loadAll('review_settings', REVIEW_SETTINGS_COLS, 2),
   ]);
   return {
     semesters: (semesters as Row[]).map(toSemester),
@@ -414,6 +444,8 @@ export async function loadAcademic(): Promise<AcademicData> {
     folders: folders.map(toFolder), files: files.map(toFile),
     fileLinks: fileLinks.map(toLink), storageQuota: Number(storageQuota) || 2147483648,
     publicItems: publicItems.map(toPublicItem).filter((i) => i.status === 'published'), publicSaves: publicSaves.map(toSave),
+    decks: decks.map(toDeck), cards: cards.map(toCard), cardReviews: cardReviews.map(toCardReview),
+    reviewSettings: reviewSettings.length ? { id: String(reviewSettings[0].id), newPerDay: Number(reviewSettings[0].new_per_day) } : DEFAULT_REVIEW_SETTINGS,
   };
 }
 
@@ -1186,4 +1218,92 @@ export async function addFileLink(fileId: string, kind: LinkKind, targetId: stri
 }
 export async function removeFileLink(id: string): Promise<void> {
   one(await run(browserClient().from('file_links').delete().eq('id', id).select('id')) as Row[]);
+}
+
+// ------------------------------------------------------------------ Phase 7A: flashcards and spaced repetition
+
+const DECK_COLS = 'id,name,description,course_id,archived_at,created_at';
+const CARD_COLS = 'id,deck_id,lecture_id,front,back,topic,reps,lapses,interval_days,ease,due_on,last_reviewed_at,last_rating,review_count,created_at';
+const CARD_REVIEW_COLS = 'id,card_id,rating,was_new,interval_before,interval_after,due_after,reviewed_on,reviewed_at';
+const REVIEW_SETTINGS_COLS = 'id,new_per_day';
+const toDeck = (r: Row): Deck => ({
+  id: String(r.id), name: String(r.name), description: String(r.description ?? ''), courseId: strOrNull(r.course_id),
+  archivedAt: strOrNull(r.archived_at), createdAt: String(r.created_at),
+});
+const toRating = (v: unknown): Rating => (v === 'again' || v === 'hard' ? v : 'easy');
+const toCard = (r: Row): Flashcard => ({
+  id: String(r.id), deckId: String(r.deck_id), lectureId: strOrNull(r.lecture_id), front: String(r.front), back: String(r.back), topic: String(r.topic ?? ''),
+  reps: Number(r.reps), lapses: Number(r.lapses), intervalDays: Number(r.interval_days), ease: Number(r.ease), dueOn: strOrNull(r.due_on),
+  lastReviewedAt: strOrNull(r.last_reviewed_at), lastRating: r.last_rating ? toRating(r.last_rating) : null, reviewCount: Number(r.review_count),
+  createdAt: String(r.created_at),
+});
+const toCardReview = (r: Row): CardReview => ({
+  id: String(r.id), cardId: String(r.card_id), rating: toRating(r.rating), wasNew: Boolean(r.was_new),
+  intervalBefore: Number(r.interval_before), intervalAfter: Number(r.interval_after), dueAfter: String(r.due_after),
+  reviewedOn: String(r.reviewed_on), reviewedAt: String(r.reviewed_at),
+});
+async function loadRecentReviews(): Promise<Row[]> {
+  const since = new Date(Date.now() - REVIEW_LOG_DAYS * 864e5).toISOString().slice(0, 10);
+  const out: Row[] = [];
+  for (let from = 0; from < 60000; from += 1000) {
+    const page = await run(browserClient().from('card_reviews').select(CARD_REVIEW_COLS).gte('reviewed_on', since).order('id').range(from, from + 999)) as unknown as Row[];
+    out.push(...page);
+    if (page.length < 1000) break;
+  }
+  return out;
+}
+
+const deckRow = (d: Partial<DeckInput> & { archivedAt?: string | null }): Row => {
+  const r: Row = {};
+  if (d.name !== undefined) r.name = d.name.trim();
+  if (d.description !== undefined) r.description = d.description;
+  if (d.courseId !== undefined) r.course_id = d.courseId;
+  if (d.archivedAt !== undefined) r.archived_at = d.archivedAt;
+  return r;
+};
+export async function createDeck(d: DeckInput): Promise<Deck> {
+  return toDeck(await run(browserClient().from('flashcard_decks').insert(deckRow(d)).select(DECK_COLS).single()) as unknown as Row);
+}
+export async function updateDeck(id: string, d: Partial<DeckInput> & { archivedAt?: string | null }): Promise<void> {
+  one(await run(browserClient().from('flashcard_decks').update(deckRow(d)).eq('id', id).select('id')) as Row[]);
+}
+/** Deletes the deck with its cards and their review log (the database cascades). */
+export async function deleteDeck(id: string): Promise<void> {
+  one(await run(browserClient().from('flashcard_decks').delete().eq('id', id).select('id')) as Row[]);
+}
+
+const cardRow = (c: Partial<CardInput>): Row => {
+  const r: Row = {};
+  if (c.deckId !== undefined) r.deck_id = c.deckId;
+  if (c.lectureId !== undefined) r.lecture_id = c.lectureId;
+  if (c.front !== undefined) r.front = c.front;
+  if (c.back !== undefined) r.back = c.back;
+  if (c.topic !== undefined) r.topic = c.topic.trim();
+  return r;
+};
+/** One or many cards in one insert: all saved, or none (Q-54 a). */
+export async function createCards(list: CardInput[]): Promise<number> {
+  if (!list.length) return 0;
+  const rows = await run(browserClient().from('flashcards').insert(list.map(cardRow)).select('id')) as Row[];
+  return rows.length;
+}
+export async function updateCard(id: string, c: Partial<CardInput>): Promise<void> {
+  one(await run(browserClient().from('flashcards').update(cardRow(c)).eq('id', id).select('id')) as Row[]);
+}
+export async function deleteCards(ids: string[]): Promise<void> {
+  for (let i = 0; i < ids.length; i += 500) await run(browserClient().from('flashcards').delete().in('id', ids.slice(i, i + 500)).select('id'));
+}
+/**
+ * One answer: the card's new schedule and one log line, together (public.flashcard_review).
+ * `seen` = the card's review count when it was shown — a second click is refused ('stale').
+ */
+export async function reviewCard(card: Pick<Flashcard, 'id' | 'reviewCount'>, rating: Rating, next: { interval: number; ease: number; due: string }, day: string): Promise<void> {
+  await run(browserClient().rpc('flashcard_review', {
+    p_card: card.id, p_seen: card.reviewCount, p_rating: rating, p_interval: next.interval, p_ease: next.ease, p_due: next.due, p_day: day,
+  }));
+}
+export async function saveReviewSettings(current: ReviewSettings, newPerDay: number): Promise<void> {
+  const db = browserClient();
+  if (current.id) one(await run(db.from('review_settings').update({ new_per_day: newPerDay }).eq('id', current.id).select('id')) as Row[]);
+  else await run(db.from('review_settings').insert({ new_per_day: newPerDay }).select('id').single());
 }

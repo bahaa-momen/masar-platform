@@ -2695,6 +2695,248 @@ await test('Public library (6C): the owner (library.manage by default) adds a fi
   return 'rights, upload + publish, draft hidden, browse/search/preview/download, save + search, hide, delete, audit';
 });
 
+// ------------------------------------------------------------------ Phase 7A: flashcards and spaced repetition
+const RV = 'product.student.review';
+let rvDeck = '';
+await test('Review (7A): empty state → a deck on a course; card validation, "save and add another" with topic and lecture; bulk paste — a bad line saves nothing, then all; lecture page and course tab list them; daily limit of new cards (Q-53); a session — space shows the answer, keys 1/2/3 and buttons, the date under each answer, "again" comes back at the end; every answer in the log with the new schedule (Q-48); a due card explains why (late); edit, delete; archive leaves today; English; axe', async () => {
+  sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`);
+  sql(`delete from public.flashcard_decks where owner = '${studentId}'; delete from public.review_settings where owner = '${studentId}'`);
+  const wasArchived = sql(`select archived_at is not null from public.courses where id = '${courseA}'`) === 't';
+  if (wasArchived) sql(`update public.courses set archived_at = null where id = '${courseA}'`);
+  const lec = sql(`select id from public.lectures where course_id = '${courseA}' and cancelled_at is null order by starts_at limit 1`);
+  const today = sql(`select (now() at time zone 'Asia/Hebron')::date`);
+  const plus = (n) => sql(`select ((now() at time zone 'Asia/Hebron')::date + ${n})::text`);
+  const { page, ctx, logs } = await newPage();
+  const found = [];
+  const W = (sel, o) => page.waitForSelector(sel, { timeout: 20000, ...o }).catch(async (e) => {
+    const where = await page.evaluate(() => [location.hash, [...document.querySelectorAll('.ui-toast__msg')].map((x) => x.textContent).join(' / '), (document.querySelector('#main')?.textContent ?? '').replace(/\s+/g, ' ').slice(0, 160)].join(' | ')).catch(() => '');
+    throw new Error(`${sel} — ${String(e.message).split('\n')[0]} — at ${where}`);
+  });
+  try {
+    await login(page, STUDENT);
+    await page.waitForFunction(() => location.hash === '#account');
+    // the section is open (no "phase 7" lock) and starts empty
+    await go(page, '#app/review');
+    await W('[data-testid=product-review]');
+    assert(await page.locator('[data-testid=product-planned]').count() === 0, 'review still locked');
+    assert(await page.locator('.st-nav__link[data-section=review] .st-nav__soon').count() === 0, 'review still marked "soon"');
+    assert((await page.locator('#main').innerText()).includes(tr(`${RV}.empty.title`)), 'empty state missing');
+    await axeScan(page, 'review-empty', found);
+    // a deck on course A: the duplicate name is refused by the form
+    await page.click('[data-testid=deck-add]');
+    await W('[data-testid=deck-form]');
+    await page.fill('input[name=deck-name]', 'دوائر — أساسيات');
+    await page.selectOption('select[name=deck-course]', courseA);
+    await axeScan(page, 'review-deck-form', found);
+    await page.click('[data-testid=deck-save]');
+    await page.waitForFunction(() => location.hash.startsWith('#app/review/deck/'), null, { timeout: 15000 });
+    rvDeck = await page.evaluate(() => location.hash.split('/')[3]);
+    await waitSql(`select name || '|' || (course_id = '${courseA}') from public.flashcard_decks where id = '${rvDeck}'`, 'دوائر — أساسيات|t', 'deck not stored with its course');
+    // a card: both sides required (nothing stored), then two cards with "save and add another"
+    await W('[data-testid=card-add]');
+    await page.click('[data-testid=card-add]');
+    await W('[data-testid=card-form]');
+    await page.click('[data-testid=card-save]');
+    await W('[data-testid=card-form] .ui-field.has-error');
+    assert(await page.locator('[data-testid=card-form] .ui-field.has-error').count() === 2, 'question and answer not both required');
+    assert(sql(`select count(*) from public.flashcards where owner = '${studentId}'`) === '0', 'an invalid card was stored');
+    await page.fill('textarea[name=card-front]', 'ما قانون أوم؟');
+    await page.fill('textarea[name=card-back]', 'الجهد = التيار × المقاومة');
+    await page.fill('input[name=card-topic]', 'قانون أوم');
+    await page.selectOption('select[name=card-lecture]', lec);
+    await axeScan(page, 'review-card-form', found);
+    await page.click('[data-testid=card-save-next]');
+    await waitSql(`select count(*) from public.flashcards where owner = '${studentId}' and lecture_id = '${lec}' and topic = 'قانون أوم'`, '1', 'first card not stored with topic and lecture');
+    await page.waitForFunction(() => document.querySelector('textarea[name=card-front]')?.value === '', null, { timeout: 10000 });
+    assert(await page.inputValue('input[name=card-topic]') === 'قانون أوم', '"add another" did not keep the topic');
+    await page.fill('textarea[name=card-front]', 'وحدة المقاومة؟');
+    await page.fill('textarea[name=card-back]', 'الأوم');
+    await page.click('[data-testid=card-save]');
+    await waitClosed(page, 'card-form');
+    await waitSql(`select count(*) from public.flashcards where owner = '${studentId}'`, '2', 'second card not stored');
+    // bulk paste (Q-54): one bad line → nothing; fixed → all three
+    await page.click('[data-testid=bulk-open]');
+    await W('[data-testid=bulk-form]');
+    await page.fill('textarea[name=bulk-text]', 'ما قانون كيرشوف للتيار؟ | مجموع الداخل = مجموع الخارج | كيرشوف\nسطر بلا فاصل\nما قانون كيرشوف للجهد؟ | مجموع الجهود في الحلقة = صفر | كيرشوف');
+    await W('[data-testid=bulk-preview][data-count="2"][data-errors="1"]');
+    assert(await disabled(page, '[data-testid=bulk-save]'), 'bulk save available with a bad line');
+    await page.fill('textarea[name=bulk-text]', 'ما قانون كيرشوف للتيار؟ | مجموع الداخل = مجموع الخارج | كيرشوف\nما مكافئ ثيفينين؟ | مصدر جهد مع مقاومة على التوالي\nما قانون كيرشوف للجهد؟ | مجموع الجهود في الحلقة = صفر | كيرشوف');
+    await page.fill('input[name=bulk-topic]', 'الدوائر');
+    await W('[data-testid=bulk-preview][data-count="3"][data-errors="0"]');
+    await axeScan(page, 'review-bulk', found);
+    await page.click('[data-testid=bulk-save]');
+    await waitClosed(page, 'bulk-form');
+    await waitSql(`select count(*) || '|' || count(*) filter (where topic = 'كيرشوف') || '|' || count(*) filter (where topic = 'الدوائر') from public.flashcards where owner = '${studentId}'`, '5|2|1', 'bulk cards not stored with their topics');
+    await W('[data-testid=deck-stats][data-total="5"][data-new="5"]');
+    // search with Arabic letter forms
+    await page.fill('input[name=card-search]', 'اوم');
+    await page.waitForFunction(() => document.querySelectorAll('[data-testid=card-list] [data-card]').length === 2, null, { timeout: 10000 });
+    await page.fill('input[name=card-search]', '');
+    await axeScan(page, 'review-deck', found);
+    // the lecture page and the course tab
+    await go(page, `#app/lectures/${lec}`);
+    await W('[data-testid=lecture-cards][data-count="2"]');
+    await go(page, `#app/courses/${courseA}/review`);
+    await W(`[data-testid=course-review] [data-deck-row="${rvDeck}"]`);
+    await W('[data-testid=course-review-start]');
+    // Q-53: 4 new cards a day
+    await go(page, '#app/review/settings');
+    await W('[data-testid=review-how]');
+    await page.fill('input[name=new-per-day]', '0');
+    await page.click('[data-testid=settings-save]');
+    await W('[data-testid=review-settings] .ui-field.has-error');
+    await page.fill('input[name=new-per-day]', '4');
+    await page.click('[data-testid=settings-save]');
+    await waitSql(`select new_per_day from public.review_settings where owner = '${studentId}'`, '4', 'daily limit not stored');
+    await go(page, '#app/review');
+    await W('[data-testid=today-new][data-value="4"]');
+    await W('[data-testid=today-due][data-value="0"]');
+    // the session: 4 new cards
+    await page.click('[data-testid=review-start]');
+    await W('[data-testid=review-session][data-state=question][data-remaining="4"]');
+    assert((await page.locator('[data-testid=flash-why]').innerText()).includes(tr(`${RV}.why.new`).slice(0, 12)), 'why text of a new card missing');
+    await axeScan(page, 'review-session-question', found);
+    const first = await page.getAttribute('[data-testid=review-session]', 'data-card');
+    await page.locator('#rv-q').click();
+    await page.keyboard.press(' ');
+    await W('[data-testid=review-session][data-state=answer] [data-testid=flash-back]');
+    const easyText = await page.locator('[data-testid=answer-easy]').innerText();
+    assert(easyText.includes(tr(`${RV}.answer.easy`)), 'answer label missing');
+    await axeScan(page, 'review-session-answer', found);
+    await page.click('[data-testid=answer-easy]');
+    await waitSql(`select interval_days || '|' || due_on || '|' || review_count from public.flashcards where id = '${first}'`, `3|${plus(3)}|1`, 'easy: schedule not saved');
+    await W('[data-testid=review-session][data-state=question][data-remaining="3"]');
+    // the second with the keyboard: space, then 2 (hard → tomorrow)
+    const second = await page.getAttribute('[data-testid=review-session]', 'data-card');
+    await page.locator('#rv-q').click();
+    await page.keyboard.press(' ');
+    await W('[data-testid=review-session][data-state=answer]');
+    await page.keyboard.press('2');
+    await waitSql(`select interval_days || '|' || due_on || '|' || last_rating from public.flashcards where id = '${second}'`, `1|${plus(1)}|hard`, 'key 2: hard not saved');
+    await W('[data-testid=review-session][data-state=question][data-remaining="2"]');
+    // the third: 1 (again) → back at the end, still 2 left
+    const third = await page.getAttribute('[data-testid=review-session]', 'data-card');
+    await page.locator('#rv-q').click();
+    await page.keyboard.press(' ');
+    await W('[data-testid=review-session][data-state=answer]');
+    await page.keyboard.press('1');
+    await waitSql(`select interval_days || '|' || due_on from public.flashcards where id = '${third}'`, `0|${today}`, 'again: not due today');
+    await W(`[data-testid=review-session][data-state=question][data-remaining="2"]:not([data-card="${third}"])`);
+    await page.click('[data-testid=flash-reveal]');
+    await page.click('[data-testid=answer-easy]');
+    await W(`[data-testid=review-session][data-state=question][data-remaining="1"][data-card="${third}"]`);
+    await page.click('[data-testid=flash-reveal]');
+    await page.click('[data-testid=answer-hard]');
+    await W('[data-testid=review-session][data-state=done]');
+    assert(sql(`select count(*) || '|' || count(*) filter (where was_new) || '|' || count(*) filter (where rating = 'again') from public.card_reviews where owner = '${studentId}'`) === '5|4|1',
+      'the log is not complete (5 answers, 4 of new cards, 1 again)');
+    assert(sql(`select interval_before || '>' || interval_after from public.card_reviews where card_id = '${third}' order by reviewed_at`).split('\n').join(',') === '0>0,0>1', 'log intervals of the "again" card');
+    // today: the daily limit is used up (one new card waits)
+    await go(page, '#app/review');
+    await W('[data-testid=today-new][data-value="0"]');
+    await W('[data-testid=review-done-today]');
+    // a due card (as if reviewed 5 days ago, due 2 days ago) explains why it is due
+    sql(`update public.flashcards set due_on = (now() at time zone 'Asia/Hebron')::date - 2, last_reviewed_at = now() - interval '5 days' where id = '${first}'`);
+    await page.reload();
+    await W('[data-testid=today-due][data-value="1"]');
+    await go(page, `#app/review/deck/${rvDeck}`);
+    await W(`[data-card="${first}"] [data-testid=card-why]`);
+    await page.click(`[data-card="${first}"] [data-testid=card-why]`);
+    const why = await page.locator(`[data-card="${first}"] [data-testid=card-why-text]`).innerText();
+    assert(why.includes(tr(`${RV}.answer.easy`)) && why.includes(tr(`${RV}.why.late`).split('{n}')[0].trim()), `why text: ${why}`);
+    // edit (topic) and delete one card
+    await page.click(`[data-card="${second}"] [data-testid=card-edit]`);
+    await W('[data-testid=card-form]');
+    await page.fill('input[name=card-topic]', 'وحدات');
+    await page.click('[data-testid=card-save]');
+    await waitSql(`select topic from public.flashcards where id = '${second}'`, 'وحدات', 'edit not stored');
+    await waitClosed(page, 'card-form');
+    await page.click(`[data-card="${second}"] [data-testid=card-delete]`);
+    await W('[data-testid=delete-dialog]');
+    await page.click('[data-testid=confirm-delete]');
+    await waitSql(`select count(*) from public.flashcards where id = '${second}'`, '0', 'card not deleted');
+    assert(sql(`select count(*) from public.card_reviews where card_id = '${second}'`) === '0', 'the deleted card left its log');
+    // archive: the deck leaves today's review; unarchive brings it back
+    await page.click('[data-testid=deck-archive]');
+    await waitSql(`select archived_at is not null from public.flashcard_decks where id = '${rvDeck}'`, 't', 'archive not stored');
+    await go(page, '#app/review');
+    await W('[data-testid=today-due][data-value="0"]');
+    await go(page, `#app/review/deck/${rvDeck}`);
+    await W('[data-testid=deck-archive]');
+    await page.click('[data-testid=deck-archive]');
+    await waitSql(`select archived_at is null from public.flashcard_decks where id = '${rvDeck}'`, 't', 'unarchive not stored');
+    // English
+    sql(`update public.student_preferences set language = 'en' where user_id = '${studentId}'`);
+    await page.reload();
+    await go(page, '#app/review');
+    await W('[data-testid=review-today]');
+    assert((await title(page)) === trEn('student.nav.review'), 'English title');
+    assert((await page.locator('#main').innerText()).includes(trEn(`${RV}.today.title`)), 'English texts');
+    sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`);
+  } finally {
+    await ctx.close();
+    sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`);
+    if (wasArchived) sql(`update public.courses set archived_at = now() where id = '${courseA}'`);
+  }
+  fs.writeFileSync('reports/product/axe-review-7a.json', JSON.stringify(found, null, 2));
+  for (const v of found) console.log(`      [${v.impact}] ${v.screen}: ${v.id} ×${v.n} (${v.sample})`);
+  const bad = found.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  assert(!bad.length, `axe: ${bad.length} serious/critical: ${[...new Set(bad.map((v) => `${v.screen}:${v.id}`))].join(', ')}`);
+  assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+  return 'deck, cards, bulk, lecture/course, limit, session (keys + buttons), log, why, edit/delete, archive, English';
+});
+
+await test('Review (7A): another student sees none of it (even with the deck link), the owner sees nothing; read-only keeps the cards visible with every change and every answer unavailable, nothing written', async () => {
+  assert(rvDeck, 'no deck from the previous test');
+  const due = sql(`select id from public.flashcards where deck_id = '${rvDeck}' and due_on <= (now() at time zone 'Asia/Hebron')::date limit 1`);
+  assert(due, 'no due card');
+  const o = await newPage();
+  try {
+    await login(o.page, 'student2@example.com');
+    await o.page.waitForFunction(() => location.hash === '#account');
+    await go(o.page, '#app/review');
+    await o.page.waitForSelector('[data-testid=product-review]', { timeout: 15000 });
+    await o.page.waitForTimeout(500);
+    const txt = await o.page.locator('#main').innerText();
+    assert(!txt.includes('دوائر — أساسيات') && !txt.includes('قانون أوم'), 'the other student sees the first student\'s deck');
+    await go(o.page, `#app/review/deck/${rvDeck}`);
+    await o.page.waitForSelector('#page-title', { timeout: 15000 });
+    await o.page.waitForTimeout(500);
+    assert((await title(o.page)) === tr(`${RV}.deck.notFound`), 'the deck link opens for another student');
+    assert(!o.logs.filter((l) => !/Failed to load resource/.test(l)).length, o.logs.join(' | '));
+  } finally { await o.ctx.close(); }
+  const owner = sql(`select id from public.profiles where email = '${OWNER}'`);
+  const seen = sql(`set role authenticated; select set_config('request.jwt.claims', '{"sub":"${owner}","role":"authenticated","aal":"aal2"}', false); select (select count(*) from public.flashcard_decks) + (select count(*) from public.flashcards) + (select count(*) from public.card_reviews)`).split('\n').filter(Boolean).pop();
+  assert(seen === '0', `the owner at AAL2 sees ${seen} review rows`);
+  const before = sql(`select count(*) || '|' || (select string_agg(review_count::text, ',' order by id) from public.flashcards where deck_id = '${rvDeck}') from public.card_reviews where owner = '${studentId}'`);
+  sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);
+  try {
+    const { page, ctx, logs } = await newPage();
+    await login(page, STUDENT);
+    await page.waitForFunction(() => location.hash === '#account');
+    await go(page, `#app/review/deck/${rvDeck}`);
+    await page.waitForSelector('[data-testid=deck-stats]', { timeout: 15000 });
+    for (const sel of ['card-add', 'bulk-open', 'deck-edit', 'deck-archive', 'deck-delete', 'card-edit', 'card-delete']) assert(await disabled(page, `[data-testid=${sel}]`), `${sel} available in read-only`);
+    await go(page, `#app/review/session/deck/${rvDeck}`);
+    await page.waitForSelector('[data-testid=review-session][data-state=question]', { timeout: 15000 });
+    await page.click('[data-testid=flash-reveal]');
+    await page.waitForSelector('[data-testid=answer-easy]', { timeout: 10000 });
+    for (const r of ['again', 'hard', 'easy']) assert(await disabled(page, `[data-testid=answer-${r}]`), `answer ${r} available in read-only`);
+    await page.locator('#rv-q').click();
+    await page.keyboard.press('3');
+    await page.waitForTimeout(800);
+    await go(page, '#app/review/settings');
+    await page.waitForSelector('[data-testid=settings-save]', { timeout: 15000 });
+    assert(await disabled(page, '[data-testid=settings-save]'), 'settings save available in read-only');
+    assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+    await ctx.close();
+    assert(sql(`select count(*) || '|' || (select string_agg(review_count::text, ',' order by id) from public.flashcards where deck_id = '${rvDeck}') from public.card_reviews where owner = '${studentId}'`) === before, 'something was written in read-only');
+  } finally {
+    sql(`update public.subscriptions set expires_at = now() + interval '30 days' where student_id = '${studentId}' and status = 'active'`);
+    sql(`delete from public.flashcard_decks where owner = '${studentId}'; delete from public.review_settings where owner = '${studentId}'`);
+  }
+});
+
 await test('Student: expiry → read-only for 72 h, then locked (server clock), nothing deleted', async () => {
   sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`); // Phase 3A: no cascade from an earlier failure
   sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);

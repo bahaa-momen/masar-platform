@@ -104,6 +104,8 @@ jobs:
         run: node tests/product/unit-insights.mjs
       - name: Library rules unit tests (Phase 6A)
         run: node tests/product/unit-library.mjs
+      - name: Review scheduling rules unit tests (Phase 7A)
+        run: node tests/product/unit-review.mjs
       - name: Start Supabase (local, throw-away) with product auth settings
         run: |
           test -f supabase/config.toml || (cd /tmp && rm -rf supabase && supabase init --force >/dev/null && cp /tmp/supabase/config.toml "$GITHUB_WORKSPACE/supabase/config.toml")

@@ -2086,7 +2086,8 @@
             "tasks": "Tasks",
             "exams": "Exams",
             "files": "Files",
-            "grades": "Grades"
+            "grades": "Grades",
+            "review": "Review"
           },
           "info": "Course details",
           "semester": "Semester",
@@ -2181,7 +2182,11 @@
           "folderNotEmpty": "The folder still has files in it. Reload the page and try again.",
           "uploadFailed": "The file could not be uploaded and nothing was saved. Try again.",
           "alreadyLinked": "The file is already linked to this.",
-          "alreadySaved": "This file is already in your library."
+          "alreadySaved": "This file is already in your library.",
+          "duplicateDeck": "You already have a deck with this name. Choose another name.",
+          "cardLecture": "This lecture is not of the deck's course.",
+          "deckLectures": "The deck's course cannot change: some of its cards are linked to lectures of another course. Remove those links first.",
+          "stale": "This card just changed (perhaps on another device). The page was refreshed; answer again."
         },
         "load": {
           "title": "Your courses could not be loaded",
@@ -4181,6 +4186,188 @@
           "gone": "This file is no longer available in the public library.",
           "remove": "Remove from my library",
           "inSearch": "From the public library ({n})"
+        }
+      },
+      "review": {
+        "desc": "Question-and-answer cards reviewed at the right time: the better you remember a card, the later it comes back; when you stumble, it returns sooner.",
+        "tabs": {
+          "label": "Review sections",
+          "today": "Today",
+          "decks": "Decks",
+          "settings": "Settings"
+        },
+        "start": "Start review",
+        "nothingNow": "Nothing is due now.",
+        "save": "Save",
+        "cancel": "Cancel",
+        "edit": "Edit",
+        "delete": "Delete",
+        "back": "Back to decks",
+        "crumbs": "Breadcrumbs",
+        "empty": {
+          "title": "No flashcard decks yet",
+          "desc": "Create a deck (for a course, for example), add question-and-answer cards to it, and the cards due each day will appear here."
+        },
+        "today": {
+          "title": "Today's review",
+          "due": "cards due",
+          "new": "new cards for today",
+          "newLimit": "Your daily limit for new cards is {limit}; {waiting} more new cards wait for the coming days.",
+          "newAll": "Your daily limit for new cards is {limit} (change it in Settings). Due cards have no limit.",
+          "nothing": "You finished today's review. Cards come back on their days.",
+          "byDeck": "By deck",
+          "deckLine": "Due: {due} · New: {fresh}"
+        },
+        "deck": {
+          "new": "New deck",
+          "edit": "Edit deck",
+          "name": "Deck name",
+          "course": "Course",
+          "courseHint": "Optional. With a course, the deck shows on its page and its cards link only to that course's lectures.",
+          "noCourse": "No course",
+          "description": "Description (optional)",
+          "archived": "Archived",
+          "archive": "Archive",
+          "unarchive": "Unarchive",
+          "archivedNote": "This deck is archived: its cards are kept as they are, but they are left out of today's review.",
+          "archivedList": "Archived decks ({n})",
+          "noneActive": "No active decks.",
+          "counts": "Cards: {total} · Due: {due} · New: {fresh}",
+          "delete": "Delete",
+          "deleteTitle": "Delete the deck “{name}”?",
+          "deleteDesc": "The deck, its cards ({n}) and their review log will be deleted for good. You can archive it instead.",
+          "notFound": "Deck not found",
+          "notFoundDesc": "It may have been deleted. Go back to the list of decks."
+        },
+        "card": {
+          "title": "Cards ({n})",
+          "new": "New card",
+          "edit": "Edit card",
+          "front": "Question (front)",
+          "back": "Answer (back)",
+          "topic": "Topic (optional)",
+          "topicHint": "A word or two, such as “Ohm's law”. Groups similar cards; used later to find weak topics.",
+          "lecture": "Lecture (optional)",
+          "lectureHint": "Link the card to a lecture so it shows on that lecture's page.",
+          "lectureHintCourse": "Only the lectures of this deck's course.",
+          "noLecture": "No lecture",
+          "deck": "Deck",
+          "saveNext": "Save and add another",
+          "search": "Search the cards",
+          "none": "No cards in this deck yet. Add a card, or paste several at once.",
+          "noMatch": "No cards match the search.",
+          "deleteTitle": "Delete the card?",
+          "deleteDesc": "The card and its review log will be deleted for good."
+        },
+        "bulk": {
+          "open": "Paste several cards",
+          "title": "Add several cards at once",
+          "how": "One card per line: the question, then a | sign, then the answer. You can add a second | and a topic.",
+          "example": "What is Ohm's law? | V = I × R\nWhat is Kirchhoff's current law? | Currents in = currents out | Kirchhoff",
+          "lines": "Cards (one per line)",
+          "topic": "Topic for all (optional)",
+          "topicHint": "Used for the lines that have no topic.",
+          "ready": "Ready to save: {n} cards.",
+          "tooMany": "At most {n} cards at a time. Split them into two pastes.",
+          "err": {
+            "separator": "Line {line}: no | sign between the question and the answer.",
+            "empty": "Line {line}: the question or the answer is empty.",
+            "tooLong": "Line {line}: the question or the answer is longer than 2000 characters.",
+            "topic": "Line {line}: the topic is longer than 80 characters."
+          },
+          "more": "and {n} more errors.",
+          "fixFirst": "Fix the lines listed first (nothing is saved until all of them are right).",
+          "save": "Save the cards ({n})"
+        },
+        "state": {
+          "new": "New",
+          "learning": "Learning",
+          "learned": "Learned"
+        },
+        "due": {
+          "new": "Not reviewed yet",
+          "now": "Due now",
+          "on": "Comes back on {date}"
+        },
+        "why": {
+          "button": "Why this date?",
+          "new": "A new card you have not reviewed yet; it appears within your daily limit of new cards.",
+          "again": "You chose “Needs review” on {last}, so it comes back the same day until you remember it.",
+          "scheduled": "You last reviewed it on {last} and chose “{answer}”, so it was set {n} days later ({due}).",
+          "late": "It is {n} days overdue.",
+          "today": "It is due today."
+        },
+        "answer": {
+          "again": "Needs review",
+          "hard": "Hard",
+          "easy": "Easy"
+        },
+        "stats": {
+          "title": "Deck numbers",
+          "total": "All cards",
+          "due": "Due now",
+          "reviews7": "Reviews, last 7 days",
+          "reviews30": "Reviews, last 30 days",
+          "days30": "Days you reviewed (30 days)",
+          "note": "“Learned” = a card set {days} days or more ahead. The numbers come from your review log only."
+        },
+        "session": {
+          "title": "Review session",
+          "titleDeck": "Review: {name}",
+          "titleCourse": "Course review: {name}",
+          "progress": "{remaining} of {total} left",
+          "stop": "End session",
+          "reveal": "Show answer",
+          "keysReveal": "Or press Space.",
+          "how": "How was this card?",
+          "keysAnswer": "Keyboard: 1 Needs review, 2 Hard, 3 Easy.",
+          "again": "Again today",
+          "inDays": "In {n} days",
+          "doneTitle": "Well done, the session is over",
+          "doneDesc": "{n} answers: Needs review {again}, Hard {hard}, Easy {easy}.",
+          "emptyTitle": "No cards due now",
+          "emptyDesc": "No due cards and no new cards available here today.",
+          "back": "Back"
+        },
+        "settings": {
+          "title": "New cards",
+          "newPerDay": "New cards per day",
+          "newPerDayHint": "From 1 to 200. Cards due for review have no limit.",
+          "range": "Enter a whole number from 1 to {max}."
+        },
+        "how": {
+          "title": "How are the dates computed?",
+          "intro": "After you see the answer you choose one of three, and the card's next date is computed like this:",
+          "again": "“Needs review”: the card comes back the same day at the end of the session, and its schedule starts over.",
+          "hard": "“Hard”: a new card comes back tomorrow; others grow a little (×1.2, at least one day).",
+          "easy": "“Easy”: a new card comes back in 3 days; others are multiplied by the card's ease.",
+          "bounds": "The ease starts at {start} and stays between {min} and {max}: it drops with “Needs review” and “Hard” and rises with “Easy”. The longest gap is {days} days. A card is “learned” once its gap reaches {learned} days.",
+          "note": "These are simplified general rules (the SM-2 method), not a judgement of your ability. Every answer is kept in the review log."
+        },
+        "course": {
+          "none": "No flashcard decks for this course yet."
+        },
+        "lecture": {
+          "title": "Review material",
+          "none": "No cards linked to this lecture. Link one from the card form in Review.",
+          "count": "Cards linked to this lecture: {n}"
+        },
+        "v": {
+          "required": "This field is required.",
+          "tooLong": "The text is too long.",
+          "duplicate": "You already have a deck with this name."
+        },
+        "toast": {
+          "deckCreated": "Deck created.",
+          "deckSaved": "Deck saved.",
+          "deckDeleted": "Deck deleted.",
+          "archived": "Deck archived.",
+          "unarchived": "Deck unarchived.",
+          "cardAdded": "Card added.",
+          "cardSaved": "Card saved.",
+          "cardDeleted": "Card deleted.",
+          "bulkAdded": "{n} cards added.",
+          "settingsSaved": "Settings saved."
         }
       }
     },

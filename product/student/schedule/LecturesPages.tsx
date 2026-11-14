@@ -16,6 +16,7 @@ import { AttendanceBadge, CourseDot, CourseProgressView, L, LectureForm, Lecture
 import { StartFocusLink } from '../focus/parts';
 import { DeliveryBadge, LectureDelivery, LectureLinks } from './online';
 import { LinkedFiles } from '../library/parts';
+import { LectureCards } from '../review/parts';
 
 const WHEN: LectureWhen[] = ['all', 'upcoming', 'past', 'backlog', 'cancelled'];
 
@@ -173,6 +174,9 @@ function LectureDetail({ id, data }: { id: string; data: AcademicData }) {
         </Card>
         <Card title={t('product.student.library.attach.title')} headingLevel={2}>
           <LinkedFiles data={data} kind="lecture" targetId={l.id} />
+        </Card>
+        <Card title={t('product.student.review.lecture.title')} headingLevel={2}>
+          <LectureCards lectureId={l.id} data={data} />
         </Card>
         <Card title={t('product.student.schedule.online.label')} headingLevel={2}>
           <LectureDelivery l={l} data={data} now={now} />
