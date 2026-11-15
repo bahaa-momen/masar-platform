@@ -35,7 +35,7 @@ declare module 'react' {
   export interface FormEvent<T = Element> extends SyntheticEvent<T> {}
   export interface MouseEvent<T = Element> extends SyntheticEvent<T> {}
   export interface FocusEvent<T = Element> extends SyntheticEvent<T> { relatedTarget: EventTarget | null }
-  export interface KeyboardEvent<T = Element> extends SyntheticEvent<T> { key: string; shiftKey: boolean }
+  export interface KeyboardEvent<T = Element> extends SyntheticEvent<T> { key: string; shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }
   export type HTMLAttributes<T = Element> = { [prop: string]: any; __el?: T };
   export type ButtonHTMLAttributes<T = Element> = HTMLAttributes<T>;
   export type InputHTMLAttributes<T = Element> = HTMLAttributes<T>;

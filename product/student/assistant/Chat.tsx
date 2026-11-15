@@ -1,0 +1,245 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { ChangeEvent, FormEvent, KeyboardEvent } from 'react';
+import { useApp } from '../../../src/i18n/I18nProvider';
+import { Badge, Button, Card, Modal, Select, TextArea, TextField, useToast } from '../../../src/components/ui';
+import { appHref } from '../../../src/features/app/nav';
+import { formatDate, formatNumber } from '../../../src/lib/format';
+import { AcademicProvider, announceAcademicChange, useAcademic } from '../courses/AcademicProvider';
+import { AcademicGate } from '../courses/parts';
+import {
+  AiError, createTask, deleteConversation, loadConversations, loadFileTexts, loadMessages, sendChat, zoneOf,
+  type AcademicData, type ChatAction, type ChatMessage, type ChatSource, type Conversation, type FileTextInfo,
+} from '../courses/api';
+import { draftDue } from '../planning/model';
+import { useInsights } from '../insights/InsightsPages';
+import { I, useInsightParams } from '../insights/parts';
+import { viewOf } from '../insights/model';
+import { chatError, pageRange } from './model';
+
+/**
+ * Phase 9D (plan docs/phase9-plan.md §9D; Q-71 a, C-7 a) — the conversation. The assistant answers
+ * from HER records only (read by the Edge Function with her own session) and, only when she attaches
+ * one, from pages of one of her files. Each answer lists what it relied on (links to her records or to
+ * the file's page) and is labelled "generated — may be wrong". It may SUGGEST tasks: nothing is added
+ * until she presses "Add" (her own session, as any task she adds). The warnings she sees now are sent
+ * as short texts so it can explain them. Conversations are kept in her account (last 200), she deletes
+ * them; staff never see them (P-17). Texts: product.student.assistant.chat.*
+ */
+const C = 'product.student.assistant.chat';
+const QUICK = ['today', 'warnings', 'exam'] as const;
+
+export function ChatCard({ onUsed }: { onUsed: () => void }) {
+  const { t } = useApp();
+  return (
+    <Card title={t(`${C}.title`)} headingLevel={2} data-testid="ai-chat">
+      <AcademicProvider>
+        <AcademicGate>{(data) => <Chat data={data} onUsed={onUsed} />}</AcademicGate>
+      </AcademicProvider>
+    </Card>
+  );
+}
+
+function Chat({ data, onUsed }: { data: AcademicData; onUsed: () => void }) {
+  const { t, fmt, settings } = useApp();
+  const toast = useToast();
+  const { writeReason } = useAcademic();
+  const { ctx, list } = useInsights(data);
+  const params = useInsightParams(data);
+  const [convs, setConvs] = useState<Conversation[] | null>(null);
+  const [convId, setConvId] = useState<string | null>(null);
+  const [msgs, setMsgs] = useState<ChatMessage[]>([]);
+  const [loadingMsgs, setLoadingMsgs] = useState(false);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [texts, setTexts] = useState<FileTextInfo[]>([]);
+  const [fileId, setFileId] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [deleting, setDeleting] = useState<Conversation | null>(null);
+  const [delBusy, setDelBusy] = useState(false);
+  const [added, setAdded] = useState<Set<string>>(new Set());
+  const end = useRef<HTMLDivElement | null>(null);
+  const n = (v: number) => formatNumber(v, fmt);
+
+  const readList = useCallback(async () => {
+    try { setConvs(await loadConversations()); } catch { setConvs([]); setErr('loadList'); }
+  }, []);
+  useEffect(() => { void readList(); loadFileTexts().then(setTexts).catch(() => setTexts([])); }, [readList]);
+  useEffect(() => { end.current?.scrollIntoView?.({ block: 'nearest' }); }, [msgs.length]);
+
+  const readable = useMemo(() => {
+    const ok = new Map(texts.filter((x) => x.status === 'ok').map((x) => [x.fileId, x.pageCount]));
+    return data.files.filter((f) => f.status === 'ready' && ok.has(f.id)).map((f) => ({ f, pages: ok.get(f.id) ?? 0 })).sort((a, b) => a.f.name.localeCompare(b.f.name));
+  }, [data.files, texts]);
+  const chosen = readable.find((x) => x.f.id === fileId);
+  const range = pageRange(from, to, chosen?.pages ?? 0);
+  /** The warnings she sees now (not dismissed or snoozed), as their own texts. */
+  const warnings = useMemo(() => list.filter((i) => viewOf(i, data.responses, ctx.now).state !== 'hidden').slice(0, 10).map((i) => {
+    const p = params(i);
+    return `${t(`${I}.rules.${i.key}.title`, p)} — ${t(`${I}.rules.${i.key}.detected`, p)}`;
+  }), [list, data.responses, ctx.now, params, t]);
+
+  const open = async (id: string | null) => {
+    setErr(null); setConvId(id); setMsgs([]); setAdded(new Set());
+    if (!id) return;
+    setLoadingMsgs(true);
+    try { setMsgs(await loadMessages(id)); } catch { setErr('loadMessages'); } finally { setLoadingMsgs(false); }
+  };
+
+  const send = async (message: string) => {
+    const m = message.trim();
+    if (!m || busy) return;
+    if (m.length > 2000) { setErr('tooLong'); return; }
+    if (fileId && (!chosen || !range.ok)) { setErr('pages'); return; }
+    setErr(null); setBusy(true);
+    try {
+      const r = await sendChat({ conversationId: convId, message: m, lang: settings.language === 'en' ? 'en' : 'ar', file: chosen ? { id: chosen.f.id, from: range.from, to: range.to } : null, warnings });
+      setMsgs((l) => [...l, r.user, r.answer]);
+      setText('');
+      if (!r.saved) toast.show(t(`${C}.notSaved`), 'error');
+      if (r.conversationId && r.conversationId !== convId) { setConvId(r.conversationId); void readList(); }
+      else if (r.conversationId) setConvs((l) => (l ? [...l.filter((c) => c.id === r.conversationId), ...l.filter((c) => c.id !== r.conversationId)] : l));
+    } catch (e) {
+      setErr(e instanceof AiError ? e.code : 'unreachable');
+    } finally { setBusy(false); onUsed(); }
+  };
+  const submit = (e: FormEvent) => { e.preventDefault(); void send(text); };
+
+  const remove = async () => {
+    if (!deleting) return;
+    setDelBusy(true);
+    try {
+      await deleteConversation(deleting.id);
+      toast.show(t(`${C}.deleted`), 'success');
+      if (deleting.id === convId) void open(null);
+      setConvs((l) => (l ? l.filter((c) => c.id !== deleting.id) : l));
+      setDeleting(null);
+    } catch { toast.show(t(`${C}.deleteFailed`), 'error'); } finally { setDelBusy(false); }
+  };
+
+  const add = async (key: string, a: ChatAction) => {
+    const zone = zoneOf(settings.timeZone);
+    try {
+      await createTask({ courseId: a.courseId && data.courses.some((c) => c.id === a.courseId) ? a.courseId : null, examId: null, title: a.title.trim().slice(0, 200), description: '',
+        ...draftDue({ dueDate: a.due ?? '', dueTime: '' }, zone), timeZone: zone, priority: 'medium' });
+      setAdded((s) => new Set(s).add(key));
+      announceAcademicChange();
+      toast.show(t(`${C}.added`), 'success');
+    } catch { toast.show(t(`${C}.addFailed`), 'error'); }
+  };
+
+  return (
+    <div className="as-chat">
+      <p className="st-small">{t(`${C}.desc`)}</p>
+      <div className="as-chat__bar">
+        <Select name="chat-conv" label={t(`${C}.conversations`)} value={convId ?? ''} placeholder={t(`${C}.newConv`)}
+          onChange={(e: ChangeEvent<HTMLSelectElement>) => { void open(e.currentTarget.value || null); }}
+          options={(convs ?? []).map((c) => ({ value: c.id, label: `${c.title || t(`${C}.untitled`)} · ${formatDate(new Date(c.updatedAt), fmt, 'short')}` }))} />
+        <div className="as-actions">
+          {convId && <Button size="sm" onClick={() => { void open(null); }} data-testid="chat-new">{t(`${C}.new`)}</Button>}
+          {convId && <Button size="sm" variant="danger" onClick={() => setDeleting(convs?.find((c) => c.id === convId) ?? { id: convId, title: '', updatedAt: '' })} data-testid="chat-delete">{t(`${C}.delete`)}</Button>}
+        </div>
+      </div>
+      <p className="st-small st-muted">{t(`${C}.kept`, { n: n(200) })}</p>
+
+      <div className="as-chat__log" role="log" aria-live="polite" aria-busy={loadingMsgs || busy} data-testid="chat-log">
+        {loadingMsgs && <p className="st-muted">{t(`${C}.loading`)}</p>}
+        {!loadingMsgs && !msgs.length && (
+          <div className="as-chat__start">
+            <p className="st-small">{t(`${C}.start`)}</p>
+            <div className="as-actions">
+              {QUICK.map((q) => <Button key={q} size="sm" onClick={() => { void send(t(`${C}.quick.${q}`)); }} disabledReason={busy ? t(`${C}.thinking`) : undefined} data-testid={`chat-quick-${q}`}>{t(`${C}.quick.${q}`)}</Button>)}
+            </div>
+          </div>
+        )}
+        {msgs.map((m) => m.role === 'user' ? (
+          <div key={m.id} className="as-msg as-msg--user" data-role="user">
+            <p className="as-msg__body" dir="auto">{m.body}</p>
+            {m.fileId && <p className="st-small st-muted">{t(`${C}.attached`, { name: data.files.find((f) => f.id === m.fileId)?.name ?? t(`${C}.aFile`), from: n(m.fromPage ?? 1), to: n(m.toPage ?? m.fromPage ?? 1) })}</p>}
+          </div>
+        ) : (
+          <div key={m.id} className="as-msg as-msg--ai" data-role="assistant" data-testid="chat-answer">
+            <p className="as-draft-note"><Badge tone="gold">{t(`${C}.generated`)}</Badge> <span className="st-small st-muted">{t(`${C}.mayErr`)}</span></p>
+            <p className="as-msg__body" dir="auto">{m.body}</p>
+            {m.sources.length > 0 && (
+              <div className="as-msg__sources" data-testid="chat-sources">
+                <span className="st-small">{t(`${C}.sources`)}</span>
+                <ul>{m.sources.map((s, i) => <li key={i}><SourceLink s={s} data={data} /></li>)}</ul>
+              </div>
+            )}
+            {m.sources.length === 0 && <p className="st-small st-muted" data-testid="chat-no-sources">{t(`${C}.noSources`)}</p>}
+            {m.actions.length > 0 && (
+              <div className="as-msg__actions" data-testid="chat-actions">
+                <span className="st-small">{t(`${C}.suggested`)}</span>
+                <ul>{m.actions.map((a, i) => {
+                  const key = `${m.id}-${i}`;
+                  const course = a.courseId ? data.courses.find((c) => c.id === a.courseId)?.name : null;
+                  return (
+                    <li key={key} data-testid="chat-action">
+                      <span dir="auto">{a.title}</span>
+                      {a.due && <span className="st-small st-muted"> · {t(`${C}.due`, { date: a.due })}</span>}
+                      {course && <span className="st-small st-muted"> · {course}</span>}
+                      {' '}{added.has(key) ? <Badge tone="success">{t(`${C}.addedBadge`)}</Badge>
+                        : <Button size="sm" disabledReason={writeReason} onClick={() => { void add(key, a); }} data-testid="chat-add">{t(`${C}.add`)}</Button>}
+                    </li>
+                  );
+                })}</ul>
+              </div>
+            )}
+          </div>
+        ))}
+        {busy && <p className="st-muted" role="status" data-testid="chat-thinking">{t(`${C}.thinking`)}</p>}
+        <div ref={end} />
+      </div>
+
+      {err && <p className="as-stop" role="alert" data-testid="chat-error" data-code={err}>{t(`${C}.errors.${chatError(err)}`)}</p>}
+
+      <form className="as-form" onSubmit={submit}>
+        <TextArea name="chat-message" label={t(`${C}.message`)} rows={3} maxLength={2000} value={text} dir="auto"
+          onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setText(e.currentTarget.value)}
+          onKeyDown={(e: KeyboardEvent<HTMLTextAreaElement>) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void send(text); } }} />
+        <details className="as-chat__attach">
+          <summary>{t(`${C}.attach`)}</summary>
+          {readable.length ? <>
+            <Select name="chat-file" label={t(`${C}.file`)} placeholder={t(`${C}.noFile`)} value={fileId}
+              onChange={(e: ChangeEvent<HTMLSelectElement>) => { setFileId(e.currentTarget.value); setFrom(''); setTo(''); }}
+              options={readable.map((x) => ({ value: x.f.id, label: `${x.f.name} (${t('product.student.assistant.gen.pages', { n: n(x.pages) })})` }))} />
+            {chosen && chosen.pages > 1 && (
+              <div className="as-pages">
+                <TextField name="chat-from" inputMode="numeric" dir="ltr" label={t('product.student.assistant.gen.pageFrom')} value={from} placeholder="1" onChange={(e: ChangeEvent<HTMLInputElement>) => setFrom(e.currentTarget.value)} />
+                <TextField name="chat-to" inputMode="numeric" dir="ltr" label={t('product.student.assistant.gen.pageTo')} value={to} placeholder={String(chosen.pages)} onChange={(e: ChangeEvent<HTMLInputElement>) => setTo(e.currentTarget.value)} />
+              </div>
+            )}
+          </> : <p className="st-small">{t(`${C}.noFiles`)}</p>}
+        </details>
+        <p className="st-small st-muted" data-testid="chat-sent">{chosen
+          ? t(`${C}.sentFile`, { name: chosen.f.name, from: n(range.from ?? 1), to: n(range.to ?? chosen.pages) })
+          : t(`${C}.sentRecords`)}{warnings.length ? ` ${t(`${C}.sentWarnings`, { n: n(warnings.length) })}` : ''}</p>
+        <div className="as-actions"><Button type="submit" variant="primary" loading={busy} disabledReason={text.trim() ? undefined : t(`${C}.typeFirst`)} data-testid="chat-send">{t(`${C}.send`)}</Button></div>
+      </form>
+
+      <Modal open={Boolean(deleting)} onClose={() => setDeleting(null)} title={t(`${C}.deleteTitle`)}
+        footer={<>
+          <Button onClick={() => setDeleting(null)}>{t(`${C}.cancel`)}</Button>
+          <Button variant="danger" loading={delBusy} onClick={() => { void remove(); }} data-testid="chat-delete-confirm">{t(`${C}.delete`)}</Button>
+        </>}>
+        <p>{t(`${C}.deleteDesc`)}</p>
+      </Modal>
+    </div>
+  );
+}
+
+function SourceLink({ s, data }: { s: ChatSource; data: AcademicData }) {
+  const { t, fmt } = useApp();
+  if (s.kind === 'page') {
+    const f = data.files.find((x) => x.id === s.id);
+    return <a href={appHref('library', 'file', s.id, String(s.page))} data-kind="page">{t(`${C}.page`, { name: f?.name ?? s.label, n: formatNumber(s.page, fmt) })}</a>;
+  }
+  const exists = s.kind === 'course' ? data.courses.some((x) => x.id === s.id) : s.kind === 'task' ? data.tasks.some((x) => x.id === s.id)
+    : s.kind === 'exam' ? data.exams.some((x) => x.id === s.id) : data.lectures.some((x) => x.id === s.id);
+  const label = `${t(`${C}.kinds.${s.kind}`)}: ${s.label || '—'}`;
+  if (!exists) return <span data-kind={s.kind}>{label} <span className="st-small st-muted">{t(`${C}.gone`)}</span></span>;
+  const route = s.kind === 'course' ? 'courses' : s.kind === 'task' ? 'tasks' : s.kind === 'exam' ? 'exams' : 'lectures';
+  return <a href={appHref(route, s.id)} data-kind={s.kind}>{label}</a>;
+}

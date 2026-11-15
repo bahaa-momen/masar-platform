@@ -70,5 +70,33 @@
   {
     "name": "9C form: the page range typed by the student (empty = first / last page; within the file; from ≤ to); error codes to texts",
     "ok": true
+  },
+  {
+    "name": "9D request: a message (1–2000 characters), an optional conversation and file (pages from ≤ to); at most 10 warnings, each cut to 500; anything else refused",
+    "ok": true
+  },
+  {
+    "name": "9D context: her records as short lines with references; course references resolved; the map leads back to her ids",
+    "ok": true
+  },
+  {
+    "name": "9D prompt: rules in system (her data only, JSON, suggest — never change); history alternates and starts with her; this turn carries <data> as data",
+    "ok": true
+  },
+  {
+    "name": "9D parsing: only references that exist are kept (once); suggested tasks checked (title, date within a year, course reference); plain text = an answer without sources",
+    "ok": true
+  },
+  {
+    "name": "9D chat (new): her token reads her records; reserved as \"chat\"; the provider gets the server's key; a conversation is made and both messages saved WITH HER TOKEN; sources and suggestions come back",
+    "ok": true
+  },
+  {
+    "name": "9D chat (follow-up, with her file): the last messages oldest first; her conversation checked; only the chosen pages, cited as P<n>",
+    "ok": true
+  },
+  {
+    "name": "9D refusals before any cost: not her conversation or file = not found; a scan = noText; a bad request = invalid; a limit stops before the provider",
+    "ok": true
   }
 ]

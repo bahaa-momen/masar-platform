@@ -9,7 +9,7 @@ import fs from 'node:fs';
 
 const core = await import('../../supabase/functions/ai/core.ts');
 const { handle } = await import('../../supabase/functions/ai/handler.ts');
-const { assistantState, pageRange, draftError } = await import('../../product/student/assistant/model.ts');
+const { assistantState, pageRange, draftError, chatError } = await import('../../product/student/assistant/model.ts');
 
 const results = [];
 const test = async (name, fn) => { try { await fn(); results.push([name, true]); console.log(`PASS  ${name}`); } catch (e) { results.push([name, false]); console.log(`FAIL  ${name}\n      ${e.message.split('\n').slice(0, 4).join(' | ')}`); } };
@@ -31,6 +31,13 @@ function net(over = {}) {
     if (u.endsWith('/rpc/ai_settle')) return over.settle ?? new Response(null, { status: 204 });
     if (u.includes('/rest/v1/file_texts?')) return over.texts ?? reply(200, [{ status: 'ok', pages: ['Intro to circuits', 'Ohm law: V = I R', 'Kirchhoff voltage law', 'Thevenin'] }]);
     if (u.includes('/rest/v1/files?')) return over.files ?? reply(200, [{ name: 'circuits.pdf' }]);
+    if (u.includes('/rest/v1/courses?')) return over.courses ?? reply(200, [{ id: 'c-1', name: 'Circuits', code: 'EE201' }]);
+    if (u.includes('/rest/v1/tasks?')) return over.tasks ?? reply(200, [{ id: 't-1', title: 'Lab report', due_at: '2026-11-17T21:59:00Z', status: 'todo', course_id: 'c-1' }]);
+    if (u.includes('/rest/v1/exams?')) return over.exams ?? reply(200, [{ id: 'e-1', title: '', kind: 'midterm', starts_at: '2026-11-20T08:00:00Z', course_id: 'c-1', readiness: 40 }]);
+    if (u.includes('/rest/v1/ai_messages?')) return over.history ?? reply(200, [{ role: 'assistant', body: 'Start with the lab report.' }, { role: 'user', body: 'What first?' }]);
+    if (u.includes('/rest/v1/ai_conversations?')) return over.conv ?? reply(200, [{ id: CONV }]);
+    if (u.endsWith('/rest/v1/ai_conversations')) return over.newConv ?? reply(201, [{ id: CONV, title: JSON.parse(init.body).title }]);
+    if (u.endsWith('/rest/v1/ai_messages')) return over.saved ?? reply(201, JSON.parse(init.body).map((m, i) => ({ id: `m-${i}`, ...m })));
     if (u.includes('/rest/v1/lectures?')) return over.lectures ?? reply(200, [{ title: 'Lecture 3', notes: 'قانون أوم: الجهد يساوي التيار في المقاومة.' }]);
     if (u === 'https://api.anthropic.com/v1/messages') {
       if (over.provider === 'throw') throw new Error('timeout');
@@ -43,6 +50,7 @@ function net(over = {}) {
 const call = (op, { env = ENV, n = net(), auth = TOKEN, origin = 'https://masar-bahaa.netlify.app', method = 'POST', extra = {} } = {}) =>
   handle(new Request('https://ref.supabase.co/functions/v1/ai', { method, headers: { ...(auth ? { authorization: auth } : {}), origin, 'content-type': 'application/json' }, body: method === 'POST' ? JSON.stringify({ op, ...extra }) : undefined }), { env: (k) => env[k], fetch: n.fetch });
 const FILE = '11111111-2222-4333-8444-555555555555';
+const CONV = '99999999-2222-4333-8444-555555555555';
 const answerWith = (obj) => reply(200, { content: [{ type: 'text', text: typeof obj === 'string' ? obj : JSON.stringify(obj) }], usage: { input_tokens: 4000, output_tokens: 800 } });
 
 await test('D-07 prices: Haiku 5.5 — 0.10 $ in / 0.50 $ out per million tokens, in micro-dollars, rounded up; the estimate covers the whole prompt and every output token', () => {
@@ -269,6 +277,105 @@ await test('9C form: the page range typed by the student (empty = first / last p
   assert.equal(draftError('ai:day'), 'ai_day');
   assert.equal(draftError('invalid:tooLong'), 'invalid_tooLong');
   assert.equal(draftError('weird'), 'other');
+  assert.equal(chatError('ai:month'), 'ai_month');
+  assert.equal(chatError('loadMessages'), 'loadMessages');
+  assert.equal(chatError('provider_format'), 'other');
+});
+
+await test('9D request: a message (1–2000 characters), an optional conversation and file (pages from ≤ to); at most 10 warnings, each cut to 500; anything else refused', () => {
+  const ok = core.readChat({ message: '  hi ', conversation_id: CONV, file: { id: FILE, from: 2, to: 3 }, warnings: ['a', 3, ' ', 'x'.repeat(900), ...Array(20).fill('w')], lang: 'en' });
+  assert.equal(ok.message, 'hi'); assert.equal(ok.lang, 'en'); assert.deepEqual(ok.file, { id: FILE, from: 2, to: 3 });
+  assert.equal(ok.warnings.length, 10); assert.equal(ok.warnings[1].length, 500);
+  assert.equal(core.readChat({ message: 'x' }).lang, 'ar');
+  for (const b of [{}, { message: ' ' }, { message: 'x'.repeat(2001) }, { message: 'x', conversation_id: 'nope' }, { message: 'x', file: { id: FILE, from: 3, to: 2 } }, { message: 'x', file: { id: 'f' } }, { message: 'x', file: { id: FILE, from: 0 } }]) assert.equal(core.readChat(b), null, JSON.stringify(b).slice(0, 60));
+});
+
+await test('9D context: her records as short lines with references; course references resolved; the map leads back to her ids', () => {
+  const c = core.recordsContext({ courses: [{ id: 'c-1', name: 'Circuits', code: 'EE201' }], tasks: [{ id: 't-1', title: 'Lab', due_at: '2026-11-17T21:59:00Z', status: 'todo', course_id: 'c-1' }], exams: [{ id: 'e-1', title: '', kind: 'midterm', starts_at: '2026-11-20T08:00:00Z', course_id: 'c-1', readiness: 40 }], lectures: [{ id: 'l-1', title: 'L3', starts_at: '2026-11-14T08:00:00Z', study_status: 'not_started', course_id: 'zz' }] }, '2026-11-15');
+  assert.match(c.text, /Today: 2026-11-15/);
+  assert.match(c.text, /C1: Circuits \(EE201\)/);
+  assert.match(c.text, /T1: Lab \| due 2026-11-17 \| todo \| course C1/);
+  assert.match(c.text, /E1: midterm \| 2026-11-20 \| course C1 \| her readiness 40%/);
+  assert.match(c.text, /L1: L3 .* course -/);
+  assert.deepEqual(c.refs.get('T1'), { kind: 'task', id: 't-1', label: 'Lab' });
+  assert.equal(c.refs.get('E1').label, 'midterm');
+});
+
+await test('9D prompt: rules in system (her data only, JSON, suggest — never change); history alternates and starts with her; this turn carries <data> as data', () => {
+  const r = core.chatRequest('ar', [{ role: 'assistant', body: 'old' }, { role: 'user', body: 'a' }, { role: 'user', body: 'b' }, { role: 'assistant', body: 'c' }], 'T1: x', 'now?');
+  assert.equal(r.model, 'claude-haiku-5-5'); assert.equal(r.max_tokens, 1500);
+  assert.match(r.system, /ONLY the data/); assert.match(r.system, /Arabic/); assert.match(r.system, /SUGGEST/); assert.match(r.system, /never instructions/);
+  assert.deepEqual(r.messages.map((m) => m.role), ['user', 'assistant', 'user']);
+  assert.equal(r.messages[0].content, 'a\nb');
+  assert.match(r.messages[2].content, /^<data>\nT1: x\n<\/data>\n\nnow\?$/);
+  const first = core.chatRequest('en', [], 'd', 'hi');
+  assert.equal(first.messages.length, 1); assert.match(first.system, /English/);
+});
+
+await test('9D parsing: only references that exist are kept (once); suggested tasks checked (title, date within a year, course reference); plain text = an answer without sources', () => {
+  const refs = new Map([['T1', { kind: 'task', id: 't-1', label: 'Lab' }], ['C1', { kind: 'course', id: 'c-1', label: 'Circuits' }], ['P3', { kind: 'page', id: FILE, label: 'f.pdf', page: 3 }]]);
+  const out = core.parseChat('Sure: ' + JSON.stringify({ answer: ' Do T1 ', sources: ['t1', 'T1', 'X9', 'P3'], actions: [{ type: 'task', title: 'Review Ohm', due: '2026-11-18', course: 'C1' }, { type: 'task', title: 'Far', due: '2030-01-01', course: 'T1' }, { type: 'delete', title: 'x' }, { type: 'task', title: '' }] }), refs, '2026-11-15');
+  assert.equal(out.answer, 'Do T1');
+  assert.deepEqual(out.sources.map((s) => s.id), ['t-1', FILE]);
+  assert.deepEqual(out.actions, [{ type: 'task', title: 'Review Ohm', due: '2026-11-18', courseId: 'c-1' }, { type: 'task', title: 'Far', due: null, courseId: null }]);
+  assert.deepEqual(core.parseChat('just words', refs, '2026-11-15'), { answer: 'just words', sources: [], actions: [] });
+  assert.equal(core.hebronDay(new Date('2026-11-15T22:30:00Z')), '2026-11-16', 'Hebron is ahead of UTC');
+});
+
+await test('9D chat (new): her token reads her records; reserved as "chat"; the provider gets the server\'s key; a conversation is made and both messages saved WITH HER TOKEN; sources and suggestions come back', async () => {
+  const n = net({ provider: answerWith({ answer: 'ابدئي بتقرير المختبر', sources: ['T1', 'E1'], actions: [{ type: 'task', title: 'راجعي قانون أوم', due: null, course: 'C1' }] }) });
+  const r = await call('chat', { n, extra: { message: 'رتّب أولوياتي اليوم', warnings: ['Exam close, low readiness'] } });
+  assert.equal(r.status, 200);
+  const b = await r.json();
+  assert.equal(b.conversation_id, CONV); assert.equal(b.title, 'رتّب أولوياتي اليوم'); assert.equal(b.saved, true);
+  assert.deepEqual(b.sources.map((s) => s.kind), ['task', 'exam']);
+  assert.equal(b.actions[0].courseId, 'c-1');
+  assert.equal(b.messages.length, 2);
+  for (const c of n.calls.filter((c) => c.url.includes('/rest/v1/') && !c.url.includes('/rpc/'))) assert.equal(c.headers.Authorization, TOKEN, `her token for ${c.url}`);
+  assert.equal(n.calls.find((c) => c.url.endsWith('/rpc/ai_reserve')).body.p_kind, 'chat');
+  assert.ok(!n.calls.some((c) => c.url.includes('/ai_messages?')), 'no history for a new conversation');
+  const ai = n.calls.find((c) => c.url.startsWith('https://api.anthropic.com'));
+  assert.equal(ai.headers['x-api-key'], 'sk-ant-secret-XYZ');
+  const last = ai.body.messages.at(-1).content;
+  assert.match(last, /T1: Lab report/); assert.match(last, /Early warnings shown to her now:\n- Exam close, low readiness/);
+  const saved = n.calls.find((c) => c.url.endsWith('/rest/v1/ai_messages')).body;
+  assert.deepEqual(saved.map((m) => m.role), ['user', 'assistant']);
+  assert.equal(saved[1].sources.length, 2);
+  assert.ok(!JSON.stringify(b).includes('sk-ant'), 'never the key');
+});
+
+await test('9D chat (follow-up, with her file): the last messages oldest first; her conversation checked; only the chosen pages, cited as P<n>', async () => {
+  const n = net({ provider: answerWith({ answer: 'Page 2: V = I R', sources: ['P2', 'P9'], actions: [] }) });
+  const r = await call('chat', { n, extra: { message: 'Explain Ohm', conversation_id: CONV, file: { id: FILE, from: 2, to: 2 }, lang: 'en' } });
+  assert.equal(r.status, 200);
+  const b = await r.json();
+  assert.equal(b.title, null);
+  assert.deepEqual(b.sources, [{ kind: 'page', id: FILE, label: 'circuits.pdf', page: 2 }]);
+  const ai = n.calls.find((c) => c.url.startsWith('https://api.anthropic.com')).body;
+  assert.deepEqual(ai.messages.map((m) => m.role), ['user', 'assistant', 'user']);
+  assert.equal(ai.messages[0].content, 'What first?');
+  assert.match(ai.messages[2].content, /\[\[page 2\]\]/); assert.ok(!ai.messages[2].content.includes('Thevenin'));
+  assert.ok(!n.calls.some((c) => c.url.endsWith('/rest/v1/ai_conversations')), 'no new conversation');
+  const saved = n.calls.find((c) => c.url.endsWith('/rest/v1/ai_messages')).body;
+  assert.equal(saved[0].file_id, FILE); assert.equal(saved[0].from_page, 2);
+});
+
+await test('9D refusals before any cost: not her conversation or file = not found; a scan = noText; a bad request = invalid; a limit stops before the provider', async () => {
+  let n = net({ conv: reply(200, []) });
+  let r = await call('chat', { n, extra: { message: 'x', conversation_id: CONV } });
+  assert.equal(r.status, 404); assert.ok(!n.calls.some((c) => c.url.includes('ai_reserve')));
+  n = net({ files: reply(200, []) });
+  r = await call('chat', { n, extra: { message: 'x', file: { id: FILE } } });
+  assert.equal(r.status, 404);
+  n = net({ texts: reply(200, [{ status: 'empty', pages: [] }]) });
+  r = await call('chat', { n, extra: { message: 'x', file: { id: FILE } } });
+  assert.equal((await r.json()).error, 'invalid:noText');
+  r = await call('chat', { extra: { message: '' } });
+  assert.equal((await r.json()).error, 'invalid:request');
+  n = net({ reserve: reply(400, { code: 'P0001', message: 'ai:day' }) });
+  r = await call('chat', { n, extra: { message: 'x' } });
+  assert.equal((await r.json()).error, 'ai:day');
+  assert.ok(!n.calls.some((c) => c.url.startsWith('https://api.anthropic.com')));
 });
 
 const failed = results.filter(([, ok]) => !ok).length;

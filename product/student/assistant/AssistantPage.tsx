@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useApp } from '../../../src/i18n/I18nProvider';
-import { Badge, Button, Card, Progress, useToast } from '../../../src/components/ui';
+import { Button, Card, Progress, useToast } from '../../../src/components/ui';
 import { ErrorState, Skeleton } from '../../../src/components/states';
 import { PageHeader } from '../../../src/features/app/common';
 import { appHref } from '../../../src/features/app/nav';
@@ -8,6 +8,7 @@ import { formatDate, formatPercent } from '../../../src/lib/format';
 import { aiConfigured, loadAiStatus, setAiConsent, type AiStatus } from '../courses/api';
 import { assistantState, type AssistantState } from './model';
 import { GenerateCard } from './Generate';
+import { ChatCard } from './Chat';
 import './assistant.css';
 
 /**
@@ -17,7 +18,8 @@ import './assistant.css';
  *   consent   — C-7 a: what is sent, to whom, and when; nothing is sent before "I agree".
  *   readonly  — D-04: the assistant stops outside an active subscription.
  *   ready     — her use this month and today (percentages), the reset dates, withdrawing consent;
- *               the features of 9C and 9D are shown as planned, with no button.
+ *               drafts (9C, Generate.tsx) and the conversation (9D, Chat.tsx). Before consent, the
+ *               features are only listed.
  * Texts: product.student.assistant.*
  */
 const AS = 'product.student.assistant';
@@ -80,12 +82,11 @@ export function ProductAssistant() {
         )}
         {state === 'ready' && <Usage st={load.st} busy={busy} onWithdraw={() => { void consent(false); }} />}
         {state === 'ready' && <GenerateCard onUsed={() => { void refresh(); }} />}
-        {(state === 'ready' || state === 'consent') && (
+        {state === 'ready' && <ChatCard onUsed={() => { void refresh(); }} />}
+        {state === 'consent' && (
           <Card title={t(`${AS}.features.title`)} headingLevel={2} data-testid="ai-features">
             <ul className="as-features">
-              {(['chat'] as const).map((k) => (
-                <li key={k} data-feature={k}><span>{t(`${AS}.features.${k}`)}</span> <Badge tone="neutral">{t(`${AS}.features.soon`)}</Badge></li>
-              ))}
+              {(['cards', 'questions', 'summary', 'chat'] as const).map((k) => <li key={k} data-feature={k}><span>{t(`${AS}.features.${k}`)}</span></li>)}
             </ul>
           </Card>
         )}

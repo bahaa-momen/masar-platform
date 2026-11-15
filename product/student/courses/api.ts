@@ -1325,6 +1325,68 @@ export async function deleteSummary(id: string): Promise<void> {
   one(await run(browserClient().from('ai_summaries').delete().eq('id', id).select('id')) as Row[]);
 }
 
+// ------------------------------------------------------------------ Phase 9D: the conversation (Q-71 a, C-7 a)
+
+/** What an answer relied on (only her own records or pages of the file she attached). */
+export type ChatSource = { kind: 'course' | 'task' | 'exam' | 'lecture'; id: string; label: string } | { kind: 'page'; id: string; label: string; page: number };
+/** A task the assistant SUGGESTS; nothing is added until she presses "Add". */
+export interface ChatAction { type: 'task'; title: string; due: string | null; courseId: string | null }
+export interface ChatMessage { id: string; role: 'user' | 'assistant'; body: string; fileId: string | null; fromPage: number | null; toPage: number | null; sources: ChatSource[]; actions: ChatAction[]; createdAt: string }
+export interface Conversation { id: string; title: string; updatedAt: string }
+export interface ChatFile { id: string; from: number | null; to: number | null }
+
+const toSources = (v: unknown): ChatSource[] => (Array.isArray(v) ? v : []).flatMap((x): ChatSource[] => {
+  const o = (x ?? {}) as Row;
+  if (typeof o.id !== 'string') return [];
+  if (o.kind === 'page' && Number.isInteger(o.page)) return [{ kind: 'page', id: o.id, label: String(o.label ?? ''), page: Number(o.page) }];
+  return o.kind === 'course' || o.kind === 'task' || o.kind === 'exam' || o.kind === 'lecture' ? [{ kind: o.kind, id: o.id, label: String(o.label ?? '') }] : [];
+});
+const toActions = (v: unknown): ChatAction[] => (Array.isArray(v) ? v : []).flatMap((x): ChatAction[] => {
+  const o = (x ?? {}) as Row;
+  if (o.type !== 'task' || typeof o.title !== 'string' || !o.title.trim()) return [];
+  return [{ type: 'task', title: o.title, due: typeof o.due === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(o.due) ? o.due : null, courseId: typeof o.courseId === 'string' ? o.courseId : null }];
+});
+const MESSAGE_COLS = 'id,role,body,file_id,from_page,to_page,sources,actions,created_at';
+export const toChatMessage = (r: Row): ChatMessage => ({
+  id: String(r.id ?? ''), role: r.role === 'assistant' ? 'assistant' : 'user', body: String(r.body ?? ''), fileId: strOrNull(r.file_id),
+  fromPage: r.from_page == null ? null : Number(r.from_page), toPage: r.to_page == null ? null : Number(r.to_page),
+  sources: toSources(r.sources), actions: toActions(r.actions), createdAt: String(r.created_at ?? new Date().toISOString()),
+});
+export async function loadConversations(): Promise<Conversation[]> {
+  const rows = await run(browserClient().from('ai_conversations').select('id,title,updated_at').order('updated_at', { ascending: false }).limit(200)) as unknown as Row[];
+  return rows.map((r) => ({ id: String(r.id), title: String(r.title ?? ''), updatedAt: String(r.updated_at) }));
+}
+export async function loadMessages(conversationId: string): Promise<ChatMessage[]> {
+  const rows = await run(browserClient().from('ai_messages').select(MESSAGE_COLS).eq('conversation_id', conversationId).order('created_at', { ascending: true }).limit(1000)) as unknown as Row[];
+  return rows.map(toChatMessage);
+}
+export async function deleteConversation(id: string): Promise<void> {
+  one(await run(browserClient().from('ai_conversations').delete().eq('id', id).select('id')) as Row[]);
+}
+/**
+ * One turn: her message (and, only if she chose one, pages of her file; and the warnings she sees now)
+ * to the AI Edge Function. The function answers from her own records and saves both messages in her
+ * conversation. Errors are AiError codes, as for drafts.
+ */
+export async function sendChat(p: { conversationId: string | null; message: string; lang: 'ar' | 'en'; file: ChatFile | null; warnings: string[] }): Promise<{ conversationId: string | null; title: string | null; saved: boolean; user: ChatMessage; answer: ChatMessage }> {
+  let res: { data: unknown; error: unknown };
+  try {
+    res = await browserClient().functions.invoke('ai', { body: { op: 'chat', conversation_id: p.conversationId, message: p.message, lang: p.lang, file: p.file, warnings: p.warnings } });
+  } catch { throw new AiError('unreachable'); }
+  if (res.error) {
+    const ctx = (res.error as { context?: { json?: () => Promise<unknown> } }).context;
+    let b: Record<string, unknown> = {};
+    try { b = (await ctx?.json?.()) as Record<string, unknown> ?? {}; } catch { /* not JSON */ }
+    throw new AiError(typeof b.error === 'string' ? b.error : 'unreachable', b);
+  }
+  const d = (res.data ?? {}) as Row;
+  const rows = Array.isArray(d.messages) ? (d.messages as Row[]).map(toChatMessage) : [];
+  const now = new Date().toISOString();
+  const user = rows.find((m) => m.role === 'user') ?? { id: `local-u-${now}`, role: 'user' as const, body: p.message, fileId: p.file?.id ?? null, fromPage: p.file?.from ?? null, toPage: p.file?.to ?? null, sources: [], actions: [], createdAt: now };
+  const answer = rows.find((m) => m.role === 'assistant') ?? { id: `local-a-${now}`, role: 'assistant' as const, body: String(d.answer ?? ''), fileId: null, fromPage: null, toPage: null, sources: toSources(d.sources), actions: toActions(d.actions), createdAt: now };
+  return { conversationId: typeof d.conversation_id === 'string' ? d.conversation_id : null, title: typeof d.title === 'string' ? d.title : null, saved: Boolean(d.saved), user, answer };
+}
+
 // ------------------------------------------------------------------ Phase 6C: the public library
 
 const PUBLIC_COLS = 'id,title,description,university,specialization,course_name,course_code,tags,author,file_name,mime_type,size_bytes,storage_path,status,created_at,updated_at,published_at';

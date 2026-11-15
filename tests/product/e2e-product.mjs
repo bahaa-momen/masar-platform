@@ -4058,7 +4058,7 @@ await test('Assistant (9B): off by default (no input, no AI button, what works w
     await page.reload();
     await waitNamed(page, '[data-testid=product-assistant][data-state=consent] [data-testid=ai-consent]', { timeout: 20000 });
     assert(await page.locator('[data-testid=ai-consent] li').count() === 7, 'the seven consent points (C-7)');
-    assert(await page.locator('[data-testid=ai-features] [data-feature]').count() === 1 && await page.locator('[data-testid=ai-features] button').count() === 0, 'the conversation (9D) shown as planned, without a button');
+    assert(await page.locator('[data-testid=ai-features] [data-feature]').count() === 4 && await page.locator('[data-testid=ai-features] button').count() === 0, 'the four features listed before consent, without a button');
     await axeScan(page, 'assistant-consent', found);
     await page.click('[data-testid=ai-agree]');
     await waitNamed(page, '[data-testid=product-assistant][data-state=ready] [data-testid=ai-usage][data-month="0"]', { timeout: 20000 });
@@ -4250,6 +4250,94 @@ await test('Generate (9C): from her file (pages 2–3 only sent) a draft of card
   } finally {
     await ctx.close();
     sql(`delete from public.practice_questions where owner = '${studentId}' and origin = 'ai'; delete from public.flashcard_decks where id = '${deckId}'; delete from public.ai_summaries where owner = '${studentId}'; delete from public.files where id = '${fileId}'`);
+    aiReset();
+  }
+});
+
+await test('Chat (9D): a quick prompt sends her warnings (and no file); the answer is labelled "generated", cites her task (link) and suggests a task added only on "Add"; a follow-up with her file sends only the chosen page and cites it; the conversation is kept, reopened after reload, then deleted with its messages; a refusal shown; axe', async () => {
+  aiReset();
+  sql(`delete from public.ai_conversations where owner = '${studentId}'`);
+  sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`);
+  sql(`update public.platform_settings set ai_enabled = true where id = 1; insert into public.ai_consents (user_id, version) values ('${studentId}', 1)`);
+  const taskId = sql(`insert into public.tasks (owner, title, due_at, priority) values ('${studentId}', 'تقرير المختبر 9D', now() - interval '1 day', 'high'), ('${studentId}', 'واجب 9D', now() - interval '2 days', 'medium') returning id`).split('\n')[0];
+  const fileId = sql(`insert into public.files (owner, name, mime_type, size_bytes, status) values ('${studentId}', 'chat-circuits.pdf', 'application/pdf', 1000, 'uploading') returning id`).split('\n')[0];
+  sql(`update public.files set status = 'ready' where id = '${fileId}'`);
+  sql(`insert into public.file_texts (owner, file_id, status, extractor, pages, page_count) values ('${studentId}', '${fileId}', 'ok', 'pdf', array['مقدمة','قانون أوم','كيرشوف'], 3)`);
+  const sent = [];
+  let next = null;
+  const { page, ctx, logs } = await newPage();
+  const found = [];
+  /** The function's part, as it would do it with her session: the conversation and both messages saved. */
+  const save = (b, answer) => {
+    let conv = b.conversation_id;
+    let title = null;
+    if (!conv) { title = b.message.slice(0, 60); conv = sql(`insert into public.ai_conversations (owner, title) values ('${studentId}', '${title.replace(/'/g, "''")}') returning id`).split('\n')[0]; }
+    const q = (v) => (v == null ? 'null' : `'${String(v).replace(/'/g, "''")}'`);
+    const rows = JSON.parse(sql(`with m as (insert into public.ai_messages (owner, conversation_id, role, body, file_id, from_page, to_page, sources, actions) values
+      ('${studentId}', '${conv}', 'user', ${q(b.message)}, ${q(b.file?.id)}, ${b.file?.from ?? 'null'}, ${b.file?.to ?? 'null'}, '[]', '[]'),
+      ('${studentId}', '${conv}', 'assistant', ${q(answer.answer)}, null, null, null, ${q(JSON.stringify(answer.sources))}, ${q(JSON.stringify(answer.actions))})
+      returning id, role, body, file_id, from_page, to_page, sources, actions, created_at) select json_agg(m order by m.role desc) from m`));
+    return { conversation_id: conv, title, saved: true, ...answer, messages: rows };
+  };
+  await page.route('**/functions/v1/ai', async (r) => {
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: AI_CORS });
+    const b = JSON.parse(r.request().postData() || '{}');
+    if (b.op === 'health') return r.fulfill({ status: 200, contentType: 'application/json', headers: AI_CORS, body: JSON.stringify({ configured: true }) });
+    sent.push(b);
+    if (next) { const e = next; next = null; return r.fulfill({ status: 429, contentType: 'application/json', headers: AI_CORS, body: JSON.stringify(e) }); }
+    const answer = b.file
+      ? { answer: 'في الصفحة 2: الجهد = التيار × المقاومة.', sources: [{ kind: 'page', id: fileId, label: 'chat-circuits.pdf', page: 2 }], actions: [] }
+      : { answer: 'ابدئي بتقرير المختبر لأنه متأخر.', sources: [{ kind: 'task', id: taskId, label: 'تقرير المختبر 9D' }], actions: [{ type: 'task', title: 'راجعي قانون أوم 9D', due: '2026-12-01', courseId: null }] };
+    return r.fulfill({ status: 200, contentType: 'application/json', headers: AI_CORS, body: JSON.stringify(save(b, answer)) });
+  });
+  try {
+    await login(page, STUDENT);
+    await page.waitForFunction(() => location.hash === '#account');
+    await go(page, '#app/assistant');
+    await waitNamed(page, '[data-testid=product-assistant][data-state=ready] [data-testid=ai-chat] [data-testid=chat-quick-today]', { timeout: 20000 });
+    assert(await page.locator('[data-testid=ai-features]').count() === 0, 'the planned list still shown when ready');
+    await waitNamed(page, '[data-testid=chat-sent]');
+    await page.click('[data-testid=chat-quick-today]');
+    await waitNamed(page, '[data-testid=chat-answer] [data-testid=chat-sources] a[data-kind=task]', { timeout: 20000 });
+    assert(sent.length === 1 && sent[0].op === 'chat' && sent[0].conversation_id === null && sent[0].file === null && sent[0].lang === 'ar', `request ${JSON.stringify(sent[0]).slice(0, 200)}`);
+    assert(Array.isArray(sent[0].warnings) && sent[0].warnings.length >= 1, 'her warnings (an overdue task) not sent as texts');
+    assert((await page.locator('[data-testid=chat-sources] a[data-kind=task]').getAttribute('href')).endsWith(`#app/tasks/${taskId}`), 'task source link');
+    assert(await page.locator('[data-testid=chat-answer] .ui-badge').count() >= 1, 'the "generated" label');
+    assert(sql(`select count(*) from public.tasks where owner = '${studentId}' and title = 'راجعي قانون أوم 9D'`) === '0', 'a suggested task added before "Add"');
+    await axeScan(page, 'assistant-chat', found);
+    await page.click('[data-testid=chat-add]');
+    await waitSql(`select count(*) || '|' || bool_and(all_day) from public.tasks where owner = '${studentId}' and title = 'راجعي قانون أوم 9D'`, '1|t', 'suggested task not added (all day)');
+    // a follow-up with her file: only page 2
+    await page.click('.as-chat__attach summary');
+    await page.selectOption('select[name=chat-file]', fileId);
+    await page.fill('input[name=chat-from]', '2');
+    await page.fill('input[name=chat-to]', '2');
+    await page.fill('textarea[name=chat-message]', 'اشرح قانون أوم من ملفي');
+    await page.click('[data-testid=chat-send]');
+    await waitNamed(page, '[data-testid=chat-sources] a[data-kind=page]', { timeout: 20000 });
+    const convId = sql(`select id from public.ai_conversations where owner = '${studentId}'`);
+    assert(sent[1].conversation_id === convId && sent[1].file.id === fileId && sent[1].file.from === 2 && sent[1].file.to === 2, `follow-up ${JSON.stringify(sent[1]).slice(0, 200)}`);
+    assert((await page.locator('[data-testid=chat-sources] a[data-kind=page]').getAttribute('href')).endsWith(`#app/library/file/${fileId}/2`), 'page source link');
+    // a refusal is shown
+    next = { error: 'ai:day' };
+    await page.fill('textarea[name=chat-message]', 'سؤال ثالث');
+    await page.click('[data-testid=chat-send]');
+    await waitNamed(page, '[data-testid=chat-error][data-code="ai:day"]', { timeout: 20000 });
+    // kept: reopened after a reload
+    await page.reload();
+    await waitNamed(page, '[data-testid=ai-chat] select[name=chat-conv]', { timeout: 20000 });
+    await page.selectOption('select[name=chat-conv]', convId);
+    await page.waitForFunction(() => document.querySelectorAll('[data-testid=chat-log] [data-role]').length === 4, null, { timeout: 20000 });
+    // deleted with its messages
+    await page.click('[data-testid=chat-delete]');
+    await page.click('[data-testid=chat-delete-confirm]');
+    await waitSql(`select (select count(*) from public.ai_conversations where owner = '${studentId}') || '|' || (select count(*) from public.ai_messages where owner = '${studentId}')`, '0|0', 'conversation not deleted with its messages');
+    assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+    const bad = found.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    assert(!bad.length, `axe: ${bad.length} serious/critical: ${[...new Set(bad.map((v) => `${v.screen}:${v.id}`))].join(', ')}`);
+  } finally {
+    await ctx.close();
+    sql(`delete from public.ai_conversations where owner = '${studentId}'; delete from public.tasks where owner = '${studentId}' and title in ('تقرير المختبر 9D', 'واجب 9D', 'راجعي قانون أوم 9D'); delete from public.files where id = '${fileId}'`);
     aiReset();
   }
 });
