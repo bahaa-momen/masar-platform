@@ -4756,7 +4756,7 @@ await test('Verses (10E, Q-86 a): the 8 approved verses are seeded (the home ver
     await axeScan(o.page, 'verse-form', found);
     await o.page.click('[data-testid=verse-save]');
     await waitClosed(o.page, 'verse-form');
-    id = sql(`select id from public.section_verses where surah = 94`);
+    id = sql(`select id from public.section_verses where surah = 94 and ayah = '6'`);
     assert(/^[0-9a-f-]{36}$/.test(id), 'verse not saved');
     assert(sql(`select body || '|' || array_to_string(sections, ',') || '|' || approved from public.section_verses where id = '${id}'`) === `${BODY}|calendar|false`, 'verse row');
     // the student does not see it before approval
