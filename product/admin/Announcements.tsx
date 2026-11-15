@@ -52,7 +52,8 @@ export function Announcements() {
         {list && list.length > 0 && (
           <ul className="an-list" data-testid="ann-list">
             {list.map((a) => {
-              const st = statusOf(a, now);
+              // the clock of useNow can be up to 30 s behind a row the database just wrote
+              const st = statusOf(a, new Date(Math.max(now.getTime(), Date.now())));
               return (
                 <li key={a.id} data-announcement={a.id} data-status={st}>
                   <Card title={<bdi>{a.title}</bdi>} meta={<Badge tone={TONE[st]}>{t(`${A}.status.${st}`)}</Badge>}

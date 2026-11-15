@@ -90,7 +90,9 @@ export function NotifyProvider({ children }: { children: ReactNode }) {
   }, [refresh]);
 
   const expiresAt = session?.subscriptionExpiresAt ?? null;
-  const notices = useMemo(() => (sources ? buildNotices({ sources, now, zone, weekStart, expiresAt }) : []), [sources, now, zone, weekStart, expiresAt]);
+  // the clock of useNow can be up to 30 s behind what was just read (an announcement that starts "now")
+  const notices = useMemo(() => (sources ? buildNotices({ sources, now: new Date(Math.max(now.getTime(), Date.now())), zone, weekStart, expiresAt }) : []),
+    [sources, now, zone, weekStart, expiresAt]);
   const unread = unreadOf(notices).length;
 
   const errText = useCallback((code: AcademicErrorCode) => t(`product.student.courses.errors.${code}`), [t]);
