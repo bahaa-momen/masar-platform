@@ -1,15 +1,90 @@
 {
   "approved": false,
-  "source": "quran.ksu.edu.sa",
-  "note": "Phase 8C (Q-65): one short verse per section. Nothing shows while approved is false; the owner reviews every text against a printed mushaf first, then this flag is set to true.",
+  "source": "quran.com (text_uthmani)",
+  "note": "Phase 8C (Q-65): one short verse per section, Uthmani script as quran.com shows it (copied, never retyped). Nothing shows while approved is false; the owner reviews every text against a printed mushaf first, then this flag is set to true.",
   "items": [
-    { "sections": ["home"], "surah": 20, "ayah": "114", "partial": true, "text": "وَقُل رَّبِّ زِدْنِي عِلْمًا", "ref": "طه: ١١٤" },
-    { "sections": ["courses", "lectures"], "surah": 96, "ayah": "1", "partial": false, "text": "اقْرَأْ بِاسْمِ رَبِّكَ الَّذِي خَلَقَ", "ref": "العلق: ١" },
-    { "sections": ["library"], "surah": 58, "ayah": "11", "partial": true, "text": "يَرْفَعِ اللَّهُ الَّذِينَ آمَنُوا مِنكُمْ وَالَّذِينَ أُوتُوا الْعِلْمَ دَرَجَاتٍ", "ref": "المجادلة: ١١" },
-    { "sections": ["exams"], "surah": 94, "ayah": "5-6", "partial": false, "text": "فَإِنَّ مَعَ الْعُسْرِ يُسْرًا ۝ إِنَّ مَعَ الْعُسْرِ يُسْرًا", "ref": "الشرح: ٥–٦" },
-    { "sections": ["tasks", "planner"], "surah": 53, "ayah": "39", "partial": false, "text": "وَأَن لَّيْسَ لِلْإِنسَانِ إِلَّا مَا سَعَىٰ", "ref": "النجم: ٣٩" },
-    { "sections": ["grades", "progress"], "surah": 18, "ayah": "30", "partial": true, "text": "إِنَّا لَا نُضِيعُ أَجْرَ مَنْ أَحْسَنَ عَمَلًا", "ref": "الكهف: ٣٠" },
-    { "sections": ["review"], "surah": 39, "ayah": "9", "partial": true, "text": "قُلْ هَلْ يَسْتَوِي الَّذِينَ يَعْلَمُونَ وَالَّذِينَ لَا يَعْلَمُونَ", "ref": "الزمر: ٩" },
-    { "sections": ["focus"], "surah": 29, "ayah": "69", "partial": false, "text": "وَالَّذِينَ جَاهَدُوا فِينَا لَنَهْدِيَنَّهُمْ سُبُلَنَا ۚ وَإِنَّ اللَّهَ لَمَعَ الْمُحْسِنِينَ", "ref": "العنكبوت: ٦٩" }
+    {
+      "sections": [
+        "home"
+      ],
+      "surah": 20,
+      "ayah": "114",
+      "partial": true,
+      "text": "وَقُل رَّبِّ زِدْنِى عِلْمًۭا",
+      "ref": "طه: ١١٤"
+    },
+    {
+      "sections": [
+        "courses",
+        "lectures"
+      ],
+      "surah": 96,
+      "ayah": "1",
+      "partial": false,
+      "text": "ٱقْرَأْ بِٱسْمِ رَبِّكَ ٱلَّذِى خَلَقَ",
+      "ref": "العلق: ١"
+    },
+    {
+      "sections": [
+        "library"
+      ],
+      "surah": 58,
+      "ayah": "11",
+      "partial": true,
+      "text": "يَرْفَعِ ٱللَّهُ ٱلَّذِينَ ءَامَنُوا۟ مِنكُمْ وَٱلَّذِينَ أُوتُوا۟ ٱلْعِلْمَ دَرَجَـٰتٍۢ",
+      "ref": "المجادلة: ١١"
+    },
+    {
+      "sections": [
+        "exams"
+      ],
+      "surah": 94,
+      "ayah": "5-6",
+      "partial": false,
+      "text": "فَإِنَّ مَعَ ٱلْعُسْرِ يُسْرًا ۝٥ إِنَّ مَعَ ٱلْعُسْرِ يُسْرًۭا",
+      "ref": "الشرح: ٥–٦"
+    },
+    {
+      "sections": [
+        "tasks",
+        "planner"
+      ],
+      "surah": 53,
+      "ayah": "39",
+      "partial": false,
+      "text": "وَأَن لَّيْسَ لِلْإِنسَـٰنِ إِلَّا مَا سَعَىٰ",
+      "ref": "النجم: ٣٩"
+    },
+    {
+      "sections": [
+        "grades",
+        "progress"
+      ],
+      "surah": 18,
+      "ayah": "30",
+      "partial": true,
+      "text": "إِنَّا لَا نُضِيعُ أَجْرَ مَنْ أَحْسَنَ عَمَلًا",
+      "ref": "الكهف: ٣٠"
+    },
+    {
+      "sections": [
+        "review"
+      ],
+      "surah": 39,
+      "ayah": "9",
+      "partial": true,
+      "text": "قُلْ هَلْ يَسْتَوِى ٱلَّذِينَ يَعْلَمُونَ وَٱلَّذِينَ لَا يَعْلَمُونَ",
+      "ref": "الزمر: ٩"
+    },
+    {
+      "sections": [
+        "focus"
+      ],
+      "surah": 29,
+      "ayah": "69",
+      "partial": false,
+      "text": "وَٱلَّذِينَ جَـٰهَدُوا۟ فِينَا لَنَهْدِيَنَّهُمْ سُبُلَنَا ۚ وَإِنَّ ٱللَّهَ لَمَعَ ٱلْمُحْسِنِينَ",
+      "ref": "العنكبوت: ٦٩"
+    }
   ]
 }
