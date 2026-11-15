@@ -4413,6 +4413,7 @@ await test('Weekly study (L-2A): course taught "recorded" (new lectures start re
     // my study week: the course row counts watched and studied apart
     sql(`update public.lectures set study_status = 'done' where id = '${oldId}'`);
     await go(page, '#app/lectures');
+    await page.reload(); // changed in the database behind the page: read it again
     const row = `[data-testid=weekly-summary] [data-course="${courseW}"]`;
     await W(row);
     const got = await page.locator(row).evaluate((e) => ['added', 'available', 'seen', 'studied'].map((k) => e.getAttribute(`data-${k}`)).join('|'));
