@@ -1208,6 +1208,40 @@ export async function signedLink(f: Pick<LibFile, 'storagePath' | 'name'>, downl
   return data.signedUrl;
 }
 
+// ------------------------------------------------------------------ Phase 9A: the text of her files (Q-69 a)
+
+/** What the database keeps about a file's text (the pages themselves are only read by the search). */
+export interface FileTextInfo { fileId: string; status: 'ok' | 'empty' | 'failed'; extractor: string; pageCount: number; truncated: boolean; updatedAt: string }
+/** One page that matched a content search; `body` is the page text, to show a snippet. */
+export interface ContentHit { fileId: string; page: number; body: string; exact: boolean }
+const TEXT_COLS = 'file_id,status,extractor,page_count,truncated,updated_at';
+const toTextInfo = (r: Row): FileTextInfo => ({
+  fileId: String(r.file_id), status: r.status === 'ok' ? 'ok' : r.status === 'empty' ? 'empty' : 'failed', extractor: String(r.extractor),
+  pageCount: Number(r.page_count ?? 0), truncated: Boolean(r.truncated), updatedAt: String(r.updated_at),
+});
+
+export async function loadFileTexts(): Promise<FileTextInfo[]> {
+  return (await loadAll('file_texts', TEXT_COLS, 10100)).map(toTextInfo);
+}
+/** Stores (or replaces) the text read from a file in the browser. */
+export async function saveFileText(fileId: string, r: { status: 'ok' | 'empty' | 'failed'; extractor: string; pages: string[]; pageCount: number; truncated: boolean }): Promise<void> {
+  const row = { status: r.status, extractor: r.extractor, pages: r.pages, page_count: r.pageCount, truncated: r.truncated };
+  const updated = await run(browserClient().from('file_texts').update(row).eq('file_id', fileId).select('file_id')) as Row[];
+  if (updated.length) return;
+  await run(browserClient().from('file_texts').insert({ file_id: fileId, ...row }).select('file_id'));
+}
+/** Pages of her files where every word is found (the database folds Arabic forms the same way). */
+export async function searchFileTexts(q: string, limit = 30): Promise<ContentHit[]> {
+  const rows = await run(browserClient().rpc('file_text_search', { p_q: q, p_limit: limit })) as unknown as Row[];
+  return (rows ?? []).map((r) => ({ fileId: String(r.r_file), page: Number(r.r_page), body: String(r.r_body ?? ''), exact: Boolean(r.r_exact) }));
+}
+/** The stored file itself (to read its text), with her own session. */
+export async function downloadFile(f: Pick<LibFile, 'storagePath'>): Promise<Blob> {
+  const { data, error } = await browserClient().storage.from(BUCKET).download(f.storagePath);
+  if (error || !data) throw toAcademicError(error ?? new Error('notFound'));
+  return data;
+}
+
 // ------------------------------------------------------------------ Phase 6C: the public library
 
 const PUBLIC_COLS = 'id,title,description,university,specialization,course_name,course_code,tags,author,file_name,mime_type,size_bytes,storage_path,status,created_at,updated_at,published_at';

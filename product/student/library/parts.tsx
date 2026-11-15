@@ -31,7 +31,7 @@ export function useDownload() {
 }
 
 /** Q-40 (a): PDF, images, audio, video and text inside the site; the rest is downloaded. */
-export function FilePreviewDialog({ file, onClose }: { file: LibFile | null; onClose: () => void }) {
+export function FilePreviewDialog({ file, onClose, page }: { file: LibFile | null; onClose: () => void; page?: number }) {
   const { t } = useApp();
   const download = useDownload();
   const kind = file ? previewOf(file.mimeType) : null;
@@ -56,7 +56,7 @@ export function FilePreviewDialog({ file, onClose }: { file: LibFile | null; onC
         {!kind && <p>{t(`${LB}.noPreview`)}</p>}
         {err && <p className="lb-error" role="alert">{err}</p>}
         {kind && !err && !url && text === null && <p className="st-muted" role="status">{t(`${LB}.loading`)}</p>}
-        {url && kind === 'pdf' && <iframe src={url} title={file?.name ?? ''} className="lb-preview__frame" data-testid="preview-pdf" />}
+        {url && kind === 'pdf' && <iframe src={page && page > 1 ? `${url}#page=${page}` : url} title={file?.name ?? ''} className="lb-preview__frame" data-testid="preview-pdf" data-page={page ?? 1} />}
         {url && kind === 'image' && <img src={url} alt={file?.name ?? ''} className="lb-preview__img" data-testid="preview-image" />}
         {url && kind === 'audio' && <audio src={url} controls className="lb-preview__media" data-testid="preview-audio" />}
         {url && kind === 'video' && <video src={url} controls className="lb-preview__media" data-testid="preview-video" />}

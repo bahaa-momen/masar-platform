@@ -4,7 +4,8 @@ import { useApp } from '../../../src/i18n/I18nProvider';
 import { Button, Modal, Select, TextField } from '../../../src/components/ui';
 import { Icon, type IconName } from '../../../src/components/icons/Icon';
 import { formatNumber } from '../../../src/lib/format';
-import { loadAcademic, loadQuickNotes } from '../courses/api';
+import { loadAcademic, loadQuickNotes, type LibFile } from '../courses/api';
+import { ContentHits } from '../library/content';
 import { SEARCH_KINDS, buildIndex, countByKind, searchIndex, type SearchEntry, type SearchKind } from './model';
 import './search.css';
 
@@ -39,7 +40,7 @@ export function SearchButton() {
   );
 }
 
-type Load = { status: 'loading' } | { status: 'error' } | { status: 'ready'; index: SearchEntry[] };
+type Load = { status: 'loading' } | { status: 'error' } | { status: 'ready'; index: SearchEntry[]; files: LibFile[] };
 
 function SearchDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t, fmt } = useApp();
@@ -50,7 +51,7 @@ function SearchDialog({ open, onClose }: { open: boolean; onClose: () => void })
     setLoad({ status: 'loading' });
     try {
       const [data, notes] = await Promise.all([loadAcademic(), loadQuickNotes()]);
-      setLoad({ status: 'ready', index: buildIndex(data, notes) });
+      setLoad({ status: 'ready', index: buildIndex(data, notes), files: data.files });
     } catch { setLoad({ status: 'error' }); }
   }, []);
   useEffect(() => { if (open) void read(); }, [open, read]);
@@ -73,9 +74,10 @@ function SearchDialog({ open, onClose }: { open: boolean; onClose: () => void })
         {load.status === 'loading' && <p className="st-small st-muted" aria-busy="true">{t(`${S}.loading`)}</p>}
         {load.status === 'error' && <div role="alert" className="st-stack"><p className="st-small">{t(`${S}.loadError`)}</p><div><Button size="sm" onClick={() => { void read(); }}>{t(`${S}.retry`)}</Button></div></div>}
         {load.status === 'ready' && (q.trim()
-          ? results.length
+          ? results.length || (kind === 'all' || kind === 'file')
             ? (
               <>
+                {results.length > 0 && <>
                 <p className="st-small st-muted" role="status" data-testid="search-count" data-count={results.length}>{t(`${S}.found`, { n: n(results.length) })}</p>
                 <ul className="sr-list" data-testid="search-results">
                   {results.map((e) => (
@@ -90,6 +92,10 @@ function SearchDialog({ open, onClose }: { open: boolean; onClose: () => void })
                     </li>
                   ))}
                 </ul>
+                </>}
+                {results.length === 0 && <p className="st-small st-muted" role="status" data-testid="search-empty">{t(`${S}.none`)}</p>}
+                {/* Phase 9A (Q-60 b): pages inside her files */}
+                {(kind === 'all' || kind === 'file') && <ContentHits q={q} files={load.files} headingLevel={3} onOpen={onClose} />}
               </>
             )
             : <p className="st-small st-muted" role="status" data-testid="search-empty">{t(`${S}.none`)}</p>

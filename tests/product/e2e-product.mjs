@@ -3836,6 +3836,194 @@ await test('My space (8C): another student reads none of it (not her row, not he
   }
 });
 
+// ------------------------------------------------------------------ Phase 9A: search inside the content of her files
+/** A two-page PDF with a real text layer (Helvetica, WinAnsi): page 1 and page 2 texts. */
+function pdfWithText(p1, p2) {
+  const objs = [
+    '<</Type/Catalog/Pages 2 0 R>>',
+    '<</Type/Pages/Kids[3 0 R 5 0 R]/Count 2>>',
+    '<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 300]/Resources<</Font<</F1 7 0 R>>>>/Contents 4 0 R>>',
+    null,
+    '<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 300]/Resources<</Font<</F1 7 0 R>>>>/Contents 6 0 R>>',
+    null,
+    '<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>',
+  ];
+  const stream = (s) => { const c = `BT /F1 12 Tf 20 250 Td (${s}) Tj ET`; return `<</Length ${c.length}>>\nstream\n${c}\nendstream`; };
+  objs[3] = stream(p1); objs[5] = stream(p2);
+  let out = '%PDF-1.4\n';
+  const offsets = [];
+  objs.forEach((o, i) => { offsets.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const xref = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}`;
+  out += `trailer\n<</Size ${objs.length + 1}/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(out, 'latin1');
+}
+/** A minimal Word file (ZIP with word/document.xml, deflate). */
+function docxWith(paragraphs) {
+  const zlib = require('node:zlib');
+  const entries = [
+    ['[Content_Types].xml', '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>'],
+    ['word/document.xml', `<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${paragraphs.map((p) => `<w:p><w:r><w:t xml:space="preserve">${p}</w:t></w:r></w:p>`).join('')}</w:body></w:document>`],
+  ];
+  const locals = []; const central = []; let offset = 0;
+  for (const [name, text] of entries) {
+    const raw = Buffer.from(text, 'utf8'); const data = zlib.deflateRawSync(raw); const n = Buffer.from(name, 'utf8');
+    const lh = Buffer.alloc(30); lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(20, 4); lh.writeUInt16LE(8, 8); lh.writeUInt32LE(data.length, 18); lh.writeUInt32LE(raw.length, 22); lh.writeUInt16LE(n.length, 26);
+    const ch = Buffer.alloc(46); ch.writeUInt32LE(0x02014b50, 0); ch.writeUInt16LE(20, 4); ch.writeUInt16LE(20, 6); ch.writeUInt16LE(8, 10); ch.writeUInt32LE(data.length, 20); ch.writeUInt32LE(raw.length, 24); ch.writeUInt16LE(n.length, 28); ch.writeUInt32LE(offset, 42);
+    locals.push(lh, n, data); central.push(ch, n); offset += lh.length + n.length + data.length;
+  }
+  const cd = Buffer.concat(central); const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(entries.length, 8); end.writeUInt16LE(entries.length, 10); end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, cd, end]);
+}
+const ftIds = {};
+
+await test('Content search (9A): uploaded PDF (two pages with text), Word, text and a scan are read in her browser — the database holds their pages (the scan "empty"); Ctrl+K finds a word on page 2 of the PDF and an Arabic word inside the Word file (letter forms folded), with the snippet marked; the result opens the file at that page; the library search shows the same; an older file not read yet is read with the button; the summary counts; no outside request; English; axe', async () => {
+  sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`);
+  const { page, ctx, logs } = await newPage();
+  const found = [];
+  const before = requests.length;
+  try {
+    await login(page, STUDENT);
+    await page.waitForFunction(() => location.hash === '#account');
+    await go(page, '#app/library');
+    await waitNamed(page, '[data-testid=product-library] [data-testid=library-space]', { timeout: 20000 });
+    const pdf = pdfWithText('Chapter one: Ohm law V = I R', 'Kirchhoff voltage law around a closed loop');
+    const docx = docxWith(['الفصل الثاني: الدوائر', 'قانونُ كيرشوف للجهد: مجموع الجهود في المسار المغلق يساوي صفرًا']);
+    const scan = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n');
+    const txt = Buffer.from('ملخص-المحتوى: مقاومة التوالي تساوي مجموع المقاومات\n', 'utf8');
+    await page.setInputFiles('[data-testid=upload-input]', [
+      { name: 'ft-circuits.pdf', mimeType: 'application/pdf', buffer: pdf },
+      { name: 'ft-chapter2.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: docx },
+      { name: 'ft-scan.pdf', mimeType: 'application/pdf', buffer: scan },
+      { name: 'ft-summary.txt', mimeType: 'text/plain', buffer: txt },
+    ]);
+    await page.waitForFunction(() => document.querySelectorAll('[data-testid=upload-list] [data-upload-state=done]').length === 4, null, { timeout: 30000 });
+    for (const n of ['ft-circuits.pdf', 'ft-chapter2.docx', 'ft-scan.pdf', 'ft-summary.txt']) ftIds[n] = sql(`select id from public.files where owner = '${studentId}' and name = '${n}'`);
+    await waitSql(`select string_agg(f.name || ':' || t.status || ':' || t.extractor || ':' || t.page_count, ',' order by f.name) from public.file_texts t join public.files f on f.id = t.file_id where f.name like 'ft-%'`,
+      'ft-chapter2.docx:ok:docx:1,ft-circuits.pdf:ok:pdf:2,ft-scan.pdf:empty:pdf:1,ft-summary.txt:ok:text:1', 'texts read in the browser and stored', 30000);
+    assert(sql(`select pages[2] from public.file_texts where file_id = '${ftIds['ft-circuits.pdf']}'`).includes('Kirchhoff voltage law'), 'PDF page 2 text');
+    assert(sql(`select owner from public.file_texts where file_id = '${ftIds['ft-chapter2.docx']}'`) === studentId, 'the text belongs to her');
+    // the summary
+    await page.reload();
+    await waitNamed(page, '[data-testid=text-index][data-loaded=true]', { timeout: 20000 });
+    const card = page.locator('[data-testid=text-index]');
+    const okWant = sql(`select count(*) from public.file_texts t join public.files f on f.id = t.file_id where t.owner = '${studentId}' and t.status = 'ok' and f.status = 'ready'`);
+    const emptyWant = sql(`select count(*) from public.file_texts t join public.files f on f.id = t.file_id where t.owner = '${studentId}' and t.status = 'empty' and f.status = 'ready'`);
+    assert(await card.getAttribute('data-ok') === okWant && await card.getAttribute('data-empty') === emptyWant && await card.getAttribute('data-pending') === '0',
+      `summary: ${await card.getAttribute('data-ok')} ok (want ${okWant}), ${await card.getAttribute('data-empty')} empty (want ${emptyWant}), ${await card.getAttribute('data-pending')} pending`);
+    assert((await page.locator('[data-testid=text-index-empty]').innerText()).includes('ft-scan.pdf'), 'the scan is listed as without text');
+    await axeScan(page, 'library-text-index', found);
+    // Ctrl+K: a word on page 2 of the PDF
+    await page.keyboard.press('Control+k');
+    await waitNamed(page, '[data-testid=search-dialog][data-state=ready]', { timeout: 20000 });
+    await page.fill('input[name=search-q]', 'kirchhoff VOLTAGE');
+    await waitNamed(page, `[data-testid=content-hits][data-state=ready] [data-hit-file="${ftIds['ft-circuits.pdf']}"][data-hit-page="2"]`, { timeout: 15000 });
+    assert(await page.locator(`[data-hit-file="${ftIds['ft-circuits.pdf']}"] mark`).innerText() === 'Kirchhoff voltage', 'the words are marked in the snippet');
+    // an Arabic word inside the Word file, typed with other letter forms
+    await page.fill('input[name=search-q]', 'المسار المغلق يساوي صفرا');
+    await waitNamed(page, `[data-testid=content-hits][data-state=ready] [data-hit-file="${ftIds['ft-chapter2.docx']}"]`, { timeout: 15000 });
+    assert((await page.locator('[data-testid=content-hits]').getAttribute('data-count')) === '1', 'only the Word file');
+    // fewer than 3 letters: the content is not searched
+    await page.fill('input[name=search-q]', 'V');
+    await waitNamed(page, '[data-testid=content-hits][data-state=short]', { timeout: 10000 });
+    await axeScan(page, 'search-content', found);
+    // opening a result: the file at that page
+    await page.fill('input[name=search-q]', 'Kirchhoff');
+    await waitNamed(page, `[data-hit-file="${ftIds['ft-circuits.pdf']}"] a`, { timeout: 15000 });
+    await page.click(`[data-hit-file="${ftIds['ft-circuits.pdf']}"] a`);
+    await page.waitForFunction((id) => location.hash === `#app/library/file/${id}/2`, ftIds['ft-circuits.pdf']);
+    await waitNamed(page, '[data-testid=preview-pdf][data-page="2"]', { timeout: 20000 });
+    assert(/#page=2$/.test(await page.locator('[data-testid=preview-pdf]').getAttribute('src')), 'the PDF opens at page 2');
+    await page.keyboard.press('Escape');
+    // the library search shows the pages too
+    await go(page, '#app/library');
+    await waitNamed(page, 'input[name=lib-search]', { timeout: 20000 });
+    await page.fill('input[name=lib-search]', 'مقاومة التوالي');
+    await waitNamed(page, `[data-testid=content-hits][data-state=ready] [data-hit-file="${ftIds['ft-summary.txt']}"]`, { timeout: 15000 });
+    // an older file, not read yet → the button reads it (downloaded with her session)
+    sql(`delete from public.file_texts where file_id = '${ftIds['ft-summary.txt']}'`);
+    await go(page, '#app/home');
+    await go(page, '#app/library');
+    await waitNamed(page, '[data-testid=text-index][data-loaded=true][data-pending="1"]', { timeout: 20000 });
+    await page.click('[data-testid=text-index-run]');
+    await waitSql(`select status || ':' || pages[1] from public.file_texts where file_id = '${ftIds['ft-summary.txt']}'`, 'ok:ملخص-المحتوى: مقاومة التوالي تساوي مجموع المقاومات', 'the older file read with the button', 20000);
+    await waitNamed(page, `[data-testid=text-index][data-pending="0"][data-ok="${okWant}"]`, { timeout: 15000 });
+    // English
+    sql(`update public.student_preferences set language = 'en' where user_id = '${studentId}'`);
+    await page.reload();
+    await waitNamed(page, '[data-testid=text-index][data-loaded=true]', { timeout: 20000 });
+    assert((await page.locator('[data-testid=text-index] .ui-card__title').innerText()).includes('Search inside your files'), 'English title');
+    // nothing was sent anywhere but this site and Supabase
+    const outside = requests.slice(before).filter((u) => !u.startsWith(BASE) && !u.startsWith(process.env.SUPABASE_URL || 'http://127.0.0.1:54321') && !u.startsWith('data:') && !u.startsWith('blob:'));
+    assert(!outside.length, `outside requests: ${outside.slice(0, 3).join(', ')}`);
+    assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+    const bad = found.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    assert(!bad.length, `axe: ${bad.length} serious/critical: ${[...new Set(bad.map((v) => `${v.screen}:${v.id}`))].join(', ')}`);
+  } finally {
+    sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`);
+    await ctx.close();
+  }
+});
+
+await test('Content search (9A): another student finds none of her pages (Ctrl+K and the library); the owner reads no file text; read-only still searches with reading unavailable, nothing written; deleting the file deletes its text', async () => {
+  assert(ftIds['ft-circuits.pdf'], 'no files from the previous test');
+  const o = await newPage();
+  try {
+    await login(o.page, 'student2@example.com');
+    await o.page.waitForFunction(() => location.hash === '#account');
+    await go(o.page, '#app/home');
+    await waitNamed(o.page, '[data-testid=search-open]', { timeout: 20000 });
+    await o.page.keyboard.press('Control+k');
+    await waitNamed(o.page, '[data-testid=search-dialog][data-state=ready]', { timeout: 20000 });
+    await o.page.fill('input[name=search-q]', 'Kirchhoff');
+    await waitNamed(o.page, '[data-testid=content-hits][data-state=ready] [data-testid=content-none]', { timeout: 15000 });
+    await go(o.page, `#app/library/file/${ftIds['ft-circuits.pdf']}/2`);
+    await waitNamed(o.page, '[data-testid=product-library] [data-testid=library-space]', { timeout: 20000 });
+    await o.page.waitForTimeout(800);
+    assert(!(await o.page.locator('[data-testid=preview]').count()), 'the other student opened her file');
+  } finally { await o.ctx.close(); }
+  const owner = sql(`select id from public.profiles where email = '${OWNER}'`);
+  const seen = sql(`set role authenticated; select set_config('request.jwt.claims', '{"sub":"${owner}","role":"authenticated","aal":"aal2"}', false); select (select count(*) from public.file_texts) + (select count(*) from public.file_text_search('Kirchhoff'))`).split('\n').filter(Boolean).pop();
+  assert(seen === '0', `the owner at AAL2 sees ${seen} rows`);
+  const count = () => sql(`select count(*) || '|' || max(updated_at) from public.file_texts where owner = '${studentId}'`);
+  sql(`delete from public.file_texts where file_id = '${ftIds['ft-summary.txt']}'`);
+  const before = count();
+  sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);
+  try {
+    const { page, ctx, logs } = await newPage();
+    await login(page, STUDENT);
+    await page.waitForFunction(() => location.hash === '#account');
+    await go(page, '#app/library');
+    await waitNamed(page, '[data-testid=text-index][data-loaded=true][data-pending="1"]', { timeout: 20000 });
+    assert(await disabled(page, '[data-testid=text-index-run]'), 'reading available in read-only');
+    await page.keyboard.press('Control+k');
+    await waitNamed(page, '[data-testid=search-dialog][data-state=ready]', { timeout: 20000 });
+    await page.fill('input[name=search-q]', 'Kirchhoff');
+    await waitNamed(page, `[data-testid=content-hits][data-state=ready] [data-hit-file="${ftIds['ft-circuits.pdf']}"]`, { timeout: 15000 });
+    assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+    await ctx.close();
+    assert(count() === before, `something was written in read-only: ${before} → ${count()}`);
+  } finally {
+    sql(`update public.subscriptions set expires_at = now() + interval '30 days' where student_id = '${studentId}' and status = 'active'`);
+  }
+  // deleting the files (as the library does: objects, then rows) deletes their text
+  const { page, ctx } = await newPage();
+  try {
+    await login(page, STUDENT);
+    await page.waitForFunction(() => location.hash === '#account');
+    await go(page, '#app/library');
+    for (const id of Object.values(ftIds)) {
+      await waitNamed(page, `[data-file="${id}"] [data-testid=file-delete]`, { timeout: 20000 });
+      await page.click(`[data-file="${id}"] [data-testid=file-delete]`);
+      await page.click('[data-testid=delete-confirm]');
+      await waitClosed(page, 'delete-text');
+      await waitSql(`select count(*) from public.files where id = '${id}'`, '0', 'file not deleted', 15000);
+    }
+    await waitSql(`select count(*) from public.file_texts where file_id in (${Object.values(ftIds).map((x) => `'${x}'`).join(',')})`, '0', 'texts left after the files were deleted');
+  } finally { await ctx.close(); }
+});
+
 await test('Student: expiry → read-only for 72 h, then locked (server clock), nothing deleted', async () => {
   sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`); // Phase 3A: no cascade from an earlier failure
   sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);

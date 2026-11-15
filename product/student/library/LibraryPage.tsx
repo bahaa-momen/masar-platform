@@ -22,6 +22,7 @@ import {
 import { FavoriteButton, FileDetailsDialog, FilePreviewDialog, LB, TagList, useDownload } from './parts';
 import { uploadOne } from './upload';
 import { PublicPreviewDialog, PublicRow, PublicView, SavedView } from './public';
+import { ContentHits, TextIndexCard } from './content';
 import { searchSaved, type PublicItem } from '../../library/shared';
 import '../../library/preview.css';
 import './library.css';
@@ -40,7 +41,8 @@ export function ProductLibrary({ rest }: { rest: string[] }) {
   return (
     <AcademicProvider>
       <div className="st-page" data-page="library" data-testid="product-library" data-view={view}>
-        <AcademicGate>{(data) => <Library data={data} view={view} folderId={rest[0] === 'f' && rest[1] ? rest[1] : null} />}</AcademicGate>
+        <AcademicGate>{(data) => <Library data={data} view={view} folderId={rest[0] === 'f' && rest[1] ? rest[1] : null}
+          open={rest[0] === 'file' && rest[1] ? { id: rest[1], page: Math.max(1, Math.min(100000, Number(rest[2]) || 1)) } : null} />}</AcademicGate>
       </div>
     </AcademicProvider>
   );
@@ -60,12 +62,15 @@ type Dialog =
   | { kind: 'renameFile'; file: LibFile }
   | { kind: 'move'; folder?: LibFolder; file?: LibFile }
   | { kind: 'delete'; folder?: LibFolder; file?: LibFile }
-  | { kind: 'preview'; file: LibFile }
+  | { kind: 'preview'; file: LibFile; page?: number }
   | null;
 
 type Upload = { key: string; name: string; size: number; sent: number; state: 'waiting' | 'sending' | 'done' | 'error' | 'cancelled'; error?: string; ctrl: AbortController };
 
-function Library({ data, folderId: wanted, view }: { data: AcademicData; folderId: string | null; view: View }) {
+/** Phase 9A: #app/library/file/<id>/<page> (a content search result) opens that file in its folder, at the page. */
+function Library({ data, folderId: asked, view, open }: { data: AcademicData; folderId: string | null; view: View; open?: { id: string; page: number } | null }) {
+  const openFile = open ? data.files.find((f) => f.id === open.id && f.status === 'ready') ?? null : null;
+  const wanted = openFile ? openFile.folderId : asked;
   const { t, fmt } = useApp();
   const lectureName = useLectureLabel(data);
   const download = useDownload();
@@ -92,6 +97,12 @@ function Library({ data, folderId: wanted, view }: { data: AcademicData; folderI
   const [dragging, setDragging] = useState(false);
   const picker = useRef<HTMLInputElement | null>(null);
   const busy = uploads.some((u) => u.state === 'waiting' || u.state === 'sending');
+  const opened = useRef('');
+  useEffect(() => {
+    if (!open || !openFile || opened.current === `${open.id}/${open.page}`) return;
+    opened.current = `${open.id}/${open.page}`;
+    setDialog({ kind: 'preview', file: openFile, page: open.page });
+  }, [open, openFile]);
 
   // An upload left unfinished long ago (tab closed…): remove its object (if any) and its row.
   const cleaned = useRef(false);
@@ -169,6 +180,7 @@ function Library({ data, folderId: wanted, view }: { data: AcademicData; folderI
       {own && view !== 'courses' && <SearchBar q={query} onChange={setQuery} tags={allTags(data.files)} hideFav={view === 'favorites'} />}
       {view === 'courses' && <ByCourseView data={data} lectureName={lectureName} onOpen={(f) => setDialog({ kind: 'preview', file: f })} />}
       {searching && <Results files={results} data={data} locale={locale} onOpen={(f) => setDialog({ kind: 'preview', file: f })} onDetails={(f) => setDialog({ kind: 'details', file: f })} onDownload={(f) => { void download(f); }} fav={view === 'favorites'} />}
+      {searching && view === 'folders' && q.text.trim() && <ContentHits q={q.text} files={data.files} />}
       {savedHits.length > 0 && (
         <section className="st-stack" aria-labelledby="saved-hits-h" data-testid="saved-hits">
           <h2 id="saved-hits-h" className="st-section__title">{t(`${LB}.pub.inSearch`, { n: savedHits.length })}</h2>
@@ -177,6 +189,7 @@ function Library({ data, folderId: wanted, view }: { data: AcademicData; folderI
       )}
       <PublicPreviewDialog item={pubOpen} onClose={() => setPubOpen(null)} />
       {view === 'folders' && !searching && <>
+      <TextIndexCard files={data.files} />
       <nav className="lb-crumbs" aria-label={t(`${LB}.crumbs`)} data-testid="library-crumbs">
         <ol>
           <li><a href={appHref('library')} aria-current={folderId === null ? 'page' : undefined}><Icon name="folder" size={16} /> {t(`${LB}.top`)}</a></li>
@@ -244,7 +257,7 @@ function Library({ data, folderId: wanted, view }: { data: AcademicData; folderI
       <NameDialog dialog={dialog} data={data} parentId={folderId} onClose={() => setDialog(null)} />
       <MoveDialog dialog={dialog} data={data} onClose={() => setDialog(null)} />
       <DeleteDialog dialog={dialog} data={data} onClose={() => setDialog(null)} />
-      <FilePreviewDialog file={dialog?.kind === 'preview' ? dialog.file : null} onClose={() => setDialog(null)} />
+      <FilePreviewDialog file={dialog?.kind === 'preview' ? dialog.file : null} page={dialog?.kind === 'preview' ? dialog.page : undefined} onClose={() => setDialog(null)} />
       <FileDetailsDialog file={dialog?.kind === 'details' ? dialog.file : null} data={data} lectureName={lectureName} onClose={() => setDialog(null)} />
     </>
   );

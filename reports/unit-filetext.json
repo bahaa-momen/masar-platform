@@ -1,0 +1,46 @@
+[
+  {
+    "name": "Q-69 kinds: PDF, plain text / Markdown / CSV, Word .docx and PowerPoint .pptx are read; images, audio, video, old Office, spreadsheets are not",
+    "ok": true
+  },
+  {
+    "name": "limits: the database's 2000 pages, 20 000 characters a page and 1 000 000 in all — cut and marked truncated; no text at all = empty",
+    "ok": true
+  },
+  {
+    "name": "tidy and chunk: control characters out, spaces collapsed; a long text cut at a line end, every part within a page",
+    "ok": true
+  },
+  {
+    "name": "plain text: UTF-8 with a byte order mark (Arabic kept as is)",
+    "ok": true
+  },
+  {
+    "name": "XML: entities decoded; Word paragraphs, tabs and breaks; PowerPoint paragraphs",
+    "ok": true
+  },
+  {
+    "name": "ZIP: stored and deflate entries read back; a damaged file and an entry larger than allowed are refused",
+    "ok": true
+  },
+  {
+    "name": "Word (.docx): the body text, paragraphs on their own lines",
+    "ok": true
+  },
+  {
+    "name": "PowerPoint (.pptx): one page per slide, in slide order (slide10 after slide2), other parts ignored",
+    "ok": true
+  },
+  {
+    "name": "snippet: the words found with diacritics and letter forms folded like the database; presentation forms map back; the whole phrase first",
+    "ok": true
+  },
+  {
+    "name": "3-letter rule (as the database): a query needs one word of 3 letters or more",
+    "ok": true
+  },
+  {
+    "name": "indexState: her ready files whose kind is read, split into indexed, empty, failed and not read yet",
+    "ok": true
+  }
+]

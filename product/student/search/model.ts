@@ -6,7 +6,8 @@ import { appHref } from '../../../src/features/app/nav';
  * Phase 8B — the global search (§23; Q-60 a): in the browser, over what the student's own session
  * already reads (so it can only ever find what she may see). Arabic letter forms and diacritics are
  * folded (fold), every word must match, and a match in the title ranks first.
- * Unit-tested by tests/product/unit-capture.mjs. File contents are not searched (Phase 9).
+ * Unit-tested by tests/product/unit-capture.mjs. File contents are searched in the database
+ * (Phase 9A: file_text_search, shown by library/content.tsx ContentHits).
  */
 export const SEARCH_KINDS = ['course', 'lecture', 'task', 'exam', 'event', 'file', 'deck', 'card', 'question', 'public', 'note'] as const;
 export type SearchKind = (typeof SEARCH_KINDS)[number];

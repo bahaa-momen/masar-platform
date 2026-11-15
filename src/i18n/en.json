@@ -4220,6 +4220,34 @@
           "gone": "This file is no longer available in the public library.",
           "remove": "Remove from my library",
           "inSearch": "From the public library ({n})"
+        },
+        "text": {
+          "title": "Search inside your files",
+          "desc": "The text of your files (PDFs with text, Word .docx, PowerPoint .pptx and text files) is read so you can find them by a word inside.",
+          "loading": "Reading the indexing state…",
+          "loadError": "Couldn't read the indexing state. Reopen the page.",
+          "line": "{ok} of {total} readable files indexed",
+          "pending": "{n} not read yet",
+          "failed": "{n} couldn't be read",
+          "run": "Read the remaining files ({n})",
+          "cancel": "Stop",
+          "progressLabel": "Reading files",
+          "progress": "{done} of {total}",
+          "doneToast": "Finished reading the files.",
+          "emptyTitle": "Files without readable text ({n})",
+          "emptyDesc": "Usually scans or images inside a PDF: they hold no text to read, so they don't show in the content search.",
+          "privacy": "The text is read in your browser only; the file is not sent to any outside service. The stored text is yours alone, the admin team can't see it, and it is deleted with the file."
+        },
+        "content": {
+          "title": "Inside your files",
+          "short": "Type a word of at least 3 letters to search inside files.",
+          "loading": "Searching inside files…",
+          "error": "Couldn't search inside files.",
+          "retry": "Try again",
+          "none": "The words weren't found inside your files.",
+          "count": "{n} pages contain every word",
+          "page": "page {n}",
+          "slide": "slide {n}"
         }
       },
       "review": {
@@ -4718,7 +4746,7 @@
         "open": "Search everything",
         "title": "Search",
         "label": "Search",
-        "hint": "In your courses, lectures, tasks, exams, appointments, files (name and tags), cards, questions, the public library and your ideas. File contents are not searched yet.",
+        "hint": "In your courses, lectures, tasks, exams, appointments, files (by name, tags and inside their content), cards, questions, the public library and your ideas.",
         "kind": "Type",
         "kinds": {
           "all": "All",
