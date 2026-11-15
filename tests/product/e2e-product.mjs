@@ -3719,7 +3719,8 @@ await test('My space (8C): hide a home card and move one, motivation, default ta
     await axeScan(page, 'home-space', found);
     // the default views
     await go(page, '#app/tasks');
-    await W('input[name=task-when][value=today]:checked');
+    await W('select[name=task-when]');
+    await page.waitForFunction(() => document.querySelector('select[name=task-when]')?.value === 'today', null, { timeout: 15000 });
     await go(page, '#app/calendar');
     await W('input[name=cal-view][value=week]:checked');
     await go(page, '#app/calendar/month');

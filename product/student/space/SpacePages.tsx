@@ -265,7 +265,7 @@ function Personalize() {
               <li key={id} className={`sp-order__row ${hidden.has(id) ? 'is-off' : ''}`} data-widget-row={id}>
                 <Checkbox label={t(`${SP}.widgets.${id}`)} checked={!hidden.has(id)} onChange={(ev: ChangeEvent<HTMLInputElement>) => toggle(id, ev.target.checked)} data-testid={`show-${id}`} />
                 <span className="sp-order__btns">
-                  <IconButton icon="chevronUp" size="sm" label={t(`${SP}.custom.up`, { name: t(`${SP}.widgets.${id}`) })} disabledReason={i === 0 ? t(`${SP}.custom.first`) : undefined}
+                  <IconButton icon="chevronDown" className="sp-up" size="sm" label={t(`${SP}.custom.up`, { name: t(`${SP}.widgets.${id}`) })} disabledReason={i === 0 ? t(`${SP}.custom.first`) : undefined}
                     onClick={() => set({ homeOrder: move(d.homeOrder, id, -1) })} data-testid={`up-${id}`} />
                   <IconButton icon="chevronDown" size="sm" label={t(`${SP}.custom.down`, { name: t(`${SP}.widgets.${id}`) })} disabledReason={i === d.homeOrder.length - 1 ? t(`${SP}.custom.last`) : undefined}
                     onClick={() => set({ homeOrder: move(d.homeOrder, id, 1) })} data-testid={`down-${id}`} />
@@ -289,7 +289,7 @@ function Personalize() {
                     <li key={id} className="sp-order__row" data-nav-row={id}>
                       <span>{t(`student.nav.${id}`)}</span>
                       <span className="sp-order__btns">
-                        <IconButton icon="chevronUp" size="sm" label={t(`${SP}.custom.up`, { name: t(`student.nav.${id}`) })} disabledReason={i === 0 ? t(`${SP}.custom.first`) : undefined}
+                        <IconButton icon="chevronDown" className="sp-up" size="sm" label={t(`${SP}.custom.up`, { name: t(`student.nav.${id}`) })} disabledReason={i === 0 ? t(`${SP}.custom.first`) : undefined}
                           onClick={() => moveNav(ids, id, -1)} data-testid={`nav-up-${id}`} />
                         <IconButton icon="chevronDown" size="sm" label={t(`${SP}.custom.down`, { name: t(`student.nav.${id}`) })} disabledReason={i === ids.length - 1 ? t(`${SP}.custom.last`) : undefined}
                           onClick={() => moveNav(ids, id, 1)} data-testid={`nav-down-${id}`} />

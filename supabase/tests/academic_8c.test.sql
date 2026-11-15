@@ -34,6 +34,8 @@ reset role;
 select tests.login('eli');
 set role authenticated;
 select tests.ok(tests.count($$select * from storage.objects where bucket_id = 'avatars'$$) = 0, 'isolation 8C: Eli cannot read Dana''s picture');
+-- the hosted storage blocks plain SQL deletes unless this is set (the Storage API sets it); the policies still decide
+set storage.allow_delete_query = 'true';
 select tests.ok(tests.affected($$delete from storage.objects where bucket_id = 'avatars'$$) = 0, 'isolation 8C: nor delete it');
 reset role;
 select tests.login('owner', 'aal2');
