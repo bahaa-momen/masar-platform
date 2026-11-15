@@ -4937,7 +4937,7 @@ await test('Support (10C): the student opens a ticket with an image (Q-81 a) →
     if (s) await s.ctx.close();
     await o.ctx.close();
     sql(`update public.profiles set status = '${statusBefore}' where id = '${studentId}'`);
-    sql(`delete from public.ticket_attachments; delete from storage.objects where bucket_id = 'tickets'; delete from public.support_messages; delete from public.support_tickets; delete from public.feedback; delete from public.ticket_categories where not builtin`);
+    sql(`delete from public.ticket_attachments; delete from public.support_messages; delete from public.support_tickets; delete from public.feedback; delete from public.ticket_categories where not builtin`);
   }
 });
 
