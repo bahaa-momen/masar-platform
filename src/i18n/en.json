@@ -787,7 +787,8 @@
       "locked": "Locked for this role",
       "pending": "Waiting for decision {id}",
       "later": "Built in phase {n}",
-      "library": "Public library"
+      "library": "Public library",
+      "announcements": "Announcements"
     },
     "perm": {
       "missing": "Unavailable: needs the “{perm}” permission."
@@ -834,6 +835,9 @@
       },
       "library": {
         "manage": "Manage the public library"
+      },
+      "announcements": {
+        "manage": "Publish platform announcements"
       }
     },
     "forbidden": {
@@ -1194,7 +1198,8 @@
         "staff": "Staff",
         "settings": "Settings",
         "account": "Account",
-        "library": "Public library"
+        "library": "Public library",
+        "announcement": "Announcement"
       },
       "actions": {
         "student": {
@@ -1254,6 +1259,11 @@
           "publish": "Published a public library file",
           "unpublish": "Hid a public library file",
           "delete": "Deleted a public library file"
+        },
+        "announcement": {
+          "create": "Announcement published",
+          "update": "Announcement edited",
+          "stop": "Announcement stopped"
         }
       }
     },
@@ -4506,6 +4516,205 @@
             "noPlan": "No plan: the exam date has passed."
           }
         }
+      },
+      "notify": {
+        "desc": "What needs your attention, from your own records: tasks due soon or late, coming lectures and exams, cards due, your reminders, and announcements.",
+        "loading": "Loading notifications…",
+        "loadError": "Notifications could not be loaded right now. Check your connection and try again.",
+        "loadErrorTitle": "Could not load",
+        "retry": "Try again",
+        "tabs": {
+          "label": "Notification sections",
+          "all": "Notifications",
+          "reminders": "My reminders",
+          "settings": "Preferences"
+        },
+        "show": {
+          "legend": "Show",
+          "all": "All",
+          "unread": "Unread",
+          "hidden": "Hidden"
+        },
+        "readAll": "Mark all as read",
+        "allReadAlready": "No unread notifications",
+        "empty": {
+          "all": {
+            "title": "No notifications now",
+            "desc": "When a task, lecture or exam comes close, or a reminder is due, it shows here."
+          },
+          "unread": {
+            "title": "All caught up",
+            "desc": "No unread notifications."
+          },
+          "hidden": {
+            "title": "No hidden notifications",
+            "desc": "What you hide shows here, and you can bring it back."
+          }
+        },
+        "howItWorks": "Notifications are worked out from your records inside the platform whenever it is open, and refresh every half minute. Nothing arrives while it is closed yet (Phase 11).",
+        "unreadMark": "Unread:",
+        "new": "New",
+        "openLink": "Open the link",
+        "opensNew": "opens in a new window",
+        "unhide": "Show it",
+        "markRead": "Mark as read",
+        "markUnread": "Mark as unread",
+        "hide": "Hide the notification",
+        "hideAnnouncement": "Hide the announcement",
+        "announcements": "Platform announcements",
+        "lectureN": "{course} — lecture {n}",
+        "categories": {
+          "tasks": "Tasks",
+          "lectures": "Lectures",
+          "exams": "Exams",
+          "review": "Review",
+          "reminders": "My reminders",
+          "planning": "Planning",
+          "achievements": "Achievements",
+          "subscription": "Subscription",
+          "announcements": "Platform announcements"
+        },
+        "kinds": {
+          "task_due": {
+            "title": "Task due soon: {title}",
+            "detail": "Within {n} h"
+          },
+          "task_late": {
+            "title": "Late task: {title}",
+            "detail": "Due {n} day(s) ago",
+            "today": "Was due today"
+          },
+          "lecture_soon": {
+            "title": "Lecture soon: {title}",
+            "detail": "Starts in {n} min",
+            "now": "Has started"
+          },
+          "exam_soon": {
+            "title": "Exam coming: {title}",
+            "detail": "In {n} day(s)"
+          },
+          "review_due": {
+            "title": "Cards due for review",
+            "detail": "{n} card(s) waiting today"
+          },
+          "reminder": {
+            "title": "Reminder: {title}",
+            "detail": "Your reminder is due",
+            "free": "Study reminder"
+          },
+          "plan_missing": {
+            "title": "No plan for this week yet",
+            "detail": "Plan your week in the weekly planner."
+          },
+          "semester_end": {
+            "title": "The semester «{title}» ends soon",
+            "detail": "In {n} day(s)",
+            "today": "Ends today"
+          },
+          "goal_done": {
+            "title": "Goal achieved: {title}",
+            "detail": "The goal is marked done"
+          },
+          "study_goal": {
+            "title": "You reached this week's study goal",
+            "detail": "Goal: {goal}"
+          },
+          "sub_expiring": {
+            "title": "Your subscription ends soon",
+            "detail": "In {n} day(s). Renew from the subscription page."
+          },
+          "sub_readonly": {
+            "title": "Your subscription ended: read-only",
+            "detail": "Renew to write again. Nothing of yours is deleted."
+          }
+        },
+        "bell": {
+          "unread": "Notifications: {n} unread",
+          "none": "Notifications"
+        },
+        "home": {
+          "title": "Latest notifications",
+          "all": "All notifications",
+          "more": "and {n} more",
+          "allRead": "You have read every notification.",
+          "none": "No notifications now."
+        },
+        "reminder": {
+          "title": "Reminders",
+          "add": "Add a reminder",
+          "addFree": "New study reminder",
+          "new": "New reminder",
+          "newFree": "New study reminder",
+          "edit": "Edit the reminder",
+          "date": "Day",
+          "time": "Time",
+          "note": "Note (optional)",
+          "noteFree": "What should we remind you of?",
+          "zone": "{zone} time.",
+          "deleteTitle": "Delete the reminder",
+          "deleteDesc": "This reminder is deleted for good. The item itself does not change.",
+          "delete": "Delete",
+          "passed": "passed",
+          "none": "No reminders.",
+          "mine": "My reminders",
+          "mineHint": "All your reminders: on tasks, exams, lectures and events, and free study reminders. A reminder shows among the notifications when its time comes.",
+          "itemHint": {
+            "task": "The reminder shows among the notifications at its time, besides the task's automatic due notice.",
+            "exam": "The reminder shows among the notifications at its time, besides the exam's automatic notices before it.",
+            "lecture": "The reminder shows among the notifications at its time, besides the lecture's automatic notice before it starts.",
+            "event": "The reminder shows among the notifications at its time."
+          },
+          "v": {
+            "date": "Choose the day.",
+            "time": "Choose the time.",
+            "past": "Choose a time that has not passed.",
+            "far": "Two years from today at most.",
+            "noteRequired": "Write what to remind you of.",
+            "noteLong": "500 characters at most."
+          }
+        },
+        "cancel": "Cancel",
+        "save": "Save",
+        "toast": {
+          "settingsSaved": "Notification preferences saved.",
+          "reminderAdded": "Reminder added.",
+          "reminderSaved": "Reminder saved.",
+          "reminderDeleted": "Reminder deleted."
+        },
+        "settings": {
+          "categories": "What shows in the notifications",
+          "always": "Always shown: {list}.",
+          "timing": "Timing",
+          "lectureMinutes": "Before a lecture (minutes)",
+          "lectureHint": "From 5 to 120 minutes.",
+          "taskHours": "Before a task is due (hours)",
+          "taskHint": "From 1 to 168 hours (a week).",
+          "examDays": "Before an exam (days)",
+          "examHint": "Up to 5 numbers from 1 to 30, like: 7, 3, 1. You get a notice at each.",
+          "browserTitle": "Browser alert",
+          "browser": "Alert me through the browser too",
+          "browserHint": "Works only while the platform is open in a tab (even if it is not in front). The browser asks for your permission the first time.",
+          "permission": {
+            "unsupported": "Your browser does not support site alerts.",
+            "default": "The browser's permission has not been asked yet.",
+            "granted": "The browser allows alerts.",
+            "denied": "The browser blocks alerts from this site. Change it in the browser's settings."
+          },
+          "channels": "Notification channels",
+          "inApp": "Inside the platform",
+          "working": "Working",
+          "email": "E-mail",
+          "push": "Phone and browser notifications while the platform is closed",
+          "later": "Not available yet",
+          "channelsHint": "E-mail and phone notifications are built in Phase 11, and will not show as available before they are really tested.",
+          "save": "Save preferences",
+          "v": {
+            "lectureMinutes": "Enter a number from 5 to 120.",
+            "taskHours": "Enter a number from 1 to 168.",
+            "examDays": "Enter up to 5 different numbers from 1 to 30, like: 7, 3, 1."
+          },
+          "listSep": ", "
+        }
       }
     },
     "settings": {
@@ -4656,6 +4865,72 @@
         "close": "Close",
         "download": "Download",
         "noPreview": "This type has no preview inside the site. Download it to open it."
+      },
+      "announcements": {
+        "desc": "A message to every subscriber, on their home page and among their notifications, from now or a set time, until an optional end. Every publish, edit and stop is in the audit log.",
+        "add": "New announcement",
+        "loading": "Loading…",
+        "loadError": "Announcements could not be loaded. Refresh the page.",
+        "empty": "No announcements yet",
+        "emptyDesc": "Press «New announcement» to write the first one.",
+        "status": {
+          "scheduled": "Scheduled",
+          "running": "Showing now",
+          "ended": "Ended",
+          "stopped": "Stopped"
+        },
+        "edit": "Edit",
+        "stop": "Stop",
+        "from": "From {at}",
+        "until": "until {at}",
+        "noEnd": "no end",
+        "stoppedAt": "stopped {at}",
+        "privacy": "Who read or hid an announcement is not shown here.",
+        "editTitle": "Edit the announcement",
+        "addTitle": "New announcement to every subscriber",
+        "cancel": "Cancel",
+        "save": "Save",
+        "publish": "Publish",
+        "saved": "Announcement saved.",
+        "published": "Announcement published to every subscriber.",
+        "f": {
+          "title": "Title",
+          "body": "Text (optional)",
+          "link": "Link (optional)",
+          "linkHint": "https only, like https://example.org",
+          "startNow": "Starts now",
+          "startDate": "Start day",
+          "startTime": "Start time",
+          "endDate": "End day (optional)",
+          "endHint": "Without an end it stays until you stop it.",
+          "endTime": "End time",
+          "zone": "Times in {zone}."
+        },
+        "v": {
+          "title": "Write the title.",
+          "titleLong": "120 characters at most.",
+          "body": "2000 characters at most.",
+          "link": "Enter a valid link starting with https://",
+          "start": "Choose the start day and time.",
+          "end": "Choose the end day and time together.",
+          "endAfter": "The end is after the start and in the future."
+        },
+        "errors": {
+          "forbidden": "You do not hold the announcements permission, or the two-step session ended.",
+          "notFound": "The announcement was not found. Refresh the page.",
+          "title": "A title is required (120 characters at most).",
+          "body": "The text is too long.",
+          "link": "The link is not accepted: https only.",
+          "ends": "The end must be after the start and in the future.",
+          "starts": "The start is too far ahead (a year at most).",
+          "state": "This announcement is stopped and cannot change.",
+          "limit": "The maximum number of announcements is reached.",
+          "network": "Could not connect. Try again.",
+          "unknown": "Something unexpected went wrong. Try again."
+        },
+        "stopTitle": "Stop «{title}»",
+        "stopDesc": "The announcement disappears for every subscriber at once, and stays here and in the audit log. It cannot run again (write a new one if needed).",
+        "stopped": "«{title}» stopped."
       }
     },
     "mfa": {

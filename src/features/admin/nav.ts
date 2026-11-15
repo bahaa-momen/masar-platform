@@ -1,7 +1,7 @@
 import type { IconName } from '../../components/icons/Icon';
 import type { PermKey } from './model';
 
-export type AdminSectionId = 'overview' | 'students' | 'subscriptions' | 'support' | 'feedback' | 'staff' | 'contact' | 'audit' | 'settings' | 'library' | 'access';
+export type AdminSectionId = 'overview' | 'students' | 'subscriptions' | 'support' | 'feedback' | 'staff' | 'contact' | 'audit' | 'settings' | 'library' | 'announcements' | 'access';
 
 export interface AdminSection {
   id: AdminSectionId;
@@ -25,6 +25,7 @@ export const ADMIN_SECTIONS: AdminSection[] = [
   { id: 'audit', icon: 'log', perm: 'audit.view' },
   { id: 'settings', icon: 'settings', perm: 'settings.manage' },
   { id: 'library', icon: 'folder', perm: 'library.manage', productOnly: true },
+  { id: 'announcements', icon: 'chat', perm: 'announcements.manage', productOnly: true },
   { id: 'access', icon: 'lock', perm: 'access.exceptional', pending: 'D-05' },
 ];
 

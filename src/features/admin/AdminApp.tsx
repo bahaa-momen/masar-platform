@@ -14,7 +14,7 @@ import { ADMIN_SECTIONS, adminHref, adminSection, parseAdminHash, type AdminPath
 import { ADMIN_PAGES } from './pages';
 import { AdminNotFound, LaterSection, PendingSection } from './pages/Misc';
 import './admin.css';
-import { AdminModeContext as ModeContext, type AdminMode } from './mode';
+import { AdminModeContext as ModeContext, hasProductPage, type AdminMode } from './mode';
 
 function useAdminPath(): AdminPath | null {
   const [path, setPath] = useState(() => parseAdminHash(window.location.hash));
@@ -29,10 +29,11 @@ function useAdminPath(): AdminPath | null {
 function SideNav({ current, onNavigate }: { current: string; onNavigate?: () => void }) {
   const { t } = useApp();
   const { can } = useAdmin();
-  const { later, PublicLibrary } = useContext(ModeContext);
+  const mode = useContext(ModeContext);
+  const { later } = mode;
   return (
     <ul className="ad-nav__list">
-      {ADMIN_SECTIONS.filter((s) => !s.productOnly || PublicLibrary).map((s) => {
+      {ADMIN_SECTIONS.filter((s) => !s.productOnly || hasProductPage(mode, s.id)).map((s) => {
         const locked = Boolean(s.pending) || Boolean(later[s.id]) || !can(s.perm);
         return (
           <li key={s.id}>
@@ -134,9 +135,10 @@ function Shell({ current, children }: { current: string; children: ReactNode }) 
 function Inner() {
   const { t, brandName } = useApp();
   const { can, actor, me } = useAdmin();
-  const { later, PublicLibrary } = useContext(ModeContext);
+  const mode = useContext(ModeContext);
+  const { later } = mode;
   const path = useAdminPath();
-  const sections = ADMIN_SECTIONS.filter((s) => !s.productOnly || PublicLibrary);
+  const sections = ADMIN_SECTIONS.filter((s) => !s.productOnly || hasProductPage(mode, s.id));
   const first = sections.find((s) => !s.pending && !later[s.id] && can(s.perm))?.id ?? 'overview';
 
   useEffect(() => {
@@ -144,7 +146,7 @@ function Inner() {
   }, [path, first]);
 
   const found = path ? adminSection(path.section) : null;
-  const section = found && (!found.productOnly || PublicLibrary) ? found : null;
+  const section = found && (!found.productOnly || hasProductPage(mode, found.id)) ? found : null;
   useEffect(() => {
     const what = !path ? '' : section ? t(`admin.nav.${section.id}`) : t('admin.notFound.title');
     document.title = t('admin.titles.page', { page: what, name: brandName });
@@ -180,13 +182,13 @@ function Inner() {
  * Phase 1E admin dashboard (#admin/...). With no props: the labelled in-memory simulation (preview).
  * Phase 2 passes the live store (real tables and RPCs) and `live`.
  */
-export function AdminApp({ Provider = AdminStoreProvider, live = false, later = {}, StaffActions, StudentStorage, StorageQuotaSetting, PublicLibrary }: {
+export function AdminApp({ Provider = AdminStoreProvider, live = false, later = {}, StaffActions, StudentStorage, StorageQuotaSetting, PublicLibrary, Announcements }: {
   Provider?: ComponentType<{ children: ReactNode }>; live?: boolean; later?: AdminMode['later']; StaffActions?: AdminMode['StaffActions'];
   StudentStorage?: AdminMode['StudentStorage']; StorageQuotaSetting?: AdminMode['StorageQuotaSetting'];
-  PublicLibrary?: AdminMode['PublicLibrary'];
+  PublicLibrary?: AdminMode['PublicLibrary']; Announcements?: AdminMode['Announcements'];
 } = {}) {
   return (
-    <ModeContext.Provider value={{ live, later, StaffActions, StudentStorage, StorageQuotaSetting, PublicLibrary }}>
+    <ModeContext.Provider value={{ live, later, StaffActions, StudentStorage, StorageQuotaSetting, PublicLibrary, Announcements }}>
       <Provider>
         <Inner />
       </Provider>

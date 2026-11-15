@@ -29,6 +29,7 @@ import { G, useScaleText } from '../grades/parts';
 import { useInsights } from '../insights/InsightsPages';
 import { I as IN, useInsightParams } from '../insights/parts';
 import { viewOf } from '../insights/model';
+import { AnnouncementBanner, HomeNotices } from '../notify/parts';
 
 const H = 'product.student.home';
 
@@ -43,7 +44,8 @@ const More = ({ href, label }: { href: string; label: string }) => <a href={href
 /**
  * The real home page (plan §7): today's lectures and events, tasks due soon and late ones, the
  * coming exams and the current courses — all from the student's own data. Widgets of later phases
- * are shown locked with their phase (grades 5, notifications and customising 8). Phase 4A adds the
+ * are shown locked with their phase (customising 8C; Phase 8A made the notifications real: the
+ * running announcements on top and the latest unread notifications next to the locked widget). Phase 4A adds the
  * real study-hours widget (finished sessions of today and this week against the student's goals).
  */
 export function HomePage({ data }: { data: AcademicData }) {
@@ -77,6 +79,7 @@ export function HomePage({ data }: { data: AcademicData }) {
     return (
       <>
         <PageHeader title={first ? t(`student.home.greet.${greet}`, { name: first }) : t('student.nav.home')} description={t(`${H}.desc`)} />
+        <AnnouncementBanner />
         <EmptyState icon="grad" title={t(`${H}.start.title`)} description={t(`${H}.start.desc`)}
           action={<a className="ui-btn ui-btn--primary ui-btn-link" href={appHref('courses', 'semesters')} data-testid="home-start"><span className="ui-btn__label">{t(`${H}.start.action`)}</span></a>} />
         <LockedWidgets />
@@ -88,6 +91,7 @@ export function HomePage({ data }: { data: AcademicData }) {
       <PageHeader title={first ? t(`student.home.greet.${greet}`, { name: first }) : t('student.nav.home')}
         badge={sem && weeks && weeks.current !== null ? <span className="pr-week-chip" data-testid="home-week-chip" data-week={weeks.current} data-total={weeks.total}>{t(`${H}.weekChip`, { n: n(weeks.current), total: n(weeks.total) })}</span> : undefined}
         description={<>{formatDate(now, fmt)}{sem && week !== null && <> · {t('student.home.semesterWeek', { sem: sem.name, n: n(week) })}</>}</>} />
+      <AnnouncementBanner />
       <HomeStats data={data} lectures={lectures.filter((x) => !x.l.cancelledAt).length} overdue={tasks.overdue} exam={exams[0]} />
       <nav className="pc-actions pp-quick" aria-label={t(`${H}.quickLabel`)}>
         <a className="ui-btn ui-btn--secondary ui-btn--sm ui-btn-link" href={appHref('tasks')}><Icon name="tasks" size={16} /><span className="ui-btn__label">{t('student.nav.tasks')}</span></a>
@@ -367,12 +371,15 @@ function InsightsWidget({ data }: { data: AcademicData }) {
 function LockedWidgets() {
   const { t } = useApp();
   return (
-    <section className="st-stack pp-section" aria-labelledby="home-locked" data-testid="home-locked">
-      <h2 id="home-locked" className="st-section__title">{t(`${H}.locked.title`)}</h2>
-      <div className="st-grid">
-        <PlannedNotice title={t('product.student.courses.detail.plannedTitle', { n: '8' })} description={t(`${H}.locked.notifications`)} />
-        <PlannedNotice title={t('product.student.courses.detail.plannedTitle', { n: '8' })} description={t(`${H}.locked.customize`)} />
-      </div>
-    </section>
+    <>
+      {/* Phase 8A: the latest unread notifications */}
+      <div className="pp-section"><HomeNotices /></div>
+      <section className="st-stack pp-section" aria-labelledby="home-locked" data-testid="home-locked">
+        <h2 id="home-locked" className="st-section__title">{t(`${H}.locked.title`)}</h2>
+        <div className="st-grid">
+          <PlannedNotice title={t('product.student.courses.detail.plannedTitle', { n: '8' })} description={t(`${H}.locked.customize`)} />
+        </div>
+      </section>
+    </>
   );
 }

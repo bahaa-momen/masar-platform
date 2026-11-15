@@ -91,7 +91,7 @@ check('P-15 product/ does not import sample data, simulation or preview-only mod
 
 // P-16. Every audit action and target kind written by the database or the API routes has a label in both languages.
 const auditSrc = [sql, ...code(product.filter((f) => f.startsWith('app/api/') || f.startsWith('product/server/'))).map((f) => fs.readFileSync(f, 'utf8'))].join('\n');
-const auditActions = new Set([...auditSrc.matchAll(/'((?:account|owner|student|staff|sub|settings|library)\.[a-z_]+)'/g)].map((m) => m[1]).filter((a) => !['settings.manage', 'staff.manage', 'library.manage'].includes(a)));
+const auditActions = new Set([...auditSrc.matchAll(/'((?:account|owner|student|staff|sub|settings|library|announcement)\.[a-z_]+)'/g)].map((m) => m[1]).filter((a) => !['settings.manage', 'staff.manage', 'library.manage'].includes(a)));
 const auditKinds = new Set([...sql.matchAll(/private\.audit\([^,]+,[^,]+,\s*'([a-z_]+)'/g)].map((m) => m[1]));
 check('P-16 Audit actions and kinds have labels (ar + en)', [
   ...[...auditActions].filter((a) => !ar.has(`admin.audit.actions.${a}`) || !en.has(`admin.audit.actions.${a}`)).map((a) => `action ${a}`),

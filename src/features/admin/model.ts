@@ -27,6 +27,7 @@ export const PERMISSIONS = [
   'contact.manage', 'contact.own',
   'staff.manage', 'audit.view', 'settings.manage',
   'library.manage',
+  'announcements.manage',
   'access.exceptional',
 ] as const;
 export type PermKey = typeof PERMISSIONS[number];
@@ -51,13 +52,13 @@ export const ROLE_DEFAULTS: Record<StaffRole, PermKey[]> = {
 /** ⚙️ in the matrix: what the owner may grant (or deny) per staff member. */
 export const GRANTABLE: Record<StaffRole, PermKey[]> = {
   owner: [],
-  admin: [...ROLE_DEFAULTS.admin.filter((k) => k !== 'contact.own'), 'contact.manage', 'library.manage'],
+  admin: [...ROLE_DEFAULTS.admin.filter((k) => k !== 'contact.own'), 'contact.manage', 'library.manage', 'announcements.manage'],
   supervisor: [
     'reports.view', 'users.view', 'users.create', 'users.suspend',
     'subscriptions.view', 'subscriptions.manage', 'subscriptions.renew',
     'tickets.view', 'tickets.reply', 'tickets.assign',
     'feedback.view', 'feedback.manage',
-    'library.manage',
+    'library.manage', 'announcements.manage',
   ],
 };
 

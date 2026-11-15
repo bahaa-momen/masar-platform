@@ -2,6 +2,7 @@ import type { PostgrestError } from '@supabase/supabase-js';
 import { browserClient } from '../../supabase/client';
 import { getText, putObject } from '../../supabase/storage';
 import type { PublicItem, PublicSave } from '../../library/shared';
+import { addDaysKey } from '../../../src/lib/tz';
 
 /**
  * Phase 3A data access: the student's own semesters, courses and specializations.
@@ -1394,4 +1395,161 @@ export async function answerQuestion(attemptId: string, questionId: string, a: {
 }
 export async function finishAttempt(id: string): Promise<void> {
   one(await run(browserClient().from('practice_attempts').update({ finished_at: new Date().toISOString() }).eq('id', id).select('id')) as Row[]);
+}
+
+// ------------------------------------------------------------------ Phase 8A (supabase/migrations/20261124000100_notifications_8a.sql)
+/** Categories the student can turn off; the subscription and announcements are always shown. */
+export const NOTICE_CATEGORIES = ['tasks', 'lectures', 'exams', 'review', 'reminders', 'planning', 'achievements'] as const;
+export type NoticeCategory = (typeof NOTICE_CATEGORIES)[number];
+export interface NotifySettings {
+  id: string | null; disabled: NoticeCategory[]; lectureMinutes: number; taskHours: number; examDays: number[];
+  /** Q-58 (a): an alert of the browser, only while the site is open in a tab */
+  browser: boolean;
+}
+export const DEFAULT_NOTIFY_SETTINGS: NotifySettings = { id: null, disabled: [], lectureMinutes: 15, taskHours: 24, examDays: [7, 3, 1], browser: false };
+export type NotifySettingsInput = Omit<NotifySettings, 'id'>;
+export interface NoticeState { key: string; readAt: string | null; hiddenAt: string | null }
+export type NoticeMark = 'read' | 'unread' | 'hidden';
+/** A reminder on one item (task / exam / lecture / personal event) or free (a study reminder with its note). */
+export interface Reminder { id: string; taskId: string | null; examId: string | null; lectureId: string | null; eventId: string | null; remindAt: string; note: string; createdAt: string }
+export type ReminderTarget = { kind: 'task' | 'exam' | 'lecture' | 'event'; id: string } | null;
+export interface Announcement { id: string; title: string; body: string; linkUrl: string | null; startsAt: string; endsAt: string | null }
+
+/** What the notification centre reads (Q-57 a: the notifications are computed from these in the browser). */
+export interface NotifySources {
+  semesters: Semester[]; courses: Course[];
+  /** open tasks due from 31 days ago to 8 days ahead */
+  tasks: Task[];
+  /** exams from a day ago to 31 days ahead */
+  exams: Exam[];
+  /** lectures from a day ago to two days ahead */
+  lectures: Lecture[];
+  /** cards due today or earlier, in decks that are not archived */
+  dueCards: number;
+  /** week starts of the student's weekly plans of this and last week */
+  planWeeks: string[];
+  /** goals done in the last 8 days */
+  goals: Goal[];
+  /** sessions of the last 8 days (finished), and the weekly study goal */
+  sessions: StudySession[]; weeklyGoalMinutes: number | null;
+  reminders: Reminder[];
+  /** titles of the items her reminders are on */
+  reminderItems: { tasks: Task[]; exams: Exam[]; lectures: Lecture[]; events: CalEvent[] };
+  announcements: Announcement[];
+  states: NoticeState[];
+  settings: NotifySettings;
+  /** the owner's subscription reminder days (platform_settings.reminder_days) */
+  noticeDays: number[];
+}
+
+const NOTIFY_SETTINGS_COLS = 'id,disabled,lecture_minutes,task_hours,exam_days,browser';
+const STATE_COLS = 'key,read_at,hidden_at';
+const REMINDER_COLS = 'id,task_id,exam_id,lecture_id,event_id,remind_at,note,created_at';
+const ANNOUNCEMENT_COLS = 'id,title,body,link_url,starts_at,ends_at';
+
+const toNotifySettings = (r: Row): NotifySettings => ({
+  id: String(r.id),
+  disabled: (Array.isArray(r.disabled) ? (r.disabled as unknown[]).map(String) : []).filter((c): c is NoticeCategory => (NOTICE_CATEGORIES as readonly string[]).includes(c)),
+  lectureMinutes: Number(r.lecture_minutes ?? 15), taskHours: Number(r.task_hours ?? 24),
+  examDays: Array.isArray(r.exam_days) ? (r.exam_days as unknown[]).map(Number) : [7, 3, 1], browser: Boolean(r.browser),
+});
+const toState = (r: Row): NoticeState => ({ key: String(r.key), readAt: isoOrNull(r.read_at), hiddenAt: isoOrNull(r.hidden_at) });
+export const toReminder = (r: Row): Reminder => ({
+  id: String(r.id), taskId: strOrNull(r.task_id), examId: strOrNull(r.exam_id), lectureId: strOrNull(r.lecture_id), eventId: strOrNull(r.event_id),
+  remindAt: new Date(String(r.remind_at)).toISOString(), note: String(r.note ?? ''), createdAt: String(r.created_at),
+});
+export const toAnnouncement = (r: Row): Announcement => ({
+  id: String(r.id), title: String(r.title), body: String(r.body ?? ''), linkUrl: r.link_url ? String(r.link_url) : null,
+  startsAt: new Date(String(r.starts_at)).toISOString(), endsAt: r.ends_at ? new Date(String(r.ends_at)).toISOString() : null,
+});
+
+/** Rows of `table` whose id is in `ids` (in pieces, so the address stays short). */
+async function byIds(table: string, cols: string, ids: string[]): Promise<Row[]> {
+  const out: Row[] = [];
+  const list = [...new Set(ids)];
+  for (let i = 0; i < list.length; i += 150) {
+    out.push(...(await run(browserClient().from(table).select(cols).in('id', list.slice(i, i + 150))) as unknown as Row[]));
+  }
+  return out;
+}
+
+/** Everything the notification centre needs, read with the student's own session (RLS decides). */
+export async function loadNotifySources(today: string): Promise<NotifySources> {
+  const db = browserClient();
+  const now = Date.now();
+  const at = (ms: number) => new Date(ms).toISOString();
+  const day = 864e5;
+  const [semesters, courses, tasks, exams, lectures, dueRows, decks, plans, goals, sessions, focus, reminders, announcements, states, settings, noticeDays] = await Promise.all([
+    run(db.from('semesters').select(SEM_COLS).order('starts_on', { ascending: false })),
+    loadAll('courses', COURSE_COLS, 1000),
+    run(db.from('tasks').select(TASK_COLS).neq('status', 'done').is('archived_at', null).not('due_at', 'is', null)
+      .gte('due_at', at(now - 31 * day)).lte('due_at', at(now + 8 * day)).order('due_at').limit(2000)),
+    run(db.from('exams').select(EXAM_COLS).gte('starts_at', at(now - day)).lte('starts_at', at(now + 31 * day)).order('starts_at').limit(500)),
+    run(db.from('lectures').select(LECTURE_COLS).is('cancelled_at', null).gte('starts_at', at(now - day)).lte('starts_at', at(now + 2 * day)).order('starts_at').limit(500)),
+    run(db.from('flashcards').select('id,deck_id').lte('due_on', today).limit(5100)),
+    run(db.from('flashcard_decks').select('id,archived_at').limit(300)),
+    run(db.from('weekly_plans').select('week_start').gte('week_start', addDaysKey(today, -13)).limit(10)),
+    run(db.from('semester_goals').select(GOAL_COLS).eq('done', true).gte('done_at', at(now - 8 * day)).limit(200)),
+    run(db.from('study_sessions').select(SESSION_COLS).eq('status', 'finished').gte('started_at', at(now - 8 * day)).limit(2000)),
+    loadFocusSettings(),
+    loadAll('reminders', REMINDER_COLS, 2100),
+    run(db.from('announcements').select(ANNOUNCEMENT_COLS).order('starts_at', { ascending: false }).limit(50)),
+    loadStates(),
+    run(db.from('notification_settings').select(NOTIFY_SETTINGS_COLS).limit(1)),
+    run(db.rpc('my_notice_days')),
+  ]);
+  const archived = new Set((decks as Row[]).filter((d) => d.archived_at).map((d) => String(d.id)));
+  const rem = (reminders as Row[]).map(toReminder);
+  const [rTasks, rExams, rLectures, rEvents] = await Promise.all([
+    byIds('tasks', TASK_COLS, rem.flatMap((r) => (r.taskId ? [r.taskId] : []))),
+    byIds('exams', EXAM_COLS, rem.flatMap((r) => (r.examId ? [r.examId] : []))),
+    byIds('lectures', LECTURE_COLS, rem.flatMap((r) => (r.lectureId ? [r.lectureId] : []))),
+    byIds('calendar_events', EVENT_COLS, rem.flatMap((r) => (r.eventId ? [r.eventId] : []))),
+  ]);
+  const days = Array.isArray(noticeDays) ? (noticeDays as unknown[]).map(Number).filter((n) => Number.isFinite(n) && n > 0) : [];
+  return {
+    semesters: (semesters as Row[]).map(toSemester), courses: courses.map(toCourse),
+    tasks: (tasks as Row[]).map(toTask), exams: (exams as Row[]).map(toExam), lectures: (lectures as Row[]).map(toLecture),
+    dueCards: (dueRows as Row[]).filter((c) => !archived.has(String(c.deck_id))).length,
+    planWeeks: (plans as Row[]).map((p) => String(p.week_start)),
+    goals: (goals as Row[]).map(toGoal), sessions: (sessions as Row[]).map(toSession), weeklyGoalMinutes: focus.weeklyGoalMinutes,
+    reminders: rem,
+    reminderItems: { tasks: rTasks.map(toTask), exams: rExams.map(toExam), lectures: rLectures.map(toLecture), events: rEvents.map(toEvent) },
+    announcements: (announcements as Row[]).map(toAnnouncement),
+    states: states.map(toState),
+    settings: (settings as Row[]).length ? toNotifySettings((settings as Row[])[0]) : DEFAULT_NOTIFY_SETTINGS,
+    noticeDays: days.length ? days : [7, 3, 1],
+  };
+}
+
+async function loadStates(): Promise<Row[]> {
+  const since = new Date(Date.now() - 180 * 864e5).toISOString();
+  const out: Row[] = [];
+  for (let from = 0; from < 21000; from += 1000) {
+    const page = await run(browserClient().from('notification_states').select(`id,${STATE_COLS}`).gte('updated_at', since).order('id').range(from, from + 999)) as unknown as Row[];
+    out.push(...page);
+    if (page.length < 1000) break;
+  }
+  return out;
+}
+
+export async function saveNotifySettings(current: NotifySettings, v: NotifySettingsInput): Promise<void> {
+  const row: Row = { disabled: v.disabled, lecture_minutes: v.lectureMinutes, task_hours: v.taskHours, exam_days: v.examDays, browser: v.browser };
+  if (current.id) one(await run(browserClient().from('notification_settings').update(row).eq('id', current.id).select('id')) as Row[]);
+  else await run(browserClient().from('notification_settings').insert(row).select('id'));
+}
+/** Read / unread / hidden for many notifications in one call (runs as the student). */
+export async function markNotices(keys: string[], state: NoticeMark): Promise<void> {
+  for (let i = 0; i < keys.length; i += 500) await run(browserClient().rpc('notification_mark', { p_keys: keys.slice(i, i + 500), p_state: state }));
+}
+export async function createReminder(target: ReminderTarget, remindAt: string, note: string): Promise<Reminder> {
+  const row: Row = { remind_at: remindAt, note: note.trim() };
+  if (target) row[`${target.kind}_id`] = target.id;
+  return toReminder(await run(browserClient().from('reminders').insert(row).select(REMINDER_COLS).single()) as unknown as Row);
+}
+export async function updateReminder(id: string, remindAt: string, note: string): Promise<void> {
+  one(await run(browserClient().from('reminders').update({ remind_at: remindAt, note: note.trim() }).eq('id', id).select('id')) as Row[]);
+}
+export async function deleteReminder(id: string): Promise<void> {
+  one(await run(browserClient().from('reminders').delete().eq('id', id).select('id')) as Row[]);
 }
