@@ -3912,7 +3912,7 @@ await test('Content search (9A): uploaded PDF (two pages with text), Word, text 
     const emptyWant = sql(`select count(*) from public.file_texts t join public.files f on f.id = t.file_id where t.owner = '${studentId}' and t.status = 'empty' and f.status = 'ready'`);
     assert(await card.getAttribute('data-ok') === okWant && await card.getAttribute('data-empty') === emptyWant && await card.getAttribute('data-pending') === '0',
       `summary: ${await card.getAttribute('data-ok')} ok (want ${okWant}), ${await card.getAttribute('data-empty')} empty (want ${emptyWant}), ${await card.getAttribute('data-pending')} pending`);
-    assert((await page.locator('[data-testid=text-index-empty]').innerText()).includes('ft-scan.pdf'), 'the scan is listed as without text');
+    assert((await page.locator('[data-testid=text-index-empty]').textContent()).includes('ft-scan.pdf'), 'the scan is listed as without text (inside the closed details)');
     await axeScan(page, 'library-text-index', found);
     // Ctrl+K: a word on page 2 of the PDF
     await page.keyboard.press('Control+k');
