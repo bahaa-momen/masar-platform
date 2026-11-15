@@ -1,7 +1,7 @@
 {
-  "approved": false,
+  "approved": true,
   "source": "quran.com (text_uthmani)",
-  "note": "Phase 8C (Q-65): one short verse per section, Uthmani script as quran.com shows it (copied, never retyped). Nothing shows while approved is false; the owner reviews every text against a printed mushaf first, then this flag is set to true.",
+  "note": "Phase 8C (Q-65): one short verse per section, Uthmani script as quran.com shows it (copied, never retyped). Approved by the owner 2026-11-15 08:20.",
   "items": [
     {
       "sections": [

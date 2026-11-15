@@ -3688,8 +3688,9 @@ await test('My space (8C): hide a home card and move one, motivation, default ta
     await go(page, '#app/space');
     await W('[data-testid=space-custom] [data-widget-row=courses]');
     await W('[data-testid=space-profile]');
-    assert(await page.locator('[data-testid=show-verses]').count() === 0, 'the verses switch shows before the owner approved the list');
-    assert(await page.locator('[data-testid=section-verse]').count() === 0, 'a verse shows before the owner approved the list');
+    // Q-65: the owner approved the verses (2026-11-15): the space page has its verse and the switch
+    assert(await page.locator('[data-testid=show-verses]').count() === 1, 'the verses switch is missing');
+    assert(await page.locator('[data-testid=section-verse][data-section=space]').count() === 0, 'a verse on a section that has none');
     await axeScan(page, 'space', found);
     // the home cards: hide the grades card, move «courses» one place up; motivation; default views; menu
     await pick('[data-testid=show-grades]');
@@ -3715,7 +3716,7 @@ await test('My space (8C): hide a home card and move one, motivation, default ta
     await W('[data-testid=home-tip]');
     tip = await page.getAttribute('[data-testid=home-tip]', 'data-tip');
     assert(sql(`select active::text from public.daily_tips where id = '${tip}'`) === 'true', 'the tip shown is not an active tip');
-    assert(await page.locator('[data-testid=section-verse]').count() === 0, 'a verse shows on home before approval');
+    assert(await page.locator('[data-testid=section-verse][data-section=home]').count() === 1, 'the home verse is missing');
     await axeScan(page, 'home-space', found);
     // the default views
     await go(page, '#app/tasks');

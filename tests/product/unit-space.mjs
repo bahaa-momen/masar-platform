@@ -71,8 +71,8 @@ test('tipOfDay: same tip all day, another the next day; falls back to general; n
   assert.equal(m.tipOfDay(tips, 'exams', '2026-11-15').occasion, 'general');
   assert.equal(m.tipOfDay([], 'general', '2026-11-15'), null);
 });
-test('verses list: not shown before the owner approves; every entry has text, a reference and known sections', () => {
-  assert.equal(verses.approved, false, 'the owner has not approved the list yet');
+test('verses list: approved by the owner; every entry has text, a reference and known sections', () => {
+  assert.equal(verses.approved, true, 'the owner approved the list (2026-11-15)');
   const known = new Set(m.NAV_IDS);
   assert.ok(verses.items.length >= 8);
   for (const v of verses.items) {
