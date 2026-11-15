@@ -33,7 +33,7 @@
 .sp-verse {
   --verse-gold: var(--color-hero-gold);
   position: relative; isolation: isolate; overflow: hidden;
-  margin: 0 auto var(--space-4); max-inline-size: 56rem;
+  margin: 0 0 var(--space-4); inline-size: 100%; box-sizing: border-box;
   padding-block: var(--space-5) var(--space-4); padding-inline: clamp(var(--space-5), 6vw, var(--space-9));
   text-align: center; color: var(--color-hero-ink);
   background:
