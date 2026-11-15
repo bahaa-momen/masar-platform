@@ -12,7 +12,8 @@ export function LiveContactProvider({ children }: { children: ReactNode }) {
   const [value, setValue] = useState<LiveContact>({ channels: [], message: '' });
   useEffect(() => {
     let alive = true;
-    void (async () => {
+    // Again after signing in or out: "your supervisor" (Q-79 a) depends on who is asking.
+    const load = async () => {
       try {
         const { data, error } = await browserClient().rpc('contact_channels');
         if (error || !data || !alive) return;
@@ -25,8 +26,12 @@ export function LiveContactProvider({ children }: { children: ReactNode }) {
           })),
         });
       } catch { /* the empty state stays */ }
-    })();
-    return () => { alive = false; };
+    };
+    void load();
+    const { data: sub } = browserClient().auth.onAuthStateChange((event: string) => {
+      if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') void load();
+    });
+    return () => { alive = false; sub.subscription.unsubscribe(); };
   }, []);
   return <LiveContactContext.Provider value={value}>{children}</LiveContactContext.Provider>;
 }
