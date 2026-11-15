@@ -732,8 +732,9 @@ await test('Lectures (3B-1): backlog, status and attendance, one-lecture edit/ca
   const lecDay = sql(`select to_char(starts_at at time zone 'Asia/Hebron', 'YYYY-MM-DD') from public.lectures where id = '${lecUp}'`);
   await go(page, `#app/lectures/${lecUp}`);
   await page.waitForSelector('[data-testid=lecture-info]');
-  const locked = await page.locator('[data-testid=lecture-locked]').innerText();
-  assert(locked.includes(tr(`${LE}.detail.reminders`)), 'reminders not shown as locked (Q-9)');
+  // Phase 8A: the reminders card replaced the Q-9 locked notice
+  await page.waitForSelector('[data-testid=item-reminders][data-kind=lecture] [data-testid=reminder-add]');
+  assert((await page.locator('[data-testid=item-reminders][data-kind=lecture]').innerText()).includes(tr('product.student.notify.reminder.title')), 'lecture reminders card missing (8A)');
   assert(await page.locator('[data-testid=linked-files][data-kind=lecture]').count() === 1, 'lecture files section missing (6B)');
   await page.selectOption(`[data-testid=lecture-status] select[name="attendance-${lecUp}"]`, 'attended');
   await waitSql(`select attendance from public.lectures where id = '${lecUp}'`, 'attended', 'attendance not stored');
@@ -791,7 +792,8 @@ await test('Lectures (3B-1): backlog, status and attendance, one-lecture edit/ca
     await page.reload();
     await page.waitForFunction(() => document.documentElement.lang === 'en', null, { timeout: 15000 });
     await page.waitForSelector('[data-testid=lecture-info]');
-    assert((await page.locator('[data-testid=lecture-locked]').innerText()).includes(trEn(`${LE}.detail.reminders`)), 'English lecture texts missing');
+    await page.waitForSelector('[data-testid=item-reminders][data-kind=lecture]');
+    assert((await page.locator('[data-testid=item-reminders][data-kind=lecture]').innerText()).includes(trEn('product.student.notify.reminder.title')), 'English lecture texts missing');
     await go(page, '#app/timetable');
     await page.waitForSelector(`.st-tt__slot[data-entry="${entryA}"]`);
   } finally {
@@ -898,7 +900,7 @@ await test('Tasks (3B-2): validation, task with course/date/priority, done and r
   const row = sql(`select title || '|' || priority || '|' || course_id || '|' || all_day || '|' || ${hebronHm('due_at')} || '|' || to_char(due_at at time zone 'Asia/Hebron', 'YYYY-MM-DD') from public.tasks where id = '${taskA}' and owner = '${studentId}'`);
   assert(row === `تقرير المختبر 1|high|${courseA}|false|20:00|${isoIn(2)}`, `task fields: ${row}`);
   await W('[data-testid=task-info]');
-  assert((await page.locator('[data-testid=task-locked]').innerText()).includes(tr(`${TK}.detail.reminders`)), 'reminders not shown locked (Q-9)');
+  await W('[data-testid=item-reminders][data-kind=task] [data-testid=reminder-add]');
   await axeScan(page, 'task-detail', found);
   await page.screenshot({ path: `${SHOTS}/23-task-detail.png` });
   // done, then reopened
@@ -1163,8 +1165,9 @@ await test('Exams, events and home (3B-2): exam with countdown and own readiness
     assert(await page.getAttribute('[data-testid=home-week-chip]', 'data-week') === wkNow && await page.getAttribute('[data-testid=home-week-chip]', 'data-total') === wkTotal, `week chip ≠ database (${wkNow}/${wkTotal})`);
   }
   const lockedText = await page.locator('[data-testid=home-locked]').innerText();
-  // Phase 4A: study hours became a real widget; 5A grades and 5B early warnings too; notifications (8) stay locked
-  assert(!lockedText.includes(tr(`${HK}.locked.warnings`)) && lockedText.includes(tr(`${HK}.locked.notifications`)), 'later widgets not shown locked');
+  // Phase 4A: study hours became a real widget; 5A grades and 5B early warnings too; 8A the notifications; customising (8C) stays locked
+  assert(!lockedText.includes(tr(`${HK}.locked.warnings`)) && !lockedText.includes(tr(`${HK}.locked.notifications`)) && lockedText.includes(tr(`${HK}.locked.customize`)), 'later widgets not shown locked');
+  assert(await page.locator('[data-testid=home-notices]').count() === 1, 'latest notifications widget missing (8A)');
   await page.waitForSelector('[data-widget=insights]');
   await axeScan(page, 'home', found);
   await page.screenshot({ path: `${SHOTS}/27-home.png` });
@@ -1181,7 +1184,7 @@ await test('Exams, events and home (3B-2): exam with countdown and own readiness
     await page.reload();
     await page.waitForFunction(() => document.documentElement.lang === 'en', null, { timeout: 15000 });
     await page.waitForSelector('[data-testid=home-locked]');
-    assert((await page.locator('[data-testid=home-locked]').innerText()).includes(trEn(`${HK}.locked.notifications`)), 'English home texts missing');
+    assert((await page.locator('[data-testid=home-locked]').innerText()).includes(trEn(`${HK}.locked.customize`)), 'English home texts missing');
     for (const h of [`#app/exams/${examA}`, `#app/tasks/${taskA}`, `#app/calendar/event/${gymFirst}`, '#app/tasks', '#app/calendar']) {
       await go(page, h);
       await page.waitForSelector('#page-title', { timeout: 15000 });
@@ -3138,6 +3141,271 @@ await test('Practice (7B): another student sees none of it, the owner sees nothi
     sql(`update public.subscriptions set expires_at = now() + interval '30 days' where student_id = '${studentId}' and status = 'active'`);
     sql(`delete from public.practice_attempts where owner = '${studentId}'; delete from public.practice_questions where owner = '${studentId}'; delete from public.insight_responses where owner = '${studentId}' and rule_key in ('review_weak','review_plan')`);
     sql(`delete from public.exams where id = '${qzExam}'`);
+  }
+});
+
+// ------------------------------------------------------------------ Phase 8A: notifications, reminders, announcements
+const NT = 'product.student.notify';
+let ntTask = '';
+let ntExam = '';
+await test('Notifications (8A): the bell and the list from her own records — a task due in 3 h, an online lecture in 10 min with "join", an exam in 2 days (threshold 3); opening one marks it read, hide / show, read all; preferences — validation, a category off, exam days "٥، ٢" give a new notice; the browser alert while the tab is in the background (Q-58); reminders on a task (validation, edit) and a free study reminder that shows when due, delete; an announcement from the owner (validation, https only) on her home page, hidden by her, stopped and audited; English; axe', async () => {
+  sql(`update public.student_preferences set language = 'ar', week_starts_on = 6, time_zone = 'Asia/Hebron' where user_id = '${studentId}'`);
+  sql(`delete from public.notification_states where owner = '${studentId}'; delete from public.notification_settings where owner = '${studentId}'; delete from public.reminders where owner = '${studentId}'; delete from public.announcements`);
+  sql(`update public.courses set archived_at = null, status = 'in_progress' where id = '${courseA}'`);
+  ntTask = sql(`insert into public.tasks (owner, course_id, title, due_at, time_zone) values ('${studentId}', '${courseA}', 'مهمة-الإشعار', now() + interval '3 hours', 'Asia/Hebron') returning id`).split('\n')[0];
+  ntExam = sql(`insert into public.exams (owner, course_id, kind, title, starts_at) values ('${studentId}', '${courseA}', 'midterm', 'امتحان-الإشعار', now() + interval '2 days' - interval '1 hour') returning id`).split('\n')[0];
+  const ntLec = sql(`insert into public.lectures (owner, course_id, title, starts_at, duration_minutes, delivery, meeting_url) values ('${studentId}', '${courseA}', 'محاضرة-الإشعار', now() + interval '10 minutes', 60, 'online', 'https://meet.example.org/abc') returning id`).split('\n')[0];
+  const found = [];
+  const { page, ctx, logs } = await newPage();
+  const W = (sel, o) => page.waitForSelector(sel, { timeout: 20000, ...o }).catch(async (e) => {
+    const where = await page.evaluate(() => [location.hash, [...document.querySelectorAll('.ui-toast__msg')].map((x) => x.textContent).join(' / ')].join(' | ')).catch(() => '');
+    throw new Error(`${sel} — ${String(e.message).split('\n')[0]} — at ${where}`);
+  });
+  const notice = (prefix) => `[data-testid=notify-list] [data-notice^="${prefix}"]`;
+  try {
+    await login(page, STUDENT);
+    await page.waitForFunction(() => location.hash === '#account');
+    await go(page, '#app/home');
+    await W('[data-testid=notify-bell]');
+    await page.waitForFunction(() => Number(document.querySelector('[data-testid=notify-bell]')?.getAttribute('data-unread')) >= 3, null, { timeout: 20000 });
+    await W('[data-testid=home-notices] .nt-item');
+    assert(await page.locator('.st-nav__link[data-section=notifications] .st-nav__soon').count() === 0, 'notifications still "soon" in the menu');
+    // 1. the list
+    await page.click('[data-testid=notify-bell]');
+    await W('[data-testid=notify-page] [data-testid=notify-all]');
+    await W(notice(`task:${ntTask}:due:`));
+    await W(`${notice(`lecture:${ntLec}:`)} [data-testid=join-lecture]`);
+    assert(await page.getAttribute(`${notice(`lecture:${ntLec}:`)} [data-testid=join-lecture]`, 'rel') === 'noopener noreferrer', 'join link without rel');
+    await W(notice(`exam:${ntExam}:3:`));
+    assert((await page.locator(notice(`task:${ntTask}:due:`)).innerText()).includes('مهمة-الإشعار'), 'task notice without its title');
+    await axeScan(page, 'notifications', found);
+    await page.screenshot({ path: `${SHOTS}/80-notifications.png` });
+    // 2. opening one marks it read (database), hide / show
+    const taskKey = await page.getAttribute(notice(`task:${ntTask}:due:`), 'data-notice');
+    await page.click(`${notice(`task:${ntTask}:due:`)} a.nt-item__link`);
+    await page.waitForFunction((id) => location.hash === `#app/tasks/${id}`, ntTask);
+    await waitSql(`select count(*) from public.notification_states where owner = '${studentId}' and key = '${taskKey}' and read_at is not null`, '1', 'opening a notification did not mark it read');
+    await go(page, '#app/notifications');
+    await W(`${notice(`task:${ntTask}:due:`)}[data-read=true]`);
+    const examKey = await page.getAttribute(notice(`exam:${ntExam}:3:`), 'data-notice');
+    await page.click(`${notice(`exam:${ntExam}:3:`)} [data-testid=notice-hide]`);
+    await waitSql(`select count(*) from public.notification_states where owner = '${studentId}' and key = '${examKey}' and hidden_at is not null`, '1', 'hide not stored');
+    await page.waitForSelector(notice(`exam:${ntExam}:3:`), { state: 'detached', timeout: 10000 });
+    await page.check('input[name=notify-show][value=hidden]', { force: true });
+    await W(`${notice(`exam:${ntExam}:3:`)}[data-hidden=true] [data-testid=notice-show]`);
+    await page.click(`${notice(`exam:${ntExam}:3:`)} [data-testid=notice-show]`);
+    await waitSql(`select count(*) from public.notification_states where owner = '${studentId}' and key = '${examKey}' and hidden_at is null and read_at is null`, '1', 'show did not clear the marker');
+    await page.check('input[name=notify-show][value=all]', { force: true });
+    await W(`${notice(`exam:${ntExam}:3:`)}[data-read=false]`);
+    await page.click('[data-testid=notify-read-all]');
+    await W('[data-testid=notify-all][data-unread="0"]');
+    await page.waitForFunction(() => document.querySelector('[data-testid=notify-bell]')?.getAttribute('data-unread') === '0', null, { timeout: 10000 });
+    const shownN = Number(await page.getAttribute('[data-testid=notify-all]', 'data-count'));
+    await waitSql(`select count(*) >= ${shownN} from public.notification_states where owner = '${studentId}' and read_at is not null`, 't', 'read all not stored');
+    // 3. preferences
+    await go(page, '#app/notifications/settings');
+    await W('[data-testid=notify-settings]');
+    await page.fill('input[name=notify-lecture-minutes]', '2');
+    await page.click('[data-testid=notify-save]');
+    await W('input[name=notify-lecture-minutes][aria-invalid=true]');
+    assert(sql(`select count(*) from public.notification_settings where owner = '${studentId}'`) === '0', 'invalid settings were stored');
+    await page.fill('input[name=notify-lecture-minutes]', '30');
+    await page.fill('input[name=notify-exam-days]', '٥، ٢');
+    await page.uncheck('input[name=notify-cat-tasks]', { force: true });
+    await axeScan(page, 'notifications-settings', found);
+    await page.click('[data-testid=notify-save]');
+    await waitSql(`select lecture_minutes || '|' || exam_days::text || '|' || disabled::text from public.notification_settings where owner = '${studentId}'`, '30|{5,2}|{tasks}', 'settings not stored');
+    await go(page, '#app/notifications');
+    await W(`${notice(`exam:${ntExam}:2:`)}[data-read=false]`);
+    assert(await page.locator(notice(`task:${ntTask}:`)).count() === 0, 'a task notice shows with tasks turned off');
+    // 4. reminders on the task: validation, add, edit
+    await go(page, `#app/tasks/${ntTask}`);
+    await W('[data-testid=item-reminders][data-kind=task] [data-testid=reminder-add]');
+    await page.click('[data-testid=item-reminders] [data-testid=reminder-add]');
+    await W('[data-testid=reminder-form]');
+    await page.fill('input[name=reminder-date]', isoIn(0));
+    await page.fill('input[name=reminder-time]', '00:00');
+    await page.click('[data-testid=reminder-save]');
+    await W('input[name=reminder-time][aria-invalid=true]');
+    assert(sql(`select count(*) from public.reminders where owner = '${studentId}'`) === '0', 'a past reminder was stored');
+    await page.fill('input[name=reminder-date]', isoIn(1));
+    await page.fill('input[name=reminder-time]', '09:30');
+    await page.fill('textarea[name=reminder-note]', 'راجع المتطلبات');
+    await axeScan(page, 'reminder-form', found);
+    await page.click('[data-testid=reminder-save]');
+    await waitClosed(page, 'reminder-form');
+    await waitSql(`select note || '|' || to_char(remind_at at time zone 'Asia/Hebron', 'YYYY-MM-DD HH24:MI') from public.reminders where owner = '${studentId}' and task_id = '${ntTask}'`, `راجع المتطلبات|${isoIn(1)} 09:30`, 'task reminder not stored');
+    await W('[data-testid=item-reminders] [data-testid=reminder-list] [data-reminder]');
+    await page.click('[data-testid=item-reminders] [data-testid=reminder-edit]');
+    await W('[data-testid=reminder-form]');
+    await page.fill('textarea[name=reminder-note]', 'راجع المتطلبات والمراجع');
+    await page.click('[data-testid=reminder-save]');
+    await waitClosed(page, 'reminder-form');
+    await waitSql(`select note from public.reminders where owner = '${studentId}' and task_id = '${ntTask}'`, 'راجع المتطلبات والمراجع', 'reminder edit not stored');
+    // a free study reminder: needs its note; when due it shows among the notifications; delete
+    await go(page, '#app/notifications/reminders');
+    await W('[data-testid=notify-reminders] [data-testid=reminder-add-free]');
+    assert(await page.locator('[data-testid=reminders-all] [data-reminder]').count() === 1, 'my reminders do not list the task reminder');
+    await page.click('[data-testid=reminder-add-free]');
+    await W('[data-testid=reminder-form]');
+    await page.click('[data-testid=reminder-save]');
+    await W('textarea[name=reminder-note][aria-invalid=true]');
+    await page.fill('textarea[name=reminder-note]', 'ذاكر الفصل الرابع');
+    await page.click('[data-testid=reminder-save]');
+    await waitClosed(page, 'reminder-form');
+    await waitSql(`select count(*) from public.reminders where owner = '${studentId}' and task_id is null and note = 'ذاكر الفصل الرابع'`, '1', 'free reminder not stored');
+    const freeR = sql(`select id from public.reminders where owner = '${studentId}' and task_id is null`);
+    sql(`update public.reminders set remind_at = now() - interval '2 minutes' where id = '${freeR}'`);
+    await go(page, '#app/notifications');
+    await page.reload();
+    await W(`${notice(`reminder:${freeR}:`)}[data-read=false]`);
+    assert((await page.locator(notice(`reminder:${freeR}:`)).innerText()).includes('ذاكر الفصل الرابع'), 'the due reminder does not show its note');
+    await go(page, '#app/notifications/reminders');
+    await W(`[data-reminder="${freeR}"][data-passed=true] [data-testid=reminder-delete]`);
+    await page.click(`[data-reminder="${freeR}"] [data-testid=reminder-delete]`);
+    await page.click('[data-testid=reminder-delete-confirm]');
+    await waitSql(`select count(*) from public.reminders where id = '${freeR}'`, '0', 'reminder not deleted');
+    assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+  } finally { await ctx.close(); }
+
+  // 5. the browser alert (Q-58 a): permission granted, the tab in the background → one alert, tagged with the key
+  sql(`update public.notification_settings set browser = true, disabled = '{}' where owner = '${studentId}'`);
+  const popLec = sql(`insert into public.lectures (owner, course_id, title, starts_at, duration_minutes) values ('${studentId}', '${courseA}', 'محاضرة-التنبيه', now() + interval '20 minutes', 60) returning id`).split('\n')[0];
+  {
+    const { page, ctx } = await newPage();
+    await ctx.addInitScript(() => {
+      window.__pops = [];
+      class FakeNotification { static permission = 'granted'; static requestPermission() { return Promise.resolve('granted'); } constructor(title, o) { window.__pops.push([title, o?.tag ?? '']); } close() {} }
+      Object.defineProperty(window, 'Notification', { value: FakeNotification, configurable: true });
+      Object.defineProperty(document, 'visibilityState', { get: () => 'hidden', configurable: true });
+    });
+    try {
+      await login(page, STUDENT);
+      await page.waitForFunction(() => location.hash === '#account');
+      await go(page, '#app/notifications/settings');
+      await page.waitForSelector('[data-testid=notify-browser-card][data-permission=granted]', { timeout: 20000 });
+      await page.waitForFunction((id) => (window.__pops ?? []).some(([, tag]) => tag.startsWith(`lecture:${id}:`)), popLec, { timeout: 20000 });
+      const pops = await page.evaluate(() => window.__pops);
+      assert(pops.filter(([, tag]) => tag.startsWith(`lecture:${popLec}:`)).length === 1, `alerted ${JSON.stringify(pops)}`);
+      assert(!pops.some(([, tag]) => tag.startsWith(`task:${ntTask}:`) && tag.includes(':late:')), 'an old notification was alerted');
+    } finally { await ctx.close(); }
+  }
+  sql(`delete from public.lectures where id in ('${ntLec}', '${popLec}')`);
+
+  // 6. an announcement from the owner
+  const o = await ownerPage();
+  let ann = '';
+  try {
+    const OW = (sel, opt) => o.page.waitForSelector(sel, { timeout: 20000, ...opt }).catch((e) => { throw new Error(`admin: ${sel}: ${String(e.message).split('\n')[0]}`); });
+    await go(o.page, '#admin/announcements');
+    await OW('[data-testid=announcements-admin]');
+    await o.page.click('[data-testid=ann-add]');
+    await OW('[data-testid=ann-form]');
+    await o.page.fill('input[name=ann-link]', 'javascript:alert(1)');
+    await o.page.click('[data-testid=ann-save]');
+    await OW('input[name=ann-title][aria-invalid=true]');
+    await OW('input[name=ann-link][aria-invalid=true]');
+    assert(sql('select count(*) from public.announcements') === '0', 'an invalid announcement was stored');
+    await o.page.fill('input[name=ann-title]', 'أسبوع الامتحانات');
+    await o.page.fill('textarea[name=ann-body]', 'تفتح المكتبة حتى العاشرة مساءً.');
+    await o.page.fill('input[name=ann-link]', 'example.org/exams');
+    await axeScan(o.page, 'admin-announcement-form', found);
+    await o.page.click('[data-testid=ann-save]');
+    await waitSql(`select title || '|' || link_url || '|' || (stopped_at is null) from public.announcements`, 'أسبوع الامتحانات|https://example.org/exams|true', 'announcement not stored', 15000);
+    ann = sql('select id from public.announcements');
+    assert(sql(`select count(*) from public.audit_log where action = 'announcement.create' and target_id = '${ann}'`) === '1', 'publishing not audited');
+    await OW(`[data-announcement="${ann}"][data-status=running]`);
+    await axeScan(o.page, 'admin-announcements', found);
+  } finally { await o.ctx.close(); }
+  {
+    const { page, ctx, logs } = await newPage();
+    try {
+      await login(page, STUDENT);
+      await page.waitForFunction(() => location.hash === '#account');
+      await go(page, '#app/home');
+      await page.waitForSelector(`[data-testid=home-announcements] [data-announcement="${ann}"]`, { timeout: 20000 });
+      const txt = await page.locator('[data-testid=home-announcements]').innerText();
+      assert(txt.includes('أسبوع الامتحانات') && txt.includes('تفتح المكتبة'), 'announcement text missing on home');
+      assert(await page.getAttribute('[data-testid=home-announcements] a[href="https://example.org/exams"]', 'rel') === 'noopener noreferrer', 'announcement link without rel');
+      await axeScan(page, 'home-announcement', found);
+      await page.click('[data-testid=announcement-hide]');
+      await waitSql(`select count(*) from public.notification_states where owner = '${studentId}' and key = 'ann:${ann}' and hidden_at is not null`, '1', 'hiding the announcement not stored');
+      await page.waitForSelector('[data-testid=home-announcements]', { state: 'detached', timeout: 10000 });
+      // English: no missing text (a missing key is a console error)
+      sql(`update public.student_preferences set language = 'en' where user_id = '${studentId}'`);
+      for (const h of ['#app/notifications', '#app/notifications/reminders', '#app/notifications/settings', `#app/tasks/${ntTask}`]) {
+        await go(page, h);
+        await page.reload();
+        await page.waitForFunction(() => document.documentElement.lang === 'en', null, { timeout: 15000 });
+        await page.waitForSelector('[data-testid=notify-page], [data-testid=item-reminders]', { timeout: 20000 });
+      }
+      assert((await page.locator('[data-testid=item-reminders]').innerText()).includes(trEn(`${NT}.reminder.title`)), 'English reminder texts missing');
+      assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+    } finally { sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`); await ctx.close(); }
+  }
+  const o2 = await ownerPage();
+  try {
+    await go(o2.page, '#admin/announcements');
+    await o2.page.waitForSelector(`[data-announcement="${ann}"] [data-testid=ann-stop]`, { timeout: 20000 });
+    await o2.page.click(`[data-announcement="${ann}"] [data-testid=ann-stop]`);
+    await o2.page.click('[data-testid=ann-stop-confirm]');
+    await waitSql(`select (stopped_at is not null)::text from public.announcements where id = '${ann}'`, 'true', 'stop not stored');
+    assert(sql(`select count(*) from public.audit_log where action = 'announcement.stop' and target_id = '${ann}'`) === '1', 'stop not audited');
+    await o2.page.waitForSelector(`[data-announcement="${ann}"][data-status=stopped]`, { timeout: 15000 });
+  } finally { await o2.ctx.close(); }
+  const seen = sql(`set role authenticated; select set_config('request.jwt.claims', '{"sub":"${studentId}","role":"authenticated","aal":"aal1"}', false); select count(*) from public.announcements`).split('\n').filter(Boolean).pop();
+  assert(seen === '0', `the student still reads ${seen} stopped announcement(s)`);
+  const serious = found.filter((v) => ['serious', 'critical'].includes(v.impact));
+  assert(!serious.length, `axe: ${JSON.stringify(serious)}`);
+  return `${found.length} minor axe findings`;
+});
+
+await test('Notifications (8A): another student sees none of it; the owner sees no reminders, markers or settings; read-only keeps the list and reminders visible with every change unavailable, nothing written, and the read-only notice shows', async () => {
+  assert(ntTask, 'no task from the previous test');
+  const o = await newPage();
+  try {
+    await login(o.page, 'student2@example.com');
+    await o.page.waitForFunction(() => location.hash === '#account');
+    await go(o.page, '#app/notifications/reminders');
+    await o.page.waitForSelector('[data-testid=notify-reminders]', { timeout: 20000 });
+    await o.page.waitForTimeout(500);
+    assert(!(await o.page.locator('#main').innerText()).includes('راجع المتطلبات'), 'the other student sees the first student\'s reminder');
+    await go(o.page, '#app/notifications');
+    await o.page.waitForSelector('[data-testid=notify-all]', { timeout: 20000 });
+    assert(await o.page.locator(`[data-notice*="${ntTask}"], [data-notice*="${ntExam}"]`).count() === 0, 'the other student gets the first student\'s notifications');
+    await go(o.page, `#app/tasks/${ntTask}`);
+    await o.page.waitForSelector('#page-title', { timeout: 15000 });
+    assert(await o.page.locator('[data-testid=item-reminders]').count() === 0, 'the other student opens the task with its reminders');
+  } finally { await o.ctx.close(); }
+  const owner = sql(`select id from public.profiles where email = '${OWNER}'`);
+  const seen = sql(`set role authenticated; select set_config('request.jwt.claims', '{"sub":"${owner}","role":"authenticated","aal":"aal2"}', false); select (select count(*) from public.reminders) + (select count(*) from public.notification_states) + (select count(*) from public.notification_settings)`).split('\n').filter(Boolean).pop();
+  assert(seen === '0', `the owner at AAL2 sees ${seen} notification rows`);
+  const before = sql(`select (select count(*) from public.reminders where owner = '${studentId}') || '|' || (select count(*) from public.notification_states where owner = '${studentId}') || '|' || (select coalesce(max(updated_at)::text, '') from public.notification_states where owner = '${studentId}')`);
+  sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);
+  try {
+    const { page, ctx, logs } = await newPage();
+    await login(page, STUDENT);
+    await page.waitForFunction(() => location.hash === '#account');
+    await go(page, '#app/notifications');
+    await page.waitForSelector('[data-testid=notify-list] [data-notice^="sub:ro:"]', { timeout: 20000 });
+    assert(await disabled(page, '[data-testid=notify-read-all]'), 'read all available in read-only');
+    assert(await disabled(page, '[data-testid=notify-list] [data-testid=notice-read]'), 'mark read available in read-only');
+    await page.click('[data-testid=notify-list] [data-notice^="sub:ro:"] a.nt-item__link');
+    await page.waitForTimeout(800);
+    await go(page, `#app/tasks/${ntTask}`);
+    await page.waitForSelector('[data-testid=item-reminders] [data-testid=reminder-list] [data-reminder]', { timeout: 20000 });
+    for (const sel of ['reminder-add', 'reminder-edit', 'reminder-delete']) assert(await disabled(page, `[data-testid=item-reminders] [data-testid=${sel}]`), `${sel} available in read-only`);
+    await go(page, '#app/notifications/settings');
+    await page.waitForSelector('[data-testid=notify-save]', { timeout: 20000 });
+    assert(await disabled(page, '[data-testid=notify-save]'), 'save settings available in read-only');
+    assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+    await ctx.close();
+    const after = sql(`select (select count(*) from public.reminders where owner = '${studentId}') || '|' || (select count(*) from public.notification_states where owner = '${studentId}') || '|' || (select coalesce(max(updated_at)::text, '') from public.notification_states where owner = '${studentId}')`);
+    assert(after === before, `something was written in read-only: ${before} → ${after}`);
+  } finally {
+    sql(`update public.subscriptions set expires_at = now() + interval '30 days' where student_id = '${studentId}' and status = 'active'`);
+    sql(`delete from public.reminders where owner = '${studentId}'; delete from public.notification_states where owner = '${studentId}'; delete from public.notification_settings where owner = '${studentId}'`);
+    sql(`delete from public.tasks where id = '${ntTask}'; delete from public.exams where id = '${ntExam}'`);
   }
 });
 
