@@ -8,7 +8,7 @@ import { AdminStoreContext, type AdminStore, type DispatchResult } from '../../s
 import {
   AdminError, can, reduce,
   type Actor, type AdminAction, type AdminErrorCode, type AdminState, type AuditEntry, type PermKey,
-  type Staff, type StaffRole, type Student, type SubEvent, type Subscription,
+  type Staff, type StaffRole, type Student, type SubEvent, type Subscription, type Ticket, type TicketMessage, type Feedback,
 } from '../../src/features/admin/model';
 import { useAccount, useProductAuth } from '../auth/ProductAuth';
 import { adminApi } from './api';
@@ -36,7 +36,9 @@ const EMPTY: AdminState = {
 };
 
 async function loadState(sb: SupabaseClient): Promise<AdminState> {
-  const [profiles, staff, perms, subs, events, audit, settings] = await Promise.all([
+  // Phase 10C (Q-83 a): first close the "resolved" tickets that are due (no server scheduler).
+  await sb.rpc('support_sweep');
+  const [profiles, staff, perms, subs, events, audit, settings, tickets, messages, feedback] = await Promise.all([
     sb.from('profiles').select('id, display_name, email, whatsapp, status, suspension_reason, created_at, created_by, responsible'),
     sb.from('staff_members').select('user_id, role, active, created_at, public_name, whatsapp, hours, available'),
     sb.from('staff_permissions').select('user_id, perm, kind'),
@@ -44,8 +46,12 @@ async function loadState(sb: SupabaseClient): Promise<AdminState> {
     sb.from('subscription_events').select('id, subscription_id, action, old_expires_at, new_expires_at, actor_id, note, at').order('at', { ascending: false }).limit(1000),
     sb.from('audit_log').select('id, at, actor_id, action, target_kind, target_id, before, after').order('at', { ascending: false }).limit(1000),
     sb.from('platform_settings').select('platform_name, reminder_days, opening_message').maybeSingle(),
+    // Phase 10C: tickets and feedback (rows only for tickets.view / feedback.view; none otherwise)
+    sb.from('support_tickets').select('id, student_id, subject, status, assigned_to, created_at, updated_at').order('updated_at', { ascending: false }).limit(1000),
+    sb.from('support_messages').select('id, ticket_id, author_kind, author_id, body, internal, created_at').order('created_at').limit(5000),
+    sb.from('feedback').select('id, student_id, type, rating, body, status, created_at').order('created_at', { ascending: false }).limit(1000),
   ]);
-  const firstError = [profiles, staff, perms, subs, events, audit, settings].find((r) => r.error);
+  const firstError = [profiles, staff, perms, subs, events, audit, settings, tickets, messages, feedback].find((r) => r.error);
   if (firstError?.error) throw firstError.error;
 
   const profileRows = (profiles.data ?? []) as Row[];
@@ -96,10 +102,23 @@ async function loadState(sb: SupabaseClient): Promise<AdminState> {
     before: (a.before ?? null) as AuditEntry['before'], after: (a.after ?? null) as AuditEntry['after'],
   })).reverse();
 
+  const tk: Ticket[] = ((tickets.data ?? []) as Row[]).map((r) => ({
+    id: str(r.id), studentId: str(r.student_id), subject: str(r.subject), status: str(r.status) as Ticket['status'],
+    assignedTo: strOrNull(r.assigned_to), createdAt: str(r.created_at), updatedAt: str(r.updated_at),
+  }));
+  const msgs: TicketMessage[] = ((messages.data ?? []) as Row[]).map((r) => ({
+    id: str(r.id), ticketId: str(r.ticket_id), authorKind: str(r.author_kind) as TicketMessage['authorKind'], authorId: str(r.author_id),
+    body: str(r.body), internal: r.internal === true, at: str(r.created_at),
+  }));
+  const fb: Feedback[] = ((feedback.data ?? []) as Row[]).map((r) => ({
+    id: str(r.id), studentId: str(r.student_id), type: str(r.type) as Feedback['type'], rating: r.rating == null ? null : Number(r.rating),
+    body: str(r.body), status: str(r.status) as Feedback['status'], at: str(r.created_at), allowPublic: false,
+  }));
+
   const st = (settings.data ?? null) as Row | null;
   return {
     ...EMPTY,
-    students, subscriptions, events: ev, staff: staffList, audit: au,
+    students, subscriptions, events: ev, staff: staffList, audit: au, tickets: tk, messages: msgs, feedback: fb,
     settings: {
       platformName: st ? strOrNull(st.platform_name) : null,
       reminderDays: Array.isArray(st?.reminder_days) ? (st?.reminder_days as number[]) : [7, 3, 1],
@@ -147,7 +166,12 @@ function callFor(a: AdminAction): Call | null {
     case 'contact.update': return rpc('admin_contact_update', { p_staff: a.staffId, p_public_name: a.publicName, p_whatsapp: a.whatsapp, p_hours: a.hours, p_available: a.available });
     case 'contact.availability': return rpc('admin_contact_availability', { p_staff: a.staffId, p_available: a.available });
     case 'contact.message': return rpc('admin_contact_message', { p_message: a.openingMessage });
-    default: return null; // student.delete (D-08), tickets / feedback (later in Phase 10)
+    // Phase 10C: tickets and feedback
+    case 'ticket.reply': return rpc('admin_ticket_reply', { p_ticket: a.id, p_body: a.body, p_internal: a.internal });
+    case 'ticket.assign': return rpc('admin_ticket_assign', { p_ticket: a.id, p_staff: a.staffId });
+    case 'ticket.status': return rpc('admin_ticket_status', { p_ticket: a.id, p_status: a.status });
+    case 'feedback.status': return rpc('admin_feedback_status', { p_id: a.id, p_status: a.status });
+    default: return null; // student.delete (D-08)
   }
 }
 

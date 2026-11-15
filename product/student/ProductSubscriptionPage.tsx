@@ -40,7 +40,10 @@ export function ProductSubscriptionPage() {
           </div>
         </Card>
         <Card title={t('student.sub.support')} headingLevel={2}>
-          <p>{t('student.sub.supportDesc')}</p>
+          <p>{t('product.student.support.subDesc')}</p>
+          {/* Phase 10C: tickets and feedback */}
+          <div className="ui-row"><a className="ui-btn ui-btn--secondary ui-btn-link" href="#support" data-testid="to-support"><span className="ui-btn__label">{t('product.student.support.title')}</span></a>
+            <a className="ui-btn ui-btn--ghost ui-btn-link" href="#support/feedback"><span className="ui-btn__label">{t('product.student.support.tabs.feedback')}</span></a></div>
         </Card>
       </div>
     </div>

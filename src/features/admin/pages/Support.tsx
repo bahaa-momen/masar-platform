@@ -7,6 +7,7 @@ import { cx } from '../../../lib/cx';
 import { permissionsOf, type TicketStatus } from '../model';
 import { useAdmin, type DispatchResult } from '../store';
 import { adminHref } from '../nav';
+import { useAdminMode } from '../mode';
 import { AdminPage, PermButton, SimTag, fieldError, useAdminText, useRun } from '../ui';
 
 const STATUSES: TicketStatus[] = ['open', 'pending', 'resolved', 'closed'];
@@ -19,6 +20,7 @@ export function TicketBadge({ status }: { status: TicketStatus }) {
 export function SupportPage() {
   const { t, tx, when, staffName, studentName } = useAdminText();
   const { state, me } = useAdmin();
+  const { TicketCategories } = useAdminMode();
   const [status, setStatus] = useState<'all' | 'active' | TicketStatus>('active');
   const [who, setWho] = useState<'all' | 'mine' | 'none'>('all');
   const [q, setQ] = useState('');
@@ -45,6 +47,7 @@ export function SupportPage() {
           { key: 'assignee', header: t('admin.support.assignee'), render: (r) => staffName(r.assignedTo) },
           { key: 'updated', header: t('admin.support.updated'), render: (r) => when(r.updatedAt) },
         ]} />
+      {TicketCategories && <TicketCategories />}
     </AdminPage>
   );
 }
@@ -52,6 +55,7 @@ export function SupportPage() {
 export function TicketDetail({ id }: { id: string }) {
   const { t, tx, when, staffName, studentName } = useAdminText();
   const { state, can } = useAdmin();
+  const { TicketExtras } = useAdminMode();
   const run = useRun();
   const [body, setBody] = useState('');
   const [internal, setInternal] = useState(false);
@@ -110,6 +114,7 @@ export function TicketDetail({ id }: { id: string }) {
               onChange={(e: Change) => run({ type: 'ticket.status', id: tk.id, status: e.currentTarget.value as TicketStatus }, 'admin.support.statusSaved')} />
             <p className="ad-small ad-muted">{t('admin.support.assignHint')}</p>
             <a href={adminHref('students', tk.studentId)}>{t('admin.support.openStudent')}</a>
+            {TicketExtras && <TicketExtras ticketId={tk.id} />}
           </div>
         </Card>
       </div>

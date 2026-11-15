@@ -16,10 +16,13 @@ export function LiveContactProvider({ children }: { children: ReactNode }) {
     const load = async () => {
       try {
         const { data, error } = await browserClient().rpc('contact_channels');
+        const { data: who } = await browserClient().auth.getSession();
         if (error || !data || !alive) return;
         const d = data as { message?: string; channels?: Array<Record<string, unknown>> };
         setValue({
           message: String(d.message ?? ''),
+          // Phase 10C: signed in → also "write to support" (the page itself tells staff where to go)
+          support: Boolean(who.session),
           channels: (d.channels ?? []).map((c) => ({
             id: String(c.id), displayName: String(c.name ?? ''), whatsapp: String(c.whatsapp ?? ''), hours: String(c.hours ?? ''),
             available: c.available === true, mine: c.mine === true,

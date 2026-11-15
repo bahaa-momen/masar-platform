@@ -27,6 +27,10 @@ const ProductStudentApp = lazy(() => Promise.all([import('./student/ProductStude
   .then(([m]) => ({ default: m.ProductStudentApp })));
 const AdminArea = lazy(() => Promise.all([import('./admin/AdminArea'), productStore.ensureArea('admin')])
   .then(([m]) => ({ default: m.AdminArea })));
+// Phase 10C: the student's support page (tickets and feedback), in every account state (Q-77 a).
+const SupportPage = lazy(() => Promise.all([import('./support/SupportPage'), productStore.ensureArea('student')])
+  .then(([m]) => ({ default: m.SupportPage })));
+const supportPath = (h: string): string | null => (h === '#support' ? '' : h.startsWith('#support/') ? h.slice(9) : null);
 
 /**
  * Product shell (Phase 2). Same hash routes and the same focus/scroll/title behaviour as the
@@ -40,14 +44,16 @@ export function ProductApp() {
   const account = useAccount();
   const now = useNow(30000);
   const isReset = typeof window !== 'undefined' && window.location.hash === '#reset-password';
-  const screen = route === 'account' ? accountScreenFor(session, now) : null;
+  const support = typeof window !== 'undefined' ? supportPath(window.location.hash) : null;
+  const screen = route === 'account' || support !== null ? accountScreenFor(session, now) : null;
   const restricted = !account?.staffRole && (screen === 'suspended' || screen === 'locked');
   const first = useRef(true);
 
   useEffect(() => {
+    if (support !== null) return; // the support page sets its own title
     if (isReset) document.title = t('public.titles.reset-password', { name: brandName });
     else if (route !== 'app' && route !== 'admin') document.title = t(`public.titles.${route === 'design-system' ? 'notFound' : route}`, { name: brandName });
-  }, [route, isReset, t, brandName]);
+  }, [route, isReset, support, t, brandName]);
 
   useEffect(() => {
     const isFirst = first.current;
@@ -68,6 +74,7 @@ export function ProductApp() {
 
   let page;
   if (isReset) page = <ResetPasswordPage />;
+  else if (support !== null) page = <Suspense fallback={null}><SupportPage path={support} /></Suspense>;
   else switch (route) {
     case 'home': page = <Landing />; break;
     case 'subscribe': page = <Subscribe />; break;
@@ -80,5 +87,5 @@ export function ProductApp() {
     default: page = <NotFound />; // includes #design-system: the gallery stays in the preview only
   }
   // Phase 10B: the WhatsApp channels the owner set (subscribe page and account screens)
-  return <LiveContactProvider><PublicLayout current={route} restricted={restricted}>{page}</PublicLayout></LiveContactProvider>;
+  return <LiveContactProvider><PublicLayout current={support !== null ? 'account' : route} restricted={restricted}>{page}</PublicLayout></LiveContactProvider>;
 }

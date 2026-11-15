@@ -305,10 +305,8 @@ await test('Owner: activate the student for 30 days from the dashboard → datab
   await ctx.close();
 });
 
-await test('Owner: sections built later are locked (support/feedback → later in Phase 10), deletion explained (D-08)', async () => {
+await test('Owner: student deletion is explained, not offered (D-08)', async () => {
   const { page, ctx } = await ownerPage();
-  await go(page, '#admin/support');
-  await page.waitForSelector('[data-testid=later-section]');
   await go(page, `#admin/students/${studentId}`);
   await page.waitForSelector('[data-action=delete]');
   assert(await page.locator('[data-action=delete]').isDisabled() || (await page.locator('[data-action=delete]').getAttribute('aria-disabled')) === 'true', 'delete button is active');
@@ -4846,6 +4844,100 @@ await test('WhatsApp contact (10B): no number → the honest empty state; the ow
     await o.ctx.close();
     if (s) await s.ctx.close();
     sql(`update public.staff_members set public_name = '', whatsapp = '', hours = '', available = false; update public.platform_settings set opening_message = '' where id = 1; update public.profiles set responsible = ${respBefore ? `'${respBefore}'` : 'null'} where id = '${studentId}'`);
+  }
+});
+
+await test('Support (10C): the student opens a ticket with an image (Q-81 a) → the owner sees its type and file, replies and writes an internal note (audited) → the student sees "new reply" and the reply, never the note, and closes it; feedback reaches the dashboard only (Q-84 a); the owner adds a ticket type (Q-82); a suspended account still reaches its tickets (Q-77 a)', async () => {
+  const SUBJ = 'مشكلة رفع 10C';
+  const NOTE = 'ملاحظة داخلية سرية 10C';
+  const REPLY = 'جرّب متصفحًا آخر 10C';
+  const statusBefore = sql(`select status from public.profiles where id = '${studentId}'`);
+  let s = await newPage();
+  const o = await ownerPage();
+  try {
+    await login(s.page, STUDENT);
+    await s.page.waitForFunction(() => location.hash !== '#login', null, { timeout: 20000 });
+    await go(s.page, '#support');
+    await s.page.waitForSelector('#main .ui-state', { timeout: 20000 });
+    await go(s.page, '#support/new');
+    await s.page.waitForSelector('select[name=category] option:nth-child(2)', { state: 'attached', timeout: 20000 });
+    await s.page.click('[data-testid=open-ticket]');
+    await s.page.waitForSelector('select[name=category][aria-invalid=true]');
+    const cat = sql(`select id from public.ticket_categories where position = 2`);
+    await s.page.selectOption('select[name=category]', cat);
+    await s.page.fill('input[name=subject]', SUBJ);
+    await s.page.fill('textarea[name=body]', 'يظهر خطأ عند رفع الملف');
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+    await s.page.setInputFiles('input[name=files]', { name: 'screen.png', mimeType: 'image/png', buffer: png });
+    await s.page.click('[data-testid=open-ticket]');
+    await s.page.waitForFunction(() => /^#support\/[0-9a-f-]{36}$/.test(location.hash), null, { timeout: 20000 });
+    const tid = await s.page.evaluate(() => location.hash.slice(9));
+    await waitSql(`select count(*) from public.ticket_attachments where ticket_id = '${tid}' and status = 'ready'`, '1', 'the image was not attached');
+    assert(sql(`select subject || '|' || status || '|' || category_id from public.support_tickets where id = '${tid}'`) === `${SUBJ}|open|${cat}`, 'ticket row');
+    // the owner
+    await go(o.page, `#admin/support/${tid}`);
+    await o.page.waitForSelector('[data-testid=ticket-file]', { timeout: 20000 });
+    assert((await o.page.locator('[data-testid=ticket-category]').innerText()).length > 0, 'no ticket type shown');
+    await o.page.fill('textarea[name=body]', REPLY);
+    await o.page.click('[data-testid=send-reply]');
+    await waitSql(`select status from public.support_tickets where id = '${tid}'`, 'pending', 'reply not saved');
+    await o.page.check('input[name=internal]');
+    await o.page.fill('textarea[name=body]', NOTE);
+    await o.page.click('[data-testid=send-reply]');
+    await waitSql(`select count(*) from public.support_messages where ticket_id = '${tid}' and internal`, '1', 'note not saved');
+    assert(sql(`select count(*) from public.audit_log where target_id = '${tid}' and action in ('ticket.reply', 'ticket.note')`) === '2', 'not audited');
+    // the student: new reply, the reply, never the note
+    await go(s.page, '#support');
+    await s.page.waitForSelector(`[data-ticket="${tid}"][data-unread]`, { timeout: 20000 });
+    await s.page.click(`[data-ticket="${tid}"] a`);
+    await s.page.waitForSelector('[data-testid=student-thread] .sp-msg.is-staff', { timeout: 20000 });
+    const thread = await s.page.locator('[data-testid=student-thread]').innerText();
+    assert(thread.includes(REPLY), 'the reply is missing');
+    assert(!thread.includes(NOTE) && !(await s.page.content()).includes(NOTE), 'the internal note reached the student');
+    assert(await s.page.locator('[data-testid=my-file]').count() === 1, 'her file is not listed');
+    await waitSql(`select (last_staff_at <= student_seen_at)::text from public.support_tickets where id = '${tid}'`, 'true', 'not marked seen');
+    await s.page.click('[data-testid=close-ticket]');
+    await waitSql(`select status from public.support_tickets where id = '${tid}'`, 'closed', 'not closed');
+    // feedback
+    await go(s.page, '#support/feedback');
+    await s.page.waitForSelector('[data-testid=send-feedback]');
+    await s.page.fill('textarea[name=fb-body]', 'وضع ليلي أغمق 10C');
+    await s.page.click('[data-testid=send-feedback]');
+    await waitSql(`select count(*) from public.feedback where student_id = '${studentId}' and body = 'وضع ليلي أغمق 10C'`, '1', 'feedback not saved');
+    await s.page.waitForSelector('[data-testid=my-feedback]');
+    await go(o.page, '#admin/feedback');
+    await o.page.waitForFunction(() => document.querySelector('#main')?.textContent?.includes('وضع ليلي أغمق 10C'), null, { timeout: 20000 });
+    // the owner adds a type (Q-82)
+    await go(o.page, '#admin/support');
+    await o.page.waitForSelector('[data-testid=category-new] input[name=cat-ar]', { timeout: 20000 });
+    await o.page.fill('[data-testid=category-new] input[name=cat-ar]', 'اقتراح 10C');
+    await o.page.fill('[data-testid=category-new] input[name=cat-en]', 'Suggestion 10C');
+    await o.page.click('[data-testid=category-new] [data-testid=save-category]');
+    await waitSql(`select count(*) from public.ticket_categories where name_ar = 'اقتراح 10C'`, '1', 'type not added');
+    assert(sql(`select count(*) from public.audit_log where action = 'ticket.category'`) === '1', 'type not audited');
+    // Q-77 a: suspended → the account page → support → her tickets
+    await s.ctx.close();
+    sql(`update public.profiles set status = 'suspended' where id = '${studentId}'`);
+    s = await newPage();
+    await login(s.page, STUDENT);
+    await s.page.waitForFunction(() => location.hash === '#account', null, { timeout: 20000 });
+    await s.page.waitForSelector('[data-testid=contact-support]', { timeout: 20000 });
+    await s.page.click('[data-testid=contact-support]');
+    await s.page.waitForSelector(`[data-ticket="${tid}"]`, { timeout: 20000 });
+    const found = [];
+    await axeScan(s.page, 'support-list', found);
+    fs.writeFileSync('reports/product/axe-support-10c.json', JSON.stringify(found, null, 2));
+    for (const f of found) console.log(`      [${f.impact}] ${f.screen}: ${f.id} ×${f.n} (${f.sample})`);
+    const bad = found.filter((f) => f.impact === 'serious' || f.impact === 'critical');
+    assert(!bad.length, `axe: ${bad.length} serious/critical: ${[...new Set(bad.map((f) => `${f.screen}:${f.id}`))].join(', ')}`);
+    assert(!s.logs.filter((l) => !/Failed to load resource/.test(l)).length, s.logs.join(' | '));
+    await s.page.screenshot({ path: `${SHOTS}/96-support-10c.png` });
+    return 'ticket + image, reply, hidden note, closed, feedback, new type, suspended reaches support';
+  } finally {
+    if (s) await s.ctx.close();
+    await o.ctx.close();
+    sql(`update public.profiles set status = '${statusBefore}' where id = '${studentId}'`);
+    sql(`delete from public.ticket_attachments; delete from storage.objects where bucket_id = 'tickets'; delete from public.support_messages; delete from public.support_tickets; delete from public.feedback; delete from public.ticket_categories where not builtin`);
   }
 });
 

@@ -7,7 +7,7 @@ import { contactChannels, type ContactChannel } from '../../config/contact';
 import { whatsappUrl } from '../../lib/whatsapp';
 
 /** Phase 10B: the real product passes the channels the owner set (contact_channels()); the preview passes none. */
-export interface LiveContact { channels: Array<ContactChannel & { mine?: boolean }>; message: string }
+export interface LiveContact { channels: Array<ContactChannel & { mine?: boolean }>; message: string; /** Phase 10C: a signed-in student can also write a ticket. */ support?: boolean }
 export const LiveContactContext = createContext<LiveContact | null>(null);
 
 /**
@@ -16,6 +16,18 @@ export const LiveContactContext = createContext<LiveContact | null>(null);
  * Phase 10B (Q-80 a): a supervisor who is not available now still shows, with a note.
  */
 export function ContactChannels({ channels: given }: { channels?: ContactChannel[] }) {
+  const { t } = useApp();
+  const live = useContext(LiveContactContext);
+  if (!live?.support) return <Channels given={given} />;
+  return (
+    <div className="pub-stack">
+      <Channels given={given} />
+      <p><a className="ui-btn ui-btn--secondary ui-btn-link" href="#support" data-testid="contact-support"><Icon name="ticket" /> <span className="ui-btn__label">{t('public.subscribe.ticket')}</span></a></p>
+    </div>
+  );
+}
+
+function Channels({ given }: { given?: ContactChannel[] }) {
   const { t, brandName } = useApp();
   const live = useContext(LiveContactContext);
   const channels: Array<ContactChannel & { mine?: boolean }> = given ?? live?.channels ?? contactChannels;

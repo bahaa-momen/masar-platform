@@ -1233,7 +1233,8 @@
           "reply": "Ticket reply",
           "note": "Internal note",
           "assign": "Ticket assigned",
-          "status": "Ticket status changed"
+          "status": "Ticket status changed",
+          "category": "Ticket type"
         },
         "feedback": {
           "status": "Feedback status changed"
@@ -1786,7 +1787,8 @@
       "cta": "Create your account now",
       "ctaDesc": "After sign-up, your account waits until a supervisor activates it.",
       "yours": "Your supervisor",
-      "laterReply": "Not available now — you can still write; the reply may take longer."
+      "laterReply": "Not available now — you can still write; the reply may take longer.",
+      "ticket": "Write to support on the site (ticket)"
     },
     "planned": {
       "privacy": "Privacy policy",
@@ -5430,6 +5432,117 @@
             "absence": "A number from 1 to 50 (or leave it empty)."
           }
         }
+      },
+      "support": {
+        "title": "Support",
+        "pageTitle": "{page} — {name}",
+        "titles": {
+          "list": "My tickets",
+          "new": "New ticket",
+          "ticket": "Support ticket",
+          "feedback": "Feedback and suggestions"
+        },
+        "lead": "Write to the support team from here, whatever your account's state. You will find the reply on this page.",
+        "signedOut": "Sign in to write to support and follow your tickets.",
+        "login": "Sign in",
+        "staffOnly": "This page is for students. Student tickets are in the dashboard.",
+        "toAdmin": "Support in the dashboard",
+        "tabs": {
+          "list": "My tickets",
+          "new": "New ticket",
+          "feedback": "Feedback and suggestions",
+          "account": "Account status"
+        },
+        "loading": "Loading…",
+        "loadError": "Your tickets could not be loaded. Reload the page.",
+        "empty": "No tickets yet",
+        "emptyDesc": "A problem or a question? Open a ticket and the team will reply here.",
+        "newReply": "New reply",
+        "status": {
+          "open": "Waiting for support",
+          "pending": "Waiting for you",
+          "resolved": "Resolved",
+          "closed": "Closed"
+        },
+        "files": {
+          "label": "Attachments (optional)",
+          "hint": "Images or PDF, up to {n} files, 5 MB each. Not counted in your storage.",
+          "tooMany": "Up to {n} files only.",
+          "size": "The file is larger than 5 MB.",
+          "mime": "Choose an image or a PDF only.",
+          "remove": "Remove",
+          "someFailed": "The message was sent, but {n} attachment(s) could not be uploaded.",
+          "openError": "The file could not be opened."
+        },
+        "newTitle": "Write to support",
+        "category": "Request type",
+        "categoryPick": "Choose a type",
+        "subject": "Subject",
+        "body": "Your message",
+        "bodyHint": "Explain the problem and what you tried. Never write your password.",
+        "send": "Send the ticket",
+        "sending": "Sending…",
+        "sent": "Your ticket was sent. The team will reply here.",
+        "errors": {
+          "category": "Choose the request type.",
+          "subject": "Write a subject of at least 3 characters.",
+          "body": "Write your message.",
+          "limit_tickets": "You have 5 open tickets. Wait for replies or close the solved ones.",
+          "limit_daily": "You reached today's limit. Try tomorrow.",
+          "generic": "Could not send. Try again.",
+          "closed": "This ticket closed more than 30 days ago. Open a new ticket."
+        },
+        "notFound": "Ticket not found",
+        "notFoundDesc": "The link may be wrong.",
+        "hint": {
+          "open": "Your message arrived; the team will reply here.",
+          "pending": "The team replied. Write back if you need to.",
+          "resolved": "The team thinks this is solved. If not, reply before {date}; after that the ticket closes.",
+          "closedReopen": "The ticket is closed. You can reopen it by replying within 30 days of closing.",
+          "closedNew": "The ticket closed more than 30 days ago. Open a new ticket if you need to."
+        },
+        "fromSupport": "Support team",
+        "fromMe": "You",
+        "replyTitle": "Your reply",
+        "reopenTitle": "Reopen the ticket",
+        "reply": "Write your reply",
+        "sendReply": "Send the reply",
+        "reopen": "Send and reopen",
+        "close": "My problem is solved — close the ticket",
+        "closedOk": "The ticket was closed.",
+        "reopened": "The ticket was reopened.",
+        "replied": "Your reply was sent.",
+        "subDesc": "Activation and renewal: the contact options are on the account page. Any problem or question: open a support ticket.",
+        "fb": {
+          "title": "Tell us what you think",
+          "private": "Your feedback reaches the platform team only and is never published.",
+          "type": "Type",
+          "types": {
+            "rating": "Rating",
+            "suggestion": "Suggestion",
+            "bug": "A bug I found",
+            "feature": "Feature request"
+          },
+          "rating": "Your rating out of 5",
+          "body": "Write your feedback",
+          "bodyOptional": "Comment (optional)",
+          "send": "Send",
+          "sent": "Thank you, your feedback arrived.",
+          "mine": "What you sent",
+          "none": "Nothing sent yet.",
+          "status": {
+            "new": "New",
+            "reviewed": "Reviewed",
+            "planned": "Planned",
+            "done": "Done",
+            "archived": "Archived"
+          },
+          "errors": {
+            "rating": "Choose a rating from 1 to 5.",
+            "body": "Write at least 3 characters.",
+            "limit": "You reached today's limit (5). Try tomorrow."
+          }
+        }
       }
     },
     "settings": {
@@ -5838,6 +5951,25 @@
           "starts": "—",
           "state": "—"
         }
+      },
+      "support": {
+        "category": "Type:",
+        "files": "Student's attachments:",
+        "loading": "Loading…",
+        "noFiles": "No attachments.",
+        "fileError": "The file could not be opened.",
+        "catTitle": "Ticket types",
+        "catDesc": "The types a student chooses from. Never deleted: hiding stops new tickets from using one; old tickets keep theirs.",
+        "catSaved": "Type saved.",
+        "catLast": "At least one type must stay visible.",
+        "catLimit": "Limit reached (30 types).",
+        "catHidden": "Hidden",
+        "catNew": "New type",
+        "catAr": "Arabic name",
+        "catEn": "English name",
+        "catNameNeeded": "The name is required.",
+        "catActive": "Visible to students",
+        "catAdd": "Add the type"
       }
     },
     "mfa": {
@@ -5890,7 +6022,8 @@
       "studentAddNote": "The student gets an invitation e-mail to choose a password. In this phase e-mails reach only the Supabase project team's addresses (decision P2-3).",
       "staffServerNote": "These permissions are enforced by the server and the database, not the browser.",
       "settingsDesc": "Owner only. Changes are saved to the database and recorded in the audit log.",
-      "studentNotFound": "You may not have permission to see it, or the link is wrong."
+      "studentNotFound": "You may not have permission to see it, or the link is wrong.",
+      "replySent": "Reply sent. The ticket is now waiting for the student."
     },
     "legal": {
       "draftTitle": "Draft — not yet reviewed by a lawyer",

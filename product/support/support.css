@@ -1,0 +1,26 @@
+/* Phase 10C — the student's support page. Tokens only (P-1), logical properties (P-2). */
+.sp-tabs { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block-end: var(--space-4); }
+.sp-tab { padding-block: var(--space-1); padding-inline: var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-pill); color: var(--color-ink); text-decoration: none; }
+.sp-tab[aria-current='page'] { background: var(--color-brand); border-color: var(--color-brand); color: var(--color-on-brand); }
+.sp-tab:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.sp-stack, .sp-form { display: flex; flex-direction: column; gap: var(--space-3); }
+.sp-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.sp-item { display: flex; flex-direction: column; gap: var(--space-1); padding-block: var(--space-2); padding-inline: var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface); }
+.sp-item[data-unread] { border-color: var(--color-gold-line); background: var(--color-gold-soft); }
+.sp-item__subject { font-weight: 600; overflow-wrap: anywhere; }
+.sp-item__meta, .sp-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; }
+.sp-small { margin: 0; font-size: 0.9em; }
+.sp-thread { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.sp-msg { padding-block: var(--space-2); padding-inline: var(--space-3); border-radius: var(--radius-md); background: var(--color-surface-2); border: 1px solid var(--color-line); }
+.sp-msg.is-staff { background: var(--color-brand-soft); }
+.sp-msg__meta { margin: 0; font-size: 0.9em; color: var(--color-muted); }
+.sp-msg__body { margin-block: var(--space-1) 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sp-files { display: flex; flex-direction: column; gap: var(--space-1); }
+.sp-chosen { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.sp-link { background: none; border: 0; padding: 0; color: var(--color-brand); text-decoration: underline; cursor: pointer; font: inherit; }
+.sp-link:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.sp-error { margin: 0; color: var(--color-danger); }
+.sp-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.sp-stars { display: flex; flex-wrap: wrap; gap: var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-md); padding-block: var(--space-2); padding-inline: var(--space-3); margin: 0; }
+.sp-stars legend { padding-inline: var(--space-1); }
+.sp-star { display: inline-flex; align-items: center; gap: var(--space-1); }

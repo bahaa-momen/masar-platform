@@ -7,16 +7,18 @@ import { PublicLibrary } from './PublicLibrary';
 import { Announcements } from './Announcements';
 import { StudentAvatar } from './StudentAvatar';
 import { AiSettings, StudentAi } from './AiSettings';
+import { TicketCategories, TicketExtras } from './SupportExtras';
 
 /** Sections built in a later phase on real data (Phase 0 roadmap). */
-const LATER = { support: '10', feedback: '10' } as const;
+const LATER = {} as const;
 
 /** Phase 2 admin dashboard: two-step verification first (D-09), then the 1E dashboard on real data. */
 export function AdminArea() {
   return (
     <MfaGate>
       <AdminApp Provider={LiveAdminStoreProvider} live later={LATER} StaffActions={StaffMfaReset}
-        StudentStorage={StudentStorage} StorageQuotaSetting={StorageQuotaSetting} PublicLibrary={PublicLibrary} Announcements={Announcements} StudentAvatar={StudentAvatar} AiSettings={AiSettings} StudentAi={StudentAi} />
+        StudentStorage={StudentStorage} StorageQuotaSetting={StorageQuotaSetting} PublicLibrary={PublicLibrary} Announcements={Announcements} StudentAvatar={StudentAvatar} AiSettings={AiSettings} StudentAi={StudentAi}
+        TicketExtras={TicketExtras} TicketCategories={TicketCategories} />
     </MfaGate>
   );
 }

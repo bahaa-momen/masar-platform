@@ -29,6 +29,10 @@ export interface AdminMode {
   AiSettings?: ComponentType;
   /** Phase 9B (Q-72 a), product only: a student's AI use this month (a percentage) and her own limit. */
   StudentAi?: ComponentType<{ studentId: string }>;
+  /** Phase 10C (Q-81 a, Q-82), product only: a ticket's category and the student's attachments. */
+  TicketExtras?: ComponentType<{ ticketId: string }>;
+  /** Phase 10C (Q-82), product only: the owner's ticket categories (rename, hide, add). */
+  TicketCategories?: ComponentType;
 }
 /** A product-only section exists only where the running mode provides its page. */
 export const hasProductPage = (m: Pick<AdminMode, 'PublicLibrary' | 'Announcements'>, id: AdminSectionId): boolean =>
