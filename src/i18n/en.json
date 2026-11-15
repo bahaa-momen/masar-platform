@@ -4781,7 +4781,8 @@
           "exam": "Exam date added. Complete it from «Exams».",
           "event": "Appointment added to the calendar.",
           "idea": "Saved in the ideas box."
-        }
+        },
+        "title": "Title"
       },
       "space": {
         "desc": "Your own space: the ideas box now, and personalising the platform soon.",
