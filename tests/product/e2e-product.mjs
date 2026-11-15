@@ -3423,6 +3423,251 @@ await test('Notifications (8A): another student sees none of it; the owner sees 
   }
 });
 
+// ------------------------------------------------------------------ Phase 8B: search, quick add, ideas box, templates
+let sbTask = '';
+await test('Search, quick add, ideas and templates (8B): Ctrl+K finds a task (Arabic forms folded), a lecture by its notes and an idea, with the kind filter, and opens the result; quick add makes a task (validation; the open tasks page shows it at once), an exam date, an appointment, an idea and a study reminder; the ideas box adds, edits, turns an idea into a task, deletes; templates — revision with one row left out and one edited, added on confirm and undone; exam preparation linked to the exam; a week saved as her template and applied to next week; English; axe', async () => {
+  sql(`update public.student_preferences set language = 'ar', week_starts_on = 6, time_zone = 'Asia/Hebron' where user_id = '${studentId}'`);
+  sql(`update public.courses set archived_at = null, status = 'in_progress' where id = '${courseA}'`);
+  sql(`delete from public.quick_notes where owner = '${studentId}'; delete from public.user_templates where owner = '${studentId}'; delete from public.reminders where owner = '${studentId}'`);
+  sbTask = sql(`insert into public.tasks (owner, course_id, title, description, time_zone) values ('${studentId}', '${courseA}', 'إختبار البحث الشامل', 'وصف', 'Asia/Hebron') returning id`).split('\n')[0];
+  const sbLec = sql(`insert into public.lectures (owner, course_id, title, starts_at, notes) values ('${studentId}', '${courseA}', 'محاضرة-البحث', now() + interval '3 days', 'ملاحظة-فريدة عن ثيفينين') returning id`).split('\n')[0];
+  sql(`insert into public.quick_notes (owner, body) values ('${studentId}', 'فكرة-البحث: مجموعة دراسة')`);
+  const sbExam = sql(`insert into public.exams (owner, course_id, kind, title, starts_at) values ('${studentId}', '${courseA}', 'final', 'نهائي-القالب', now() + interval '10 days') returning id`).split('\n')[0];
+  const found = [];
+  const { page, ctx, logs } = await newPage();
+  const W = (sel, o) => waitNamed(page, sel, { timeout: 20000, ...o });
+  const C = (sel) => clickNamed(page, sel);
+  const choose = (sel) => page.locator(sel).evaluate((el) => el.click());
+  const menu = async (kind) => {
+    await C('[data-testid=quick-add] button[aria-haspopup=menu]');
+    await page.locator('[data-testid=quick-add] [role=menuitem]', { hasText: tr(`product.student.capture.kinds.${kind}`) }).click();
+  };
+  try {
+    await login(page, STUDENT);
+    await page.waitForFunction(() => location.hash === '#account');
+    await go(page, '#app/home');
+    // 1. search
+    await W('[data-testid=search-open]');
+    await page.keyboard.press('Control+k');
+    await W('[data-testid=search-dialog][data-state=ready]');
+    await page.fill('input[name=search-q]', 'اختبار البحث');
+    await W(`[data-testid=search-results] [data-result="${sbTask}"][data-kind=task]`);
+    await page.fill('input[name=search-q]', 'ثيفينين');
+    await W(`[data-testid=search-results] [data-result="${sbLec}"][data-kind=lecture]`);
+    await page.fill('input[name=search-q]', 'فكرة-البحث');
+    await W('[data-testid=search-results] [data-kind=note]');
+    await page.fill('input[name=search-q]', 'البحث');
+    await W('[data-testid=search-results] [data-kind=task]');
+    await page.selectOption('select[name=search-kind]', 'note');
+    await page.waitForFunction(() => { const l = [...document.querySelectorAll('[data-testid=search-results] [data-kind]')]; return l.length > 0 && l.every((x) => x.getAttribute('data-kind') === 'note'); }, null, { timeout: 10000 });
+    await page.selectOption('select[name=search-kind]', 'all');
+    await page.fill('input[name=search-q]', 'لا-شيء-بهذا-الاسم-أبدا');
+    await W('[data-testid=search-empty]');
+    await axeScan(page, 'search', found);
+    await page.fill('input[name=search-q]', 'اختبار البحث');
+    await C(`[data-testid=search-results] [data-result="${sbTask}"] a`);
+    await page.waitForFunction((id) => location.hash === `#app/tasks/${id}`, sbTask);
+    await page.waitForSelector('[data-testid=search-dialog]', { state: 'detached', timeout: 5000 });
+    // 2. quick add: a task (validation), shown at once on the open tasks page
+    await go(page, '#app/tasks');
+    await W('[data-testid=product-tasks]');
+    await menu('task');
+    await W('[data-testid=quick-form][data-kind=task]');
+    await C('[data-testid=quick-save]');
+    await W('input[name=quick-title][aria-invalid=true]');
+    await page.fill('input[name=quick-title]', 'مهمة-سريعة');
+    await axeScan(page, 'quick-add-task', found);
+    await C('[data-testid=quick-save]');
+    await waitClosed(page, 'quick-form');
+    await waitSql(`select count(*) from public.tasks where owner = '${studentId}' and title = 'مهمة-سريعة' and due_at is null`, '1', 'quick task not stored');
+    const quickTask = sql(`select id from public.tasks where owner = '${studentId}' and title = 'مهمة-سريعة'`);
+    await W(`[data-task="${quickTask}"]`);
+    // an exam date (course required), an appointment, an idea, a study reminder
+    await menu('exam');
+    await W('[data-testid=quick-form][data-kind=exam]');
+    await C('[data-testid=quick-save]');
+    await W('select[name=quick-course][aria-invalid=true]');
+    await page.selectOption('select[name=quick-course]', courseA);
+    await page.fill('input[name=quick-date]', isoIn(12));
+    await page.fill('input[name=quick-time]', '09:00');
+    await C('[data-testid=quick-save]');
+    await waitClosed(page, 'quick-form');
+    await waitSql(`select count(*) from public.exams where owner = '${studentId}' and course_id = '${courseA}' and to_char(starts_at at time zone 'Asia/Hebron', 'YYYY-MM-DD HH24:MI') = '${isoIn(12)} 09:00'`, '1', 'quick exam not stored');
+    await menu('event');
+    await W('[data-testid=quick-form][data-kind=event]');
+    await page.fill('input[name=quick-title]', 'موعد-سريع');
+    await page.fill('input[name=quick-date]', isoIn(2));
+    await page.fill('input[name=quick-time]', '16:00');
+    await page.fill('input[name=quick-end]', '15:00');
+    await C('[data-testid=quick-save]');
+    await W('input[name=quick-end][aria-invalid=true]');
+    await page.fill('input[name=quick-end]', '17:30');
+    await C('[data-testid=quick-save]');
+    await waitClosed(page, 'quick-form');
+    await waitSql(`select to_char(starts_at at time zone 'Asia/Hebron', 'HH24:MI') || '-' || to_char(ends_at at time zone 'Asia/Hebron', 'HH24:MI') from public.calendar_events where owner = '${studentId}' and title = 'موعد-سريع'`, '16:00-17:30', 'quick appointment not stored');
+    await menu('idea');
+    await W('[data-testid=quick-form][data-kind=idea]');
+    await page.fill('textarea[name=quick-body]', 'اسأل الدكتور عن صيغة التقرير\nوموعد التسليم');
+    await C('[data-testid=quick-save]');
+    await waitClosed(page, 'quick-form');
+    await waitSql(`select count(*) from public.quick_notes where owner = '${studentId}' and body like 'اسأل الدكتور%'`, '1', 'quick idea not stored');
+    await menu('reminder');
+    await W('[data-testid=reminder-form]');
+    await page.fill('input[name=reminder-date]', isoIn(1));
+    await page.fill('input[name=reminder-time]', '08:00');
+    await page.fill('textarea[name=reminder-note]', 'تذكير-سريع');
+    await C('[data-testid=reminder-save]');
+    await waitClosed(page, 'reminder-form');
+    await waitSql(`select count(*) from public.reminders where owner = '${studentId}' and note = 'تذكير-سريع' and task_id is null`, '1', 'quick reminder not stored');
+    // 3. the ideas box
+    await go(page, '#app/space');
+    await W('[data-testid=ideas-box] [data-testid=idea-list] [data-idea]');
+    assert(await page.locator('.st-nav__link[data-section=space] .st-nav__soon').count() === 0, 'my space still "soon"');
+    await C('[data-testid=idea-save]');
+    await W('textarea[name=idea-text][aria-invalid=true]');
+    await page.fill('textarea[name=idea-text]', 'فكرة-جديدة');
+    await C('[data-testid=idea-save]');
+    await waitSql(`select count(*) from public.quick_notes where owner = '${studentId}' and body = 'فكرة-جديدة'`, '1', 'idea not stored');
+    const ideaNew = sql(`select id from public.quick_notes where owner = '${studentId}' and body = 'فكرة-جديدة'`);
+    await W(`[data-idea="${ideaNew}"] [data-testid=idea-edit]`);
+    await C(`[data-idea="${ideaNew}"] [data-testid=idea-edit]`);
+    await W('[data-testid=idea-edit-form]');
+    await page.fill('textarea[name=idea-edit-text]', 'فكرة-معدّلة');
+    await C('[data-testid=idea-edit-save]');
+    await waitSql(`select body from public.quick_notes where id = '${ideaNew}'`, 'فكرة-معدّلة', 'idea edit not stored');
+    const ideaAsk = sql(`select id from public.quick_notes where owner = '${studentId}' and body like 'اسأل الدكتور%'`);
+    await C(`[data-idea="${ideaAsk}"] [data-testid=idea-convert]`);
+    await waitSql(`select count(*) from public.tasks t join public.quick_notes n on n.task_id = t.id where n.id = '${ideaAsk}' and t.title = 'اسأل الدكتور عن صيغة التقرير' and t.description like '%موعد التسليم%'`, '1', 'idea not turned into a task');
+    await W(`[data-idea="${ideaAsk}"] [data-testid=idea-task]`);
+    await axeScan(page, 'ideas-box', found);
+    await C(`[data-idea="${ideaAsk}"] [data-testid=idea-delete]`);
+    await C('[data-testid=idea-delete-confirm]');
+    await waitSql(`select count(*) from public.quick_notes where id = '${ideaAsk}'`, '0', 'idea not deleted');
+    assert(sql(`select count(*) from public.tasks where owner = '${studentId}' and title = 'اسأل الدكتور عن صيغة التقرير'`) === '1', 'deleting the idea deleted its task');
+    // 4. templates: revision, one row out and one edited; then undo
+    const itemsBefore = Number(sql(`select count(*) from public.plan_items where owner = '${studentId}'`));
+    await go(page, '#app/planner/templates');
+    await W('[data-testid=templates-tab] [data-testid=tpl-use-revision]');
+    await axeScan(page, 'templates', found);
+    await C('[data-testid=tpl-use-revision]');
+    await W('[data-testid=tpl-apply-panel][data-source=revision]');
+    await C('[data-testid=tpl-preview]');
+    await W('[data-testid=tpl-missing]');
+    await page.selectOption('select[name=tpl-course]', courseA);
+    await C('[data-testid=tpl-preview]');
+    await W('[data-testid=tpl-rows][data-count="4"]');
+    assert(Number(sql(`select count(*) from public.plan_items where owner = '${studentId}'`)) === itemsBefore, 'the preview wrote something');
+    await choose('input[name=tpl-include-3]');
+    await page.fill('input[name=tpl-row-title-0]', 'مراجعة-معدلة');
+    await page.fill('input[name=tpl-row-min-1]', '3');
+    await C('[data-testid=tpl-apply]');
+    await W('input[name=tpl-row-min-1][aria-invalid=true]');
+    await page.fill('input[name=tpl-row-min-1]', '45');
+    await axeScan(page, 'template-preview', found);
+    await C('[data-testid=tpl-apply]');
+    await W('[data-testid=tpl-done][data-n="3"]');
+    await waitSql(`select count(*) from public.plan_items where owner = '${studentId}'`, String(itemsBefore + 3), 'template items not added');
+    assert(sql(`select count(*) from public.plan_items where owner = '${studentId}' and title = 'مراجعة-معدلة' and day = '${isoIn(1)}'`) === '1', 'edited title not stored');
+    assert(sql(`select count(*) from public.plan_items where owner = '${studentId}' and planned_minutes = 45 and day = '${isoIn(3)}'`) === '1', 'edited minutes not stored');
+    await C('[data-testid=tpl-undo]');
+    await waitSql(`select count(*) from public.plan_items where owner = '${studentId}'`, String(itemsBefore), 'undo did not remove the items');
+    // exam preparation, linked to the exam
+    await C('[data-testid=tpl-use-exam]');
+    await page.selectOption('select[name=tpl-exam]', sbExam);
+    await C('[data-testid=tpl-preview]');
+    await W('[data-testid=tpl-rows][data-count="4"]');
+    await C('[data-testid=tpl-apply]');
+    await W('[data-testid=tpl-done][data-n="4"]');
+    await waitSql(`select count(*) from public.tasks where owner = '${studentId}' and exam_id = '${sbExam}' and due_at is not null`, '4', 'exam tasks not added');
+    // the weekly plan, then this week saved as her template, then applied to next week
+    await C('[data-testid=tpl-use-weekly]');
+    await C('[data-testid=tpl-preview]');
+    await W('[data-testid=tpl-rows]');
+    await C('[data-testid=tpl-apply]');
+    await W('[data-testid=tpl-done]');
+    await page.fill('input[name=tpl-name]', 'أسبوعي المعتاد');
+    await C('[data-testid=tpl-save]');
+    await waitSql(`select count(*) from public.user_templates where owner = '${studentId}' and name = 'أسبوعي المعتاد'`, '1', 'template not saved');
+    const tplN = Number(sql(`select jsonb_array_length(items) from public.user_templates where owner = '${studentId}'`));
+    assert(tplN >= 2, `template has ${tplN} items`);
+    await W('[data-testid=tpl-mine] [data-testid=tpl-use-user]');
+    await C('[data-testid=tpl-mine] [data-testid=tpl-use-user]');
+    await page.selectOption('select[name=tpl-week]', { index: 1 });
+    await C('[data-testid=tpl-preview]');
+    await W(`[data-testid=tpl-rows][data-count="${tplN}"]`);
+    const nextFrom = await page.locator('select[name=tpl-week]').inputValue();
+    const nextQ = `select count(*) from public.plan_items i join public.weekly_plans p on p.id = i.plan_id where i.owner = '${studentId}' and p.week_start = '${nextFrom}'`;
+    const nextBefore = Number(sql(nextQ));
+    await C('[data-testid=tpl-apply]');
+    await W(`[data-testid=tpl-done][data-n="${tplN}"]`);
+    await waitSql(nextQ, String(nextBefore + tplN), 'her template not applied to next week');
+    // English
+    sql(`update public.student_preferences set language = 'en' where user_id = '${studentId}'`);
+    for (const h of ['#app/space', '#app/planner/templates']) {
+      await go(page, h);
+      await page.reload();
+      await page.waitForFunction(() => document.documentElement.lang === 'en', null, { timeout: 15000 });
+      await W('[data-testid=product-space], [data-testid=templates-tab]');
+    }
+    await page.keyboard.press('Control+k');
+    await W('[data-testid=search-dialog][data-state=ready]');
+    assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+  } finally { sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`); await ctx.close(); }
+  sql(`delete from public.lectures where id = '${sbLec}'`);
+  const serious = found.filter((v) => ['serious', 'critical'].includes(v.impact));
+  assert(!serious.length, `axe: ${JSON.stringify(serious)}`);
+  return `${found.length} minor axe findings`;
+});
+
+await test('Search, quick add, ideas and templates (8B): another student finds none of it; the owner sees no ideas or templates; read-only keeps the ideas and templates visible with quick add and every change unavailable, nothing written', async () => {
+  assert(sbTask, 'no task from the previous test');
+  const o = await newPage();
+  try {
+    await login(o.page, 'student2@example.com');
+    await o.page.waitForFunction(() => location.hash === '#account');
+    await go(o.page, '#app/home');
+    await waitNamed(o.page, '[data-testid=search-open]', { timeout: 20000 });
+    await o.page.keyboard.press('Control+k');
+    await waitNamed(o.page, '[data-testid=search-dialog][data-state=ready]', { timeout: 20000 });
+    await o.page.fill('input[name=search-q]', 'اختبار البحث');
+    await waitNamed(o.page, '[data-testid=search-empty]', { timeout: 10000 });
+    await go(o.page, '#app/space');
+    await waitNamed(o.page, '[data-testid=ideas-box]', { timeout: 20000 });
+    await o.page.waitForTimeout(500);
+    assert(!(await o.page.locator('#main').innerText()).includes('فكرة-معدّلة'), 'the other student sees the first student\'s idea');
+  } finally { await o.ctx.close(); }
+  const owner = sql(`select id from public.profiles where email = '${OWNER}'`);
+  const seen = sql(`set role authenticated; select set_config('request.jwt.claims', '{"sub":"${owner}","role":"authenticated","aal":"aal2"}', false); select (select count(*) from public.quick_notes) + (select count(*) from public.user_templates)`).split('\n').filter(Boolean).pop();
+  assert(seen === '0', `the owner at AAL2 sees ${seen} rows`);
+  const count = () => sql(`select (select count(*) from public.quick_notes where owner = '${studentId}') || '|' || (select count(*) from public.user_templates where owner = '${studentId}') || '|' || (select count(*) from public.tasks where owner = '${studentId}') || '|' || (select count(*) from public.plan_items where owner = '${studentId}')`);
+  const before = count();
+  sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);
+  try {
+    const { page, ctx, logs } = await newPage();
+    await login(page, STUDENT);
+    await page.waitForFunction(() => location.hash === '#account');
+    await go(page, '#app/space');
+    await waitNamed(page, '[data-testid=idea-list] [data-idea]', { timeout: 20000 });
+    for (const sel of ['quick-add-locked', 'idea-save', 'idea-edit', 'idea-delete']) assert(await disabled(page, `[data-testid=${sel}]`), `${sel} available in read-only`);
+    await go(page, '#app/planner/templates');
+    await waitNamed(page, '[data-testid=tpl-mine] [data-user-template]', { timeout: 20000 });
+    for (const sel of ['tpl-use-weekly', 'tpl-use-user', 'tpl-delete', 'tpl-save']) assert(await disabled(page, `[data-testid=${sel}]`), `${sel} available in read-only`);
+    await page.keyboard.press('Control+k');
+    await waitNamed(page, '[data-testid=search-dialog][data-state=ready]', { timeout: 20000 });
+    await page.fill('input[name=search-q]', 'اختبار البحث');
+    await waitNamed(page, `[data-testid=search-results] [data-result="${sbTask}"]`, { timeout: 10000 });
+    assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+    await ctx.close();
+    assert(count() === before, `something was written in read-only: ${before} → ${count()}`);
+  } finally {
+    sql(`update public.subscriptions set expires_at = now() + interval '30 days' where student_id = '${studentId}' and status = 'active'`);
+    sql(`delete from public.quick_notes where owner = '${studentId}'; delete from public.user_templates where owner = '${studentId}'; delete from public.reminders where owner = '${studentId}'`);
+    sql(`delete from public.tasks where owner = '${studentId}' and (id = '${sbTask}' or title in ('مهمة-سريعة', 'اسأل الدكتور عن صيغة التقرير') or exam_id in (select id from public.exams where owner = '${studentId}' and title = 'نهائي-القالب'))`);
+    sql(`delete from public.exams where owner = '${studentId}' and (title = 'نهائي-القالب' or (course_id = '${courseA}' and title = '' and kind = 'midterm' and starts_at > now() + interval '11 days'))`);
+    sql(`delete from public.calendar_events where owner = '${studentId}' and title = 'موعد-سريع'`);
+  }
+});
+
 await test('Student: expiry → read-only for 72 h, then locked (server clock), nothing deleted', async () => {
   sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`); // Phase 3A: no cascade from an earlier failure
   sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);

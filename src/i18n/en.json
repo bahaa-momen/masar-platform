@@ -4715,6 +4715,223 @@
           },
           "listSep": ", "
         }
+      },
+      "search": {
+        "open": "Search everything",
+        "title": "Search",
+        "label": "Search",
+        "hint": "In your courses, lectures, tasks, exams, appointments, files (name and tags), cards, questions, the public library and your ideas. File contents are not searched yet.",
+        "kind": "Type",
+        "kinds": {
+          "all": "All",
+          "course": "Courses",
+          "lecture": "Lectures",
+          "task": "Tasks",
+          "exam": "Exams",
+          "event": "Appointments",
+          "file": "Files",
+          "deck": "Card decks",
+          "card": "Cards",
+          "question": "Questions",
+          "public": "Public library",
+          "note": "Ideas box"
+        },
+        "loading": "Getting the search ready…",
+        "loadError": "Your records could not be loaded for the search.",
+        "retry": "Try again",
+        "found": "{n} result(s)",
+        "none": "No results. Try another or a shorter word.",
+        "start": "Type a word to search.",
+        "lectureN": "{course} — lecture {n}",
+        "untitled": "Untitled"
+      },
+      "capture": {
+        "add": "Quick add",
+        "kinds": {
+          "task": "Task",
+          "exam": "Exam date",
+          "reminder": "Study reminder",
+          "event": "Personal appointment",
+          "idea": "Idea or note"
+        },
+        "titles": {
+          "task": "Quick task",
+          "exam": "Exam date",
+          "event": "Personal appointment",
+          "idea": "Idea or note"
+        },
+        "cancel": "Cancel",
+        "save": "Save",
+        "body": "The idea or note",
+        "bodyHint": "Saved in the ideas box in «My space», and can be turned into a task later.",
+        "course": "Course",
+        "chooseCourse": "Choose the course",
+        "examTitle": "Title (optional)",
+        "examKind": "Type",
+        "courseOptional": "Course (optional)",
+        "noCourse": "No course",
+        "dueOptional": "Due (optional)",
+        "date": "Day",
+        "time": "Time",
+        "from": "From",
+        "to": "To",
+        "later": "Complete the other details later on its page.",
+        "done": {
+          "task": "Task added. Complete it from «Tasks».",
+          "exam": "Exam date added. Complete it from «Exams».",
+          "event": "Appointment added to the calendar.",
+          "idea": "Saved in the ideas box."
+        }
+      },
+      "space": {
+        "desc": "Your own space: the ideas box now, and personalising the platform soon.",
+        "laterTitle": "Personalising — coming in this phase",
+        "laterDesc": "The home page's order and cards, your picture, your motivational message, the order of sections, the verses and the daily tip.",
+        "added": "Idea saved.",
+        "converted": "It is now a task. Complete it from «Tasks».",
+        "saved": "Change saved.",
+        "deleted": "Idea deleted.",
+        "loading": "Loading…",
+        "loadErrorTitle": "Could not load",
+        "loadError": "The ideas box could not be loaded. Try again.",
+        "retry": "Try again",
+        "cancel": "Cancel",
+        "save": "Save",
+        "ideas": {
+          "title": "Ideas box",
+          "hint": "Jot down any idea or note quickly, then sort it out later: edit it, delete it, or turn it into a task. You can also add from «Quick add» at the top.",
+          "new": "New idea or note",
+          "add": "Add",
+          "openTask": "Open the task",
+          "convert": "Turn into a task",
+          "edit": "Edit the idea",
+          "delete": "Delete",
+          "emptyTitle": "The box is empty",
+          "emptyDesc": "Write the first idea above.",
+          "deleteTitle": "Delete the idea",
+          "deleteDesc": "This idea is deleted for good.",
+          "deleteKeepsTask": "This idea is deleted for good. The task you made from it stays.",
+          "text": "Text"
+        }
+      },
+      "templates": {
+        "tab": "Templates",
+        "intro": "A template only proposes: you see what would be added, edit it or leave out what you do not want, and nothing is saved before «Add». You can undo afterwards.",
+        "added": "{n} added from the template.",
+        "toWeek": "Weekly plan",
+        "toTasks": "Tasks",
+        "toGoals": "Goals",
+        "undo": "Undo",
+        "undone": "What the template added was removed.",
+        "builtin": "Ready templates",
+        "b": {
+          "weekly": {
+            "name": "Weekly study plan",
+            "desc": "Two 60-minute study sessions for every active course, spread over the week (not Friday), in your weekly plan."
+          },
+          "exam": {
+            "name": "Exam preparation",
+            "desc": "Four tasks linked to the exam: review the lectures, summarise, past questions, final review — 7, 5, 3 and 1 day before."
+          },
+          "course": {
+            "name": "Course organisation",
+            "desc": "A task list to set up a new course: timetable, grade components, files, exam dates."
+          },
+          "revision": {
+            "name": "Revision schedule",
+            "desc": "Four 30-minute revision sessions for one course, every other day, in your weekly plan."
+          },
+          "assignment": {
+            "name": "Assignment tracking",
+            "desc": "Four tasks up to the assignment's date: read the brief, gather sources, draft, review and submit."
+          },
+          "semester": {
+            "name": "Semester planning",
+            "desc": "Four goals for the semester you can change as you like: GPA, weekly plan, mid-semester review, early finals preparation."
+          }
+        },
+        "use": "Use",
+        "mine": "My templates",
+        "items": "{n} item(s)",
+        "delete": "Delete",
+        "mineNone": "No templates of yours yet. Save a week's plan as a template above.",
+        "deleteTitle": "Delete the template «{name}»",
+        "deleteDesc": "Only the template is deleted; nothing you added from it changes.",
+        "deleted": "Template deleted.",
+        "cancel": "Cancel",
+        "saveTitle": "Save a week's plan as a template",
+        "week": "Week",
+        "thisWeek": "This week",
+        "lastWeek": "Last week",
+        "nextWeek": "Next week",
+        "name": "Template name",
+        "weekItems": "{n} item(s) in this week.",
+        "save": "Save the template",
+        "saved": "Template «{name}» saved.",
+        "v": {
+          "name": "Write the template's name.",
+          "nameLong": "80 characters at most.",
+          "nameTaken": "You have a template with this name.",
+          "emptyWeek": "No items in this week.",
+          "title": "Write the title.",
+          "titleLong": "200 characters at most.",
+          "date": "Choose a valid day.",
+          "time": "Invalid time.",
+          "minutes": "From 5 to 720 minutes.",
+          "noneChosen": "Choose at least one item."
+        },
+        "applyTitle": "Template: {name}",
+        "exam": "Exam",
+        "chooseExam": "Choose a coming exam",
+        "assignment": "Assignment name",
+        "dueDate": "Due date",
+        "course": "Course",
+        "chooseCourse": "Choose the course",
+        "semester": "Semester",
+        "chooseSemester": "Choose the semester",
+        "missing": {
+          "week": "Choose the week.",
+          "course": "Choose the course.",
+          "exam": "Choose the exam.",
+          "title": "Write the assignment's name.",
+          "dueDate": "Choose the due date.",
+          "semester": "Choose the semester.",
+          "nothing": "This template has nothing to propose now (for example: no active courses this semester)."
+        },
+        "preview": "Show the proposal",
+        "previewHint": "Edit any item or untick it before adding.",
+        "include": "Add it",
+        "kinds": {
+          "item": "Plan item",
+          "task": "Task",
+          "goal": "Goal"
+        },
+        "rowTitle": "Title",
+        "day": "Day",
+        "due": "Due (optional)",
+        "time": "Time",
+        "minutes": "Minutes",
+        "apply": "Add the chosen ({n})",
+        "rows": {
+          "study": "Study {course}",
+          "examLectures": "Review the lectures of {course}",
+          "examSummary": "Summarise the topics of the {course} exam",
+          "examPast": "Solve past questions in {course}",
+          "examFinal": "Final review for the {course} exam",
+          "courseTimetable": "Enter the times of {course} in the timetable",
+          "courseGrades": "Add the grade components of {course}",
+          "courseFiles": "Upload the files of {course} to the library",
+          "courseExams": "Add the exam dates of {course}",
+          "revise": "Revise {course}",
+          "asRead": "Read the brief: {title}",
+          "asSources": "Gather sources: {title}",
+          "asDraft": "Write the draft: {title}",
+          "asSubmit": "Review and submit: {title}",
+          "semGpa": "Set the GPA you want this semester",
+          "semWeekly": "Make a weekly plan every week",
+          "semMid": "Review your progress mid-semester",
+          "semFinals": "Start preparing for the finals early"
+        }
       }
     },
     "settings": {

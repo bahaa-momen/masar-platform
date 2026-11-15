@@ -30,14 +30,17 @@ import { ProductReview } from './review/ReviewPages';
 import { NotifyProvider } from './notify/NotifyProvider';
 import { ProductNotifications } from './notify/NotifyPages';
 import { NotifyBell } from './notify/parts';
+import { SearchButton } from './search/SearchDialog';
+import { QuickAdd } from './capture/QuickAdd';
+import { ProductSpace } from './space/SpacePages';
 import '../../src/features/app/app.css';
 import './theme.css';
 
 /**
  * Phase 2 student app (P2-2): the real structure with NO sample data. Live sections (PRODUCT_LIVE)
  * read the student's own data; every other section says which phase builds it.
- * No search, quick add or simulation controls: they would be buttons that do nothing. Phase 8A: the
- * notification bell is real (NotifyProvider computes the notifications from the student's records).
+ * No simulation controls. Phase 8A: the notification bell is real (NotifyProvider computes the
+ * notifications from the student's records). Phase 8B: the global search (Ctrl+K) and quick add are real.
  * The account gate (pending / suspended / locked) is the approved 1D gate, without its simulation part.
  */
 function useAppPath(): AppPath | null {
@@ -126,7 +129,9 @@ function Shell({ current, children }: { current: string; children: ReactNode }) 
       <div className="st-main-col">
         <header className="st-topbar">
           <a href={appHref('home')} className="st-topbar__brand" aria-label={t('student.shell.homeLink', { name: brandName })}><LogoMark size={26} /></a>
+          <SearchButton />
           <div className="st-topbar__actions">
+            <QuickAdd />
             <FocusIndicator />
             <NotifyBell />
             <IconButton icon={resolvedTheme === 'dark' ? 'sun' : 'moon'} label={t(resolvedTheme === 'dark' ? 'student.shell.toLight' : 'student.shell.toDark')}
@@ -187,6 +192,7 @@ function pageFor(path: AppPath): { id: string; node: ReactNode } {
   if (s.id === 'library') return { id: s.id, node: <ProductLibrary rest={path.rest} /> };
   if (s.id === 'review') return { id: s.id, node: <ProductReview rest={path.rest} /> };
   if (s.id === 'notifications') return { id: s.id, node: <ProductNotifications rest={path.rest} /> };
+  if (s.id === 'space') return { id: s.id, node: <ProductSpace rest={path.rest} /> };
   return { id: s.id, node: <ProductPlanned section={s} /> };
 }
 

@@ -1,0 +1,10 @@
+/* Phase 8B — «مساحتي الخاصة»: the ideas box. Tokens only (P-1), logical properties (P-2). */
+.sp-ideas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.sp-idea {
+  display: flex; gap: var(--space-3); align-items: flex-start; flex-wrap: wrap; padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface);
+}
+.sp-idea__main { flex: 1 1 14rem; min-inline-size: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.sp-idea__main p { margin: 0; }
+.sp-idea__body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.sp-idea__actions { flex: none; display: flex; gap: var(--space-1); align-items: center; flex-wrap: wrap; }

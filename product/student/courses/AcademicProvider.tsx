@@ -29,6 +29,10 @@ interface AcademicApi {
 
 const Ctx = createContext<AcademicApi | null>(null);
 
+/** Phase 8B: the event that tells an open page its records changed elsewhere (quick add). */
+export const ACADEMIC_CHANGED = 'academic-changed';
+export const announceAcademicChange = (): void => { window.dispatchEvent(new Event(ACADEMIC_CHANGED)); };
+
 export function useAcademic(): AcademicApi {
   const v = useContext(Ctx);
   if (!v) throw new Error('useAcademic outside AcademicProvider');
@@ -54,6 +58,12 @@ export function AcademicProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => { void reload().catch(() => {}); }, [reload]);
+  // Phase 8B: something was added from outside the page (quick add in the top bar): read again.
+  useEffect(() => {
+    const on = () => { void reload().catch(() => {}); };
+    window.addEventListener(ACADEMIC_CHANGED, on);
+    return () => window.removeEventListener(ACADEMIC_CHANGED, on);
+  }, [reload]);
 
   const errorText = useCallback((code: AcademicError['code']) => t(`product.student.courses.errors.${code}`), [t]);
 

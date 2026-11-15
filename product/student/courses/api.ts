@@ -331,6 +331,7 @@ export function toAcademicError(e: PostgrestError | Error | unknown): AcademicEr
       if (msg.includes('file_links_unique')) return new AcademicError('alreadyLinked', msg);
       if (msg.includes('public_library_saves_owner_item_id_key')) return new AcademicError('alreadySaved', msg);
       if (msg.includes('flashcard_decks_name_unique')) return new AcademicError('duplicateDeck', msg);
+      if (msg.includes('user_templates_name_unique')) return new AcademicError('duplicateName', msg);
       return new AcademicError('invalid', msg);
     case '23503':
       if (msg.includes('files_folder_fk') && msg.includes('update or delete on table')) return new AcademicError('folderNotEmpty', msg);
@@ -1552,4 +1553,52 @@ export async function updateReminder(id: string, remindAt: string, note: string)
 }
 export async function deleteReminder(id: string): Promise<void> {
   one(await run(browserClient().from('reminders').delete().eq('id', id).select('id')) as Row[]);
+}
+
+// ------------------------------------------------------------------ Phase 8B (supabase/migrations/20261125000100_capture_8b.sql)
+/** The ideas box (Q-61 a): a note written in a second; taskId = the task made from it. */
+export interface QuickNote { id: string; body: string; taskId: string | null; createdAt: string; updatedAt: string }
+export const NOTE_BODY_MAX = 2000;
+/** A weekly plan saved as a template (Q-62 a): items by day of the week (0 = the week's first day). */
+export interface TemplateItem { day: number; title: string; minutes: number; course: string | null }
+export interface UserTemplate { id: string; name: string; kind: 'week'; items: TemplateItem[]; createdAt: string }
+export const TEMPLATE_NAME_MAX = 80;
+
+const NOTE_COLS = 'id,body,task_id,created_at,updated_at';
+const TEMPLATE_COLS = 'id,name,kind,items,created_at';
+const toNote = (r: Row): QuickNote => ({ id: String(r.id), body: String(r.body ?? ''), taskId: strOrNull(r.task_id), createdAt: String(r.created_at), updatedAt: String(r.updated_at) });
+const toTemplateItem = (v: unknown): TemplateItem | null => {
+  const o = (v ?? {}) as Record<string, unknown>;
+  const day = Number(o.day); const minutes = Number(o.minutes);
+  if (!Number.isInteger(day) || day < 0 || day > 6 || !Number.isFinite(minutes)) return null;
+  return { day, title: String(o.title ?? ''), minutes, course: o.course ? String(o.course) : null };
+};
+const toTemplate = (r: Row): UserTemplate => ({
+  id: String(r.id), name: String(r.name), kind: 'week', createdAt: String(r.created_at),
+  items: (Array.isArray(r.items) ? (r.items as unknown[]) : []).map(toTemplateItem).filter((x): x is TemplateItem => x !== null),
+});
+
+export async function loadQuickNotes(): Promise<QuickNote[]> {
+  return (await loadAll('quick_notes', NOTE_COLS, 2100)).map(toNote).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+export async function createQuickNote(body: string): Promise<QuickNote> {
+  return toNote(await run(browserClient().from('quick_notes').insert({ body: body.trim() }).select(NOTE_COLS).single()) as unknown as Row);
+}
+export async function updateQuickNote(id: string, p: { body?: string; taskId?: string | null }): Promise<void> {
+  const r: Row = {};
+  if (p.body !== undefined) r.body = p.body.trim();
+  if (p.taskId !== undefined) r.task_id = p.taskId;
+  one(await run(browserClient().from('quick_notes').update(r).eq('id', id).select('id')) as Row[]);
+}
+export async function deleteQuickNote(id: string): Promise<void> {
+  one(await run(browserClient().from('quick_notes').delete().eq('id', id).select('id')) as Row[]);
+}
+export async function loadTemplates(): Promise<UserTemplate[]> {
+  return (await loadAll('user_templates', TEMPLATE_COLS, 100)).map(toTemplate).sort((a, b) => a.name.localeCompare(b.name));
+}
+export async function createTemplate(name: string, items: TemplateItem[]): Promise<UserTemplate> {
+  return toTemplate(await run(browserClient().from('user_templates').insert({ name: name.trim(), kind: 'week', items }).select(TEMPLATE_COLS).single()) as unknown as Row);
+}
+export async function deleteTemplate(id: string): Promise<void> {
+  one(await run(browserClient().from('user_templates').delete().eq('id', id).select('id')) as Row[]);
 }

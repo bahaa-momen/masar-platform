@@ -1,0 +1,13 @@
+/* Phase 8B — the global search. Tokens only (P-1), logical properties (P-2). */
+.sr-bar { display: grid; grid-template-columns: minmax(12rem, 2fr) minmax(9rem, 1fr); gap: var(--space-3); align-items: start; }
+@media (max-width: 560px) { .sr-bar { grid-template-columns: 1fr; } }
+.sr-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); max-block-size: 55vh; overflow-y: auto; }
+.sr-item {
+  display: flex; gap: var(--space-3); align-items: flex-start; padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-ink); text-decoration: none;
+}
+.sr-item:hover, .sr-item:focus-visible { border-color: var(--color-brand); background: var(--color-brand-soft); }
+.sr-item__icon { flex: none; display: inline-flex; color: var(--color-brand); padding-block-start: 2px; }
+.sr-item__main { min-inline-size: 0; display: flex; flex-direction: column; gap: 2px; }
+.sr-item__title { font-weight: var(--weight-semibold); overflow-wrap: anywhere; }
+.sr-item__sub { overflow-wrap: anywhere; }

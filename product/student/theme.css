@@ -140,3 +140,8 @@
 .st-app[data-mode="product"] .st-page-head .ui-btn.is-unavailable {
   opacity: 1; background: var(--color-surface-2); color: var(--color-muted); border: 1px dashed var(--color-line-strong); filter: none;
 }
+/* Phase 8B: quick add stays in the top bar on phones too (the product's bottom bar has no "+"); its label hides like the menu's. */
+@media (max-width: 767px) {
+  .st-app[data-mode="product"] .st-topbar__add { display: block; }
+  .st-app[data-mode="product"] .st-topbar__add .ui-btn__label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
