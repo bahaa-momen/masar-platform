@@ -23,6 +23,7 @@ insert into public.study_rhythm (day_minutes, backlog_minutes) values (array[60,
 select tests.ok(tests.count('select id from public.study_rhythm') = 1, 'L-2B: Dana saves her minutes per day');
 select tests.throws($$insert into public.study_rhythm (day_minutes) values (array[60,60,60,60,60,60,60])$$, 'limit:study_rhythm', 'L-2B: one rhythm per student');
 select tests.throws($$update public.study_rhythm set day_minutes = array[60,60,60]$$, 'check constraint', 'L-2B: the week has 7 days');
+select tests.throws($$update public.study_rhythm set day_minutes = array[]::smallint[]$$, 'check constraint', 'L-2B: an empty week refused');
 select tests.throws($$update public.study_rhythm set day_minutes = array[60,60,60,60,60,60,961]$$, 'check constraint', 'L-2B: at most 960 minutes a day');
 select tests.throws($$update public.study_rhythm set day_minutes = array[60,60,60,60,60,60,null]::smallint[]$$, 'check constraint', 'L-2B: no empty day');
 select tests.throws($$update public.study_rhythm set backlog_minutes = 500$$, 'check constraint', 'L-2B: at most 480 minutes of late lectures a day');
