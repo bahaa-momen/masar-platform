@@ -1,9 +1,11 @@
 import { LinkedFiles } from '../library/parts';
 import { useState } from 'react';
 import type { ChangeEvent } from 'react';
+import { useSpace } from '../space/SpaceProvider';
 import { useApp } from '../../../src/i18n/I18nProvider';
 import { Badge, Button, Card, Checkbox, Select, TextField } from '../../../src/components/ui';
-import { EmptyState, PlannedNotice } from '../../../src/components/states';
+import { EmptyState } from '../../../src/components/states';
+import { ItemReminders } from '../notify/parts';
 import { Icon } from '../../../src/components/icons/Icon';
 import { formatDate, formatNumber, formatTime } from '../../../src/lib/format';
 import { useNow } from '../../../src/lib/useNow';
@@ -154,11 +156,8 @@ function TaskDetail({ id, data }: { id: string; data: AcademicData }) {
         <Card title={t('product.student.library.attach.title')} headingLevel={2}>
           <LinkedFiles data={data} kind="task" targetId={x.id} />
         </Card>
-        <Card title={t(`${PT}.detail.later`)} headingLevel={2}>
-          <div className="st-stack" data-testid="task-locked">
-            <PlannedNotice title={t('product.student.courses.detail.plannedTitle', { n: '8' })} description={t(`${PT}.detail.reminders`)} />
-          </div>
-        </Card>
+        {/* Phase 8A: the task's reminders (replaces the 3B "later" notice) */}
+        <ItemReminders target={{ kind: 'task', id: x.id }} />
       </div>
       <TaskForm open={editing} onClose={() => setEditing(false)} data={data} task={x} />
       <DeleteItem open={deleting} onClose={() => setDeleting(false)} kind="task" item={x} data={data} onDone={() => { window.location.hash = appHref('tasks'); }}
@@ -170,11 +169,12 @@ function TaskDetail({ id, data }: { id: string; data: AcademicData }) {
 /** #app/tasks · #app/tasks/:id */
 export function TasksPages({ rest, data }: { rest: string[]; data: AcademicData }) {
   const { t } = useApp();
+  const { space } = useSpace();
   if (rest[0]) return <TaskDetail id={rest[0]} data={data} />;
   return (
     <>
       <PageHeader title={t('student.nav.tasks')} description={t(`${PT}.desc`)} />
-      <TaskList data={data} />
+      <TaskList key={space.tasksView} data={data} initialWhen={space.tasksView} />
     </>
   );
 }

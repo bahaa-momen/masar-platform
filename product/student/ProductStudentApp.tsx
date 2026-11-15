@@ -27,13 +27,24 @@ import { ProductGrades } from './grades/GradesPages';
 import { ProductProgress } from './insights/InsightsPages';
 import { ProductLibrary } from './library/LibraryPage';
 import { ProductReview } from './review/ReviewPages';
+import { NotifyProvider } from './notify/NotifyProvider';
+import { ProductNotifications } from './notify/NotifyPages';
+import { NotifyBell } from './notify/parts';
+import { SearchButton } from './search/SearchDialog';
+import { QuickAdd } from './capture/QuickAdd';
+import { ProductSpace } from './space/SpacePages';
+import { SpaceProvider, useSpace } from './space/SpaceProvider';
+import { SectionVerse } from './space/parts';
+import { sortGroup } from './space/model';
 import '../../src/features/app/app.css';
 import './theme.css';
 
 /**
  * Phase 2 student app (P2-2): the real structure with NO sample data. Live sections (PRODUCT_LIVE)
  * read the student's own data; every other section says which phase builds it.
- * No search, quick add, notifications or simulation controls: they would be buttons that do nothing.
+ * No simulation controls. Phase 8A: the notification bell is real (NotifyProvider computes the
+ * notifications from the student's records). Phase 8B: the global search (Ctrl+K) and quick add are real.
+ * Phase 8C: «my space» (SpaceProvider) orders the menu inside each group and adds the reviewed verse.
  * The account gate (pending / suspended / locked) is the approved 1D gate, without its simulation part.
  */
 function useAppPath(): AppPath | null {
@@ -61,13 +72,14 @@ function NavLink({ id, current, onNavigate }: { id: SectionId; current: boolean;
 
 function NavGroups({ current, onNavigate, idPrefix }: { current: string; onNavigate?: () => void; idPrefix: string }) {
   const { t } = useApp();
+  const { space } = useSpace();
   return (
     <>
       {GROUPS.map((g) => (
         <div key={g.id} className="st-nav__group" role="group" aria-labelledby={`${idPrefix}-${g.id}`}>
           <p id={`${idPrefix}-${g.id}`} className="st-nav__group-title">{t(`student.groups.${g.id}`)}</p>
           <ul className="st-nav__list">
-            {g.sections.map((s) => <li key={s.id}><NavLink id={s.id} current={current === s.id} onNavigate={onNavigate} /></li>)}
+            {sortGroup(g.sections.map((s) => s.id), space.navOrder).map((id) => <li key={id}><NavLink id={id} current={current === id} onNavigate={onNavigate} /></li>)}
           </ul>
         </div>
       ))}
@@ -122,8 +134,11 @@ function Shell({ current, children }: { current: string; children: ReactNode }) 
       <div className="st-main-col">
         <header className="st-topbar">
           <a href={appHref('home')} className="st-topbar__brand" aria-label={t('student.shell.homeLink', { name: brandName })}><LogoMark size={26} /></a>
+          <SearchButton />
           <div className="st-topbar__actions">
+            <QuickAdd />
             <FocusIndicator />
+            <NotifyBell />
             <IconButton icon={resolvedTheme === 'dark' ? 'sun' : 'moon'} label={t(resolvedTheme === 'dark' ? 'student.shell.toLight' : 'student.shell.toDark')}
               onClick={() => update({ themeMode: resolvedTheme === 'dark' ? 'light' : 'dark' })} />
             <Menu label={session?.user.fullName || t('student.shell.account')} icon="user" items={[
@@ -136,7 +151,7 @@ function Shell({ current, children }: { current: string; children: ReactNode }) 
           </div>
         </header>
         <Banners />
-        <main id="main" tabIndex={-1} className="st-main">{children}</main>
+        <main id="main" tabIndex={-1} className="st-main"><SectionVerse section={current} />{children}</main>
       </div>
       <nav className="st-bottombar" aria-label={t('student.shell.bottomNav')}>
         <ul>
@@ -181,6 +196,8 @@ function pageFor(path: AppPath): { id: string; node: ReactNode } {
   if (s.id === 'progress') return { id: s.id, node: <ProductProgress rest={path.rest} /> };
   if (s.id === 'library') return { id: s.id, node: <ProductLibrary rest={path.rest} /> };
   if (s.id === 'review') return { id: s.id, node: <ProductReview rest={path.rest} /> };
+  if (s.id === 'notifications') return { id: s.id, node: <ProductNotifications rest={path.rest} /> };
+  if (s.id === 'space') return { id: s.id, node: <ProductSpace rest={path.rest} /> };
   return { id: s.id, node: <ProductPlanned section={s} /> };
 }
 
@@ -209,7 +226,8 @@ export function ProductStudentApp() {
   return (
     <AccessProvider value={access}>
       {/* Phase 4A: the running study session lives above the pages, so it keeps counting between them. */}
-      <FocusProvider><Shell current={page.id}>{page.node}</Shell></FocusProvider>
+      {/* Phase 8A: the notifications too (the bell in the top bar, the reminders on the item pages). */}
+      <FocusProvider><NotifyProvider><SpaceProvider><Shell current={page.id}>{page.node}</Shell></SpaceProvider></NotifyProvider></FocusProvider>
     </AccessProvider>
   );
 }

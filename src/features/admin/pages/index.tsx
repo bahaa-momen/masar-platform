@@ -18,6 +18,12 @@ function LibrarySection() {
   return PublicLibrary ? <PublicLibrary /> : <AdminNotFound />;
 }
 
+/** Phase 8A: the announcements page comes from the running mode (product only). */
+function AnnouncementsSection() {
+  const { Announcements } = useAdminMode();
+  return Announcements ? <Announcements /> : <AdminNotFound />;
+}
+
 /** Section → page. `id` is the optional second path segment (#admin/students/:id). */
 export const ADMIN_PAGES: Record<AdminSectionId, (id: string | null) => ReactNode> = {
   overview: (id) => (id ? <AdminNotFound /> : <OverviewPage />),
@@ -30,5 +36,6 @@ export const ADMIN_PAGES: Record<AdminSectionId, (id: string | null) => ReactNod
   audit: (id) => (id ? <AdminNotFound /> : <AuditPage />),
   settings: (id) => (id ? <AdminNotFound /> : <SettingsPage />),
   library: (id) => (id ? <AdminNotFound /> : <LibrarySection />),
+  announcements: (id) => (id ? <AdminNotFound /> : <AnnouncementsSection />),
   access: () => <AdminNotFound />,
 };

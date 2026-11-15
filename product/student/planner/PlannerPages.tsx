@@ -28,8 +28,9 @@ import {
 } from './model';
 import { GpaGoals } from '../grades/parts';
 import { ConfirmAction, GoalForm, ItemDoneButton, ItemForm, ItemStatusBadge, P, StartFromItem, useGoalValue, useItemLabel, useMinutes } from './parts';
+import { TemplatesTab } from '../templates/TemplatesTab';
 
-const TABS = ['overview', 'week', 'goals', 'compare'] as const;
+const TABS = ['overview', 'week', 'goals', 'compare', 'templates'] as const;
 type Tab = (typeof TABS)[number];
 
 /**
@@ -73,6 +74,8 @@ function PlannerPages({ rest, data }: { rest: string[]; data: AcademicData }) {
           { id: 'week', label: t(`${P}.tabs.week`), content: <WeekTab data={data} anchor={weekAnchor} /> },
           { id: 'goals', label: t(`${P}.tabs.goals`), content: needSem(sem && <GoalsTab data={data} sem={sem} />) },
           { id: 'compare', label: t(`${P}.tabs.compare`), content: needSem(sem && <CompareTab data={data} sem={sem} />) },
+          // Phase 8B (Q-62 a): templates
+          { id: 'templates', label: t('product.student.templates.tab'), content: <TemplatesTab data={data} /> },
         ]} />
     </>
   );

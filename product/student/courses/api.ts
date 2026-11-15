@@ -2,6 +2,7 @@ import type { PostgrestError } from '@supabase/supabase-js';
 import { browserClient } from '../../supabase/client';
 import { getText, putObject } from '../../supabase/storage';
 import type { PublicItem, PublicSave } from '../../library/shared';
+import { addDaysKey } from '../../../src/lib/tz';
 
 /**
  * Phase 3A data access: the student's own semesters, courses and specializations.
@@ -210,14 +211,17 @@ export interface GpaTarget { id: string; semesterId: string | null; target: numb
 export interface GradeScenario { id: string; semesterId: string; name: string; scores: Record<string, number> }
 
 /** Phase 5B (Q-30 … Q-32): the student's warning settings and her answers (the warnings are computed in the browser). */
-export const RULE_KEYS = ['overdue_tasks', 'lecture_backlog', 'exam_unprepared', 'deadline_cluster', 'plan_slipping', 'course_neglected', 'load_rising'] as const;
+export const RULE_KEYS = ['overdue_tasks', 'lecture_backlog', 'exam_unprepared', 'deadline_cluster', 'plan_slipping', 'course_neglected', 'load_rising', 'review_weak'] as const;
 export type RuleKey = (typeof RULE_KEYS)[number];
+/** Phase 7B: 'review_plan' = a review plan accepted from an exam's review page (stored like a warning's answer, never a rule to turn off). */
+export const INSIGHT_KEYS = [...RULE_KEYS, 'review_plan'] as const;
+export type InsightKey = (typeof INSIGHT_KEYS)[number];
 export const SENSITIVITIES = ['low', 'medium', 'high'] as const;
 export type Sensitivity = (typeof SENSITIVITIES)[number];
 export interface InsightSettings { id: string | null; sensitivity: Sensitivity; disabled: RuleKey[] }
 export const DEFAULT_INSIGHT_SETTINGS: InsightSettings = { id: null, sensitivity: 'medium', disabled: [] };
 export type ResponseStatus = 'accepted' | 'edited' | 'dismissed' | 'snoozed';
-export interface InsightResponse { id: string; ruleKey: RuleKey; subject: string; fingerprint: string; status: ResponseStatus; snoozedUntil: string | null; addedItems: string[] }
+export interface InsightResponse { id: string; ruleKey: InsightKey; subject: string; fingerprint: string; status: ResponseStatus; snoozedUntil: string | null; addedItems: string[] }
 
 // ------------------------------------------------------------------ Phase 7A (supabase/migrations/20261122000100_review_7a.sql)
 export const RATINGS = ['again', 'hard', 'easy'] as const;
@@ -237,6 +241,21 @@ export const DEFAULT_REVIEW_SETTINGS: ReviewSettings = { id: null, newPerDay: 20
 /** The review log read with the data: the last 120 days (stats and "new cards today" need no more). */
 export const REVIEW_LOG_DAYS = 120;
 
+// ------------------------------------------------------------------ Phase 7B (supabase/migrations/20261123000100_practice_7b.sql)
+export const QUESTION_KINDS = ['mcq', 'true_false', 'short'] as const;
+export type QuestionKind = (typeof QUESTION_KINDS)[number];
+export interface Question {
+  id: string; courseId: string | null; lectureId: string | null; kind: QuestionKind; prompt: string;
+  /** mcq options; correct = their index (mcq), 1 true / 0 false (true_false), null (short) */
+  options: string[]; correct: number | null; answer: string; explanation: string; topic: string; createdAt: string;
+}
+export type QuestionInput = Omit<Question, 'id' | 'createdAt'>;
+export const ATTEMPT_SCOPES = ['all', 'course', 'lecture', 'topic', 'mistakes', 'exam'] as const;
+export type AttemptScope = (typeof ATTEMPT_SCOPES)[number];
+export interface Attempt { id: string; scope: AttemptScope; courseId: string | null; examId: string | null; questionCount: number; startedAt: string; finishedAt: string | null }
+export type AnswerResult = 'correct' | 'partial' | 'wrong';
+export interface Answer { id: string; attemptId: string; questionId: string; result: AnswerResult; chosen: number | null; response: string; answeredOn: string; answeredAt: string }
+
 export interface AcademicData {
   semesters: Semester[]; courses: Course[]; specializations: Specialization[];
   timetable: TimetableEntry[]; lectures: Lecture[];
@@ -255,6 +274,8 @@ export interface AcademicData {
   publicItems: PublicItem[]; publicSaves: PublicSave[];
   /** Phase 7A: decks, cards, the recent review log, the daily limit (Q-53) */
   decks: Deck[]; cards: Flashcard[]; cardReviews: CardReview[]; reviewSettings: ReviewSettings;
+  /** Phase 7B: questions, quizzes and the answers of the last 120 days (REVIEW_LOG_DAYS) */
+  questions: Question[]; attempts: Attempt[]; answers: Answer[];
 }
 
 /** Phase 6B: one file ↔ one course, lecture, task or exam. */
@@ -282,7 +303,8 @@ export type AcademicErrorCode =
   | 'answered'
   | 'duplicateName' | 'alreadyLinked' | 'storageFull' | 'folderDepth' | 'folderCycle' | 'folderNotEmpty' | 'uploadFailed'
   | 'alreadySaved'
-  | 'duplicateDeck' | 'cardLecture' | 'deckLectures' | 'stale';
+  | 'duplicateDeck' | 'cardLecture' | 'deckLectures' | 'stale'
+  | 'questionLecture' | 'attemptClosed';
 
 export class AcademicError extends Error {
   constructor(public code: AcademicErrorCode, message?: string) { super(message ?? code); }
@@ -309,6 +331,7 @@ export function toAcademicError(e: PostgrestError | Error | unknown): AcademicEr
       if (msg.includes('file_links_unique')) return new AcademicError('alreadyLinked', msg);
       if (msg.includes('public_library_saves_owner_item_id_key')) return new AcademicError('alreadySaved', msg);
       if (msg.includes('flashcard_decks_name_unique')) return new AcademicError('duplicateDeck', msg);
+      if (msg.includes('user_templates_name_unique')) return new AcademicError('duplicateName', msg);
       return new AcademicError('invalid', msg);
     case '23503':
       if (msg.includes('files_folder_fk') && msg.includes('update or delete on table')) return new AcademicError('folderNotEmpty', msg);
@@ -324,6 +347,8 @@ export function toAcademicError(e: PostgrestError | Error | unknown): AcademicEr
       if (msg.includes('invalid:card_lecture')) return new AcademicError('cardLecture', msg);
       if (msg.includes('invalid:deck_lectures')) return new AcademicError('deckLectures', msg);
       if (msg.includes('invalid:stale')) return new AcademicError('stale', msg);
+      if (msg.includes('invalid:question_lecture')) return new AcademicError('questionLecture', msg);
+      if (msg.includes('invalid:attempt_closed')) return new AcademicError('attemptClosed', msg);
       return new AcademicError(msg.includes('limit:') ? 'limit' : msg.includes('invalid:overlap') ? 'overlap' : msg.includes('invalid:week_overlap') ? 'weekOverlap'
         : msg.includes('invalid:weights') ? 'weights' : msg.includes('invalid:final') ? 'finalTwice' : msg.includes('invalid:boundaries') ? 'boundaries'
         : msg.includes('invalid:retake') ? 'retake' : msg.includes('invalid:scores') ? 'scenarioScores' : 'invalid', msg);
@@ -384,7 +409,7 @@ export async function loadAcademic(): Promise<AcademicData> {
   const db = browserClient();
   const [semesters, courses, specializations, timetable, lectures, tasks, exams, events, series, sessions, focus, goals, plans, items,
     systems, results, components, targets, scenarios, insightSettings, responses, folders, files, fileLinks, storageQuota,
-    publicItems, publicSaves, decks, cards, cardReviews, reviewSettings] = await Promise.all([
+    publicItems, publicSaves, decks, cards, cardReviews, reviewSettings, questions, attempts, answers] = await Promise.all([
     run(db.from('semesters').select(SEM_COLS).order('starts_on', { ascending: false })),
     run(db.from('courses').select(COURSE_COLS).order('name')),
     run(db.from('specializations').select('id,name').order('name')),
@@ -425,8 +450,12 @@ export async function loadAcademic(): Promise<AcademicData> {
     // Phase 7A: bounded by the per-student caps (200 decks, 5000 cards); the log of the last 120 days.
     loadAll('flashcard_decks', DECK_COLS, 300),
     loadAll('flashcards', CARD_COLS, 5100),
-    loadRecentReviews(),
+    loadRecent('card_reviews', CARD_REVIEW_COLS, 'reviewed_on'),
     loadAll('review_settings', REVIEW_SETTINGS_COLS, 2),
+    // Phase 7B: bounded by the per-student caps (3000 questions, 5000 quizzes); the answers of the last 120 days.
+    loadAll('practice_questions', QUESTION_COLS, 3100),
+    loadAll('practice_attempts', ATTEMPT_COLS, 5100),
+    loadRecent('attempt_answers', ANSWER_COLS, 'answered_on'),
   ]);
   return {
     semesters: (semesters as Row[]).map(toSemester),
@@ -446,6 +475,7 @@ export async function loadAcademic(): Promise<AcademicData> {
     publicItems: publicItems.map(toPublicItem).filter((i) => i.status === 'published'), publicSaves: publicSaves.map(toSave),
     decks: decks.map(toDeck), cards: cards.map(toCard), cardReviews: cardReviews.map(toCardReview),
     reviewSettings: reviewSettings.length ? { id: String(reviewSettings[0].id), newPerDay: Number(reviewSettings[0].new_per_day) } : DEFAULT_REVIEW_SETTINGS,
+    questions: questions.map(toQuestion), attempts: attempts.map(toAttempt), answers: answers.map(toAnswer),
   };
 }
 
@@ -1062,7 +1092,7 @@ export const toInsightSettings = (r: Row): InsightSettings => ({
   disabled: Array.isArray(r.disabled) ? (r.disabled as unknown[]).map(String).filter((k): k is RuleKey => (RULE_KEYS as readonly string[]).includes(k)) : [],
 });
 export const toResponse = (r: Row): InsightResponse => ({
-  id: String(r.id), ruleKey: String(r.rule_key) as RuleKey, subject: String(r.subject), fingerprint: String(r.fingerprint),
+  id: String(r.id), ruleKey: String(r.rule_key) as InsightKey, subject: String(r.subject), fingerprint: String(r.fingerprint),
   status: (['accepted', 'edited', 'dismissed', 'snoozed'].includes(String(r.status)) ? r.status : 'dismissed') as ResponseStatus,
   snoozedUntil: isoOrNull(r.snoozed_until), addedItems: Array.isArray(r.added_items) ? (r.added_items as unknown[]).map(String) : [],
 });
@@ -1242,11 +1272,12 @@ const toCardReview = (r: Row): CardReview => ({
   intervalBefore: Number(r.interval_before), intervalAfter: Number(r.interval_after), dueAfter: String(r.due_after),
   reviewedOn: String(r.reviewed_on), reviewedAt: String(r.reviewed_at),
 });
-async function loadRecentReviews(): Promise<Row[]> {
+/** A log table's rows of the last REVIEW_LOG_DAYS days (7A reviews, 7B answers). */
+async function loadRecent(table: string, cols: string, dayCol: string): Promise<Row[]> {
   const since = new Date(Date.now() - REVIEW_LOG_DAYS * 864e5).toISOString().slice(0, 10);
   const out: Row[] = [];
   for (let from = 0; from < 60000; from += 1000) {
-    const page = await run(browserClient().from('card_reviews').select(CARD_REVIEW_COLS).gte('reviewed_on', since).order('id').range(from, from + 999)) as unknown as Row[];
+    const page = await run(browserClient().from(table).select(cols).gte(dayCol, since).order('id').range(from, from + 999)) as unknown as Row[];
     out.push(...page);
     if (page.length < 1000) break;
   }
@@ -1306,4 +1337,350 @@ export async function saveReviewSettings(current: ReviewSettings, newPerDay: num
   const db = browserClient();
   if (current.id) one(await run(db.from('review_settings').update({ new_per_day: newPerDay }).eq('id', current.id).select('id')) as Row[]);
   else await run(db.from('review_settings').insert({ new_per_day: newPerDay }).select('id').single());
+}
+
+// ------------------------------------------------------------------ Phase 7B: practice questions and quizzes
+
+const QUESTION_COLS = 'id,course_id,lecture_id,kind,prompt,options,correct,answer,explanation,topic,created_at';
+const ATTEMPT_COLS = 'id,scope,course_id,exam_id,question_count,started_at,finished_at';
+const ANSWER_COLS = 'id,attempt_id,question_id,result,chosen,response,answered_on,answered_at';
+const toQuestion = (r: Row): Question => ({
+  id: String(r.id), courseId: strOrNull(r.course_id), lectureId: strOrNull(r.lecture_id),
+  kind: (QUESTION_KINDS as readonly string[]).includes(String(r.kind)) ? (r.kind as QuestionKind) : 'short',
+  prompt: String(r.prompt), options: Array.isArray(r.options) ? (r.options as unknown[]).map(String) : [],
+  correct: r.correct === null || r.correct === undefined ? null : Number(r.correct), answer: String(r.answer ?? ''),
+  explanation: String(r.explanation ?? ''), topic: String(r.topic ?? ''), createdAt: String(r.created_at),
+});
+const toAttempt = (r: Row): Attempt => ({
+  id: String(r.id), scope: (ATTEMPT_SCOPES as readonly string[]).includes(String(r.scope)) ? (r.scope as AttemptScope) : 'all',
+  courseId: strOrNull(r.course_id), examId: strOrNull(r.exam_id), questionCount: Number(r.question_count),
+  startedAt: String(r.started_at), finishedAt: strOrNull(r.finished_at),
+});
+const toAnswer = (r: Row): Answer => ({
+  id: String(r.id), attemptId: String(r.attempt_id), questionId: String(r.question_id),
+  result: r.result === 'correct' || r.result === 'partial' ? r.result : 'wrong',
+  chosen: r.chosen === null || r.chosen === undefined ? null : Number(r.chosen), response: String(r.response ?? ''),
+  answeredOn: String(r.answered_on), answeredAt: String(r.answered_at),
+});
+const questionRow = (q: Partial<QuestionInput>): Row => {
+  const r: Row = {};
+  if (q.courseId !== undefined) r.course_id = q.courseId;
+  if (q.lectureId !== undefined) r.lecture_id = q.lectureId;
+  if (q.kind !== undefined) r.kind = q.kind;
+  if (q.prompt !== undefined) r.prompt = q.prompt;
+  if (q.options !== undefined) r.options = q.options.map((o) => o.trim());
+  if (q.correct !== undefined) r.correct = q.correct;
+  if (q.answer !== undefined) r.answer = q.answer;
+  if (q.explanation !== undefined) r.explanation = q.explanation;
+  if (q.topic !== undefined) r.topic = q.topic.trim();
+  return r;
+};
+export async function createQuestion(q: QuestionInput): Promise<Question> {
+  return toQuestion(await run(browserClient().from('practice_questions').insert(questionRow(q)).select(QUESTION_COLS).single()) as unknown as Row);
+}
+export async function updateQuestion(id: string, q: Partial<QuestionInput>): Promise<void> {
+  one(await run(browserClient().from('practice_questions').update(questionRow(q)).eq('id', id).select('id')) as Row[]);
+}
+/** Deletes the question with its answers (the database cascades). */
+export async function deleteQuestion(id: string): Promise<void> {
+  one(await run(browserClient().from('practice_questions').delete().eq('id', id).select('id')) as Row[]);
+}
+export async function startAttempt(a: Pick<Attempt, 'scope' | 'courseId' | 'examId' | 'questionCount'>): Promise<Attempt> {
+  return toAttempt(await run(browserClient().from('practice_attempts')
+    .insert({ scope: a.scope, course_id: a.courseId, exam_id: a.examId, question_count: a.questionCount }).select(ATTEMPT_COLS).single()) as unknown as Row);
+}
+/** One answer; for multiple choice and true/false the database decides the result (returned). */
+export async function answerQuestion(attemptId: string, questionId: string, a: { chosen: number | null; response: string; result: AnswerResult }, day: string): Promise<Answer> {
+  return toAnswer(await run(browserClient().from('attempt_answers')
+    .insert({ attempt_id: attemptId, question_id: questionId, chosen: a.chosen, response: a.response, result: a.result, answered_on: day }).select(ANSWER_COLS).single()) as unknown as Row);
+}
+export async function finishAttempt(id: string): Promise<void> {
+  one(await run(browserClient().from('practice_attempts').update({ finished_at: new Date().toISOString() }).eq('id', id).select('id')) as Row[]);
+}
+
+// ------------------------------------------------------------------ Phase 8A (supabase/migrations/20261124000100_notifications_8a.sql)
+/** Categories the student can turn off; the subscription and announcements are always shown. */
+export const NOTICE_CATEGORIES = ['tasks', 'lectures', 'exams', 'review', 'reminders', 'planning', 'achievements'] as const;
+export type NoticeCategory = (typeof NOTICE_CATEGORIES)[number];
+export interface NotifySettings {
+  id: string | null; disabled: NoticeCategory[]; lectureMinutes: number; taskHours: number; examDays: number[];
+  /** Q-58 (a): an alert of the browser, only while the site is open in a tab */
+  browser: boolean;
+}
+export const DEFAULT_NOTIFY_SETTINGS: NotifySettings = { id: null, disabled: [], lectureMinutes: 15, taskHours: 24, examDays: [7, 3, 1], browser: false };
+export type NotifySettingsInput = Omit<NotifySettings, 'id'>;
+export interface NoticeState { key: string; readAt: string | null; hiddenAt: string | null }
+export type NoticeMark = 'read' | 'unread' | 'hidden';
+/** A reminder on one item (task / exam / lecture / personal event) or free (a study reminder with its note). */
+export interface Reminder { id: string; taskId: string | null; examId: string | null; lectureId: string | null; eventId: string | null; remindAt: string; note: string; createdAt: string }
+export type ReminderTarget = { kind: 'task' | 'exam' | 'lecture' | 'event'; id: string } | null;
+export interface Announcement { id: string; title: string; body: string; linkUrl: string | null; startsAt: string; endsAt: string | null }
+
+/** What the notification centre reads (Q-57 a: the notifications are computed from these in the browser). */
+export interface NotifySources {
+  semesters: Semester[]; courses: Course[];
+  /** open tasks due from 31 days ago to 8 days ahead */
+  tasks: Task[];
+  /** exams from a day ago to 31 days ahead */
+  exams: Exam[];
+  /** lectures from a day ago to two days ahead */
+  lectures: Lecture[];
+  /** cards due today or earlier, in decks that are not archived */
+  dueCards: number;
+  /** week starts of the student's weekly plans of this and last week */
+  planWeeks: string[];
+  /** goals done in the last 8 days */
+  goals: Goal[];
+  /** sessions of the last 8 days (finished), and the weekly study goal */
+  sessions: StudySession[]; weeklyGoalMinutes: number | null;
+  reminders: Reminder[];
+  /** titles of the items her reminders are on */
+  reminderItems: { tasks: Task[]; exams: Exam[]; lectures: Lecture[]; events: CalEvent[] };
+  announcements: Announcement[];
+  states: NoticeState[];
+  settings: NotifySettings;
+  /** the owner's subscription reminder days (platform_settings.reminder_days) */
+  noticeDays: number[];
+}
+
+const NOTIFY_SETTINGS_COLS = 'id,disabled,lecture_minutes,task_hours,exam_days,browser';
+const STATE_COLS = 'key,read_at,hidden_at';
+const REMINDER_COLS = 'id,task_id,exam_id,lecture_id,event_id,remind_at,note,created_at';
+const ANNOUNCEMENT_COLS = 'id,title,body,link_url,starts_at,ends_at';
+
+const toNotifySettings = (r: Row): NotifySettings => ({
+  id: String(r.id),
+  disabled: (Array.isArray(r.disabled) ? (r.disabled as unknown[]).map(String) : []).filter((c): c is NoticeCategory => (NOTICE_CATEGORIES as readonly string[]).includes(c)),
+  lectureMinutes: Number(r.lecture_minutes ?? 15), taskHours: Number(r.task_hours ?? 24),
+  examDays: Array.isArray(r.exam_days) ? (r.exam_days as unknown[]).map(Number) : [7, 3, 1], browser: Boolean(r.browser),
+});
+const toState = (r: Row): NoticeState => ({ key: String(r.key), readAt: isoOrNull(r.read_at), hiddenAt: isoOrNull(r.hidden_at) });
+export const toReminder = (r: Row): Reminder => ({
+  id: String(r.id), taskId: strOrNull(r.task_id), examId: strOrNull(r.exam_id), lectureId: strOrNull(r.lecture_id), eventId: strOrNull(r.event_id),
+  remindAt: new Date(String(r.remind_at)).toISOString(), note: String(r.note ?? ''), createdAt: String(r.created_at),
+});
+export const toAnnouncement = (r: Row): Announcement => ({
+  id: String(r.id), title: String(r.title), body: String(r.body ?? ''), linkUrl: r.link_url ? String(r.link_url) : null,
+  startsAt: new Date(String(r.starts_at)).toISOString(), endsAt: r.ends_at ? new Date(String(r.ends_at)).toISOString() : null,
+});
+
+/** Rows of `table` whose id is in `ids` (in pieces, so the address stays short). */
+async function byIds(table: string, cols: string, ids: string[]): Promise<Row[]> {
+  const out: Row[] = [];
+  const list = [...new Set(ids)];
+  for (let i = 0; i < list.length; i += 150) {
+    out.push(...(await run(browserClient().from(table).select(cols).in('id', list.slice(i, i + 150))) as unknown as Row[]));
+  }
+  return out;
+}
+
+/** Everything the notification centre needs, read with the student's own session (RLS decides). */
+export async function loadNotifySources(today: string): Promise<NotifySources> {
+  const db = browserClient();
+  const now = Date.now();
+  const at = (ms: number) => new Date(ms).toISOString();
+  const day = 864e5;
+  const [semesters, courses, tasks, exams, lectures, dueRows, decks, plans, goals, sessions, focus, reminders, announcements, states, settings, noticeDays] = await Promise.all([
+    run(db.from('semesters').select(SEM_COLS).order('starts_on', { ascending: false })),
+    loadAll('courses', COURSE_COLS, 1000),
+    run(db.from('tasks').select(TASK_COLS).neq('status', 'done').is('archived_at', null).not('due_at', 'is', null)
+      .gte('due_at', at(now - 31 * day)).lte('due_at', at(now + 8 * day)).order('due_at').limit(2000)),
+    run(db.from('exams').select(EXAM_COLS).gte('starts_at', at(now - day)).lte('starts_at', at(now + 31 * day)).order('starts_at').limit(500)),
+    run(db.from('lectures').select(LECTURE_COLS).is('cancelled_at', null).gte('starts_at', at(now - day)).lte('starts_at', at(now + 2 * day)).order('starts_at').limit(500)),
+    run(db.from('flashcards').select('id,deck_id').lte('due_on', today).limit(5100)),
+    run(db.from('flashcard_decks').select('id,archived_at').limit(300)),
+    run(db.from('weekly_plans').select('week_start').gte('week_start', addDaysKey(today, -13)).limit(10)),
+    run(db.from('semester_goals').select(GOAL_COLS).eq('done', true).gte('done_at', at(now - 8 * day)).limit(200)),
+    run(db.from('study_sessions').select(SESSION_COLS).eq('status', 'finished').gte('started_at', at(now - 8 * day)).limit(2000)),
+    loadFocusSettings(),
+    loadAll('reminders', REMINDER_COLS, 2100),
+    run(db.from('announcements').select(ANNOUNCEMENT_COLS).order('starts_at', { ascending: false }).limit(50)),
+    loadStates(),
+    run(db.from('notification_settings').select(NOTIFY_SETTINGS_COLS).limit(1)),
+    run(db.rpc('my_notice_days')),
+  ]);
+  const archived = new Set((decks as Row[]).filter((d) => d.archived_at).map((d) => String(d.id)));
+  const rem = (reminders as Row[]).map(toReminder);
+  const [rTasks, rExams, rLectures, rEvents] = await Promise.all([
+    byIds('tasks', TASK_COLS, rem.flatMap((r) => (r.taskId ? [r.taskId] : []))),
+    byIds('exams', EXAM_COLS, rem.flatMap((r) => (r.examId ? [r.examId] : []))),
+    byIds('lectures', LECTURE_COLS, rem.flatMap((r) => (r.lectureId ? [r.lectureId] : []))),
+    byIds('calendar_events', EVENT_COLS, rem.flatMap((r) => (r.eventId ? [r.eventId] : []))),
+  ]);
+  const days = Array.isArray(noticeDays) ? (noticeDays as unknown[]).map(Number).filter((n) => Number.isFinite(n) && n > 0) : [];
+  return {
+    semesters: (semesters as Row[]).map(toSemester), courses: courses.map(toCourse),
+    tasks: (tasks as Row[]).map(toTask), exams: (exams as Row[]).map(toExam), lectures: (lectures as Row[]).map(toLecture),
+    dueCards: (dueRows as Row[]).filter((c) => !archived.has(String(c.deck_id))).length,
+    planWeeks: (plans as Row[]).map((p) => String(p.week_start)),
+    goals: (goals as Row[]).map(toGoal), sessions: (sessions as Row[]).map(toSession), weeklyGoalMinutes: focus.weeklyGoalMinutes,
+    reminders: rem,
+    reminderItems: { tasks: rTasks.map(toTask), exams: rExams.map(toExam), lectures: rLectures.map(toLecture), events: rEvents.map(toEvent) },
+    announcements: (announcements as Row[]).map(toAnnouncement),
+    states: states.map(toState),
+    settings: (settings as Row[]).length ? toNotifySettings((settings as Row[])[0]) : DEFAULT_NOTIFY_SETTINGS,
+    noticeDays: days.length ? days : [7, 3, 1],
+  };
+}
+
+async function loadStates(): Promise<Row[]> {
+  const since = new Date(Date.now() - 180 * 864e5).toISOString();
+  const out: Row[] = [];
+  for (let from = 0; from < 21000; from += 1000) {
+    const page = await run(browserClient().from('notification_states').select(`id,${STATE_COLS}`).gte('updated_at', since).order('id').range(from, from + 999)) as unknown as Row[];
+    out.push(...page);
+    if (page.length < 1000) break;
+  }
+  return out;
+}
+
+export async function saveNotifySettings(current: NotifySettings, v: NotifySettingsInput): Promise<void> {
+  const row: Row = { disabled: v.disabled, lecture_minutes: v.lectureMinutes, task_hours: v.taskHours, exam_days: v.examDays, browser: v.browser };
+  if (current.id) one(await run(browserClient().from('notification_settings').update(row).eq('id', current.id).select('id')) as Row[]);
+  else await run(browserClient().from('notification_settings').insert(row).select('id'));
+}
+/** Read / unread / hidden for many notifications in one call (runs as the student). */
+export async function markNotices(keys: string[], state: NoticeMark): Promise<void> {
+  for (let i = 0; i < keys.length; i += 500) await run(browserClient().rpc('notification_mark', { p_keys: keys.slice(i, i + 500), p_state: state }));
+}
+export async function createReminder(target: ReminderTarget, remindAt: string, note: string): Promise<Reminder> {
+  const row: Row = { remind_at: remindAt, note: note.trim() };
+  if (target) row[`${target.kind}_id`] = target.id;
+  return toReminder(await run(browserClient().from('reminders').insert(row).select(REMINDER_COLS).single()) as unknown as Row);
+}
+export async function updateReminder(id: string, remindAt: string, note: string): Promise<void> {
+  one(await run(browserClient().from('reminders').update({ remind_at: remindAt, note: note.trim() }).eq('id', id).select('id')) as Row[]);
+}
+export async function deleteReminder(id: string): Promise<void> {
+  one(await run(browserClient().from('reminders').delete().eq('id', id).select('id')) as Row[]);
+}
+
+// ------------------------------------------------------------------ Phase 8B (supabase/migrations/20261125000100_capture_8b.sql)
+/** The ideas box (Q-61 a): a note written in a second; taskId = the task made from it. */
+export interface QuickNote { id: string; body: string; taskId: string | null; createdAt: string; updatedAt: string }
+export const NOTE_BODY_MAX = 2000;
+/** A weekly plan saved as a template (Q-62 a): items by day of the week (0 = the week's first day). */
+export interface TemplateItem { day: number; title: string; minutes: number; course: string | null }
+export interface UserTemplate { id: string; name: string; kind: 'week'; items: TemplateItem[]; createdAt: string }
+export const TEMPLATE_NAME_MAX = 80;
+
+const NOTE_COLS = 'id,body,task_id,created_at,updated_at';
+const TEMPLATE_COLS = 'id,name,kind,items,created_at';
+const toNote = (r: Row): QuickNote => ({ id: String(r.id), body: String(r.body ?? ''), taskId: strOrNull(r.task_id), createdAt: String(r.created_at), updatedAt: String(r.updated_at) });
+const toTemplateItem = (v: unknown): TemplateItem | null => {
+  const o = (v ?? {}) as Record<string, unknown>;
+  const day = Number(o.day); const minutes = Number(o.minutes);
+  if (!Number.isInteger(day) || day < 0 || day > 6 || !Number.isFinite(minutes)) return null;
+  return { day, title: String(o.title ?? ''), minutes, course: o.course ? String(o.course) : null };
+};
+const toTemplate = (r: Row): UserTemplate => ({
+  id: String(r.id), name: String(r.name), kind: 'week', createdAt: String(r.created_at),
+  items: (Array.isArray(r.items) ? (r.items as unknown[]) : []).map(toTemplateItem).filter((x): x is TemplateItem => x !== null),
+});
+
+export async function loadQuickNotes(): Promise<QuickNote[]> {
+  return (await loadAll('quick_notes', NOTE_COLS, 2100)).map(toNote).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+export async function createQuickNote(body: string): Promise<QuickNote> {
+  return toNote(await run(browserClient().from('quick_notes').insert({ body: body.trim() }).select(NOTE_COLS).single()) as unknown as Row);
+}
+export async function updateQuickNote(id: string, p: { body?: string; taskId?: string | null }): Promise<void> {
+  const r: Row = {};
+  if (p.body !== undefined) r.body = p.body.trim();
+  if (p.taskId !== undefined) r.task_id = p.taskId;
+  one(await run(browserClient().from('quick_notes').update(r).eq('id', id).select('id')) as Row[]);
+}
+export async function deleteQuickNote(id: string): Promise<void> {
+  one(await run(browserClient().from('quick_notes').delete().eq('id', id).select('id')) as Row[]);
+}
+export async function loadTemplates(): Promise<UserTemplate[]> {
+  return (await loadAll('user_templates', TEMPLATE_COLS, 100)).map(toTemplate).sort((a, b) => a.name.localeCompare(b.name));
+}
+export async function createTemplate(name: string, items: TemplateItem[]): Promise<UserTemplate> {
+  return toTemplate(await run(browserClient().from('user_templates').insert({ name: name.trim(), kind: 'week', items }).select(TEMPLATE_COLS).single()) as unknown as Row);
+}
+export async function deleteTemplate(id: string): Promise<void> {
+  one(await run(browserClient().from('user_templates').delete().eq('id', id).select('id')) as Row[]);
+}
+
+// ------------------------------------------------------------------ Phase 8C (supabase/migrations/20261126000100_space_8c.sql)
+/** «My space» (one row per student; none yet = the defaults). Ids are checked by the database. */
+export interface PersonalSpace {
+  id: string | null;
+  homeOrder: string[]; homeHidden: string[]; navOrder: string[];
+  motivation: string; tasksView: 'open' | 'today' | 'week' | 'all'; calendarView: 'month' | 'week' | 'day';
+  showVerses: boolean; showTip: boolean;
+}
+export type PersonalSpaceInput = Omit<PersonalSpace, 'id'>;
+export const DEFAULT_SPACE: PersonalSpace = {
+  id: null, homeOrder: [], homeHidden: [], navOrder: [], motivation: '', tasksView: 'open', calendarView: 'month', showVerses: true, showTip: true,
+};
+export interface DailyTip { id: string; body: string; occasion: 'general' | 'ramadan' | 'semester_start' | 'exams' }
+export const DISPLAY_NAME_MAX = 120;
+export const AVATAR_MAX_BYTES = 1048576;
+
+const SPACE_COLS = 'id,home_order,home_hidden,nav_order,motivation,tasks_view,calendar_view,show_verses,show_tip';
+const strs = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
+const toSpace = (r: Row): PersonalSpace => ({
+  id: String(r.id), homeOrder: strs(r.home_order), homeHidden: strs(r.home_hidden), navOrder: strs(r.nav_order),
+  motivation: String(r.motivation ?? ''),
+  tasksView: (['open', 'today', 'week', 'all'].includes(String(r.tasks_view)) ? r.tasks_view : 'open') as PersonalSpace['tasksView'],
+  calendarView: (['month', 'week', 'day'].includes(String(r.calendar_view)) ? r.calendar_view : 'month') as PersonalSpace['calendarView'],
+  showVerses: r.show_verses !== false, showTip: r.show_tip !== false,
+});
+const spaceRow = (v: PersonalSpaceInput): Row => ({
+  home_order: v.homeOrder, home_hidden: v.homeHidden, nav_order: v.navOrder, motivation: v.motivation.trim(),
+  tasks_view: v.tasksView, calendar_view: v.calendarView, show_verses: v.showVerses, show_tip: v.showTip,
+});
+
+export async function loadSpace(): Promise<PersonalSpace> {
+  const rows = await loadAll('personal_space', SPACE_COLS, 1);
+  return rows[0] ? toSpace(rows[0]) : DEFAULT_SPACE;
+}
+/** Creates her row the first time, then updates it. */
+export async function saveSpace(current: PersonalSpace, v: PersonalSpaceInput): Promise<PersonalSpace> {
+  if (current.id === null) {
+    return toSpace(await run(browserClient().from('personal_space').insert(spaceRow(v)).select(SPACE_COLS).single()) as unknown as Row);
+  }
+  return toSpace(one(await run(browserClient().from('personal_space').update(spaceRow(v)).eq('id', current.id).select(SPACE_COLS)) as Row[]));
+}
+
+/** The active tips (the database shows a student only the active ones, and none without access). */
+export async function loadTips(): Promise<DailyTip[]> {
+  const rows = await loadAll('daily_tips', 'id,body,occasion,active', 1000);
+  return rows.filter((r) => r.active !== false).map((r) => ({ id: String(r.id), body: String(r.body), occasion: String(r.occasion) as DailyTip['occasion'] }));
+}
+
+/** Her name on the account card (the column a student may change, D-03). */
+export async function updateDisplayName(name: string): Promise<void> {
+  const { data } = await browserClient().auth.getSession();
+  const uid = data.session?.user.id;
+  if (!uid) throw new AcademicError('unknown', 'no session');
+  one(await run(browserClient().from('profiles').update({ display_name: name.trim() }).eq('id', uid).select('id')) as Row[]);
+}
+
+const avatarPath = async (): Promise<string> => {
+  const { data } = await browserClient().auth.getSession();
+  const uid = data.session?.user.id;
+  if (!uid) throw new AcademicError('unknown', 'no session');
+  return `${uid}/avatar`;
+};
+/** A short-lived link to her picture, or null when she has none. */
+export async function avatarUrl(): Promise<string | null> {
+  const path = await avatarPath();
+  const { data, error } = await browserClient().storage.from('avatars').createSignedUrl(path, 3600);
+  if (error || !data?.signedUrl) return null;
+  return data.signedUrl;
+}
+/** Uploads (or replaces) her picture; `blob` is already the 256 px image the browser made. */
+export async function uploadAvatar(blob: Blob): Promise<void> {
+  if (blob.size > AVATAR_MAX_BYTES) throw new AcademicError('invalid', 'avatar too big');
+  const path = await avatarPath();
+  const { error } = await browserClient().storage.from('avatars').upload(path, blob, { upsert: true, contentType: blob.type || 'image/jpeg', cacheControl: '60' });
+  if (error) throw new AcademicError(/row-level|security|403|unauthor/i.test(error.message) ? 'readOnly' : 'uploadFailed', error.message);
+}
+export async function removeAvatar(): Promise<void> {
+  const path = await avatarPath();
+  const { error } = await browserClient().storage.from('avatars').remove([path]);
+  if (error) throw new AcademicError('unknown', error.message);
 }

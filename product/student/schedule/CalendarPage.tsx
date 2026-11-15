@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { ChangeEvent } from 'react';
+import { useSpace } from '../space/SpaceProvider';
 import { useApp } from '../../../src/i18n/I18nProvider';
 import { Badge, Button, Checkbox, Segmented } from '../../../src/components/ui';
 import { Icon, type IconName } from '../../../src/components/icons/Icon';
@@ -43,7 +44,9 @@ function CalendarGrid({ rest, data }: { rest: string[]; data: AcademicData }) {
   const [kinds, setKinds] = useState<Set<CalKind>>(() => new Set(CAL_KINDS));
   const [adding, setAdding] = useState(false);
   const tz = settings.timeZone;
-  const view: CalView = rest[0] === 'week' ? 'week' : rest[0] === 'day' ? 'day' : 'month';
+  const { space } = useSpace();
+  // Phase 8C: the plain #app/calendar opens on her default view.
+  const view: CalView = rest[0] === 'week' ? 'week' : rest[0] === 'day' ? 'day' : rest[0] ? 'month' : space.calendarView;
   const raw = rest[1] ?? '';
   const anchor = isIsoDate(raw) ? raw : /^\d{4}-\d{2}$/.test(raw) && isIsoDate(`${raw}-01`) ? `${raw}-01` : today;
   const { days, prev, next } = calendarRange(view, anchor, weekStart);

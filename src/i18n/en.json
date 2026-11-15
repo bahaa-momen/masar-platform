@@ -787,7 +787,8 @@
       "locked": "Locked for this role",
       "pending": "Waiting for decision {id}",
       "later": "Built in phase {n}",
-      "library": "Public library"
+      "library": "Public library",
+      "announcements": "Announcements"
     },
     "perm": {
       "missing": "Unavailable: needs the “{perm}” permission."
@@ -834,6 +835,9 @@
       },
       "library": {
         "manage": "Manage the public library"
+      },
+      "announcements": {
+        "manage": "Publish platform announcements"
       }
     },
     "forbidden": {
@@ -1194,7 +1198,9 @@
         "staff": "Staff",
         "settings": "Settings",
         "account": "Account",
-        "library": "Public library"
+        "library": "Public library",
+        "announcement": "Announcement",
+        "tip": "Daily tip"
       },
       "actions": {
         "student": {
@@ -1254,6 +1260,15 @@
           "publish": "Published a public library file",
           "unpublish": "Hid a public library file",
           "delete": "Deleted a public library file"
+        },
+        "announcement": {
+          "create": "Announcement published",
+          "update": "Announcement edited",
+          "stop": "Announcement stopped"
+        },
+        "tip": {
+          "create": "Add a daily tip",
+          "update": "Edit a daily tip"
         }
       }
     },
@@ -2186,7 +2201,9 @@
           "duplicateDeck": "You already have a deck with this name. Choose another name.",
           "cardLecture": "This lecture is not of the deck's course.",
           "deckLectures": "The deck's course cannot change: some of its cards are linked to lectures of another course. Remove those links first.",
-          "stale": "This card just changed (perhaps on another device). The page was refreshed; answer again."
+          "stale": "This card just changed (perhaps on another device). The page was refreshed; answer again.",
+          "questionLecture": "This lecture is not of the question's course.",
+          "attemptClosed": "This quiz is over; start a new one."
         },
         "load": {
           "title": "Your courses could not be loaded",
@@ -2941,14 +2958,6 @@
           "desc": "Everything on this page comes from your data: create your current semester and add its courses, then your timetable, tasks and exams.",
           "action": "Create a semester"
         },
-        "locked": {
-          "title": "Coming in later phases",
-          "studyHours": "Study hours and focus timer — Phase 4",
-          "grades": "Grades, GPA and early warnings — Phase 5",
-          "notifications": "Notifications and reminders — Phase 8",
-          "customize": "Customising the home page — Phase 8",
-          "warnings": "Early warnings, explained suggestions and the progress page — Phase 5"
-        },
         "quick": {
           "task": "New task",
           "exam": "New exam",
@@ -2979,7 +2988,8 @@
           "more": "Progress page",
           "none": "No new warnings",
           "moreN": "and {n} more on the progress page."
-        }
+        },
+        "customize": "Customise the home page in “My space”"
       },
       "focus": {
         "desc": "A focus timer that measures your actual study time on the server: paused and break time never counts.",
@@ -3899,6 +3909,21 @@
             "why": "The plan may be larger than the time you have; a smaller, doable plan works better.",
             "plan": "Review the size of this week's plan.",
             "limit": "Warns when you complete under {ratio}% of the plan two weeks in a row (with at least 3 items)."
+          },
+          "review_weak": {
+            "short": "Exam soon with weak topics or piled-up cards",
+            "title": "{exam} in {days} days",
+            "detected": "The exam's course has {weak} weak topics ({topics}) and {due} cards due.",
+            "why": "The exam is within {window} days, and its course has topics you stumble on or {minDue} or more cards due.",
+            "plan": "Review each weak topic on a day before the exam (30 minutes), or the course every day if no topic is weak.",
+            "limit": "Warns when an exam is within {days} days and its course has a weak topic or at least {due} cards due."
+          },
+          "review_plan": {
+            "short": "Review plan for an exam",
+            "title": "Review plan for {exam}",
+            "detected": "{days} days left; the course has {weak} weak topics and {due} cards due.",
+            "why": "Spreading the review over the days before the exam keeps it from piling up on the last day.",
+            "plan": "A 30-minute review item for each weak topic from today to the day before the exam, or a daily course review if no topic is weak."
           }
         },
         "settings": {
@@ -3951,7 +3976,16 @@
           "toGrades": "Grades",
           "revisionTitle": "Revision activity",
           "revisionLocked": "Comes with the revision tools — Phase 7.",
-          "how": "All numbers come from your records only. Lectures: those past and marked studied. Tasks: those due in the period and done. Study time: finished focus sessions."
+          "how": "All numbers come from your records only. Lectures: those past and marked studied. Tasks: those due in the period and done. Study time: finished focus sessions.",
+          "revisionNone": "No reviews or quizzes in this period.",
+          "toReview": "To Review",
+          "cardReviews": "Card reviews",
+          "quizAnswers": "Quiz answers",
+          "rightShare": "{v} right",
+          "quizzes": "Quizzes finished",
+          "revisionDays": "Days with review",
+          "weakNow": "Weak topics now",
+          "revisionHow": "From your review and answer log only (last 120 days). A partly right answer counts half."
         },
         "load": {
           "weeksTitle": "Load of the coming weeks",
@@ -4194,7 +4228,9 @@
           "label": "Review sections",
           "today": "Today",
           "decks": "Decks",
-          "settings": "Settings"
+          "settings": "Settings",
+          "questions": "Questions",
+          "weak": "Weak topics"
         },
         "start": "Start review",
         "nothingNow": "Nothing is due now.",
@@ -4355,7 +4391,10 @@
         "v": {
           "required": "This field is required.",
           "tooLong": "The text is too long.",
-          "duplicate": "You already have a deck with this name."
+          "duplicate": "You already have a deck with this name.",
+          "options": "Write 2 to 6 options, none empty.",
+          "optionsSame": "Two options are the same.",
+          "correct": "Choose the right answer."
         },
         "toast": {
           "deckCreated": "Deck created.",
@@ -4368,6 +4407,578 @@
           "cardDeleted": "Card deleted.",
           "bulkAdded": "{n} cards added.",
           "settingsSaved": "Settings saved."
+        },
+        "quiz": {
+          "new": "New question",
+          "edit": "Edit question",
+          "emptyTitle": "No practice questions yet",
+          "emptyDesc": "Write questions from your lectures: multiple choice, true or false, or a short answer you compare with your model answer. Then test yourself.",
+          "course": "Course",
+          "allCourses": "All courses",
+          "search": "Search the questions",
+          "startTitle": "Quick quiz",
+          "size": "Number of questions",
+          "sizeN": "{n} questions",
+          "onlyMistakes": "My mistakes only ({n})",
+          "pool": "Questions available: {n}; the quiz takes {take} of them in a random order.",
+          "start": "Start quiz",
+          "noQuestions": "No questions in this choice.",
+          "listTitle": "Questions ({n})",
+          "wasWrong": "Wrong last time",
+          "kind": {
+            "mcq": "Multiple choice",
+            "true_false": "True or false",
+            "short": "Short answer"
+          },
+          "kindLabel": "Question type",
+          "prompt": "Question",
+          "options": "Options",
+          "optionsHint": "{min} to {max} different options. Pick the circle next to the right one.",
+          "optionN": "Option {n}",
+          "markRight": "Option {n} is right",
+          "removeOption": "Remove option {n}",
+          "addOption": "Add option",
+          "rightAnswer": "Right answer",
+          "true": "True",
+          "false": "False",
+          "model": "Model answer",
+          "modelHint": "You compare your answer with it and grade yourself after answering.",
+          "explanation": "Explanation (optional)",
+          "deleteTitle": "Delete the question?",
+          "deleteDesc": "The question and all your answers to it will be deleted for good.",
+          "toast": {
+            "added": "Question added.",
+            "saved": "Question saved.",
+            "deleted": "Question deleted."
+          },
+          "title": "Quick quiz",
+          "progress": "Question {i} of {n}",
+          "stop": "End quiz",
+          "choose": "Choose an answer",
+          "chooseFirst": "Choose an answer first.",
+          "check": "Check",
+          "yourAnswer": "Your answer",
+          "yourAnswerHint": "Optional: write it before you see the model answer.",
+          "showModel": "Show the model answer",
+          "selfGrade": "Compare your answer with the model: how was it?",
+          "result": {
+            "correct": "Correct",
+            "partial": "Partly correct",
+            "wrong": "Wrong"
+          },
+          "rightIs": "Right answer:",
+          "modelIs": "Model answer:",
+          "next": "Next",
+          "toResult": "Result",
+          "allAnswered": "You answered every question.",
+          "finish": "Finish the quiz",
+          "resultTitle": "Quiz result",
+          "score": "Score: {a} of {b}",
+          "scoreLine": "Correct {c} · Partly {p} · Wrong {w}",
+          "scoreNote": "A partly correct answer counts half. This is practice, not an official mark.",
+          "reviewWrong": "Review your mistakes",
+          "retry": "Retry the wrong ones ({n})",
+          "back": "Back",
+          "notFound": "Quiz not found",
+          "notFoundDesc": "It may have been deleted.",
+          "backToQuestions": "To the questions",
+          "lostTitle": "This quiz's order was lost",
+          "overTitle": "This quiz is over",
+          "lostDesc": "Your answers were saved ({n}). After a page reload the same quiz cannot go on; finish it and start a new one.",
+          "weak": {
+            "rule": "A topic is “weak” when {pct}% or more of its last {last} attempts were errors, with {min} attempts at least. An attempt = an answer to a question (partly right = half an error) or a card review (“Needs review” = an error).",
+            "noneTitle": "No weak topics now",
+            "noneDesc": "No topic is over the limit. Topics come from the questions and cards that have one.",
+            "noDataDesc": "Give your questions and cards a topic and answer them; the topics you stumble on will show here.",
+            "fact": "{e} errors in the last {n} attempts ({pct}%)",
+            "quiz": "Quiz on this topic ({n})",
+            "note": "These are numbers from your answers only, not a judgement of your ability. They change with every new attempt."
+          },
+          "exam": {
+            "open": "Review session",
+            "title": "Review: {name}",
+            "days": "{n} days to the exam",
+            "past": "The exam date has passed.",
+            "notFound": "Exam not found",
+            "notFoundDesc": "It may have been deleted.",
+            "toExams": "To the exams",
+            "weakTitle": "Weak topics in the course",
+            "noWeak": "No weak topics in this course now.",
+            "cardsTitle": "Cards",
+            "due": "Cards due in the course's decks: {n}",
+            "quizTitle": "Course questions",
+            "quizLine": "Course questions: {n} · Wrong last time: {m}",
+            "quiz": "Pre-exam quiz ({n})",
+            "weakFirst": "Questions of the weak topics come first.",
+            "planTitle": "Review in your weekly plan",
+            "noPlan": "No plan: the exam date has passed."
+          }
+        }
+      },
+      "notify": {
+        "desc": "What needs your attention, from your own records: tasks due soon or late, coming lectures and exams, cards due, your reminders, and announcements.",
+        "loading": "Loading notifications…",
+        "loadError": "Notifications could not be loaded right now. Check your connection and try again.",
+        "loadErrorTitle": "Could not load",
+        "retry": "Try again",
+        "tabs": {
+          "label": "Notification sections",
+          "all": "Notifications",
+          "reminders": "My reminders",
+          "settings": "Preferences"
+        },
+        "show": {
+          "legend": "Show",
+          "all": "All",
+          "unread": "Unread",
+          "hidden": "Hidden"
+        },
+        "readAll": "Mark all as read",
+        "allReadAlready": "No unread notifications",
+        "empty": {
+          "all": {
+            "title": "No notifications now",
+            "desc": "When a task, lecture or exam comes close, or a reminder is due, it shows here."
+          },
+          "unread": {
+            "title": "All caught up",
+            "desc": "No unread notifications."
+          },
+          "hidden": {
+            "title": "No hidden notifications",
+            "desc": "What you hide shows here, and you can bring it back."
+          }
+        },
+        "howItWorks": "Notifications are worked out from your records inside the platform whenever it is open, and refresh every half minute. Nothing arrives while it is closed yet (Phase 11).",
+        "unreadMark": "Unread:",
+        "new": "New",
+        "openLink": "Open the link",
+        "opensNew": "opens in a new window",
+        "unhide": "Show it",
+        "markRead": "Mark as read",
+        "markUnread": "Mark as unread",
+        "hide": "Hide the notification",
+        "hideAnnouncement": "Hide the announcement",
+        "announcements": "Platform announcements",
+        "lectureN": "{course} — lecture {n}",
+        "categories": {
+          "tasks": "Tasks",
+          "lectures": "Lectures",
+          "exams": "Exams",
+          "review": "Review",
+          "reminders": "My reminders",
+          "planning": "Planning",
+          "achievements": "Achievements",
+          "subscription": "Subscription",
+          "announcements": "Platform announcements"
+        },
+        "kinds": {
+          "task_due": {
+            "title": "Task due soon: {title}",
+            "detail": "Within {n} h"
+          },
+          "task_late": {
+            "title": "Late task: {title}",
+            "detail": "Due {n} day(s) ago",
+            "today": "Was due today"
+          },
+          "lecture_soon": {
+            "title": "Lecture soon: {title}",
+            "detail": "Starts in {n} min",
+            "now": "Has started"
+          },
+          "exam_soon": {
+            "title": "Exam coming: {title}",
+            "detail": "In {n} day(s)"
+          },
+          "review_due": {
+            "title": "Cards due for review",
+            "detail": "{n} card(s) waiting today"
+          },
+          "reminder": {
+            "title": "Reminder: {title}",
+            "detail": "Your reminder is due",
+            "free": "Study reminder"
+          },
+          "plan_missing": {
+            "title": "No plan for this week yet",
+            "detail": "Plan your week in the weekly planner."
+          },
+          "semester_end": {
+            "title": "The semester «{title}» ends soon",
+            "detail": "In {n} day(s)",
+            "today": "Ends today"
+          },
+          "goal_done": {
+            "title": "Goal achieved: {title}",
+            "detail": "The goal is marked done"
+          },
+          "study_goal": {
+            "title": "You reached this week's study goal",
+            "detail": "Goal: {goal}"
+          },
+          "sub_expiring": {
+            "title": "Your subscription ends soon",
+            "detail": "In {n} day(s). Renew from the subscription page."
+          },
+          "sub_readonly": {
+            "title": "Your subscription ended: read-only",
+            "detail": "Renew to write again. Nothing of yours is deleted."
+          }
+        },
+        "bell": {
+          "unread": "Notifications: {n} unread",
+          "none": "Notifications"
+        },
+        "home": {
+          "title": "Latest notifications",
+          "all": "All notifications",
+          "more": "and {n} more",
+          "allRead": "You have read every notification.",
+          "none": "No notifications now."
+        },
+        "reminder": {
+          "title": "Reminders",
+          "add": "Add a reminder",
+          "addFree": "New study reminder",
+          "new": "New reminder",
+          "newFree": "New study reminder",
+          "edit": "Edit the reminder",
+          "date": "Day",
+          "time": "Time",
+          "note": "Note (optional)",
+          "noteFree": "What should we remind you of?",
+          "zone": "{zone} time.",
+          "deleteTitle": "Delete the reminder",
+          "deleteDesc": "This reminder is deleted for good. The item itself does not change.",
+          "delete": "Delete",
+          "passed": "passed",
+          "none": "No reminders.",
+          "mine": "My reminders",
+          "mineHint": "All your reminders: on tasks, exams, lectures and events, and free study reminders. A reminder shows among the notifications when its time comes.",
+          "itemHint": {
+            "task": "The reminder shows among the notifications at its time, besides the task's automatic due notice.",
+            "exam": "The reminder shows among the notifications at its time, besides the exam's automatic notices before it.",
+            "lecture": "The reminder shows among the notifications at its time, besides the lecture's automatic notice before it starts.",
+            "event": "The reminder shows among the notifications at its time."
+          },
+          "v": {
+            "date": "Choose the day.",
+            "time": "Choose the time.",
+            "past": "Choose a time that has not passed.",
+            "far": "Two years from today at most.",
+            "noteRequired": "Write what to remind you of.",
+            "noteLong": "500 characters at most."
+          }
+        },
+        "cancel": "Cancel",
+        "save": "Save",
+        "toast": {
+          "settingsSaved": "Notification preferences saved.",
+          "reminderAdded": "Reminder added.",
+          "reminderSaved": "Reminder saved.",
+          "reminderDeleted": "Reminder deleted."
+        },
+        "settings": {
+          "categories": "What shows in the notifications",
+          "always": "Always shown: {list}.",
+          "timing": "Timing",
+          "lectureMinutes": "Before a lecture (minutes)",
+          "lectureHint": "From 5 to 120 minutes.",
+          "taskHours": "Before a task is due (hours)",
+          "taskHint": "From 1 to 168 hours (a week).",
+          "examDays": "Before an exam (days)",
+          "examHint": "Up to 5 numbers from 1 to 30, like: 7, 3, 1. You get a notice at each.",
+          "browserTitle": "Browser alert",
+          "browser": "Alert me through the browser too",
+          "browserHint": "Works only while the platform is open in a tab (even if it is not in front). The browser asks for your permission the first time.",
+          "permission": {
+            "unsupported": "Your browser does not support site alerts.",
+            "default": "The browser's permission has not been asked yet.",
+            "granted": "The browser allows alerts.",
+            "denied": "The browser blocks alerts from this site. Change it in the browser's settings."
+          },
+          "channels": "Notification channels",
+          "inApp": "Inside the platform",
+          "working": "Working",
+          "email": "E-mail",
+          "push": "Phone and browser notifications while the platform is closed",
+          "later": "Not available yet",
+          "channelsHint": "E-mail and phone notifications are built in Phase 11, and will not show as available before they are really tested.",
+          "save": "Save preferences",
+          "v": {
+            "lectureMinutes": "Enter a number from 5 to 120.",
+            "taskHours": "Enter a number from 1 to 168.",
+            "examDays": "Enter up to 5 different numbers from 1 to 30, like: 7, 3, 1."
+          },
+          "listSep": ", "
+        }
+      },
+      "search": {
+        "open": "Search everything",
+        "title": "Search",
+        "label": "Search",
+        "hint": "In your courses, lectures, tasks, exams, appointments, files (name and tags), cards, questions, the public library and your ideas. File contents are not searched yet.",
+        "kind": "Type",
+        "kinds": {
+          "all": "All",
+          "course": "Courses",
+          "lecture": "Lectures",
+          "task": "Tasks",
+          "exam": "Exams",
+          "event": "Appointments",
+          "file": "Files",
+          "deck": "Card decks",
+          "card": "Cards",
+          "question": "Questions",
+          "public": "Public library",
+          "note": "Ideas box"
+        },
+        "loading": "Getting the search ready…",
+        "loadError": "Your records could not be loaded for the search.",
+        "retry": "Try again",
+        "found": "{n} result(s)",
+        "none": "No results. Try another or a shorter word.",
+        "start": "Type a word to search.",
+        "lectureN": "{course} — lecture {n}",
+        "untitled": "Untitled"
+      },
+      "capture": {
+        "add": "Quick add",
+        "kinds": {
+          "task": "Task",
+          "exam": "Exam date",
+          "reminder": "Study reminder",
+          "event": "Personal appointment",
+          "idea": "Idea or note"
+        },
+        "titles": {
+          "task": "Quick task",
+          "exam": "Exam date",
+          "event": "Personal appointment",
+          "idea": "Idea or note"
+        },
+        "cancel": "Cancel",
+        "save": "Save",
+        "body": "The idea or note",
+        "bodyHint": "Saved in the ideas box in «My space», and can be turned into a task later.",
+        "course": "Course",
+        "chooseCourse": "Choose the course",
+        "examTitle": "Title (optional)",
+        "examKind": "Type",
+        "courseOptional": "Course (optional)",
+        "noCourse": "No course",
+        "dueOptional": "Due (optional)",
+        "date": "Day",
+        "time": "Time",
+        "from": "From",
+        "to": "To",
+        "later": "Complete the other details later on its page.",
+        "done": {
+          "task": "Task added. Complete it from «Tasks».",
+          "exam": "Exam date added. Complete it from «Exams».",
+          "event": "Appointment added to the calendar.",
+          "idea": "Saved in the ideas box."
+        },
+        "title": "Title"
+      },
+      "space": {
+        "desc": "Your own space: your picture and name, the platform arranged your way, and your ideas box.",
+        "added": "Idea saved.",
+        "converted": "It is now a task. Complete it from «Tasks».",
+        "saved": "Change saved.",
+        "deleted": "Idea deleted.",
+        "loading": "Loading…",
+        "loadErrorTitle": "Could not load",
+        "loadError": "The ideas box could not be loaded. Try again.",
+        "retry": "Try again",
+        "cancel": "Cancel",
+        "save": "Save",
+        "ideas": {
+          "title": "Ideas box",
+          "hint": "Jot down any idea or note quickly, then sort it out later: edit it, delete it, or turn it into a task. You can also add from «Quick add» at the top.",
+          "new": "New idea or note",
+          "add": "Add",
+          "openTask": "Open the task",
+          "convert": "Turn into a task",
+          "edit": "Edit the idea",
+          "delete": "Delete",
+          "emptyTitle": "The box is empty",
+          "emptyDesc": "Write the first idea above.",
+          "deleteTitle": "Delete the idea",
+          "deleteDesc": "This idea is deleted for good.",
+          "deleteKeepsTask": "This idea is deleted for good. The task you made from it stays.",
+          "text": "Text"
+        },
+        "verse": {
+          "label": "Verse"
+        },
+        "tip": {
+          "title": "Today's tip"
+        },
+        "profile": {
+          "title": "Your picture and name",
+          "name": "Your name as shown in the platform",
+          "add": "Add a picture",
+          "change": "Change picture",
+          "remove": "Remove picture",
+          "picHint": "JPEG, PNG or WebP. Made small on your device before upload.",
+          "badImage": "The picture could not be read. Choose a JPEG, PNG or WebP file.",
+          "picSaved": "Picture saved.",
+          "picRemoved": "Picture removed.",
+          "nameSaved": "Name saved."
+        },
+        "widgets": {
+          "notices": "Notifications",
+          "today": "Today's lectures",
+          "tasks": "Tasks",
+          "exams": "Coming exams",
+          "events": "Today's events",
+          "study": "Study hours",
+          "plan": "Today's plan",
+          "grades": "Averages",
+          "insights": "Smart warnings",
+          "courses": "Current courses"
+        },
+        "custom": {
+          "title": "Personalise the platform",
+          "hint": "Arrange the home page and the menu your way, then press “Save”. Theme and colour are in settings:",
+          "toSettings": "Open settings",
+          "home": "Home page cards (show and order)",
+          "nav": "Order of the menu sections",
+          "navHint": "The order changes inside each group only.",
+          "up": "Move “{name}” up",
+          "down": "Move “{name}” down",
+          "first": "Already first",
+          "last": "Already last",
+          "tasksView": "Default view of the tasks list",
+          "calendarView": "Default view of the calendar",
+          "motivation": "Your motivational message",
+          "motivationHint": "Shown at the top of the home page. Up to 200 characters.",
+          "showVerses": "Show a short verse at the top of some sections",
+          "showTip": "Show today's tip on the home page",
+          "save": "Save",
+          "reset": "Default layout",
+          "saved": "Saved."
+        }
+      },
+      "templates": {
+        "tab": "Templates",
+        "intro": "A template only proposes: you see what would be added, edit it or leave out what you do not want, and nothing is saved before «Add». You can undo afterwards.",
+        "added": "{n} added from the template.",
+        "toWeek": "Weekly plan",
+        "toTasks": "Tasks",
+        "toGoals": "Goals",
+        "undo": "Undo",
+        "undone": "What the template added was removed.",
+        "builtin": "Ready templates",
+        "b": {
+          "weekly": {
+            "name": "Weekly study plan",
+            "desc": "Two 60-minute study sessions for every active course, spread over the week (not Friday), in your weekly plan."
+          },
+          "exam": {
+            "name": "Exam preparation",
+            "desc": "Four tasks linked to the exam: review the lectures, summarise, past questions, final review — 7, 5, 3 and 1 day before."
+          },
+          "course": {
+            "name": "Course organisation",
+            "desc": "A task list to set up a new course: timetable, grade components, files, exam dates."
+          },
+          "revision": {
+            "name": "Revision schedule",
+            "desc": "Four 30-minute revision sessions for one course, every other day, in your weekly plan."
+          },
+          "assignment": {
+            "name": "Assignment tracking",
+            "desc": "Four tasks up to the assignment's date: read the brief, gather sources, draft, review and submit."
+          },
+          "semester": {
+            "name": "Semester planning",
+            "desc": "Four goals for the semester you can change as you like: GPA, weekly plan, mid-semester review, early finals preparation."
+          }
+        },
+        "use": "Use",
+        "mine": "My templates",
+        "items": "{n} item(s)",
+        "delete": "Delete",
+        "mineNone": "No templates of yours yet. Save a week's plan as a template above.",
+        "deleteTitle": "Delete the template «{name}»",
+        "deleteDesc": "Only the template is deleted; nothing you added from it changes.",
+        "deleted": "Template deleted.",
+        "cancel": "Cancel",
+        "saveTitle": "Save a week's plan as a template",
+        "week": "Week",
+        "thisWeek": "This week",
+        "lastWeek": "Last week",
+        "nextWeek": "Next week",
+        "name": "Template name",
+        "weekItems": "{n} item(s) in this week.",
+        "save": "Save the template",
+        "saved": "Template «{name}» saved.",
+        "v": {
+          "name": "Write the template's name.",
+          "nameLong": "80 characters at most.",
+          "nameTaken": "You have a template with this name.",
+          "emptyWeek": "No items in this week.",
+          "title": "Write the title.",
+          "titleLong": "200 characters at most.",
+          "date": "Choose a valid day.",
+          "time": "Invalid time.",
+          "minutes": "From 5 to 720 minutes.",
+          "noneChosen": "Choose at least one item."
+        },
+        "applyTitle": "Template: {name}",
+        "exam": "Exam",
+        "chooseExam": "Choose a coming exam",
+        "assignment": "Assignment name",
+        "dueDate": "Due date",
+        "course": "Course",
+        "chooseCourse": "Choose the course",
+        "semester": "Semester",
+        "chooseSemester": "Choose the semester",
+        "missing": {
+          "week": "Choose the week.",
+          "course": "Choose the course.",
+          "exam": "Choose the exam.",
+          "title": "Write the assignment's name.",
+          "dueDate": "Choose the due date.",
+          "semester": "Choose the semester.",
+          "nothing": "This template has nothing to propose now (for example: no active courses this semester)."
+        },
+        "preview": "Show the proposal",
+        "previewHint": "Edit any item or untick it before adding.",
+        "include": "Add it",
+        "kinds": {
+          "item": "Plan item",
+          "task": "Task",
+          "goal": "Goal"
+        },
+        "rowTitle": "Title",
+        "day": "Day",
+        "due": "Due (optional)",
+        "time": "Time",
+        "minutes": "Minutes",
+        "apply": "Add the chosen ({n})",
+        "rows": {
+          "study": "Study {course}",
+          "examLectures": "Review the lectures of {course}",
+          "examSummary": "Summarise the topics of the {course} exam",
+          "examPast": "Solve past questions in {course}",
+          "examFinal": "Final review for the {course} exam",
+          "courseTimetable": "Enter the times of {course} in the timetable",
+          "courseGrades": "Add the grade components of {course}",
+          "courseFiles": "Upload the files of {course} to the library",
+          "courseExams": "Add the exam dates of {course}",
+          "revise": "Revise {course}",
+          "asRead": "Read the brief: {title}",
+          "asSources": "Gather sources: {title}",
+          "asDraft": "Write the draft: {title}",
+          "asSubmit": "Review and submit: {title}",
+          "semGpa": "Set the GPA you want this semester",
+          "semWeekly": "Make a weekly plan every week",
+          "semMid": "Review your progress mid-semester",
+          "semFinals": "Start preparing for the finals early"
         }
       }
     },
@@ -4519,6 +5130,123 @@
         "close": "Close",
         "download": "Download",
         "noPreview": "This type has no preview inside the site. Download it to open it."
+      },
+      "announcements": {
+        "desc": "A message to every subscriber, on their home page and among their notifications, from now or a set time, until an optional end. Every publish, edit and stop is in the audit log.",
+        "add": "New announcement",
+        "loading": "Loading…",
+        "loadError": "Announcements could not be loaded. Refresh the page.",
+        "empty": "No announcements yet",
+        "emptyDesc": "Press «New announcement» to write the first one.",
+        "status": {
+          "scheduled": "Scheduled",
+          "running": "Showing now",
+          "ended": "Ended",
+          "stopped": "Stopped"
+        },
+        "edit": "Edit",
+        "stop": "Stop",
+        "from": "From {at}",
+        "until": "until {at}",
+        "noEnd": "no end",
+        "stoppedAt": "stopped {at}",
+        "privacy": "Who read or hid an announcement is not shown here.",
+        "editTitle": "Edit the announcement",
+        "addTitle": "New announcement to every subscriber",
+        "cancel": "Cancel",
+        "save": "Save",
+        "publish": "Publish",
+        "saved": "Announcement saved.",
+        "published": "Announcement published to every subscriber.",
+        "f": {
+          "title": "Title",
+          "body": "Text (optional)",
+          "link": "Link (optional)",
+          "linkHint": "https only, like https://example.org",
+          "startNow": "Starts now",
+          "startDate": "Start day",
+          "startTime": "Start time",
+          "endDate": "End day (optional)",
+          "endHint": "Without an end it stays until you stop it.",
+          "endTime": "End time",
+          "zone": "Times in {zone}."
+        },
+        "v": {
+          "title": "Write the title.",
+          "titleLong": "120 characters at most.",
+          "body": "2000 characters at most.",
+          "link": "Enter a valid link starting with https://",
+          "start": "Choose the start day and time.",
+          "end": "Choose the end day and time together.",
+          "endAfter": "The end is after the start and in the future."
+        },
+        "errors": {
+          "forbidden": "You do not hold the announcements permission, or the two-step session ended.",
+          "notFound": "The announcement was not found. Refresh the page.",
+          "title": "A title is required (120 characters at most).",
+          "body": "The text is too long.",
+          "link": "The link is not accepted: https only.",
+          "ends": "The end must be after the start and in the future.",
+          "starts": "The start is too far ahead (a year at most).",
+          "state": "This announcement is stopped and cannot change.",
+          "limit": "The maximum number of announcements is reached.",
+          "network": "Could not connect. Try again.",
+          "unknown": "Something unexpected went wrong. Try again."
+        },
+        "stopTitle": "Stop «{title}»",
+        "stopDesc": "The announcement disappears for every subscriber at once, and stays here and in the audit log. It cannot run again (write a new one if needed).",
+        "stopped": "«{title}» stopped."
+      },
+      "avatar": {
+        "title": "Profile picture",
+        "loading": "Loading…",
+        "none": "The student has not added a picture.",
+        "alt": "The student's picture"
+      },
+      "tips": {
+        "title": "Daily tips",
+        "desc": "A short study tip on the student's home page, one a day by occasion. Attributed to no one. Every change is in the audit log.",
+        "add": "Add a tip",
+        "addTitle": "New tip",
+        "editTitle": "Edit tip",
+        "edit": "Edit",
+        "turnOff": "Turn off",
+        "turnOn": "Turn on",
+        "off": "Off",
+        "turnedOff": "Tip turned off.",
+        "turnedOn": "Tip turned on.",
+        "added": "Tip added.",
+        "saved": "Saved.",
+        "loading": "Loading…",
+        "loadError": "The tips could not be loaded.",
+        "empty": "No tips here",
+        "filter": "Occasion",
+        "all": "All ({n})",
+        "body": "Text",
+        "bodyHint": "One line, up to 300 characters.",
+        "occasionLabel": "Occasion",
+        "activeLabel": "On (students see it)",
+        "cancel": "Cancel",
+        "save": "Save",
+        "occasion": {
+          "general": "General",
+          "ramadan": "Ramadan",
+          "semester_start": "Start of semester",
+          "exams": "Exam days"
+        },
+        "v": {
+          "required": "Write the text.",
+          "tooLong": "Longer than 300 characters.",
+          "lines": "One line only."
+        },
+        "errors": {
+          "forbidden": "You do not hold the announcements permission, or the two-step session ended.",
+          "notFound": "The announcement was not found. Refresh the page.",
+          "body": "The tip text is not valid (one line, up to 300 characters).",
+          "limit": "The tips limit is reached.",
+          "network": "Could not connect. Try again.",
+          "unknown": "Something unexpected went wrong. Try again."
+        }
       }
     },
     "mfa": {

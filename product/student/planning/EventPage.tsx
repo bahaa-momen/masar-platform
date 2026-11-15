@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useApp } from '../../../src/i18n/I18nProvider';
 import { Badge, Button, Card } from '../../../src/components/ui';
-import { EmptyState, PlannedNotice } from '../../../src/components/states';
+import { EmptyState } from '../../../src/components/states';
+import { ItemReminders } from '../notify/parts';
 import { Icon } from '../../../src/components/icons/Icon';
 import { PageHeader } from '../../../src/features/app/common';
 import { appHref } from '../../../src/features/app/nav';
@@ -79,9 +80,8 @@ export function EventDetail({ id, data }: { id: string; data: AcademicData }) {
           </dl>
           <p><a href={appHref('calendar', 'week', day)} className="st-link-sm">{t(`${PE}.detail.back`)}</a></p>
         </Card>
-        <Card title={t(`${PE}.detail.later`)} headingLevel={2}>
-          <div data-testid="event-locked"><PlannedNotice title={t('product.student.courses.detail.plannedTitle', { n: '8' })} description={t(`${PE}.detail.reminders`)} /></div>
-        </Card>
+        {/* Phase 8A: the event's reminders (replaces the 3B "later" notice) */}
+        <ItemReminders target={{ kind: 'event', id: x.id }} />
       </div>
       <EventForm open={editing} onClose={() => setEditing(false)} data={data} event={x} />
       <DeleteItem open={deleting} onClose={() => setDeleting(false)} kind="event" item={x} data={data} onDone={() => { window.location.hash = appHref('calendar'); }}

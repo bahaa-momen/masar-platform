@@ -102,7 +102,7 @@ export function InsightCard({ i, data, response, compact = false }: { i: Insight
           {plan.length > 0 && !handled && (
             <ul className="st-plain in-plan__list" data-testid="insight-plan">
               {plan.map((p, k) => (
-                <li key={k}><span className="num">{formatDate(noonOf(p.day, fmt.timeZone), fmt, 'short')}</span> · {label.link(p) ?? data.courses.find((c) => c.id === p.courseId)?.name ?? ''} · {t(`${I}.minutes`, { n: formatNumber(p.plannedMinutes, fmt) })}</li>
+                <li key={k}><span className="num">{formatDate(noonOf(p.day, fmt.timeZone), fmt, 'short')}</span> · {label.link(p) ?? data.courses.find((c) => c.id === p.courseId)?.name ?? ''}{p.title && <> · <bdi>{p.title}</bdi></>} · {t(`${I}.minutes`, { n: formatNumber(p.plannedMinutes, fmt) })}</li>
               ))}
             </ul>
           )}
@@ -211,7 +211,7 @@ function AcceptModal({ open, editable, onClose, i, data, plan }: { open: boolean
         <ul className="st-plain in-preview">
           {rows.map((r, k) => (
             <li key={k} className={`in-preview__row ${r.keep ? '' : 'is-off'}`} data-row={k}>
-              <span className="in-preview__label">{label.link(r) ?? data.courses.find((c) => c.id === r.courseId)?.name ?? ''}</span>
+              <span className="in-preview__label">{label.link(r) ?? data.courses.find((c) => c.id === r.courseId)?.name ?? ''}{r.title && <> · <bdi>{r.title}</bdi></>}</span>
               {editable ? <>
                 <Select name={`pv-day-${k}`} label={t(`${I}.preview.day`)} value={r.day}
                   options={days.map((d) => ({ value: d, label: formatDate(noonOf(d, fmt.timeZone), fmt, 'short') }))}

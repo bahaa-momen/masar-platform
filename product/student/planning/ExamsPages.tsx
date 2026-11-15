@@ -3,7 +3,8 @@ import { useState } from 'react';
 import type { ChangeEvent } from 'react';
 import { useApp } from '../../../src/i18n/I18nProvider';
 import { Badge, Button, Card, Progress, Select } from '../../../src/components/ui';
-import { EmptyState, PlannedNotice } from '../../../src/components/states';
+import { EmptyState } from '../../../src/components/states';
+import { ItemReminders } from '../notify/parts';
 import { Icon } from '../../../src/components/icons/Icon';
 import { formatNumber, formatPercent } from '../../../src/lib/format';
 import { useNow } from '../../../src/lib/useNow';
@@ -130,6 +131,7 @@ function ExamDetail({ id, data }: { id: string; data: AcademicData }) {
         description={<>{formatWhen(x.startsAt, fmt)} · <CourseDot c={c} /></>}
         actions={<div className="pc-actions">
           <StartFocusLink kind="exam" id={x.id} />
+          <a className="ui-btn ui-btn--secondary ui-btn-link" href={appHref('review', 'exam', x.id)} data-testid="exam-review-link"><span className="ui-btn__label">{t('product.student.review.quiz.exam.open')}</span></a>
           <Button icon="edit" disabledReason={writeReason} onClick={() => setEditing(true)} data-testid="edit-exam">{t(`${PX}.detail.edit`)}</Button>
           <Button icon="trash" variant="danger" disabledReason={writeReason} onClick={() => setDeleting(true)} data-testid="delete-exam">{t(`${PX}.detail.delete`)}</Button>
         </div>} />
@@ -161,11 +163,8 @@ function ExamDetail({ id, data }: { id: string; data: AcademicData }) {
         <Card title={t('product.student.library.attach.title')} headingLevel={2}>
           <LinkedFiles data={data} kind="exam" targetId={x.id} />
         </Card>
-        <Card title={t(`${PX}.detail.later`)} headingLevel={2}>
-          <div className="st-stack" data-testid="exam-locked">
-            <PlannedNotice title={t('product.student.courses.detail.plannedTitle', { n: '8' })} description={t(`${PX}.detail.reminders`)} />
-          </div>
-        </Card>
+        {/* Phase 8A: the exam's reminders (replaces the 3B "later" notice) */}
+        <ItemReminders target={{ kind: 'exam', id: x.id }} />
       </div>
       <section className="st-stack pp-section" aria-labelledby="exam-prep-tasks" data-testid="exam-prep-tasks">
         <h2 id="exam-prep-tasks" className="st-section__title">{t(`${PX}.prep.title`)}</h2>

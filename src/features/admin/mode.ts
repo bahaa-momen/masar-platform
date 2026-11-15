@@ -8,7 +8,8 @@ import type { Staff } from './model';
  * Product: `live` hides the preview-only controls, `later` locks sections built in a later
  * phase, and `StaffActions` adds server-side actions to a staff member's page (P2-7 MFA reset);
  * `StudentStorage` / `StorageQuotaSetting` (6B, Q-41) add the storage limit controls; `PublicLibrary` (6C) is the
- * public library section. The preview passes none.
+ * public library section; `Announcements` (8A, Q-59) the announcements section; `StudentAvatar` (8C) the
+ * student's picture. The preview passes none.
  */
 export interface AdminMode {
   live: boolean;
@@ -20,6 +21,13 @@ export interface AdminMode {
   StorageQuotaSetting?: ComponentType;
   /** Phase 6C (Q-42), product only: the public library section; without it the section does not exist. */
   PublicLibrary?: ComponentType;
+  /** Phase 8A (Q-59), product only: the announcements section; without it the section does not exist. */
+  Announcements?: ComponentType;
+  /** Phase 8C (Q-63, amended), product only: the student's profile picture for staff holding users.view. */
+  StudentAvatar?: ComponentType<{ studentId: string }>;
 }
+/** A product-only section exists only where the running mode provides its page. */
+export const hasProductPage = (m: Pick<AdminMode, 'PublicLibrary' | 'Announcements'>, id: AdminSectionId): boolean =>
+  id === 'library' ? Boolean(m.PublicLibrary) : id === 'announcements' ? Boolean(m.Announcements) : false;
 export const AdminModeContext = createContext<AdminMode>({ live: false, later: {} });
 export const useAdminMode = (): AdminMode => useContext(AdminModeContext);

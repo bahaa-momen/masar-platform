@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import { useApp } from '../../../src/i18n/I18nProvider';
 import { Badge, Button, Card, Select, TextArea } from '../../../src/components/ui';
-import { EmptyState, PlannedNotice } from '../../../src/components/states';
+import { EmptyState } from '../../../src/components/states';
+import { ItemReminders } from '../notify/parts';
 import { Icon } from '../../../src/components/icons/Icon';
 import { formatNumber } from '../../../src/lib/format';
 import { useNow } from '../../../src/lib/useNow';
@@ -188,12 +189,8 @@ function LectureDetail({ id, data }: { id: string; data: AcademicData }) {
           </div>
         </Card>
         <NotesCard l={l} />
-        <Card title={t(`${L}.detail.later`)} headingLevel={2}>
-          <div className="st-stack" data-testid="lecture-locked">
-            {/* Q-9 (a): shown locked with their phase; no fields that do nothing. */}
-            <PlannedNotice title={t('product.student.courses.detail.plannedTitle', { n: '8' })} description={t(`${L}.detail.reminders`)} />
-          </div>
-        </Card>
+        {/* Phase 8A: the lecture's reminders (replaces the Q-9 locked notice) */}
+        <ItemReminders target={{ kind: 'lecture', id: l.id }} />
       </div>
       <LectureForm open={editing} onClose={() => setEditing(false)} data={data} lecture={l} />
       <ConfirmDelete open={deleting} onClose={() => setDeleting(false)} title={t(`${L}.delete.title`, { name: title })} description={t(`${L}.delete.desc`)}
