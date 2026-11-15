@@ -4439,6 +4439,90 @@ await test('Weekly study (L-2A): course taught "recorded" (new lectures start re
   }
 });
 
+await test('Weekly planner (L-2B): the weekly rhythm — minutes per day and each course\'s lectures a week, study day, review day (validation; "spread them for me"), saved; "suggest my week" — a draft with this week\'s unwatched lecture as watch-and-study on its study day, a late lecture of an earlier week, time kept for the expected lecture and the review; nothing saved before "add"; one unticked stays out; the accepted items are suggested with their kind, and a second draft does not repeat them; axe', async () => {
+  sql(`update public.student_preferences set language = 'ar', week_starts_on = 6, time_zone = 'Asia/Hebron' where user_id = '${studentId}'`);
+  const sem = sql(`select semester_id from public.courses where id = '${courseA}'`);
+  const courseP = sql(`insert into public.courses (owner, semester_id, name, code, color, delivery) values ('${studentId}', '${sem}', 'مخطط أسبوعي', 'EE430', 'gold', 'recorded') returning id`).split('\n')[0];
+  const today = sql(`select (now() at time zone 'Asia/Hebron')::date`);
+  const dow = sql(`select extract(dow from (now() at time zone 'Asia/Hebron')::date)::int`);
+  const thisWeek = sql(`insert into public.lectures (owner, course_id, number, starts_at, duration_minutes, delivery, recording_url, published_on) values ('${studentId}', '${courseP}', 2, now() - interval '1 hour', 60, 'recorded', 'https://youtu.be/p2', '${today}') returning id`).split('\n')[0];
+  const lateOne = sql(`insert into public.lectures (owner, course_id, number, starts_at, duration_minutes, delivery, recording_url, published_on, watched_at) values ('${studentId}', '${courseP}', 1, now() - interval '21 days', 40, 'recorded', 'https://youtu.be/p1', ((now() at time zone 'Asia/Hebron')::date - 21), now() - interval '20 days') returning id`).split('\n')[0];
+  sql(`delete from public.study_rhythm where owner = '${studentId}'`);
+  // the other courses' open lectures (earlier tests) would compete for the same days: set them studied for this test, restored after
+  const others = sql(`select id || ':' || study_status from public.lectures where owner = '${studentId}' and course_id <> '${courseP}' and study_status <> 'done'`).split('\n').filter(Boolean);
+  if (others.length) sql(`update public.lectures set study_status = 'done' where id in (${others.map((x) => `'${x.split(':')[0]}'`).join(',')})`);
+  const { page, ctx, logs } = await newPage();
+  const found = [];
+  const W = (sel, o) => page.waitForSelector(sel, { timeout: 15000, ...o });
+  try {
+    await login(page, STUDENT);
+    await page.waitForFunction(() => location.hash === '#account');
+    await go(page, '#app/planner/rhythm');
+    await W(`[data-testid=rhythm-courses] [data-course="${courseP}"]`);
+    // "spread them for me" fills a study and a review day for every course
+    await page.click('[data-testid=rhythm-spread]');
+    assert(await page.locator(`select[name="rhythm-study-${courseP}"]`).inputValue() !== '', 'spread did not set a study day');
+    // validation: nothing saved with a wrong value
+    await page.fill('input[name=rhythm-day-0]', '2000');
+    await page.click('[data-testid=rhythm-save]');
+    await W('input[name=rhythm-day-0][aria-invalid=true]');
+    assert(sql(`select count(*) from public.study_rhythm where owner = '${studentId}'`) === '0', 'a wrong rhythm was saved');
+    for (let d = 0; d < 7; d++) await page.fill(`input[name=rhythm-day-${d}]`, '600');
+    await page.fill('input[name=rhythm-backlog]', '120');
+    await page.fill(`input[name="rhythm-weekly-${courseP}"]`, '2');
+    await page.selectOption(`select[name="rhythm-study-${courseP}"]`, dow);
+    await page.selectOption(`select[name="rhythm-review-${courseP}"]`, dow);
+    await axeScan(page, 'rhythm-tab', found);
+    await page.click('[data-testid=rhythm-save]');
+    await waitSql(`select array_to_string(day_minutes, ',') || '|' || backlog_minutes from public.study_rhythm where owner = '${studentId}'`, '600,600,600,600,600,600,600|120', 'rhythm not saved');
+    await waitSql(`select weekly_lectures || '|' || study_weekday || '|' || review_weekday || '|' || study_factor from public.courses where id = '${courseP}'`, `2|${dow}|${dow}|150`, 'course rhythm not saved');
+    // the draft of the week
+    await go(page, '#app/planner/week');
+    await page.reload();
+    await W('[data-testid=week-suggest]');
+    const before = sql(`select count(*) from public.plan_items where owner = '${studentId}'`);
+    await page.click('[data-testid=week-suggest]');
+    await W('[data-testid=week-draft] [data-testid=draft-list]');
+    const rows = await page.locator('[data-testid=draft-list] li').evaluateAll((els) => els.map((e) => [e.getAttribute('data-key'), e.getAttribute('data-kind'), e.getAttribute('data-reason'), e.getAttribute('data-day'), e.getAttribute('data-minutes')]));
+    const by = Object.fromEntries(rows.map((r) => [r[0], r]));
+    assert(by[`l:${thisWeek}`] && by[`l:${thisWeek}`][1] === 'watch' && by[`l:${thisWeek}`][3] === today && by[`l:${thisWeek}`][4] === '150', `this week's lecture: ${JSON.stringify(by[`l:${thisWeek}`])}`);
+    assert(by[`b:${lateOne}`] && by[`b:${lateOne}`][1] === 'study' && by[`b:${lateOne}`][2] === 'backlog' && by[`b:${lateOne}`][4] === '60', `late lecture: ${JSON.stringify(by[`b:${lateOne}`])}`);
+    assert(by[`x:${courseP}:0`] && by[`x:${courseP}:0`][2] === 'expected', 'no time kept for the expected lecture');
+    assert(by[`r:${courseP}`] && by[`r:${courseP}`][1] === 'review', 'no review');
+    assert(sql(`select count(*) from public.plan_items where owner = '${studentId}'`) === before, 'W-4: the draft saved something before "add"');
+    await axeScan(page, 'week-draft', found);
+    // untick the expected-lecture block, then add the rest
+    await page.locator(`input[name="draft-on-x:${courseP}:0"]`).evaluate((el) => el.click());
+    await page.click('[data-testid=draft-accept]');
+    await waitClosed(page, 'week-draft');
+    await waitSql(`select string_agg(coalesce(lecture_id::text, 'none') || ':' || kind || ':' || planned_minutes, ' ' order by kind, planned_minutes) from public.plan_items where owner = '${studentId}' and course_id = '${courseP}' and origin = 'suggested'`,
+      `none:review:30 ${lateOne}:study:60 ${thisWeek}:watch:150`, 'accepted items');
+    await W('[data-testid=week-days] [data-testid=item-kind][data-kind=watch]');
+    // a second draft does not repeat them: only the unticked block is left
+    await page.click('[data-testid=week-suggest]');
+    await W('[data-testid=week-draft] [data-testid=draft-list]');
+    const left = await page.locator('[data-testid=draft-list] li').evaluateAll((els) => els.map((e) => e.getAttribute('data-key')).filter((k) => k.includes(':')));
+    const mine = left.filter((k) => k.includes(courseP) || k.includes(thisWeek) || k.includes(lateOne));
+    assert(JSON.stringify(mine) === JSON.stringify([`x:${courseP}:0`]), `second draft repeats: ${mine.join(', ')}`);
+    await page.keyboard.press('Escape');
+    fs.writeFileSync('reports/product/axe-planner-l2b.json', JSON.stringify(found, null, 2));
+    for (const v of found) console.log(`      [${v.impact}] ${v.screen}: ${v.id} ×${v.n} (${v.sample})`);
+    const bad = found.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    assert(!bad.length, `axe: ${bad.length} serious/critical: ${[...new Set(bad.map((v) => `${v.screen}:${v.id}`))].join(', ')}`);
+    assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+    await page.screenshot({ path: `${SHOTS}/91-week-draft.png` });
+    return `${rows.length} suggested, 3 accepted, no repeat`;
+  } finally {
+    await ctx.close();
+    sql(`delete from public.plan_items where course_id = '${courseP}'; delete from public.lectures where course_id = '${courseP}'; delete from public.courses where id = '${courseP}'; delete from public.study_rhythm where owner = '${studentId}'`);
+    sql(`update public.courses set weekly_lectures = null, study_weekday = null, review_weekday = null, study_factor = 150 where owner = '${studentId}'; delete from public.plan_items where owner = '${studentId}' and origin = 'suggested'`);
+    for (const st of ['not_started', 'in_progress']) {
+      const ids = others.filter((x) => x.endsWith(`:${st}`)).map((x) => `'${x.split(':')[0]}'`);
+      if (ids.length) sql(`update public.lectures set study_status = '${st}' where id in (${ids.join(',')})`);
+    }
+  }
+});
+
 await test('Student: expiry → read-only for 72 h, then locked (server clock), nothing deleted', async () => {
   sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`); // Phase 3A: no cascade from an earlier failure
   sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);

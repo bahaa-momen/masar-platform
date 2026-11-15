@@ -54,6 +54,8 @@ export interface Course {
   archivedAt: string | null; notes: string; updatedAt: string;
   /** Section L-2A: how the course is usually taught; its new lectures start with it. */
   delivery?: Delivery;
+  /** Section L-2B: the weekly rhythm — lectures a week (null = not set), study and review weekdays (0 Sun … 6 Sat), study time in % of the lecture. */
+  weeklyLectures?: number | null; studyWeekday?: number | null; reviewWeekday?: number | null; studyFactor?: number;
 }
 /** Phase 3B-1: a weekly slot — wall-clock times ('HH:MM') in `timeZone` (D-24). */
 export const SLOT_KINDS = ['lecture', 'lab', 'tutorial'] as const;
@@ -181,9 +183,13 @@ export type GoalPatch = Partial<Pick<Goal, 'courseId' | 'title' | 'target' | 'do
 export interface WeekPlan { id: string; weekStart: string; note: string; review: string }
 export const ITEM_STATUSES = ['planned', 'done', 'carried'] as const;
 export type ItemStatus = (typeof ITEM_STATUSES)[number];
+export const ITEM_KINDS = ['general', 'watch', 'study', 'review'] as const;
+export type ItemKind = (typeof ITEM_KINDS)[number];
 export interface PlanItem {
   id: string; planId: string; day: string; courseId: string | null; lectureId: string | null; taskId: string | null; examId: string | null;
   title: string; plannedMinutes: number; position: number; status: ItemStatus; completedAt: string | null;
+  /** Section L-2B: what the item is for, and whether it came from an accepted suggestion. */
+  kind?: ItemKind; origin?: 'manual' | 'suggested';
 }
 export type PlanItemInput = Pick<PlanItem, 'day' | 'courseId' | 'lectureId' | 'taskId' | 'examId' | 'title' | 'plannedMinutes'>;
 export type PlanItemPatch = Partial<Pick<PlanItem, 'day' | 'courseId' | 'lectureId' | 'taskId' | 'examId' | 'title' | 'plannedMinutes' | 'position' | 'status'>>;
@@ -385,6 +391,9 @@ const toCourse = (r: Row): Course => ({
   status: r.status as CourseStatus, archivedAt: r.archived_at ? String(r.archived_at) : null, notes: String(r.notes ?? ''),
   updatedAt: String(r.updated_at),
   delivery: ((LECTURE_DELIVERIES as readonly string[]).includes(String(r.delivery)) ? r.delivery : 'in_person') as Delivery,
+  weeklyLectures: r.weekly_lectures == null ? null : Number(r.weekly_lectures),
+  studyWeekday: r.study_weekday == null ? null : Number(r.study_weekday), reviewWeekday: r.review_weekday == null ? null : Number(r.review_weekday),
+  studyFactor: r.study_factor == null ? 150 : Number(r.study_factor),
 });
 const hm = (v: unknown): string => String(v ?? '').slice(0, 5);
 const toEntry = (r: Row): TimetableEntry => ({
@@ -407,7 +416,7 @@ const toLecture = (r: Row): Lecture => ({
 const ENTRY_COLS = 'id,course_id,weekday,start_time,end_time,time_zone,kind,room,section,notes,delivery,meeting_url';
 const LECTURE_COLS = 'id,course_id,timetable_entry_id,source,number,title,topic,starts_at,duration_minutes,room,study_status,attendance,cancelled_at,rescheduled,notes,delivery,meeting_url,recording_url,published_on,watched_at,studied_at';
 const SEM_COLS = 'id,name,starts_on,ends_on,is_current,notes,grading_system_id';
-const COURSE_COLS = 'id,semester_id,specialization_id,name,code,section,instructors,description,credits,color,icon,status,archived_at,notes,updated_at,delivery';
+const COURSE_COLS = 'id,semester_id,specialization_id,name,code,section,instructors,description,credits,color,icon,status,archived_at,notes,updated_at,delivery,weekly_lectures,study_weekday,review_weekday,study_factor';
 
 async function run<T>(p: PromiseLike<{ data: T | null; error: PostgrestError | null }>): Promise<T> {
   let res: { data: T | null; error: PostgrestError | null };
@@ -521,6 +530,10 @@ const courseRow = (c: Partial<Course>): Row => {
   if (c.archivedAt !== undefined) r.archived_at = c.archivedAt;
   if (c.notes !== undefined) r.notes = c.notes;
   if (c.delivery !== undefined) r.delivery = c.delivery;
+  if (c.weeklyLectures !== undefined) r.weekly_lectures = c.weeklyLectures;
+  if (c.studyWeekday !== undefined) r.study_weekday = c.studyWeekday;
+  if (c.reviewWeekday !== undefined) r.review_weekday = c.reviewWeekday;
+  if (c.studyFactor !== undefined) r.study_factor = c.studyFactor;
   return r;
 };
 
@@ -900,7 +913,7 @@ export async function deleteSession(id: string): Promise<void> {
 
 const GOAL_COLS = 'id,semester_id,course_id,kind,title,target,done,done_at,notes';
 const PLAN_COLS = 'id,week_start,note,review';
-const ITEM_COLS = 'id,plan_id,day,course_id,lecture_id,task_id,exam_id,title,planned_minutes,position,status,completed_at';
+const ITEM_COLS = 'id,plan_id,day,course_id,lecture_id,task_id,exam_id,title,planned_minutes,position,status,completed_at,kind,origin';
 
 export const toGoal = (r: Row): Goal => ({
   id: String(r.id), semesterId: String(r.semester_id), courseId: strOrNull(r.course_id),
@@ -913,6 +926,7 @@ export const toItem = (r: Row): PlanItem => ({
   taskId: strOrNull(r.task_id), examId: strOrNull(r.exam_id), title: String(r.title ?? ''), plannedMinutes: Number(r.planned_minutes),
   position: Number(r.position ?? 0), status: (ITEM_STATUSES as readonly string[]).includes(String(r.status)) ? (r.status as ItemStatus) : 'planned',
   completedAt: isoOrNull(r.completed_at),
+  kind: (ITEM_KINDS as readonly string[]).includes(String(r.kind)) ? (r.kind as ItemKind) : 'general', origin: r.origin === 'suggested' ? 'suggested' : 'manual',
 });
 
 const goalRow = (g: GoalPatch & Partial<Pick<Goal, 'semesterId' | 'kind'>>): Row => {
@@ -964,8 +978,11 @@ const itemRow = (p: PlanItemPatch): Row => {
   if (p.status !== undefined) r.status = p.status;
   return r;
 };
-export async function createItem(planId: string, i: PlanItemInput & { position?: number }): Promise<PlanItem> {
-  return toItem(await run(browserClient().from('plan_items').insert({ plan_id: planId, ...itemRow(i) }).select(ITEM_COLS).single()) as unknown as Row);
+export async function createItem(planId: string, i: PlanItemInput & { position?: number; kind?: ItemKind; origin?: 'manual' | 'suggested' }): Promise<PlanItem> {
+  const extra: Row = {};
+  if (i.kind && i.kind !== 'general') extra.kind = i.kind;
+  if (i.origin === 'suggested') extra.origin = 'suggested';
+  return toItem(await run(browserClient().from('plan_items').insert({ plan_id: planId, ...itemRow(i), ...extra }).select(ITEM_COLS).single()) as unknown as Row);
 }
 export async function updateItem(id: string, p: PlanItemPatch): Promise<PlanItem> {
   return toItem(one(await run(browserClient().from('plan_items').update(itemRow(p)).eq('id', id).select(ITEM_COLS)) as unknown as Row[]));
@@ -1895,4 +1912,23 @@ export async function removeAvatar(): Promise<void> {
   const path = await avatarPath();
   const { error } = await browserClient().storage.from('avatars').remove([path]);
   if (error) throw new AcademicError('unknown', error.message);
+}
+
+// ------------------------------------------------------------------ Section L-2B: the weekly rhythm (minutes per weekday)
+
+export interface StudyRhythm { id: string | null; dayMinutes: number[]; backlogMinutes: number }
+const RHYTHM_COLS = 'id,day_minutes,backlog_minutes';
+const toRhythm = (r: Row): StudyRhythm => ({
+  id: String(r.id), dayMinutes: Array.isArray(r.day_minutes) ? (r.day_minutes as unknown[]).map(Number) : [120, 120, 120, 120, 120, 120, 120],
+  backlogMinutes: Number(r.backlog_minutes ?? 60),
+});
+/** Her rhythm, or the defaults (not saved yet: id null). */
+export async function loadRhythm(): Promise<StudyRhythm> {
+  const rows = await run(browserClient().from('study_rhythm').select(RHYTHM_COLS).limit(1)) as unknown as Row[];
+  return rows[0] ? toRhythm(rows[0]) : { id: null, dayMinutes: [120, 120, 120, 120, 120, 120, 120], backlogMinutes: 60 };
+}
+export async function saveRhythm(id: string | null, r: Pick<StudyRhythm, 'dayMinutes' | 'backlogMinutes'>): Promise<StudyRhythm> {
+  const row = { day_minutes: r.dayMinutes, backlog_minutes: r.backlogMinutes };
+  if (id) return toRhythm(one(await run(browserClient().from('study_rhythm').update(row).eq('id', id).select(RHYTHM_COLS)) as unknown as Row[]));
+  return toRhythm(await run(browserClient().from('study_rhythm').insert(row).select(RHYTHM_COLS).single()) as unknown as Row);
 }

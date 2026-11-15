@@ -29,8 +29,9 @@ import {
 import { GpaGoals } from '../grades/parts';
 import { ConfirmAction, GoalForm, ItemDoneButton, ItemForm, ItemStatusBadge, P, StartFromItem, useGoalValue, useItemLabel, useMinutes } from './parts';
 import { TemplatesTab } from '../templates/TemplatesTab';
+import { ItemKindBadge, RhythmTab, WeekDraftButton } from '../weekly/planParts';
 
-const TABS = ['overview', 'week', 'goals', 'compare', 'templates'] as const;
+const TABS = ['overview', 'week', 'rhythm', 'goals', 'compare', 'templates'] as const;
 type Tab = (typeof TABS)[number];
 
 /**
@@ -72,6 +73,8 @@ function PlannerPages({ rest, data }: { rest: string[]; data: AcademicData }) {
         items={[
           { id: 'overview', label: t(`${P}.tabs.overview`), content: needSem(sem && <Overview data={data} sem={sem} />) },
           { id: 'week', label: t(`${P}.tabs.week`), content: <WeekTab data={data} anchor={weekAnchor} /> },
+          // Section L-2B: each course's weekly rhythm and her minutes per day
+          { id: 'rhythm', label: t('product.student.weekly.plan.tab'), content: <RhythmTab data={data} /> },
           { id: 'goals', label: t(`${P}.tabs.goals`), content: needSem(sem && <GoalsTab data={data} sem={sem} />) },
           { id: 'compare', label: t(`${P}.tabs.compare`), content: needSem(sem && <CompareTab data={data} sem={sem} />) },
           // Phase 8B (Q-62 a): templates
@@ -326,7 +329,10 @@ function WeekTab({ data, anchor }: { data: AcademicData; anchor: string }) {
           <a className="ui-btn ui-btn--secondary ui-btn--sm ui-btn-link" href={appHref('planner', 'week', next.from)} aria-label={t(`${P}.week.next`)} data-testid="week-next"><Icon name="chevronNext" size={16} /></a>
           {!isThisWeek && <a className="ui-btn ui-btn--ghost ui-btn--sm ui-btn-link" href={appHref('planner', 'week')}><span className="ui-btn__label">{t(`${P}.week.thisWeek`)}</span></a>}
         </div>
-        <Button icon="plus" variant="primary" disabledReason={writeReason} onClick={() => setAdding(inRange(today, week) ? today : week.from)} data-testid="add-item">{t(`${P}.item.add`)}</Button>
+        <span className="pc-actions">
+          <WeekDraftButton data={data} week={week} />
+          <Button icon="plus" variant="primary" disabledReason={writeReason} onClick={() => setAdding(inRange(today, week) ? today : week.from)} data-testid="add-item">{t(`${P}.item.add`)}</Button>
+        </span>
       </div>
 
       <Card title={t(`${P}.week.summary`)} headingLevel={2}>
@@ -368,6 +374,7 @@ function WeekTab({ data, anchor }: { data: AcademicData; anchor: string }) {
                         </div>
                         <span className="pc-actions pl-item__actions">
                           <ItemStatusBadge i={i} />
+                          <ItemKindBadge i={i} />
                           {i.status !== 'carried' && <StartFromItem i={i} />}
                           {i.status !== 'carried' && <Button size="sm" variant="ghost" icon="edit" disabledReason={writeReason} onClick={() => setEditing(i)} data-testid="item-edit">{t(`${P}.item.edit`)}</Button>}
                           <Button size="sm" variant="ghost" icon="trash" disabledReason={writeReason} onClick={() => setDeleting(i)} data-testid="item-delete">{t(`${P}.item.delete`)}</Button>

@@ -5303,6 +5303,69 @@
             "nothingNew": "Nothing new to add: every link is already there or not valid.",
             "tooMany": "Up to {max} lines at a time."
           }
+        },
+        "plan": {
+          "tab": "Weekly rhythm",
+          "rhythmDesc": "Set it once: how long you can study each day, and for each course its study day and review day. Then \"Suggest my week\" in the weekly plan suggests items that are saved only when you accept them.",
+          "daysTitle": "Your study time each day (minutes)",
+          "backlog": "At most this much a day for late lectures (minutes)",
+          "backlogHint": "So the week does not fill with late lectures. 0 = none in the suggestion.",
+          "coursesTitle": "Each course's rhythm",
+          "noCourses": "No courses in the current semester.",
+          "weekly": "Lectures a week",
+          "studyDay": "Study day",
+          "reviewDay": "Review day",
+          "factor": "Study time",
+          "factorN": "{n}% of the lecture length",
+          "noDay": "No set day",
+          "spread": "Spread them for me",
+          "spreadHint": "\"Spread them for me\" puts two courses on each study day in the order of your week, and each course's review three study days later. Check it, then press \"Save\".",
+          "save": "Save the rhythm",
+          "saved": "Weekly rhythm saved.",
+          "loadFailed": "Could not load the weekly rhythm. Try again.",
+          "loading": "Loading…",
+          "v": {
+            "dayMinutes": "From 0 to 960 minutes.",
+            "backlog": "From 0 to 480 minutes.",
+            "weekly": "A number from 0 to 20 (or leave it empty)."
+          },
+          "suggest": "Suggest my week",
+          "weekOver": "This week is over.",
+          "draftTitle": "Draft of the week",
+          "draftDesc": "These are suggestions only. Pick what suits you, move any item to another day, then \"Add\". Nothing is saved before that.",
+          "stale": "{n} items from earlier drafts are on past days and not done: they will be marked \"carried\", and their lectures are back in this suggestion.",
+          "empty": "Nothing new to suggest this week: everything is planned or studied.",
+          "accept": "Add selected ({n})",
+          "nothing": "You picked nothing.",
+          "added": "{n} items added to your plan.",
+          "minutes": "{n} min",
+          "reason": {
+            "thisWeek": "This week",
+            "expected": "Expected",
+            "review": "Review",
+            "backlog": "Late"
+          },
+          "day": "Day",
+          "unplacedTitle": "No room for these",
+          "why": {
+            "noRoom": "Not enough time left in the days",
+            "weekOver": "No days left this week"
+          },
+          "daysRoom": "Time each day",
+          "room": "Your time {cap} · fixed {fixed} · planned {planned} min",
+          "how": "A day's time = what you set for that day minus the lectures you attend or join live and the exams, minus what your plan already holds. This week's lectures go on their course's study day (never before they are published), then the time kept for expected lectures, then the course review on its day, then late lectures (oldest first, a course with a near exam before the others) within a daily limit. What does not fit is not squeezed in.",
+          "kind": {
+            "watch": "Watch and study: {what}",
+            "study": "Study: {what}",
+            "review": "Review: {what}"
+          },
+          "reviewTitle": "Review {course}",
+          "expectedTitle": "Expected lecture — {course}",
+          "itemKind": {
+            "watch": "Watch & study",
+            "study": "Study",
+            "review": "Review"
+          }
         }
       }
     },

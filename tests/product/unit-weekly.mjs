@@ -16,6 +16,7 @@ registerHooks({
 });
 const m = await import('../../product/student/weekly/model.ts');
 const s = await import('../../product/student/schedule/model.ts');
+const pl = await import('../../product/student/weekly/planner.ts');
 
 const results = [];
 const test = (name, fn) => { try { fn(); results.push([name, true]); console.log(`PASS  ${name}`); } catch (e) { results.push([name, false]); console.log(`FAIL  ${name}\n      ${e.message.split('\n')[0]}`); } };
@@ -110,6 +111,73 @@ test('lectureDraft: a recorded lecture is edited on its publish day', () => {
   const d = s.lectureDraft(lec({ startsAt: '2026-11-13T22:00:00.000Z', publishedOn: '2026-11-20' }), HEB);
   assert.equal(d.date, '2026-11-20');
   assert.equal(s.lectureDraft(lec({ delivery: 'online', startsAt: '2026-11-13T06:00:00.000Z', publishedOn: '2026-11-20' }), HEB).date, '2026-11-13');
+});
+
+// ------------------------------------------------------------------ L-2B: the planner
+const item = (o) => ({ id: 'i1', day: '2026-11-15', courseId: 'c1', lectureId: null, plannedMinutes: 30, status: 'planned', kind: 'general', origin: 'manual', ...o });
+const base = (o) => ({ from: '2026-11-14', to: '2026-11-20', today: '2026-11-15', now: new Date('2026-11-15T08:00:00Z'), timeZone: HEB, semesterId: 's1',
+  courses: [course({ id: 'c1', weeklyLectures: null, studyWeekday: 1, reviewWeekday: 4, studyFactor: 150 })], lectures: [], items: [], exams: [], rhythm: { dayMinutes: [180, 180, 180, 180, 180, 180, 180], backlogMinutes: 60 }, ...o });
+
+test('L-2B studyMinutes and dayOfWeek', () => {
+  assert.equal(pl.studyMinutes(60, 150), 90);
+  assert.equal(pl.studyMinutes(10, 100), 15);
+  assert.equal(pl.studyMinutes(50, 125), 65);
+  assert.equal(pl.dayOfWeek('2026-11-14', 1), '2026-11-16'); // Monday of the Saturday week
+  assert.equal(pl.dayOfWeek('2026-11-14', 6), '2026-11-14');
+});
+test('L-2B planWeek: this week\'s lectures go on the study day ("watch and study" when not watched), the review on its day; nothing on a past day', () => {
+  const lectures = [lec({ id: 'a', publishedOn: '2026-11-14', durationMinutes: 60 }), lec({ id: 'b', publishedOn: '2026-11-14', durationMinutes: 60, watchedAt: '2026-11-14T10:00:00Z' })];
+  const d = pl.planWeek(base({ lectures }));
+  const by = Object.fromEntries(d.suggestions.map((x) => [x.key, x]));
+  assert.deepEqual([by['l:a'].day, by['l:a'].kind, by['l:a'].minutes], ['2026-11-16', 'watch', 150]);
+  assert.deepEqual([by['l:b'].day, by['l:b'].kind, by['l:b'].minutes], ['2026-11-17', 'study', 90]); // 150 of Monday's 180 used → the next day
+  assert.deepEqual([by['r:c1'].day, by['r:c1'].kind, by['r:c1'].minutes], ['2026-11-19', 'review', 30]);
+  assert.ok(d.suggestions.every((x) => x.day >= '2026-11-15'));
+  assert.deepEqual(d.unplaced, []);
+});
+test('L-2B planWeek: a full day moves the item to the next day with room; a lecture published later waits for it; expected lectures reserve time', () => {
+  const lectures = [lec({ id: 'a', publishedOn: '2026-11-14', durationMinutes: 60 }), lec({ id: 'late', publishedOn: '2026-11-18', durationMinutes: 60 })];
+  const courses = [course({ id: 'c1', weeklyLectures: 3, studyWeekday: 1, reviewWeekday: null })];
+  const d = pl.planWeek(base({ lectures, courses, rhythm: { dayMinutes: [180, 100, 180, 180, 180, 180, 180], backlogMinutes: 60 } }));
+  const by = Object.fromEntries(d.suggestions.map((x) => [x.key, x]));
+  assert.equal(by['l:a'].day, '2026-11-17'); // Monday has 100 < 150 → Tuesday
+  assert.equal(by['l:late'].day, '2026-11-18'); // never before it is published
+  assert.ok(by['x:c1:0'] && by['x:c1:0'].lectureId === null && by['x:c1:0'].reason === 'expected');
+  assert.equal(d.suggestions.filter((x) => x.reason === 'expected').length, 1);
+});
+test('L-2B planWeek: fixed lectures, exams and planned items take room; what does not fit is listed (never squeezed)', () => {
+  const lectures = [lec({ id: 'a', publishedOn: '2026-11-14', durationMinutes: 90 }), lec({ id: 'live', delivery: 'in_person', startsAt: '2026-11-16T06:00:00Z', durationMinutes: 120, attendance: 'unrecorded' })];
+  const d = pl.planWeek(base({ lectures, rhythm: { dayMinutes: [0, 150, 0, 0, 0, 0, 0], backlogMinutes: 60 }, courses: [course({ id: 'c1', studyWeekday: 1, reviewWeekday: null })] }));
+  const mon = d.days.find((x) => x.day === '2026-11-16');
+  assert.equal(mon.fixed, 120);
+  assert.deepEqual(d.unplaced.map((u) => [u.key, u.why]).sort(), [['l:a', 'noRoom'], ['l:live', 'noRoom']]);
+  assert.deepEqual(d.suggestions, []);
+});
+test('L-2B planWeek: a lecture already planned (today or later, or done) is not suggested again; undone suggested items on a past day are stale and come back', () => {
+  const lectures = [lec({ id: 'a', publishedOn: '2026-11-14' }), lec({ id: 'b', publishedOn: '2026-11-14' })];
+  const items = [item({ id: 'p1', lectureId: 'a', day: '2026-11-16' }), item({ id: 'old', lectureId: 'b', day: '2026-11-14', origin: 'suggested' }), item({ id: 'rv', day: '2026-11-19', kind: 'review' })];
+  const d = pl.planWeek(base({ lectures, items }));
+  assert.deepEqual(d.stale, ['old']);
+  assert.deepEqual(d.suggestions.map((x) => x.key).sort(), ['l:b']); // review already there, a already planned
+  assert.equal(d.days.find((x) => x.day === '2026-11-16').planned, 30);
+});
+test('L-2B planWeek: late lectures of earlier weeks fill what is left, a course with a near exam first, within the daily limit; studied or other-semester ones never', () => {
+  const courses = [course({ id: 'c1', studyWeekday: null, reviewWeekday: null }), course({ id: 'c2', studyWeekday: null, reviewWeekday: null }), course({ id: 'c9', semesterId: 's2' })];
+  const lectures = [
+    lec({ id: 'o1', courseId: 'c1', publishedOn: '2026-11-01', durationMinutes: 20, studyStatus: 'not_started', watchedAt: '2026-11-02T00:00:00Z' }),
+    lec({ id: 'o2', courseId: 'c2', publishedOn: '2026-11-05', durationMinutes: 20, watchedAt: '2026-11-05T00:00:00Z' }),
+    lec({ id: 'o3', courseId: 'c1', publishedOn: '2026-11-03', durationMinutes: 20, studyStatus: 'done' }),
+    lec({ id: 'o4', courseId: 'c9', publishedOn: '2026-11-03', durationMinutes: 20 }),
+  ];
+  const exams = [{ id: 'e', courseId: 'c2', startsAt: '2026-11-25T08:00:00Z', durationMinutes: 60 }];
+  const d = pl.planWeek(base({ courses, lectures, exams, rhythm: { dayMinutes: [180, 180, 180, 180, 180, 180, 180], backlogMinutes: 30 } }));
+  assert.deepEqual(d.suggestions.map((x) => [x.key, x.day, x.reason]), [['b:o2', '2026-11-15', 'backlog'], ['b:o1', '2026-11-16', 'backlog']]);
+});
+test('L-2B autoRhythm: two courses a study day in her week order, skipping days off; review three study days later', () => {
+  const m2 = pl.autoRhythm(['a', 'b', 'c', 'd', 'e'], [120, 120, 120, 120, 120, 0, 120], 6); // Fri off
+  assert.deepEqual([...m2.entries()], [['a', { study: 6, review: 2 }], ['b', { study: 6, review: 2 }], ['c', { study: 0, review: 3 }], ['d', { study: 0, review: 3 }], ['e', { study: 1, review: 4 }]]);
+  assert.equal(pl.autoRhythm(['a'], [0, 0, 0, 0, 0, 0, 0], 6).size, 0);
+  assert.deepEqual(pl.validateRhythm({ dayMinutes: ['120', '961', 'x', '0', '0', '0', '0'], backlog: '500' }), { day1: 'dayMinutes', day2: 'dayMinutes', backlog: 'backlog' });
 });
 
 const passed = results.filter(([, ok]) => ok).length;
