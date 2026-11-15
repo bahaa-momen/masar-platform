@@ -1,6 +1,7 @@
 import type { Course, Exam, Lecture, PlanItem } from '../courses/api';
 import { addDaysKey, dayKey, weekdayOfKey } from '../../../src/lib/tz';
 import { isAvailable, isSeen, lectureDay } from './model';
+import { reviewMinutes, reviewState } from './reviews';
 
 /**
  * Section L-2B pure rules — the weekly planner (unit-tested by tests/product/unit-weekly.mjs).
@@ -8,6 +9,8 @@ import { isAvailable, isSeen, lectureDay } from './model';
  * by item, or after moving an item to another day. The rules, in order:
  *   1. a day's room = the minutes she set for that weekday − what is already fixed on it (lectures she
  *      attends or joins live, exams) − what her plan already holds that day (planned or done);
+ *   1b. (L-2C) lecture reviews due this week (on their day; overdue ones from today) — short, and they
+ *      matter most, so they come before the new work;
  *   2. this week's lectures of each course go on the course's study day (or the first day after it with
  *      room; never before the lecture is available; never on a day that has passed); a lecture not yet
  *      seen (watched / attended) is "watch and study" (its length + the study time), otherwise "study";
@@ -23,7 +26,7 @@ import { isAvailable, isSeen, lectureDay } from './model';
  */
 
 export type SuggestKind = 'watch' | 'study' | 'review';
-export type SuggestReason = 'thisWeek' | 'expected' | 'review' | 'backlog';
+export type SuggestReason = 'thisWeek' | 'expected' | 'review' | 'backlog' | 'due';
 export interface Suggestion { key: string; day: string; courseId: string; lectureId: string | null; kind: SuggestKind; minutes: number; reason: SuggestReason }
 export interface Unplaced { key: string; courseId: string; lectureId: string | null; kind: SuggestKind; minutes: number; reason: SuggestReason; why: 'noRoom' | 'weekOver' }
 export interface DayRoom { day: string; capacity: number; fixed: number; planned: number; suggested: number }
@@ -37,6 +40,8 @@ export interface PlanInput {
   courses: Course[]; semesterId: string;
   lectures: Lecture[]; items: ItemLike[]; exams: Pick<Exam, 'id' | 'courseId' | 'startsAt' | 'durationMinutes'>[];
   rhythm: Rhythm;
+  /** Section L-2C: her lecture review ladder — due reviews of the week come first (after what is fixed). */
+  ladder?: number[];
 }
 export interface PlanDraft { days: DayRoom[]; suggestions: Suggestion[]; unplaced: Unplaced[]; stale: string[] }
 
@@ -61,7 +66,8 @@ export function planWeek(p: PlanInput): PlanDraft {
   const weekItems = p.items.filter((i) => inWeek(i.day) && i.status !== 'carried');
   const stale = weekItems.filter((i) => i.status === 'planned' && i.day < p.today && i.origin === 'suggested').map((i) => i.id);
   const live = weekItems.filter((i) => i.status === 'done' || i.day >= p.today);
-  const plannedLectures = new Set(live.filter((i) => i.lectureId).map((i) => i.lectureId as string));
+  const plannedLectures = new Set(live.filter((i) => i.lectureId && i.kind !== 'review').map((i) => i.lectureId as string));
+  const plannedReviews = new Set(live.filter((i) => i.lectureId && i.kind === 'review').map((i) => i.lectureId as string));
 
   // 1. room per day
   const room = new Map<string, DayRoom>();
@@ -98,6 +104,19 @@ export function planWeek(p: PlanInput): PlanDraft {
     const watch = !isSeen(l) && l.delivery !== 'in_person';
     return { kind: (watch ? 'watch' : 'study') as SuggestKind, minutes: clampItem((watch ? l.durationMinutes : 0) + studyMinutes(l.durationMinutes, c.studyFactor ?? 150)) };
   };
+
+  // L-2C: lecture reviews due this week (overdue ones today), before the new work
+  if (p.ladder?.length) {
+    const due: Array<{ l: Lecture; due: string }> = [];
+    for (const l of p.lectures) {
+      if (!courseIds.has(l.courseId) || plannedReviews.has(l.id)) continue;
+      const st = reviewState(l, p.ladder, p.timeZone);
+      if (st.kind === 'scheduled' && st.due <= p.to) due.push({ l, due: st.due });
+    }
+    for (const { l, due: d } of due.sort((a, b) => a.due.localeCompare(b.due))) {
+      place({ key: `v:${l.id}`, courseId: l.courseId, lectureId: l.id, kind: 'review', minutes: reviewMinutes(l.durationMinutes), reason: 'due' }, d, p.from);
+    }
+  }
 
   // 2–4. this week, per course
   for (const c of courses) {

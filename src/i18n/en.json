@@ -5327,7 +5327,8 @@
           "v": {
             "dayMinutes": "From 0 to 960 minutes.",
             "backlog": "From 0 to 480 minutes.",
-            "weekly": "A number from 0 to 20 (or leave it empty)."
+            "weekly": "A number from 0 to 20 (or leave it empty).",
+            "ladder": "1 to 8 intervals, each 1 to 365 days."
           },
           "suggest": "Suggest my week",
           "weekOver": "This week is over.",
@@ -5343,7 +5344,8 @@
             "thisWeek": "This week",
             "expected": "Expected",
             "review": "Review",
-            "backlog": "Late"
+            "backlog": "Late",
+            "due": "Review due"
           },
           "day": "Day",
           "unplacedTitle": "No room for these",
@@ -5366,6 +5368,31 @@
             "study": "Study",
             "review": "Review"
           }
+        },
+        "review": {
+          "title": "Lecture review",
+          "notStudied": "The lecture's reviews start once you mark it \"done\" in the study status.",
+          "complete": "This lecture's reviews are complete.",
+          "next": "Next review: {day} (step {step} of {of})",
+          "overdue": "Overdue",
+          "dueToday": "Due today",
+          "ask": "After reviewing it, how well did you understand it?",
+          "rating": {
+            "again": "Not well",
+            "hard": "So-so",
+            "good": "Understood"
+          },
+          "after": "next {day}",
+          "last": "last review",
+          "how": "Review ladder (days): {ladder}. The first review comes the first interval after the study day; \"understood\" moves one step up, \"so-so\" stays, \"not well\" moves one step down. Change the ladder in \"Weekly rhythm\".",
+          "log": "The lecture's review log",
+          "toast": "Review saved. Next one {day}.",
+          "toastComplete": "Review saved; this lecture's reviews are complete.",
+          "dueTitle": "Reviews due: {n}",
+          "overdueSince": "overdue since {day}",
+          "ladderTitle": "Lecture review ladder",
+          "ladder": "Intervals in days",
+          "ladderHint": "1 to 8 intervals of 1 to 365 days each, separated by commas. Default: 1, 3, 7, 14, 30."
         }
       }
     },

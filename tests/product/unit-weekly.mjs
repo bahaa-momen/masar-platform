@@ -17,6 +17,7 @@ registerHooks({
 const m = await import('../../product/student/weekly/model.ts');
 const s = await import('../../product/student/schedule/model.ts');
 const pl = await import('../../product/student/weekly/planner.ts');
+const rv = await import('../../product/student/weekly/reviews.ts');
 
 const results = [];
 const test = (name, fn) => { try { fn(); results.push([name, true]); console.log(`PASS  ${name}`); } catch (e) { results.push([name, false]); console.log(`FAIL  ${name}\n      ${e.message.split('\n')[0]}`); } };
@@ -178,6 +179,44 @@ test('L-2B autoRhythm: two courses a study day in her week order, skipping days 
   assert.deepEqual([...m2.entries()], [['a', { study: 6, review: 2 }], ['b', { study: 6, review: 2 }], ['c', { study: 0, review: 3 }], ['d', { study: 0, review: 3 }], ['e', { study: 1, review: 4 }]]);
   assert.equal(pl.autoRhythm(['a'], [0, 0, 0, 0, 0, 0, 0], 6).size, 0);
   assert.deepEqual(pl.validateRhythm({ dayMinutes: ['120', '961', 'x', '0', '0', '0', '0'], backlog: '500' }), { day1: 'dayMinutes', day2: 'dayMinutes', backlog: 'backlog' });
+});
+
+// ------------------------------------------------------------------ L-2C: lecture reviews
+const L5 = [1, 3, 7, 14, 30];
+test('L-2C reviewState: not studied → none; the first review = study day (her zone) + first interval; a saved step/date wins; past the last step → complete; cancelled → none', () => {
+  assert.deepEqual(rv.reviewState(lec({}), L5, HEB), { kind: 'notStudied' });
+  assert.deepEqual(rv.reviewState(lec({ studyStatus: 'done', studiedAt: '2026-11-14T21:30:00Z' }), L5, HEB), { kind: 'scheduled', step: 0, due: '2026-11-15' });
+  assert.deepEqual(rv.reviewState(lec({ studyStatus: 'done', studiedAt: '2026-11-14T21:30:00Z', reviewStep: 2, reviewDue: '2026-11-30' }), L5, HEB), { kind: 'scheduled', step: 2, due: '2026-11-30' });
+  assert.deepEqual(rv.reviewState(lec({ studyStatus: 'done', studiedAt: '2026-11-01T10:00:00Z', reviewStep: 5 }), L5, HEB), { kind: 'complete' });
+  assert.deepEqual(rv.reviewState(lec({ studyStatus: 'done', studiedAt: '2026-11-01T10:00:00Z', cancelledAt: '2026-11-02T00:00:00Z' }), L5, HEB), { kind: 'notStudied' });
+});
+test('W-2 afterReview: "good" one step up, "hard" same step, "again" one step down (never below the first); past the end → complete', () => {
+  assert.deepEqual(rv.afterReview(0, 'good', L5, '2026-11-15'), { step: 1, due: '2026-11-18' });
+  assert.deepEqual(rv.afterReview(2, 'hard', L5, '2026-11-15'), { step: 2, due: '2026-11-22' });
+  assert.deepEqual(rv.afterReview(2, 'again', L5, '2026-11-15'), { step: 1, due: '2026-11-18' });
+  assert.deepEqual(rv.afterReview(0, 'again', L5, '2026-11-15'), { step: 0, due: '2026-11-16' });
+  assert.deepEqual(rv.afterReview(4, 'good', L5, '2026-11-15'), { step: 5, due: null });
+  assert.deepEqual(rv.afterReview(0, 'good', [2], '2026-11-15'), { step: 1, due: null });
+});
+test('L-2C dueReviews: due on or before the day, overdue first; reviewMinutes; parseLadder (Arabic digits, Arabic comma, limits)', () => {
+  const list = [lec({ id: 'a', studyStatus: 'done', studiedAt: '2026-11-10T10:00:00Z' }), lec({ id: 'b', studyStatus: 'done', studiedAt: '2026-11-14T10:00:00Z', reviewStep: 1, reviewDue: '2026-11-15' }),
+    lec({ id: 'c', studyStatus: 'done', studiedAt: '2026-11-14T10:00:00Z', reviewStep: 1, reviewDue: '2026-11-17' }), lec({ id: 'd' })];
+  assert.deepEqual(rv.dueReviews(list, L5, '2026-11-15', HEB).map((x) => [x.lecture.id, x.due]), [['a', '2026-11-11'], ['b', '2026-11-15']]);
+  assert.equal(rv.reviewMinutes(60), 15);
+  assert.equal(rv.reviewMinutes(20), 10);
+  assert.equal(rv.reviewMinutes(300), 45);
+  assert.deepEqual(rv.parseLadder('١، ٣، ٧ ، 14,30'), { ladder: [1, 3, 7, 14, 30] });
+  assert.deepEqual(rv.parseLadder('2 5'), { ladder: [2, 5] });
+  for (const bad of ['', '0, 3', '1,2,3,4,5,6,7,8,9', '1, 400', 'a']) assert.deepEqual(rv.parseLadder(bad), { error: 'ladder' }, bad);
+});
+test('L-2C planWeek: due lecture reviews of the week come first, on their day (overdue → today); a review already planned is not repeated', () => {
+  const lectures = [lec({ id: 'r1', studyStatus: 'done', studiedAt: '2026-11-10T10:00:00Z', durationMinutes: 60 }), lec({ id: 'r2', studyStatus: 'done', studiedAt: '2026-11-14T10:00:00Z', reviewStep: 1, reviewDue: '2026-11-18', durationMinutes: 80 }),
+    lec({ id: 'r3', studyStatus: 'done', studiedAt: '2026-11-14T10:00:00Z', reviewStep: 1, reviewDue: '2026-11-25' })];
+  const items = [item({ id: 'pv', lectureId: 'r3', kind: 'review', day: '2026-11-16' })];
+  const d = pl.planWeek(base({ lectures, items, ladder: L5, courses: [course({ id: 'c1', studyWeekday: null, reviewWeekday: null })] }));
+  assert.deepEqual(d.suggestions.map((x) => [x.key, x.day, x.kind, x.minutes, x.reason]), [['v:r1', '2026-11-15', 'review', 15, 'due'], ['v:r2', '2026-11-18', 'review', 20, 'due']]);
+  const none = pl.planWeek(base({ lectures, courses: [course({ id: 'c1', studyWeekday: null, reviewWeekday: null })] }));
+  assert.equal(none.suggestions.filter((x) => x.reason === 'due').length, 0); // no ladder given → no lecture reviews
 });
 
 const passed = results.filter(([, ok]) => ok).length;

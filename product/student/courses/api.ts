@@ -90,6 +90,8 @@ export interface Lecture {
   delivery: Delivery; meetingUrl: string; recordingUrl: string;
   /** Section L-2A: publish day of a recorded lecture ('YYYY-MM-DD'), when it was watched, when it was last marked studied (set by the database). */
   publishedOn?: string | null; watchedAt?: string | null; studiedAt?: string | null;
+  /** Section L-2C: the lecture's step on her review ladder and its next review (null = not started). */
+  reviewStep?: number; reviewDue?: string | null;
 }
 export type LectureInput = Pick<Lecture, 'courseId' | 'number' | 'title' | 'topic' | 'startsAt' | 'durationMinutes' | 'room' | 'delivery' | 'meetingUrl' | 'recordingUrl'> & Partial<Pick<Lecture, 'publishedOn'>>;
 /** Section L-2A: one recorded lecture from the week inbox. */
@@ -252,8 +254,8 @@ export type CardInput = Pick<Flashcard, 'deckId' | 'lectureId' | 'front' | 'back
 /** Phase 9C: where a generated item came from (written once, on insert). */
 export interface AiSource { origin: 'ai'; sourceFileId: string | null; sourcePage: number | null }
 export interface CardReview { id: string; cardId: string; rating: Rating; wasNew: boolean; intervalBefore: number; intervalAfter: number; dueAfter: string; reviewedOn: string; reviewedAt: string }
-export interface ReviewSettings { id: string | null; newPerDay: number }
-export const DEFAULT_REVIEW_SETTINGS: ReviewSettings = { id: null, newPerDay: 20 };
+export interface ReviewSettings { id: string | null; newPerDay: number; /** Section L-2C: her lecture review ladder (days). */ lectureLadder?: number[] }
+export const DEFAULT_REVIEW_SETTINGS: ReviewSettings = { id: null, newPerDay: 20, lectureLadder: [1, 3, 7, 14, 30] };
 /** The review log read with the data: the last 120 days (stats and "new cards today" need no more). */
 export const REVIEW_LOG_DAYS = 120;
 
@@ -412,9 +414,10 @@ const toLecture = (r: Row): Lecture => ({
   publishedOn: r.published_on ? String(r.published_on).slice(0, 10) : null,
   watchedAt: r.watched_at ? new Date(String(r.watched_at)).toISOString() : null,
   studiedAt: r.studied_at ? new Date(String(r.studied_at)).toISOString() : null,
+  reviewStep: r.review_step == null ? 0 : Number(r.review_step), reviewDue: r.review_due ? String(r.review_due).slice(0, 10) : null,
 });
 const ENTRY_COLS = 'id,course_id,weekday,start_time,end_time,time_zone,kind,room,section,notes,delivery,meeting_url';
-const LECTURE_COLS = 'id,course_id,timetable_entry_id,source,number,title,topic,starts_at,duration_minutes,room,study_status,attendance,cancelled_at,rescheduled,notes,delivery,meeting_url,recording_url,published_on,watched_at,studied_at';
+const LECTURE_COLS = 'id,course_id,timetable_entry_id,source,number,title,topic,starts_at,duration_minutes,room,study_status,attendance,cancelled_at,rescheduled,notes,delivery,meeting_url,recording_url,published_on,watched_at,studied_at,review_step,review_due';
 const SEM_COLS = 'id,name,starts_on,ends_on,is_current,notes,grading_system_id';
 const COURSE_COLS = 'id,semester_id,specialization_id,name,code,section,instructors,description,credits,color,icon,status,archived_at,notes,updated_at,delivery,weekly_lectures,study_weekday,review_weekday,study_factor';
 
@@ -499,7 +502,8 @@ export async function loadAcademic(): Promise<AcademicData> {
     fileLinks: fileLinks.map(toLink), storageQuota: Number(storageQuota) || 2147483648,
     publicItems: publicItems.map(toPublicItem).filter((i) => i.status === 'published'), publicSaves: publicSaves.map(toSave),
     decks: decks.map(toDeck), cards: cards.map(toCard), cardReviews: cardReviews.map(toCardReview),
-    reviewSettings: reviewSettings.length ? { id: String(reviewSettings[0].id), newPerDay: Number(reviewSettings[0].new_per_day) } : DEFAULT_REVIEW_SETTINGS,
+    reviewSettings: reviewSettings.length ? { id: String(reviewSettings[0].id), newPerDay: Number(reviewSettings[0].new_per_day),
+      lectureLadder: Array.isArray(reviewSettings[0].lecture_ladder) ? (reviewSettings[0].lecture_ladder as unknown[]).map(Number) : [1, 3, 7, 14, 30] } : DEFAULT_REVIEW_SETTINGS,
     questions: questions.map(toQuestion), attempts: attempts.map(toAttempt), answers: answers.map(toAnswer),
   };
 }
@@ -1473,7 +1477,7 @@ export async function removeFileLink(id: string): Promise<void> {
 const DECK_COLS = 'id,name,description,course_id,archived_at,created_at';
 const CARD_COLS = 'id,deck_id,lecture_id,front,back,topic,reps,lapses,interval_days,ease,due_on,last_reviewed_at,last_rating,review_count,created_at,origin,source_file_id,source_page';
 const CARD_REVIEW_COLS = 'id,card_id,rating,was_new,interval_before,interval_after,due_after,reviewed_on,reviewed_at';
-const REVIEW_SETTINGS_COLS = 'id,new_per_day';
+const REVIEW_SETTINGS_COLS = 'id,new_per_day,lecture_ladder';
 const toDeck = (r: Row): Deck => ({
   id: String(r.id), name: String(r.name), description: String(r.description ?? ''), courseId: strOrNull(r.course_id),
   archivedAt: strOrNull(r.archived_at), createdAt: String(r.created_at),
@@ -1931,4 +1935,27 @@ export async function saveRhythm(id: string | null, r: Pick<StudyRhythm, 'dayMin
   const row = { day_minutes: r.dayMinutes, backlog_minutes: r.backlogMinutes };
   if (id) return toRhythm(one(await run(browserClient().from('study_rhythm').update(row).eq('id', id).select(RHYTHM_COLS)) as unknown as Row[]));
   return toRhythm(await run(browserClient().from('study_rhythm').insert(row).select(RHYTHM_COLS).single()) as unknown as Row);
+}
+
+// ------------------------------------------------------------------ Section L-2C: lecture reviews (W-2 a)
+
+export interface LectureReview { id: string; lectureId: string; rating: 'again' | 'hard' | 'good'; stepBefore: number; stepAfter: number; dueAfter: string | null; reviewedAt: string }
+const LECTURE_REVIEW_COLS = 'id,lecture_id,rating,step_before,step_after,due_after,reviewed_at';
+const toLectureReview = (r: Row): LectureReview => ({
+  id: String(r.id), lectureId: String(r.lecture_id), rating: (['again', 'hard', 'good'].includes(String(r.rating)) ? r.rating : 'hard') as LectureReview['rating'],
+  stepBefore: Number(r.step_before), stepAfter: Number(r.step_after), dueAfter: r.due_after ? String(r.due_after).slice(0, 10) : null, reviewedAt: new Date(String(r.reviewed_at)).toISOString(),
+});
+/** The reviews she recorded on one lecture, newest first. */
+export async function loadLectureReviews(lectureId: string): Promise<LectureReview[]> {
+  return (await run(browserClient().from('lecture_reviews').select(LECTURE_REVIEW_COLS).eq('lecture_id', lectureId).order('reviewed_at', { ascending: false }).limit(100)) as unknown as Row[]).map(toLectureReview);
+}
+/** One review: the log row and the lecture's new step / date, in one call (public.lecture_review_record). */
+export async function recordLectureReview(lectureId: string, rating: LectureReview['rating'], stepAfter: number, due: string | null): Promise<void> {
+  await run(browserClient().rpc('lecture_review_record', { p_lecture: lectureId, p_rating: rating, p_step_after: stepAfter, p_due: due }));
+}
+/** Her lecture review ladder (saved in her review settings row, created when missing). */
+export async function saveLectureLadder(current: ReviewSettings, ladder: number[]): Promise<void> {
+  const db = browserClient();
+  if (current.id) one(await run(db.from('review_settings').update({ lecture_ladder: ladder }).eq('id', current.id).select('id')) as Row[]);
+  else await run(db.from('review_settings').insert({ lecture_ladder: ladder }).select('id').single());
 }

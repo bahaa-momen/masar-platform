@@ -19,6 +19,7 @@ import { DeliveryBadge, LectureDelivery, LectureLinks } from './online';
 import { LinkedFiles } from '../library/parts';
 import { LectureCards } from '../review/parts';
 import { LectureWeekFacts, WeekBadge, WeeklySummary, WeekInbox, W } from '../weekly/parts';
+import { LectureReviewCard } from '../weekly/reviewParts';
 
 const WHEN: LectureWhen[] = ['all', 'upcoming', 'past', 'backlog', 'cancelled'];
 
@@ -182,6 +183,10 @@ function LectureDetail({ id, data }: { id: string; data: AcademicData }) {
         </Card>
         <Card title={t('product.student.review.lecture.title')} headingLevel={2}>
           <LectureCards lectureId={l.id} data={data} />
+        </Card>
+        {/* Section L-2C: the lecture's own reviews (W-2 a) */}
+        <Card title={t(`${W}.review.title`)} headingLevel={2}>
+          <LectureReviewCard l={l} data={data} />
         </Card>
         <Card title={t('product.student.schedule.online.label')} headingLevel={2}>
           <LectureDelivery l={l} data={data} now={now} />

@@ -17,7 +17,9 @@ import { CourseDot, useWeekStart } from '../schedule/parts';
 import { INBOX_MAX_LINES, isAvailable, isSeen, lectureWeek, nextNumber, planInbox, validateInbox, weekNumber, weekSummary, type InboxRow } from './model';
 import './weekly.css';
 
-export const W = 'product.student.weekly';
+import { W } from './keys';
+import { DueReviews } from './reviewParts';
+export { W };
 
 /** "Week 3" of a lecture's semester (nothing when unknown). */
 export function WeekBadge({ l, data }: { l: Lecture; data: AcademicData }) {
@@ -95,6 +97,7 @@ export function WeeklySummary({ data }: { data: AcademicData }) {
           ))}
         </ul>
       )}
+      <DueReviews data={data} />
       <p className="st-small st-muted">{t(`${W}.summary.how`)}</p>
     </Card>
   );

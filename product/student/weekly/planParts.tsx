@@ -9,7 +9,7 @@ import { noonOf, startOfWeekKey } from '../../../src/lib/tz';
 import { useAcademic } from '../courses/AcademicProvider';
 import { defaultSemesterId } from '../courses/model';
 import {
-  createItem, createPlan, loadRhythm, saveRhythm, updateCourse, updateItem,
+  createItem, createPlan, loadRhythm, saveLectureLadder, saveRhythm, updateCourse, updateItem,
   type AcademicData, type Course, type PlanItem, type StudyRhythm, type WeekPlan,
 } from '../courses/api';
 import { lectureNumbers } from '../schedule/model';
@@ -17,7 +17,9 @@ import { CourseDot, useLectureName, useWeekStart } from '../schedule/parts';
 import { nextPosition, planFor } from '../planner/model';
 import type { Range } from '../focus/model';
 import { autoRhythm, planWeek, validateRhythm, type Suggestion } from './planner';
-import { W } from './parts';
+import { W } from './keys';
+import { ladderOf } from './reviewParts';
+import { parseLadder } from './reviews';
 
 const FACTORS = [100, 125, 150, 200, 250, 300];
 
@@ -51,6 +53,8 @@ export function RhythmTab({ data }: { data: AcademicData }) {
   const [days, setDays] = useState<string[] | null>(null);
   const [backlog, setBacklog] = useState('');
   const [rows, setRows] = useState<Record<string, RowDraft>>({});
+  const currentLadder = ladderOf(data);
+  const [ladderText, setLadderText] = useState(currentLadder.join(', '));
   const [errors, setErrors] = useState<Partial<Record<string, string>>>({});
   const [busy, setBusy] = useState(false);
   const rowOf = (c: Course): RowDraft => ({ weekly: c.weeklyLectures == null ? '' : String(c.weeklyLectures), study: c.studyWeekday == null ? '' : String(c.studyWeekday),
@@ -79,11 +83,15 @@ export function RhythmTab({ data }: { data: AcademicData }) {
     if (busy || writeReason) return;
     const errs = validateRhythm({ dayMinutes: days, backlog });
     for (const c of courses) { const w = rows[c.id]?.weekly.trim() ?? ''; if (w && (!/^\d{1,2}$/.test(w) || Number(w) > 20)) errs[`weekly-${c.id}`] = 'weekly'; }
+    const lad = parseLadder(ladderText);
+    if ('error' in lad) errs.ladder = 'ladder';
     setErrors(errs);
     if (Object.keys(errs).length) return;
     setBusy(true);
     await act(async () => {
       await saveRhythm(rhythm.id, { dayMinutes: days.map((v) => Number(v)), backlogMinutes: Number(backlog) });
+      const lad = parseLadder(ladderText);
+      if ('ladder' in lad && lad.ladder.join(',') !== currentLadder.join(',')) await saveLectureLadder(data.reviewSettings, lad.ladder);
       for (const c of courses) {
         const r = rows[c.id] as RowDraft;
         const next = { weeklyLectures: r.weekly.trim() ? Number(r.weekly) : null, studyWeekday: r.study ? Number(r.study) : null, reviewWeekday: r.review ? Number(r.review) : null, studyFactor: Number(r.factor) };
@@ -109,6 +117,10 @@ export function RhythmTab({ data }: { data: AcademicData }) {
         </div>
         <TextField name="rhythm-backlog" inputMode="numeric" dir="ltr" label={t(`${W}.plan.backlog`)} hint={t(`${W}.plan.backlogHint`)} value={backlog} error={v(errors.backlog)}
           disabledReason={writeReason} onChange={(e: ChangeEvent<HTMLInputElement>) => setBacklog(e.target.value)} />
+      </Card>
+      <Card title={t(`${W}.review.ladderTitle`)} headingLevel={2}>
+        <TextField name="rhythm-ladder" dir="ltr" label={t(`${W}.review.ladder`)} hint={t(`${W}.review.ladderHint`)} value={ladderText} error={v(errors.ladder)}
+          disabledReason={writeReason} onChange={(e: ChangeEvent<HTMLInputElement>) => setLadderText(e.target.value)} />
       </Card>
       <Card title={t(`${W}.plan.coursesTitle`)} headingLevel={2}>
         {courses.length === 0 ? <p className="st-small st-muted">{t(`${W}.plan.noCourses`)}</p> : (
@@ -171,7 +183,7 @@ function WeekDraft({ data, week, onClose }: { data: AcademicData; week: Range; o
   const semId = defaultSemesterId(data.semesters, today);
   const draft = useMemo(() => (rhythm && semId ? planWeek({
     from: week.from, to: week.to, today, now, timeZone: settings.timeZone, courses: data.courses, semesterId: semId,
-    lectures: data.lectures, items: data.items, exams: data.exams, rhythm,
+    lectures: data.lectures, items: data.items, exams: data.exams, rhythm, ladder: ladderOf(data),
   }) : null), [rhythm, semId, week.from, week.to, today, now, settings.timeZone, data]);
   const [picked, setPicked] = useState<Record<string, { on: boolean; day: string }>>({});
   const [busy, setBusy] = useState(false);

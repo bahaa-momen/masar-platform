@@ -33,7 +33,7 @@ create table public.study_rhythm (
   owner              uuid not null default auth.uid() references public.profiles (id) on delete restrict,
   -- minutes she can study on each weekday, index 0 = Sunday … 6 = Saturday (0 = a day off)
   day_minutes        smallint[] not null default array[120,120,120,120,120,120,120]::smallint[]
-    check (array_length(day_minutes, 1) = 7 and array_position(day_minutes, null) is null and 0 <= all(day_minutes) and 960 >= all(day_minutes)),
+    check (cardinality(day_minutes) = 7 and array_position(day_minutes, null) is null and 0 <= all(day_minutes) and 960 >= all(day_minutes)),
   -- at most this much of a day goes to late lectures (so the plan never "explodes")
   backlog_minutes    smallint not null default 60 check (backlog_minutes between 0 and 480),
   created_at         timestamptz not null default now(),
