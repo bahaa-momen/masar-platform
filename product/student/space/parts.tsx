@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { useApp } from '../../../src/i18n/I18nProvider';
 import { Icon } from '../../../src/components/icons/Icon';
 import { useNow } from '../../../src/lib/useNow';
@@ -18,16 +19,51 @@ const LIST = verses as { approved: boolean; items: Verse[] };
 export const VERSES_APPROVED = LIST.approved === true;
 export const verseFor = (section: string): Verse | undefined => LIST.items.find((v) => v.sections.includes(section));
 
-/** One short verse at the top of a section — only after the owner approved the list and while she keeps them on. */
+/** An eight-point star (two squares turned 45°), the classic mushaf rosette. Decoration only. */
+const STAR = 'M12 1.5l3.1 4.4 5.3.9-.9 5.3 4.4 3.1-4.4 3.1.9 5.3-5.3.9L12 22.5l-3.1-4.4-5.3-.9.9-5.3L.1 8.8l4.4-3.1-.9-5.3 5.3-.9z';
+
+function Rosette({ className }: { className: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d={STAR} fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
+      <circle cx="12" cy="12" r="3.2" fill="currentColor" />
+    </svg>
+  );
+}
+
+/**
+ * One short verse at the top of a section — only after the owner approved the list and while she
+ * keeps them on. The one shared component for every section (Shell renders it). Design: a framed
+ * panel on the header colour (follows her accent), a faint geometric pattern, gold rosettes and a
+ * gold divider, the verse centred in a Quranic type stack, the reference under it. Text exactly as
+ * in verses.json.
+ */
 export function SectionVerse({ section }: { section: string }) {
   const { t } = useApp();
   const { space } = useSpace();
+  const pid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const v = verseFor(section);
   if (!VERSES_APPROVED || !space.showVerses || !v) return null;
   return (
     <figure className="sp-verse" data-testid="section-verse" data-section={section} aria-label={t(`${SP}.verse.label`)}>
-      <blockquote lang="ar" dir="rtl" className="sp-verse__text">{'\uFD3F'}{v.text}{'\uFD3E'}</blockquote>
-      <figcaption lang="ar" dir="rtl" className="sp-verse__ref">[{v.ref}]</figcaption>
+      <svg className="sp-verse__pattern" aria-hidden="true" focusable="false" preserveAspectRatio="none">
+        <defs>
+          <pattern id={`vp-${pid}`} width="48" height="48" patternUnits="userSpaceOnUse">
+            <path d="M24 4l5.6 8 9.4 1.6-1.6 9.4 8 5.6-8 5.6 1.6 9.4-9.4 1.6L24 52l-5.6-8-9.4-1.6 1.6-9.4-8-5.6 8-5.6-1.6-9.4 9.4-1.6z"
+              fill="none" stroke="currentColor" strokeWidth="0.8" transform="translate(0 -4)" />
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill={`url(#vp-${pid})`} />
+      </svg>
+      <Rosette className="sp-verse__corner sp-verse__corner--start" />
+      <Rosette className="sp-verse__corner sp-verse__corner--end" />
+      <blockquote lang="ar" dir="rtl" className="sp-verse__text">
+        <span className="sp-verse__mark" aria-hidden="true">{'\uFD3F'}</span>
+        <span className="sp-verse__words">{v.text}</span>
+        <span className="sp-verse__mark" aria-hidden="true">{'\uFD3E'}</span>
+      </blockquote>
+      <div className="sp-verse__divider" aria-hidden="true"><span /><Rosette className="sp-verse__dot" /><span /></div>
+      <figcaption lang="ar" dir="rtl" className="sp-verse__ref">{v.ref}</figcaption>
     </figure>
   );
 }

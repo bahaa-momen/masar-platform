@@ -27,9 +27,46 @@
 .sp-nav-group { display: flex; flex-direction: column; gap: var(--space-1); }
 .sp-nav-group__title { margin: 0; font-size: var(--text-sm); color: var(--color-muted); font-weight: var(--weight-semibold); }
 
-.sp-verse { margin: 0 0 var(--space-3); padding-block: var(--space-2); padding-inline: var(--space-3); border-inline-start: 3px solid var(--color-gold); background: var(--color-gold-soft); border-radius: var(--radius-md); }
-.sp-verse__text { margin: 0; font-size: var(--text-lg); line-height: 2; color: var(--color-ink); }
-.sp-verse__ref { font-size: var(--text-xs); color: var(--color-muted); }
+/* The verse (Q-65): one shared panel for every section. Header colour (follows the accent), gold
+   frame and ornaments, a faint geometric pattern; the verse centred. The fonts are the reader's own
+   Quranic fonts when installed (no web font is downloaded — Q-1), then a good Naskh. */
+.sp-verse {
+  --verse-gold: var(--color-hero-gold);
+  position: relative; isolation: isolate; overflow: hidden;
+  margin: 0 auto var(--space-4); max-inline-size: 56rem;
+  padding-block: var(--space-5) var(--space-4); padding-inline: clamp(var(--space-5), 6vw, var(--space-9));
+  text-align: center; color: var(--color-hero-ink);
+  background:
+    radial-gradient(120% 140% at 50% 0%, color-mix(in srgb, var(--color-hero) 82%, white) 0%, transparent 60%),
+    linear-gradient(180deg, var(--color-hero), color-mix(in srgb, var(--color-hero) 78%, black));
+  border: 1px solid var(--color-gold-line); border-radius: var(--radius-lg);
+  box-shadow: inset 0 0 0 5px color-mix(in srgb, var(--color-hero) 100%, transparent),
+              inset 0 0 0 6px color-mix(in srgb, var(--verse-gold) 55%, transparent);
+  animation: sp-verse-in 650ms cubic-bezier(.2,.7,.2,1) both;
+}
+.sp-verse__pattern { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; z-index: -1; color: var(--verse-gold); opacity: 0.09; }
+.sp-verse__corner { position: absolute; inset-block-start: var(--space-2); inline-size: 20px; block-size: 20px; color: var(--verse-gold); }
+.sp-verse__corner--start { inset-inline-start: var(--space-3); }
+.sp-verse__corner--end { inset-inline-end: var(--space-3); }
+.sp-verse__text {
+  margin: 0 auto; max-inline-size: 42rem;
+  font-family: "KFGQPC Uthmanic Script HAFS", "KFGQPC HAFS Uthmanic Script", "Amiri Quran", "Scheherazade New", "Noto Naskh Arabic", "Traditional Arabic", "Amiri", var(--font-body);
+  font-size: clamp(1.3rem, 1rem + 1.1vw, 1.85rem); line-height: 2.1; font-weight: 400;
+  text-wrap: balance; overflow-wrap: break-word;
+}
+.sp-verse__words { padding-inline: 0.35em; }
+.sp-verse__mark { color: var(--verse-gold); font-weight: 700; font-size: 1.1em; }
+.sp-verse__divider { display: flex; align-items: center; justify-content: center; gap: var(--space-2); margin-block: var(--space-2) var(--space-1); color: var(--verse-gold); }
+.sp-verse__divider span { display: block; inline-size: clamp(2.5rem, 12vw, 6rem); block-size: 1px; background: linear-gradient(90deg, transparent, var(--verse-gold), transparent); }
+.sp-verse__dot { inline-size: 14px; block-size: 14px; }
+.sp-verse__ref { font-size: var(--text-sm); color: var(--color-hero-muted); letter-spacing: 0.02em; }
+/* A calm reveal from the centre outwards (no opacity: the text keeps its full contrast at every frame). */
+@keyframes sp-verse-in { from { clip-path: inset(0 50% 0 50% round var(--radius-lg)); } to { clip-path: inset(0 0 0 0 round var(--radius-lg)); } }
+@media (prefers-reduced-motion: reduce) { .sp-verse { animation: none; } }
+@media (max-width: 40rem) {
+  .sp-verse { padding-block: var(--space-4) var(--space-3); }
+  .sp-verse__corner { inline-size: 14px; block-size: 14px; }
+}
 
 .sp-home { display: flex; flex-direction: column; gap: var(--space-2); margin-block-end: var(--space-3); }
 .sp-motivation { margin: 0; display: flex; align-items: center; gap: var(--space-2); font-weight: var(--weight-semibold); color: var(--color-brand); overflow-wrap: anywhere; }
