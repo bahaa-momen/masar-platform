@@ -16,7 +16,7 @@ import {
 import { taskFromNote } from '../templates/model';
 import { DISPLAY_NAME_MAX, removeAvatar, updateDisplayName, uploadAvatar, type PersonalSpaceInput } from '../courses/api';
 import { useSpace } from './SpaceProvider';
-import { Avatar, SP, VERSES_APPROVED, toAvatarBlob } from './parts';
+import { Avatar, SP, toAvatarBlob } from './parts';
 import { CAL_VIEWS, HOME_WIDGETS, MOTIVATION_MAX, NAV_IDS, TASK_VIEWS, move, orderIn, sortGroup } from './model';
 import './space.css';
 
@@ -228,7 +228,9 @@ function Personalize() {
   const { t } = useApp();
   const toast = useToast();
   const access = useAccess();
-  const { space, ready, save } = useSpace();
+  const { space, ready, save, verses, versesReady } = useSpace();
+  // Phase 10E: the switch is there while the verses load, and stays only if the owner has approved some
+  const versesOn = !versesReady || verses.length > 0;
   const writeReason = access.state === 'readOnly' ? t('product.student.courses.readOnly') : undefined;
   const [d, setD] = useState<PersonalSpaceInput>(() => draftOf(space));
   const [busy, setBusy] = useState(false);
@@ -310,7 +312,7 @@ function Personalize() {
         <TextField name="motivation" label={t(`${SP}.custom.motivation`)} hint={t(`${SP}.custom.motivationHint`)} value={d.motivation} maxLength={MOTIVATION_MAX}
           error={motErr ? t(`product.student.planning.v.${motErr}`) : undefined} onChange={(ev: ChangeEvent<HTMLInputElement>) => set({ motivation: ev.target.value })} />
 
-        {VERSES_APPROVED && <Checkbox label={t(`${SP}.custom.showVerses`)} checked={d.showVerses} onChange={(ev: ChangeEvent<HTMLInputElement>) => set({ showVerses: ev.target.checked })} data-testid="show-verses" />}
+        {versesOn && <Checkbox label={t(`${SP}.custom.showVerses`)} checked={d.showVerses} onChange={(ev: ChangeEvent<HTMLInputElement>) => set({ showVerses: ev.target.checked })} data-testid="show-verses" />}
         <Checkbox label={t(`${SP}.custom.showTip`)} checked={d.showTip} onChange={(ev: ChangeEvent<HTMLInputElement>) => set({ showTip: ev.target.checked })} data-testid="show-tip" />
 
         <div className="pc-actions">

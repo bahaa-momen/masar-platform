@@ -13,6 +13,7 @@ import {
   type AdminAnnouncement, type AnnForm, type AnnouncementStatus,
 } from './announcementsApi';
 import { Tips } from './Tips';
+import { Verses } from './Verses';
 import './announcements.css';
 
 /**
@@ -78,6 +79,7 @@ export function Announcements() {
         )}
         <p className="ad-small ad-muted">{t(`${A}.privacy`)}</p>
         <Tips />
+        <Verses />
       </div>
       <AnnDialog dialog={dialog?.kind === 'add' || dialog?.kind === 'edit' ? dialog : null} onClose={() => setDialog(null)} onDone={done} />
       <StopDialog a={dialog?.kind === 'stop' ? dialog.a : null} onClose={() => setDialog(null)} onDone={done} />

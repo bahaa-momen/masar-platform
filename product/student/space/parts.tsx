@@ -6,18 +6,18 @@ import type { AcademicData } from '../courses/api';
 import { homeSemester } from '../planning/model';
 import { useSpace } from './SpaceProvider';
 import { occasionOf, tipOfDay } from './model';
-import verses from './verses.json';
 import './space.css';
 
 /** Texts: product.student.space.* */
 export const SP = 'product.student.space';
 
-interface Verse { sections: string[]; text: string; ref: string }
-const LIST = verses as { approved: boolean; items: Verse[] };
-
-/** Whether the reviewed verses may show at all (the owner's approval, Q-65). */
-export const VERSES_APPROVED = LIST.approved === true;
-export const verseFor = (section: string): Verse | undefined => LIST.items.find((v) => v.sections.includes(section));
+/**
+ * Phase 10E: the verses come from the database — the owner adds and approves them on his verses page
+ * (Q-86 a); a student only ever receives approved, active ones. The 8 verses approved on 2026-11-15
+ * (verses.json, kept as the record of that approval) were seeded as approved.
+ */
+export const useVerses = () => useSpace().verses;
+export const verseFor = (list: ReturnType<typeof useVerses>, section: string) => list.find((v) => v.sections.includes(section));
 
 /** An eight-point star (two squares turned 45°), the classic mushaf rosette. Decoration only. */
 const STAR = 'M12 1.5l3.1 4.4 5.3.9-.9 5.3 4.4 3.1-4.4 3.1.9 5.3-5.3.9L12 22.5l-3.1-4.4-5.3-.9.9-5.3L.1 8.8l4.4-3.1-.9-5.3 5.3-.9z';
@@ -40,10 +40,10 @@ function Rosette({ className }: { className: string }) {
  */
 export function SectionVerse({ section }: { section: string }) {
   const { t } = useApp();
-  const { space } = useSpace();
+  const { space, verses } = useSpace();
   const pid = useId().replace(/[^a-zA-Z0-9]/g, '');
-  const v = verseFor(section);
-  if (!VERSES_APPROVED || !space.showVerses || !v) return null;
+  const v = verseFor(verses, section);
+  if (!space.showVerses || !v) return null;
   return (
     <figure className="sp-verse" data-testid="section-verse" data-section={section} aria-label={t(`${SP}.verse.label`)}>
       <svg className="sp-verse__pattern" aria-hidden="true" focusable="false" preserveAspectRatio="none">
@@ -59,7 +59,7 @@ export function SectionVerse({ section }: { section: string }) {
       <Rosette className="sp-verse__corner sp-verse__corner--end" />
       <blockquote lang="ar" dir="rtl" className="sp-verse__text">
         <span className="sp-verse__mark" aria-hidden="true">{'\uFD3F'}</span>
-        <span className="sp-verse__words">{v.text}</span>
+        <span className="sp-verse__words">{v.body}</span>
         <span className="sp-verse__mark" aria-hidden="true">{'\uFD3E'}</span>
       </blockquote>
       <div className="sp-verse__divider" aria-hidden="true"><span /><Rosette className="sp-verse__dot" /><span /></div>

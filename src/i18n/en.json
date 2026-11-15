@@ -1205,7 +1205,8 @@
         "account": "Account",
         "library": "Public library",
         "announcement": "Announcement",
-        "tip": "Daily tip"
+        "tip": "Daily tip",
+        "verse": "Section verse"
       },
       "actions": {
         "student": {
@@ -1276,6 +1277,10 @@
         "tip": {
           "create": "Add a daily tip",
           "update": "Edit a daily tip"
+        },
+        "verse": {
+          "create": "Add a verse",
+          "update": "Edit a verse"
         }
       }
     },
@@ -5753,6 +5758,83 @@
           "reasonLabel": "Reason (optional)",
           "saved": "Own limit saved.",
           "resetDone": "The student is back on the general limit."
+        }
+      },
+      "verses": {
+        "title": "Verses at the top of sections",
+        "desc": "A short verse at the top of each of the student's sections. No verse reaches students before it is approved, and any can be hidden at any time. Every change is in the audit log.",
+        "add": "Add a verse",
+        "edit": "Edit",
+        "approve": "Approve",
+        "hide": "Hide",
+        "show": "Show",
+        "notApproved": "Not approved yet",
+        "hidden": "Hidden",
+        "empty": "No verses yet.",
+        "loading": "Loading…",
+        "loadError": "Could not load the verses.",
+        "addTitle": "New verse",
+        "editTitle": "Edit the verse",
+        "cancel": "Cancel",
+        "save": "Save",
+        "added": "Verse added.",
+        "saved": "Verse saved.",
+        "approvedToast": "Verse approved; students will see it.",
+        "hiddenToast": "Verse hidden from students.",
+        "shownToast": "Verse shown to students.",
+        "copyRule": "Copy the verse text from quran.com exactly as it is in the Uthmani script and paste it here. Do not type it; check it in the preview before approving.",
+        "body": "Verse text (Uthmani script)",
+        "bodyHint": "Up to 600 characters.",
+        "surah": "Surah number",
+        "ayah": "Ayah number",
+        "ayahHint": "One number or a range, e.g. 1-5.",
+        "ref": "Reference",
+        "refHint": "e.g. Taha: 114",
+        "partial": "Part of the ayah",
+        "sections": "Sections it shows in",
+        "approvedLabel": "Approve now (students will see it)",
+        "sep": ", ",
+        "section": {
+          "home": "Home",
+          "courses": "Courses",
+          "lectures": "Lectures",
+          "timetable": "Timetable",
+          "calendar": "Calendar",
+          "tasks": "Tasks",
+          "exams": "Exams",
+          "planner": "Semester planner",
+          "focus": "Focus sessions",
+          "grades": "Grades and GPA",
+          "progress": "Progress",
+          "library": "Library",
+          "review": "Smart review",
+          "notifications": "Notifications",
+          "space": "My space",
+          "assistant": "Assistant"
+        },
+        "v": {
+          "sections": "Pick at least one section.",
+          "surah": "Surah number from 1 to 114.",
+          "ayah": "An ayah number or a range like 1-5.",
+          "body": "Paste the verse text (up to 600 characters, one line).",
+          "ref": "Write the reference (up to 60 characters)."
+        },
+        "errors": {
+          "forbidden": "You may not manage the verses.",
+          "notFound": "The verse no longer exists.",
+          "sections": "Unknown section.",
+          "surah": "Wrong surah number.",
+          "ayah": "Wrong ayah number.",
+          "body": "The verse text is not valid.",
+          "ref": "The reference is not valid.",
+          "limit": "The limit of 300 verses is reached.",
+          "network": "Could not connect. Try again.",
+          "unknown": "Something unexpected went wrong.",
+          "title": "—",
+          "link": "—",
+          "ends": "—",
+          "starts": "—",
+          "state": "—"
         }
       }
     },

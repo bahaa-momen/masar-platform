@@ -12,7 +12,7 @@ export interface AdminAnnouncement {
 export type AnnouncementStatus = 'scheduled' | 'running' | 'ended' | 'stopped';
 const COLS = 'id,title,body,link_url,starts_at,ends_at,stopped_at,created_at,updated_at';
 
-export type AnnErrorCode = 'forbidden' | 'notFound' | 'title' | 'body' | 'link' | 'ends' | 'starts' | 'state' | 'limit' | 'network' | 'unknown';
+export type AnnErrorCode = 'forbidden' | 'notFound' | 'title' | 'body' | 'link' | 'ends' | 'starts' | 'state' | 'limit' | 'network' | 'unknown' | 'sections' | 'surah' | 'ayah' | 'ref';
 export class AnnError extends Error {
   constructor(public code: AnnErrorCode, message?: string) { super(message ?? code); }
 }
@@ -21,7 +21,7 @@ export function toAnnError(e: unknown): AnnError {
   const m = (e as { message?: string } | null)?.message ?? String(e);
   if (/forbidden|mfa_required|row-level security|permission denied/i.test(m)) return new AnnError('forbidden', m);
   if (/not_found/.test(m)) return new AnnError('notFound', m);
-  const inv = /invalid:(title|body|link|ends|starts)/.exec(m);
+  const inv = /invalid:(title|body|link|ends|starts|sections|surah|ayah|ref)/.exec(m);
   if (inv) return new AnnError(inv[1] as AnnErrorCode, m);
   if (/limit:/.test(m)) return new AnnError('limit', m);
   if (/\bstate\b/.test(m)) return new AnnError('state', m);
@@ -129,4 +129,38 @@ export async function saveTip(sb: SupabaseClient, id: string | null, f: { body: 
   const { data, error } = await sb.rpc('admin_tip_save', { p_id: id, p_body: f.body.trim(), p_occasion: f.occasion, p_active: f.active });
   if (error) throw toAnnError(error);
   return String(data);
+}
+
+// ------------------------------------------------------------------ Phase 10E: the verses (Q-86 a)
+
+/** The sections a verse can head (same list as private.verse_sections_ok in the database). */
+export const VERSE_SECTIONS = ['home', 'courses', 'lectures', 'timetable', 'calendar', 'tasks', 'exams', 'planner', 'focus', 'grades', 'progress', 'library', 'review', 'notifications', 'space', 'assistant'] as const;
+export const VERSE_MAX = 600;
+export interface AdminVerse { id: string; sections: string[]; surah: number; ayah: string; partial: boolean; body: string; ref: string; approved: boolean; active: boolean }
+export async function loadVersesAdmin(sb: SupabaseClient): Promise<AdminVerse[]> {
+  const { data, error } = await sb.from('section_verses').select('id,sections,surah,ayah,partial,body,ref,approved,active,position').order('position').limit(300);
+  if (error) throw toAnnError(error);
+  return ((data ?? []) as Row[]).map((r) => ({
+    id: String(r.id), sections: Array.isArray(r.sections) ? (r.sections as unknown[]).map(String) : [], surah: Number(r.surah), ayah: String(r.ayah),
+    partial: r.partial === true, body: String(r.body), ref: String(r.ref), approved: r.approved === true, active: r.active !== false,
+  }));
+}
+/** Create (id null) or edit; approving / hiding are edits. Audited by the database (admin_verse_save). */
+export async function saveVerse(sb: SupabaseClient, id: string | null, v: Omit<AdminVerse, 'id'>): Promise<string> {
+  const { data, error } = await sb.rpc('admin_verse_save', {
+    p_id: id, p_sections: v.sections, p_surah: v.surah, p_ayah: v.ayah.trim(), p_partial: v.partial, p_body: v.body.trim(), p_ref: v.ref.trim(), p_approved: v.approved, p_active: v.active,
+  });
+  if (error) throw toAnnError(error);
+  return String(data);
+}
+/** The form check before sending (the database checks the same). */
+export function verseErrors(v: { sections: string[]; surah: string; ayah: string; body: string; ref: string }): Partial<Record<'sections' | 'surah' | 'ayah' | 'body' | 'ref', string>> {
+  const e: Partial<Record<'sections' | 'surah' | 'ayah' | 'body' | 'ref', string>> = {};
+  if (!v.sections.length) e.sections = 'sections';
+  if (!/^\d{1,3}$/.test(v.surah.trim()) || Number(v.surah) < 1 || Number(v.surah) > 114) e.surah = 'surah';
+  if (!/^\d{1,3}(-\d{1,3})?$/.test(v.ayah.trim())) e.ayah = 'ayah';
+  const b = v.body.trim();
+  if (!b || b.length > VERSE_MAX || [...b].some((c) => c.charCodeAt(0) < 32)) e.body = 'body';
+  if (!v.ref.trim() || v.ref.trim().length > 60) e.ref = 'ref';
+  return e;
 }

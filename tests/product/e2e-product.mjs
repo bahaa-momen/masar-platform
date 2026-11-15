@@ -3716,6 +3716,8 @@ await test('My space (8C): hide a home card and move one, motivation, default ta
     await W('[data-testid=home-tip]');
     tip = await page.getAttribute('[data-testid=home-tip]', 'data-tip');
     assert(sql(`select active::text from public.daily_tips where id = '${tip}'`) === 'true', 'the tip shown is not an active tip');
+    // Phase 10E: the verses now come from the database (loaded right after the tips)
+    await W('[data-testid=section-verse][data-section=home]');
     assert(await page.locator('[data-testid=section-verse][data-section=home]').count() === 1, 'the home verse is missing');
     await axeScan(page, 'home-space', found);
     // the default views
@@ -4726,6 +4728,70 @@ await test('Subscriptions (10A, owner): the renewals of her/his own students on 
   } finally {
     await o.ctx.close();
     sql(`update public.subscriptions set expires_at = '${before}', admin_notes = '' where id = '${subId}'; update public.profiles set responsible = ${respBefore ? `'${respBefore}'` : 'null'} where id = '${studentId}'`);
+  }
+});
+
+await test('Verses (10E, Q-86 a): the 8 approved verses are seeded (the home verse shows); the owner adds a verse for the calendar — validation, pasted text and preview, not approved → students do not see it; approve → it heads the calendar with the exact text; hide → gone; every change audited (the refusals for students and admins are in verses_10e.test.sql); axe', async () => {
+  const BODY = 'إِنَّ مَعَ ٱلْعُسْرِ يُسْرًۭا';
+  assert(sql(`select count(*) from public.section_verses where approved and active`) === '8', 'the 8 approved verses are not seeded');
+  const o = await ownerPage();
+  const s = await newPage();
+  const found = [];
+  let id = '';
+  try {
+    await go(o.page, '#admin/announcements');
+    await o.page.waitForSelector('[data-testid=verses-admin] [data-testid=verse-list] li', { timeout: 20000 });
+    assert(await o.page.locator('[data-testid=verse-list] li[data-approved=true]').count() === 8, 'the owner does not see the 8 verses');
+    await o.page.click('[data-testid=verse-add]');
+    await o.page.waitForSelector('[data-testid=verse-form]');
+    await o.page.click('[data-testid=verse-save]');
+    await o.page.waitForSelector('textarea[name=verse-body][aria-invalid=true]');
+    assert(sql(`select count(*) from public.section_verses`) === '8', 'an empty verse was saved');
+    await o.page.fill('textarea[name=verse-body]', BODY);
+    await o.page.fill('input[name=verse-surah]', '94');
+    await o.page.fill('input[name=verse-ayah]', '6');
+    await o.page.fill('input[name=verse-ref]', 'الشرح: ٦');
+    await o.page.locator('input[name=verse-section-calendar]').evaluate((el) => el.click());
+    await o.page.waitForSelector('[data-testid=verse-preview]');
+    await axeScan(o.page, 'verse-form', found);
+    await o.page.click('[data-testid=verse-save]');
+    await waitClosed(o.page, 'verse-form');
+    id = sql(`select id from public.section_verses where surah = 94`);
+    assert(/^[0-9a-f-]{36}$/.test(id), 'verse not saved');
+    assert(sql(`select body || '|' || array_to_string(sections, ',') || '|' || approved from public.section_verses where id = '${id}'`) === `${BODY}|calendar|false`, 'verse row');
+    // the student does not see it before approval
+    await login(s.page, STUDENT);
+    await s.page.waitForFunction(() => location.hash === '#account');
+    await go(s.page, '#app/calendar');
+    await s.page.waitForSelector('#page-title', { timeout: 20000 });
+    await s.page.waitForTimeout(1500);
+    assert(await s.page.locator('[data-testid=section-verse][data-section=calendar]').count() === 0, 'a verse that is not approved reached the student');
+    // approve → it heads the calendar with the exact text
+    await o.page.click(`[data-verse="${id}"] [data-testid=verse-approve]`);
+    await waitSql(`select approved::text from public.section_verses where id = '${id}'`, 'true', 'not approved');
+    await s.page.reload();
+    await s.page.waitForSelector('[data-testid=section-verse][data-section=calendar]', { timeout: 20000 });
+    const shown = await s.page.locator('[data-testid=section-verse][data-section=calendar] .sp-verse__words').innerText();
+    assert(shown === BODY, `the student sees "${shown}"`);
+    await axeScan(s.page, 'calendar-verse', found);
+    // hide → gone
+    await o.page.click(`[data-verse="${id}"] [data-testid=verse-toggle]`);
+    await waitSql(`select active::text from public.section_verses where id = '${id}'`, 'false', 'not hidden');
+    await s.page.reload();
+    await s.page.waitForSelector('#page-title', { timeout: 20000 });
+    await s.page.waitForTimeout(1500);
+    assert(await s.page.locator('[data-testid=section-verse][data-section=calendar]').count() === 0, 'a hidden verse still shows');
+    assert(sql(`select count(*) from public.audit_log where target_kind = 'verse' and target_id = '${id}'`) === '3', 'create, approve and hide not all audited');
+    fs.writeFileSync('reports/product/axe-verses-10e.json', JSON.stringify(found, null, 2));
+    for (const f of found) console.log(`      [${f.impact}] ${f.screen}: ${f.id} ×${f.n} (${f.sample})`);
+    const bad = found.filter((f) => f.impact === 'serious' || f.impact === 'critical');
+    assert(!bad.length, `axe: ${bad.length} serious/critical: ${[...new Set(bad.map((f) => `${f.screen}:${f.id}`))].join(', ')}`);
+    assert(!o.logs.filter((l) => !/Failed to load resource/.test(l)).length, o.logs.join(' | '));
+    return 'added, approved, shown with the exact text, hidden; 3 audit rows';
+  } finally {
+    await o.ctx.close();
+    await s.ctx.close();
+    if (id) sql(`delete from public.section_verses where id = '${id}'`);
   }
 });
 

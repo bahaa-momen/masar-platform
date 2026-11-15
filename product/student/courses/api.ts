@@ -1976,3 +1976,13 @@ export async function saveLectureLadder(current: ReviewSettings, ladder: number[
   if (current.id) one(await run(db.from('review_settings').update({ lecture_ladder: ladder }).eq('id', current.id).select('id')) as Row[]);
   else await run(db.from('review_settings').insert({ lecture_ladder: ladder }).select('id').single());
 }
+
+// ------------------------------------------------------------------ Phase 10E: the verses (managed by the owner)
+
+/** One verse at the top of sections (Uthmani text exactly as the owner pasted it from quran.com). */
+export interface SectionVerse { id: string; sections: string[]; body: string; ref: string }
+/** The approved, active verses (RLS: approved and active only, while she may read content). */
+export async function loadVerses(): Promise<SectionVerse[]> {
+  const rows = await run(browserClient().from('section_verses').select('id,sections,body,ref,position').order('position').limit(300)) as unknown as Row[];
+  return rows.map((r) => ({ id: String(r.id), sections: Array.isArray(r.sections) ? (r.sections as unknown[]).map(String) : [], body: String(r.body), ref: String(r.ref) }));
+}
