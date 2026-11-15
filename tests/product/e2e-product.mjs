@@ -4058,7 +4058,7 @@ await test('Assistant (9B): off by default (no input, no AI button, what works w
     await page.reload();
     await waitNamed(page, '[data-testid=product-assistant][data-state=consent] [data-testid=ai-consent]', { timeout: 20000 });
     assert(await page.locator('[data-testid=ai-consent] li').count() === 7, 'the seven consent points (C-7)');
-    assert(await page.locator('[data-testid=ai-features] [data-feature]').count() === 4 && await page.locator('[data-testid=ai-features] button').count() === 0, 'features shown as planned, without buttons');
+    assert(await page.locator('[data-testid=ai-features] [data-feature]').count() === 1 && await page.locator('[data-testid=ai-features] button').count() === 0, 'the conversation (9D) shown as planned, without a button');
     await axeScan(page, 'assistant-consent', found);
     await page.click('[data-testid=ai-agree]');
     await waitNamed(page, '[data-testid=product-assistant][data-state=ready] [data-testid=ai-usage][data-month="0"]', { timeout: 20000 });
@@ -4157,6 +4157,99 @@ await test('Assistant (9B, owner): settings — on/off, monthly limit and budget
     await waitNamed(s.page, '[data-testid=ai-usage][data-month="10"]', { timeout: 20000 });
   } finally {
     await s.ctx.close();
+    aiReset();
+  }
+});
+
+await test('Generate (9C): from her file (pages 2–3 only sent) a draft of cards she edits/unticks then saves into a deck — labelled "AI-generated" with file and page, kept for good; questions saved to the bank with their kinds; a summary saved, listed, deleted; refusals shown; nothing saved before "Save"; axe', async () => {
+  aiReset();
+  sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`);
+  sql(`update public.platform_settings set ai_enabled = true where id = 1; insert into public.ai_consents (user_id, version) values ('${studentId}', 1)`);
+  const fileId = sql(`insert into public.files (owner, name, mime_type, size_bytes, status) values ('${studentId}', 'gen-circuits.pdf', 'application/pdf', 1000, 'uploading') returning id`).split('\n')[0];
+  sql(`update public.files set status = 'ready' where id = '${fileId}'`);
+  sql(`insert into public.file_texts (owner, file_id, status, extractor, pages, page_count) values ('${studentId}', '${fileId}', 'ok', 'pdf', array['مقدمة','قانون أوم','قانون كيرشوف','ثيفنن'], 4)`);
+  const deckId = sql(`insert into public.flashcard_decks (owner, name) values ('${studentId}', 'دوائر 9C') returning id`).split('\n')[0];
+  const sent = [];
+  let next = null;
+  const { page, ctx, logs } = await newPage();
+  const found = [];
+  await page.route('**/functions/v1/ai', async (r) => {
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: AI_CORS });
+    const b = JSON.parse(r.request().postData() || '{}');
+    if (b.op === 'health') return r.fulfill({ status: 200, contentType: 'application/json', headers: AI_CORS, body: JSON.stringify({ configured: true }) });
+    sent.push(b);
+    const src = { ...b.source, title: 'gen-circuits.pdf' };
+    const body = next ?? (b.what === 'cards' ? { what: 'cards', source: src, items: [{ front: 'ما قانون أوم؟', back: 'V = I × R', page: 2 }, { front: 'ما KVL؟', back: 'مجموع الجهود صفر', page: 3 }] }
+      : b.what === 'questions' ? { what: 'questions', source: src, items: [
+        { kind: 'mcq', prompt: 'وحدة المقاومة؟', options: ['أوم', 'فولت', 'أمبير'], correct: 0, answer: '', explanation: 'من قانون أوم', page: 2 },
+        { kind: 'true_false', prompt: 'مجموع الجهود في مسار مغلق صفر', options: [], correct: 1, answer: '', explanation: '', page: 3 },
+        { kind: 'short', prompt: 'عرّف المقاومة', options: [], correct: null, answer: 'ممانعة مرور التيار', explanation: '', page: 2 }] }
+      : { what: 'summary', source: src, summary: { title: 'ملخص أوم وكيرشوف', body: '- V = I × R\n- مجموع الجهود صفر' } });
+    next = null;
+    return r.fulfill({ status: body.error ? 429 : 200, contentType: 'application/json', headers: AI_CORS, body: JSON.stringify(body) });
+  });
+  try {
+    await login(page, STUDENT);
+    await page.waitForFunction(() => location.hash === '#account');
+    await go(page, '#app/assistant');
+    await waitNamed(page, '[data-testid=product-assistant][data-state=ready] [data-testid=ai-generate]', { timeout: 20000 });
+    await page.selectOption('select[name=gen-file]', fileId);
+    await page.fill('input[name=gen-from]', '2');
+    await page.fill('input[name=gen-to]', '3');
+    await waitNamed(page, '[data-testid=gen-sent]');
+    // a bad range is caught before anything is sent
+    await page.fill('input[name=gen-to]', '9');
+    await page.click('[data-testid=gen-run]');
+    await waitNamed(page, '[data-testid=gen-error][data-code=pages]');
+    assert(sent.length === 0, 'sent with a bad range');
+    await page.fill('input[name=gen-to]', '3');
+    await page.locator('select[name=gen-count]').selectOption('5');
+    await page.click('[data-testid=gen-run]');
+    await waitNamed(page, '[data-testid=ai-draft][data-what=cards][data-count="2"]', { timeout: 20000 });
+    assert(sent[0].what === 'cards' && sent[0].source.kind === 'file' && sent[0].source.id === fileId && sent[0].source.from === 2 && sent[0].source.to === 3 && sent[0].count === 5, `request ${JSON.stringify(sent[0])}`);
+    assert(sql(`select count(*) from public.flashcards where deck_id = '${deckId}'`) === '0', 'saved before "Save"');
+    await axeScan(page, 'assistant-draft', found);
+    await page.locator('input[name=keep-1]').evaluate((el) => el.click());
+    await page.fill('textarea[name=draft-front-0]', 'ما نصّ قانون أوم؟');
+    await page.selectOption('select[name=draft-deck]', deckId);
+    await page.click('[data-testid=draft-save]');
+    await waitSql(`select string_agg(front || '|' || origin || '|' || coalesce(source_file_id::text, '-') || '|' || coalesce(source_page::text, '-'), ',') from public.flashcards where deck_id = '${deckId}'`,
+      `ما نصّ قانون أوم؟|ai|${fileId}|2`, 'generated card not saved as edited, with its source');
+    // questions into the bank
+    await waitNamed(page, '[data-testid=ai-generate] [data-testid=gen-run]');
+    await page.locator('input[name=gen-what][value=questions]').evaluate((el) => el.click());
+    await page.click('[data-testid=gen-run]');
+    await waitNamed(page, '[data-testid=ai-draft][data-what=questions][data-count="3"]', { timeout: 20000 });
+    await page.click('[data-testid=draft-save]');
+    await waitSql(`select string_agg(kind || ':' || origin, ',' order by kind) from public.practice_questions where owner = '${studentId}' and source_file_id = '${fileId}'`, 'mcq:ai,short:ai,true_false:ai', 'generated questions not saved');
+    // a summary: saved, listed, deleted
+    await waitNamed(page, '[data-testid=ai-generate] [data-testid=gen-run]');
+    await page.locator('input[name=gen-what][value=summary]').evaluate((el) => el.click());
+    await page.click('[data-testid=gen-run]');
+    await waitNamed(page, '[data-testid=ai-draft][data-what=summary]', { timeout: 20000 });
+    await page.click('[data-testid=draft-save]');
+    await waitNamed(page, '[data-testid=ai-summaries][data-count="1"]', { timeout: 20000 });
+    assert(sql(`select title || '|' || from_page || '-' || to_page from public.ai_summaries where owner = '${studentId}'`) === 'ملخص أوم وكيرشوف|2-3', 'summary not saved with its pages');
+    await page.click('[data-testid=summary-delete]');
+    await page.click('[data-testid=summary-delete-confirm]');
+    await waitSql(`select count(*) from public.ai_summaries where owner = '${studentId}'`, '0', 'summary not deleted');
+    // a refusal from the function is shown, nothing saved
+    next = { error: 'ai:day' };
+    await page.locator('input[name=gen-what][value=cards]').evaluate((el) => el.click());
+    await page.click('[data-testid=gen-run]');
+    await waitNamed(page, '[data-testid=gen-error][data-code="ai:day"]', { timeout: 20000 });
+    // the label on the review page, with the link to the file at its page
+    await go(page, `#app/review/deck/${deckId}`);
+    await waitNamed(page, '[data-testid=card-list] [data-testid=ai-origin]', { timeout: 20000 });
+    assert((await page.locator('[data-testid=ai-origin] a').getAttribute('href')).endsWith(`#app/library/file/${fileId}/2`), 'source link');
+    await go(page, '#app/review/questions');
+    await waitNamed(page, '[data-testid=question-list] [data-testid=ai-origin]', { timeout: 20000 });
+    assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+    const bad = found.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    assert(!bad.length, `axe: ${bad.length} serious/critical: ${[...new Set(bad.map((v) => `${v.screen}:${v.id}`))].join(', ')}`);
+  } finally {
+    await ctx.close();
+    sql(`delete from public.practice_questions where owner = '${studentId}' and origin = 'ai'; delete from public.flashcard_decks where id = '${deckId}'; delete from public.ai_summaries where owner = '${studentId}'; delete from public.files where id = '${fileId}'`);
     aiReset();
   }
 });

@@ -8,6 +8,7 @@ import { formatNumber } from '../../../src/lib/format';
 import { PageHeader } from '../../../src/features/app/common';
 import { appHref } from '../../../src/features/app/nav';
 import { useAcademic } from '../courses/AcademicProvider';
+import { AiOrigin } from '../assistant/origin';
 import { ConfirmDelete } from '../courses/parts';
 import {
   QUESTION_KINDS, answerQuestion, createQuestion, deleteQuestion, finishAttempt, startAttempt, toAcademicError, updateQuestion,
@@ -122,6 +123,7 @@ export function QuestionsTab({ data }: { data: AcademicData }) {
                   <p className="rv-card__front" dir="auto">{x.prompt}</p>
                   <div className="rv-card__meta">
                     <Badge tone="neutral">{t(`${Q}.kind.${x.kind}`)}</Badge>
+                    <AiOrigin item={x} files={data.files} />
                     {x.topic && <Badge tone="gold">{x.topic}</Badge>}
                     {x.courseId && <span className="st-small">{courseName(data, x.courseId)}</span>}
                     {wrong.some((w) => w.id === x.id) && <Badge tone="danger">{t(`${Q}.wasWrong`)}</Badge>}

@@ -38,5 +38,37 @@
   {
     "name": "the student page: off until the owner turns it on AND the key is set (an unreachable function = off); read-only stops it; consent first",
     "ok": true
+  },
+  {
+    "name": "9C request: what (cards / questions / summary), a file (pages from ≤ to) or a lecture, 3–20 items; anything else refused",
+    "ok": true
+  },
+  {
+    "name": "9C source: only the pages chosen, each marked with its number; empty pages skipped; the range clamped to the document",
+    "ok": true
+  },
+  {
+    "name": "9C prompt: rules first (source only, its language, JSON only), the source inside <source> as data, the output limit per kind",
+    "ok": true
+  },
+  {
+    "name": "9C parsing: JSON found inside extra text; cards and questions kept only when they fit the database; pages outside the range dropped; at most the count",
+    "ok": true
+  },
+  {
+    "name": "9C generate (file): her token reads her file's text and name; only the chosen pages go to the provider; reserved as \"generate\"; the draft comes back (nothing stored); cost settled",
+    "ok": true
+  },
+  {
+    "name": "9C generate (lecture, summary): the lecture's notes; reserved as \"summary\"; the summary comes back",
+    "ok": true
+  },
+  {
+    "name": "9C refusals: not her file (none returned) = not found; no text (a scan) or a lecture without notes = noText; too long = tooLong — all before any cost; an unreadable answer = provider_format, its real cost settled",
+    "ok": true
+  },
+  {
+    "name": "9C form: the page range typed by the student (empty = first / last page; within the file; from ≤ to); error codes to texts",
+    "ok": true
   }
 ]

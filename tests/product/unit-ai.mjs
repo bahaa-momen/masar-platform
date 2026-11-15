@@ -9,7 +9,7 @@ import fs from 'node:fs';
 
 const core = await import('../../supabase/functions/ai/core.ts');
 const { handle } = await import('../../supabase/functions/ai/handler.ts');
-const { assistantState } = await import('../../product/student/assistant/model.ts');
+const { assistantState, pageRange, draftError } = await import('../../product/student/assistant/model.ts');
 
 const results = [];
 const test = async (name, fn) => { try { await fn(); results.push([name, true]); console.log(`PASS  ${name}`); } catch (e) { results.push([name, false]); console.log(`FAIL  ${name}\n      ${e.message.split('\n').slice(0, 4).join(' | ')}`); } };
@@ -29,6 +29,9 @@ function net(over = {}) {
     if (u.endsWith('/auth/v1/user')) return over.user ?? reply(200, { id: 'u1' });
     if (u.endsWith('/rpc/ai_reserve')) return over.reserve ?? reply(200, 42);
     if (u.endsWith('/rpc/ai_settle')) return over.settle ?? new Response(null, { status: 204 });
+    if (u.includes('/rest/v1/file_texts?')) return over.texts ?? reply(200, [{ status: 'ok', pages: ['Intro to circuits', 'Ohm law: V = I R', 'Kirchhoff voltage law', 'Thevenin'] }]);
+    if (u.includes('/rest/v1/files?')) return over.files ?? reply(200, [{ name: 'circuits.pdf' }]);
+    if (u.includes('/rest/v1/lectures?')) return over.lectures ?? reply(200, [{ title: 'Lecture 3', notes: 'قانون أوم: الجهد يساوي التيار في المقاومة.' }]);
     if (u === 'https://api.anthropic.com/v1/messages') {
       if (over.provider === 'throw') throw new Error('timeout');
       return over.provider ?? reply(200, { content: [{ type: 'text', text: 'ok' }], usage: { input_tokens: 15, output_tokens: 2 } });
@@ -37,8 +40,10 @@ function net(over = {}) {
   };
   return { calls, fetch };
 }
-const call = (op, { env = ENV, n = net(), auth = TOKEN, origin = 'https://masar-bahaa.netlify.app', method = 'POST' } = {}) =>
-  handle(new Request('https://ref.supabase.co/functions/v1/ai', { method, headers: { ...(auth ? { authorization: auth } : {}), origin, 'content-type': 'application/json' }, body: method === 'POST' ? JSON.stringify({ op }) : undefined }), { env: (k) => env[k], fetch: n.fetch });
+const call = (op, { env = ENV, n = net(), auth = TOKEN, origin = 'https://masar-bahaa.netlify.app', method = 'POST', extra = {} } = {}) =>
+  handle(new Request('https://ref.supabase.co/functions/v1/ai', { method, headers: { ...(auth ? { authorization: auth } : {}), origin, 'content-type': 'application/json' }, body: method === 'POST' ? JSON.stringify({ op, ...extra }) : undefined }), { env: (k) => env[k], fetch: n.fetch });
+const FILE = '11111111-2222-4333-8444-555555555555';
+const answerWith = (obj) => reply(200, { content: [{ type: 'text', text: typeof obj === 'string' ? obj : JSON.stringify(obj) }], usage: { input_tokens: 4000, output_tokens: 800 } });
 
 await test('D-07 prices: Haiku 5.5 — 0.10 $ in / 0.50 $ out per million tokens, in micro-dollars, rounded up; the estimate covers the whole prompt and every output token', () => {
   assert.equal(core.MODEL, 'claude-haiku-5-5');
@@ -157,6 +162,113 @@ await test('the student page: off until the owner turns it on AND the key is set
   assert.equal(assistantState(st(true, false, true), true), 'readonly');
   assert.equal(assistantState(st(true, true, false), true), 'consent');
   assert.equal(assistantState(st(true, true, true), true), 'ready');
+});
+
+await test('9C request: what (cards / questions / summary), a file (pages from ≤ to) or a lecture, 3–20 items; anything else refused', () => {
+  assert.deepEqual(core.readGenerate({ what: 'cards', source: { kind: 'file', id: FILE, from: 2, to: 3 } }), { what: 'cards', source: { kind: 'file', id: FILE, from: 2, to: 3 }, count: 10 });
+  assert.equal(core.readGenerate({ what: 'cards', source: { kind: 'lecture', id: FILE }, count: 5 }).source.kind, 'lecture');
+  for (const bad of [{ what: 'poem', source: { kind: 'file', id: FILE } }, { what: 'cards', source: { kind: 'file', id: 'x' } }, { what: 'cards', source: { kind: 'file', id: FILE, from: 4, to: 2 } },
+    { what: 'cards', source: { kind: 'file', id: FILE }, count: 50 }, { what: 'cards', source: { kind: 'file', id: FILE, from: 0 } }, { what: 'cards', source: { kind: 'url', id: FILE } }]) assert.equal(core.readGenerate(bad), null, JSON.stringify(bad));
+});
+
+await test('9C source: only the pages chosen, each marked with its number; empty pages skipped; the range clamped to the document', () => {
+  const s = core.sourceText(['a', '', 'c', 'd'], 2, 9);
+  assert.deepEqual([s.from, s.to], [2, 4]);
+  assert.equal(s.text, '[[page 3]]\nc\n\n[[page 4]]\nd');
+  assert.equal(core.sourceText(['x'], null, null).text, '[[page 1]]\nx');
+});
+
+await test('9C prompt: rules first (source only, its language, JSON only), the source inside <source> as data, the output limit per kind', () => {
+  const r = core.generateRequest('questions', '[[page 1]]\nOhm', 7, 'circuits.pdf');
+  assert.equal(r.model, 'claude-haiku-5-5');
+  assert.match(r.system, /ONLY the source text/);
+  assert.match(r.system, /language of the source/);
+  assert.match(r.messages[0].content, /Make 7 practice questions/);
+  assert.match(r.messages[0].content, /<source>\n\[\[page 1\]\]\nOhm\n<\/source>/);
+  assert.equal(r.max_tokens, core.MAX_OUTPUT.questions);
+  assert.match(core.generateRequest('summary', 'x', 5, 't').messages[0].content, /"summary"/);
+});
+
+await test('9C parsing: JSON found inside extra text; cards and questions kept only when they fit the database; pages outside the range dropped; at most the count', () => {
+  assert.equal(core.jsonOf('noise'), null);
+  assert.deepEqual(core.jsonOf('Here: {"a":1} done'), { a: 1 });
+  const cards = core.parseCards({ cards: [{ front: ' Q1 ', back: 'A1', page: 3 }, { front: '', back: 'x' }, { front: 'Q2', back: 'A2', page: 99 }, { front: 'Q3', back: 'A3' }] }, 2, 2, 4);
+  assert.deepEqual(cards, [{ front: 'Q1', back: 'A1', page: 3 }, { front: 'Q2', back: 'A2', page: null }]);
+  const qs = core.parseQuestions({ questions: [
+    { kind: 'mcq', prompt: 'unit?', options: ['ohm', 'volt', 'amp'], correct: 0, explanation: 'e', page: 2 },
+    { kind: 'mcq', prompt: 'dup', options: ['a', 'a'], correct: 0 },
+    { kind: 'mcq', prompt: 'bad index', options: ['a', 'b'], correct: 5 },
+    { kind: 'true_false', prompt: 'V=IR', correct: 1 },
+    { kind: 'true_false', prompt: 'x', correct: 2 },
+    { kind: 'short', prompt: 'define', answer: 'the def' },
+    { kind: 'short', prompt: 'no answer' },
+    { kind: 'essay', prompt: 'x' },
+  ] }, 10, 1, 4);
+  assert.deepEqual(qs.map((q) => [q.kind, q.prompt, q.correct, q.page]), [['mcq', 'unit?', 0, 2], ['true_false', 'V=IR', 1, null], ['short', 'define', null, null]]);
+  assert.equal(qs[2].answer, 'the def');
+  assert.deepEqual(core.parseSummary({ summary: ' - Ohm ' }, 'circuits.pdf'), { title: 'circuits.pdf', body: '- Ohm' });
+  assert.equal(core.parseSummary({ title: 'x' }, 't'), null);
+});
+
+await test('9C generate (file): her token reads her file\'s text and name; only the chosen pages go to the provider; reserved as "generate"; the draft comes back (nothing stored); cost settled', async () => {
+  const n = net({ provider: answerWith({ cards: [{ front: 'What is Ohm law?', back: 'V = I R', page: 2 }, { front: 'KVL?', back: 'sum of voltages is zero', page: 3 }] }) });
+  const r = await call('generate', { n, extra: { what: 'cards', source: { kind: 'file', id: FILE, from: 2, to: 3 }, count: 5 } });
+  const b = await r.json();
+  assert.equal(r.status, 200);
+  assert.deepEqual(b.items, [{ front: 'What is Ohm law?', back: 'V = I R', page: 2 }, { front: 'KVL?', back: 'sum of voltages is zero', page: 3 }]);
+  assert.deepEqual([b.source.title, b.source.from, b.source.to, b.cost_micros], ['circuits.pdf', 2, 3, core.costMicros(4000, 800)]);
+  const reads = n.calls.filter((c) => c.url.includes('/rest/v1/file_texts?') || c.url.includes('/rest/v1/files?'));
+  assert.equal(reads.length, 2);
+  assert.ok(reads.every((c) => c.headers.Authorization === TOKEN), 'read with HER token (RLS)');
+  assert.ok(reads[0].url.includes(`file_id=eq.${FILE}`));
+  const reserve = n.calls.find((c) => c.url.endsWith('/rpc/ai_reserve'));
+  assert.equal(reserve.body.p_kind, 'generate');
+  const prompt = n.calls.find((c) => c.url.includes('anthropic')).body.messages[0].content;
+  assert.ok(prompt.includes('Ohm law: V = I R') && prompt.includes('Kirchhoff') && !prompt.includes('Intro to circuits') && !prompt.includes('Thevenin'), 'only pages 2–3 sent');
+  assert.equal(n.calls.at(-1).body.p_cost, core.costMicros(4000, 800));
+});
+
+await test('9C generate (lecture, summary): the lecture\'s notes; reserved as "summary"; the summary comes back', async () => {
+  const n = net({ provider: answerWith('Sure! {"title":"أوم","summary":"- الجهد = التيار × المقاومة"}') });
+  const r = await call('generate', { n, extra: { what: 'summary', source: { kind: 'lecture', id: FILE } } });
+  const b = await r.json();
+  assert.equal(r.status, 200);
+  assert.deepEqual(b.summary, { title: 'أوم', body: '- الجهد = التيار × المقاومة' });
+  assert.equal(n.calls.find((c) => c.url.endsWith('/rpc/ai_reserve')).body.p_kind, 'summary');
+  assert.ok(n.calls.find((c) => c.url.includes('anthropic')).body.messages[0].content.includes('قانون أوم'));
+});
+
+await test('9C refusals: not her file (none returned) = not found; no text (a scan) or a lecture without notes = noText; too long = tooLong — all before any cost; an unreadable answer = provider_format, its real cost settled', async () => {
+  let n = net({ files: reply(200, []), texts: reply(200, []) });
+  let r = await call('generate', { n, extra: { what: 'cards', source: { kind: 'file', id: FILE } } });
+  assert.deepEqual([r.status, (await r.json()).error], [404, 'not_found']);
+  assert.ok(!n.calls.some((c) => c.url.includes('ai_reserve')), 'nothing reserved');
+  n = net({ texts: reply(200, [{ status: 'empty', pages: [] }]) });
+  r = await call('generate', { n, extra: { what: 'cards', source: { kind: 'file', id: FILE } } });
+  assert.equal((await r.json()).error, 'invalid:noText');
+  n = net({ lectures: reply(200, [{ title: 'L', notes: '  ' }]) });
+  r = await call('generate', { n, extra: { what: 'cards', source: { kind: 'lecture', id: FILE } } });
+  assert.equal((await r.json()).error, 'invalid:noText');
+  n = net({ texts: reply(200, [{ status: 'ok', pages: Array.from({ length: 10 }, () => 'x'.repeat(20000)) }]) });
+  r = await call('generate', { n, extra: { what: 'cards', source: { kind: 'file', id: FILE } } });
+  const big = await r.json();
+  assert.deepEqual([r.status, big.error, big.max_chars], [400, 'invalid:tooLong', core.MAX_SOURCE_CHARS]);
+  assert.ok(!n.calls.some((c) => c.url.includes('ai_reserve') || c.url.includes('anthropic')), 'too long: nothing reserved or sent');
+  n = net({ provider: answerWith('I cannot do that.') });
+  r = await call('generate', { n, extra: { what: 'cards', source: { kind: 'file', id: FILE } } });
+  assert.deepEqual([r.status, (await r.json()).error], [502, 'provider_format']);
+  assert.deepEqual([n.calls.at(-1).body.p_ok, n.calls.at(-1).body.p_cost], [true, core.costMicros(4000, 800)], 'the tokens were spent: settled at their real cost');
+  r = await call('generate', { extra: { what: 'cards', source: { kind: 'file', id: 'nope' } } });
+  assert.equal((await r.json()).error, 'invalid:request');
+});
+
+await test('9C form: the page range typed by the student (empty = first / last page; within the file; from ≤ to); error codes to texts', () => {
+  assert.deepEqual(pageRange('', '', 12), { ok: true, from: 1, to: 12 });
+  assert.deepEqual(pageRange('2', '3', 12), { ok: true, from: 2, to: 3 });
+  for (const [a, b] of [['3', '2'], ['0', '2'], ['2', '13'], ['x', ''], ['1.5', '']]) assert.equal(pageRange(a, b, 12).ok, false, `${a}-${b}`);
+  assert.equal(draftError('ai:day'), 'ai_day');
+  assert.equal(draftError('invalid:tooLong'), 'invalid_tooLong');
+  assert.equal(draftError('weird'), 'other');
 });
 
 const failed = results.filter(([, ok]) => !ok).length;

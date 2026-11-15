@@ -22,6 +22,7 @@ import {
 import { BulkDialog, CardDialog, DeckDialog, DueText, R, StateBadge, WhyText } from './parts';
 import { ExamReview, QuestionsTab, QuizRunner, WeakTab } from './QuizPages';
 import './review.css';
+import { AiOrigin } from '../assistant/origin';
 
 const TABS = ['today', 'decks', 'questions', 'weak', 'settings'] as const;
 type Tab = (typeof TABS)[number];
@@ -297,6 +298,7 @@ function DeckPage({ id, data }: { id: string; data: AcademicData }) {
                   </div>
                   <div className="rv-card__meta">
                     <StateBadge c={c} />
+                    <AiOrigin item={c} files={data.files} />
                     {c.topic && <Badge tone="gold">{c.topic}</Badge>}
                     {c.lectureId && <a className="st-small" href={appHref('lectures', c.lectureId)}>{lectureLabel(c.lectureId)}</a>}
                     <span className="st-small" data-testid="card-due"><DueText c={c} /></span>

@@ -7,6 +7,7 @@ import { appHref } from '../../../src/features/app/nav';
 import { formatDate, formatPercent } from '../../../src/lib/format';
 import { aiConfigured, loadAiStatus, setAiConsent, type AiStatus } from '../courses/api';
 import { assistantState, type AssistantState } from './model';
+import { GenerateCard } from './Generate';
 import './assistant.css';
 
 /**
@@ -37,6 +38,10 @@ export function ProductAssistant() {
     } catch { setLoad({ status: 'error' }); }
   }, []);
   useEffect(() => { void read(); }, [read]);
+  /** After a generation: her use again (quietly — the page stays as it is). */
+  const refresh = useCallback(async () => {
+    try { const st = await loadAiStatus(); setLoad((l) => (l.status === 'ready' ? { ...l, st } : l)); } catch { /* the next visit reads it */ }
+  }, []);
   const consent = async (on: boolean) => {
     setBusy(true);
     try {
@@ -74,10 +79,11 @@ export function ProductAssistant() {
           </Card>
         )}
         {state === 'ready' && <Usage st={load.st} busy={busy} onWithdraw={() => { void consent(false); }} />}
+        {state === 'ready' && <GenerateCard onUsed={() => { void refresh(); }} />}
         {(state === 'ready' || state === 'consent') && (
           <Card title={t(`${AS}.features.title`)} headingLevel={2} data-testid="ai-features">
             <ul className="as-features">
-              {(['cards', 'questions', 'summary', 'chat'] as const).map((k) => (
+              {(['chat'] as const).map((k) => (
                 <li key={k} data-feature={k}><span>{t(`${AS}.features.${k}`)}</span> <Badge tone="neutral">{t(`${AS}.features.soon`)}</Badge></li>
               ))}
             </ul>

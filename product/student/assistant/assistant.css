@@ -5,3 +5,16 @@
 .as-features li:last-child { border-block-end: 0; }
 .as-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block-start: var(--space-3); }
 .as-stop { margin: 0; padding: var(--space-3); border-radius: var(--radius-md); background: var(--color-gold-soft); color: var(--color-ink); }
+/* Phase 9C — the generator, the draft, the summaries, the "generated" label */
+.as-form { display: grid; gap: var(--space-3); }
+.as-pages { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: var(--space-3); }
+.as-draft { margin: 0; padding-inline-start: var(--space-5); display: grid; gap: var(--space-4); }
+.as-draft > li { display: grid; gap: var(--space-2); padding-block-end: var(--space-3); border-block-end: 1px solid var(--color-line); }
+.as-draft > li[data-keep="false"] .ui-field { display: none; }
+.as-options { margin: 0; padding-inline-start: var(--space-5); display: grid; gap: var(--space-1); }
+.as-draft-note { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.as-summaries { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+.as-summaries > li { display: grid; gap: var(--space-2); padding-block-end: var(--space-3); border-block-end: 1px solid var(--color-line); }
+.as-summaries summary { cursor: pointer; font-weight: var(--weight-semibold); }
+.as-summary-body { white-space: pre-wrap; margin-block-start: var(--space-2); }
+.as-origin { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }

@@ -233,8 +233,12 @@ export interface Flashcard {
   /** the schedule (Q-48 a); dueOn null = new */
   reps: number; lapses: number; intervalDays: number; ease: number; dueOn: string | null;
   lastReviewedAt: string | null; lastRating: Rating | null; reviewCount: number; createdAt: string;
+  /** Phase 9C (Q-70 a): 'ai' = made by the assistant; its source file (null once deleted) and page. Never changed after saving. */
+  origin?: 'manual' | 'ai'; sourceFileId?: string | null; sourcePage?: number | null;
 }
 export type CardInput = Pick<Flashcard, 'deckId' | 'lectureId' | 'front' | 'back' | 'topic'>;
+/** Phase 9C: where a generated item came from (written once, on insert). */
+export interface AiSource { origin: 'ai'; sourceFileId: string | null; sourcePage: number | null }
 export interface CardReview { id: string; cardId: string; rating: Rating; wasNew: boolean; intervalBefore: number; intervalAfter: number; dueAfter: string; reviewedOn: string; reviewedAt: string }
 export interface ReviewSettings { id: string | null; newPerDay: number }
 export const DEFAULT_REVIEW_SETTINGS: ReviewSettings = { id: null, newPerDay: 20 };
@@ -248,8 +252,10 @@ export interface Question {
   id: string; courseId: string | null; lectureId: string | null; kind: QuestionKind; prompt: string;
   /** mcq options; correct = their index (mcq), 1 true / 0 false (true_false), null (short) */
   options: string[]; correct: number | null; answer: string; explanation: string; topic: string; createdAt: string;
+  /** Phase 9C (Q-70 a): see Flashcard. */
+  origin?: 'manual' | 'ai'; sourceFileId?: string | null; sourcePage?: number | null;
 }
-export type QuestionInput = Omit<Question, 'id' | 'createdAt'>;
+export type QuestionInput = Omit<Question, 'id' | 'createdAt' | 'origin' | 'sourceFileId' | 'sourcePage'>;
 export const ATTEMPT_SCOPES = ['all', 'course', 'lecture', 'topic', 'mistakes', 'exam'] as const;
 export type AttemptScope = (typeof ATTEMPT_SCOPES)[number];
 export interface Attempt { id: string; scope: AttemptScope; courseId: string | null; examId: string | null; questionCount: number; startedAt: string; finishedAt: string | null }
@@ -1269,6 +1275,56 @@ export async function aiConfigured(): Promise<boolean | null> {
   } catch { return null; }
 }
 
+// ------------------------------------------------------------------ Phase 9C: drafts made by the assistant (Q-70 a, C-7 a)
+
+export type DraftWhat = 'cards' | 'questions' | 'summary';
+export type DraftSource = { kind: 'file'; id: string; from: number | null; to: number | null } | { kind: 'lecture'; id: string };
+export interface DraftCard { front: string; back: string; page: number | null }
+export interface DraftQuestion { kind: QuestionKind; prompt: string; options: string[]; correct: number | null; answer: string; explanation: string; page: number | null }
+export type Draft =
+  | { what: 'cards'; items: DraftCard[]; title: string; from: number | null; to: number | null }
+  | { what: 'questions'; items: DraftQuestion[]; title: string; from: number | null; to: number | null }
+  | { what: 'summary'; summary: { title: string; body: string }; title: string; from: number | null; to: number | null };
+/** The assistant's refusal or failure, as its code ('ai:month', 'invalid:noText', 'provider', 'unreachable'…). */
+export class AiError extends Error { constructor(public code: string, public detail: Record<string, unknown> = {}) { super(code); } }
+
+/** A draft from the AI Edge Function. Nothing is saved: she reviews it, then saves what she keeps. */
+export async function generateDraft(what: DraftWhat, source: DraftSource, count: number): Promise<Draft> {
+  let res: { data: unknown; error: unknown };
+  try { res = await browserClient().functions.invoke('ai', { body: { op: 'generate', what, source, count } }); } catch { throw new AiError('unreachable'); }
+  if (res.error) {
+    const ctx = (res.error as { context?: { json?: () => Promise<unknown> } }).context;
+    let b: Record<string, unknown> = {};
+    try { b = (await ctx?.json?.()) as Record<string, unknown> ?? {}; } catch { /* not JSON */ }
+    throw new AiError(typeof b.error === 'string' ? b.error : 'unreachable', b);
+  }
+  const d = (res.data ?? {}) as Record<string, unknown>;
+  const src = (d.source ?? {}) as Record<string, unknown>;
+  const base = { title: String(src.title ?? ''), from: src.from == null ? null : Number(src.from), to: src.to == null ? null : Number(src.to) };
+  if (what === 'summary') {
+    const s = (d.summary ?? {}) as { title?: unknown; body?: unknown };
+    return { what, summary: { title: String(s.title ?? ''), body: String(s.body ?? '') }, ...base };
+  }
+  const items = Array.isArray(d.items) ? d.items : [];
+  return what === 'cards' ? { what, items: items as DraftCard[], ...base } : { what, items: items as DraftQuestion[], ...base };
+}
+
+export interface AiSummary { id: string; fileId: string | null; lectureId: string | null; title: string; body: string; fromPage: number | null; toPage: number | null; createdAt: string }
+const SUMMARY_COLS = 'id,file_id,lecture_id,title,body,from_page,to_page,created_at';
+const toSummary = (r: Row): AiSummary => ({
+  id: String(r.id), fileId: strOrNull(r.file_id), lectureId: strOrNull(r.lecture_id), title: String(r.title), body: String(r.body),
+  fromPage: r.from_page == null ? null : Number(r.from_page), toPage: r.to_page == null ? null : Number(r.to_page), createdAt: String(r.created_at),
+});
+export async function loadSummaries(): Promise<AiSummary[]> {
+  return ((await run(browserClient().from('ai_summaries').select(SUMMARY_COLS).order('created_at', { ascending: false }).limit(500))) as unknown as Row[]).map(toSummary);
+}
+export async function saveSummary(s: Omit<AiSummary, 'id' | 'createdAt'>): Promise<void> {
+  await run(browserClient().from('ai_summaries').insert({ file_id: s.fileId, lecture_id: s.lectureId, title: s.title.trim(), body: s.body.trim(), from_page: s.fromPage, to_page: s.toPage }).select('id'));
+}
+export async function deleteSummary(id: string): Promise<void> {
+  one(await run(browserClient().from('ai_summaries').delete().eq('id', id).select('id')) as Row[]);
+}
+
 // ------------------------------------------------------------------ Phase 6C: the public library
 
 const PUBLIC_COLS = 'id,title,description,university,specialization,course_name,course_code,tags,author,file_name,mime_type,size_bytes,storage_path,status,created_at,updated_at,published_at';
@@ -1314,7 +1370,7 @@ export async function removeFileLink(id: string): Promise<void> {
 // ------------------------------------------------------------------ Phase 7A: flashcards and spaced repetition
 
 const DECK_COLS = 'id,name,description,course_id,archived_at,created_at';
-const CARD_COLS = 'id,deck_id,lecture_id,front,back,topic,reps,lapses,interval_days,ease,due_on,last_reviewed_at,last_rating,review_count,created_at';
+const CARD_COLS = 'id,deck_id,lecture_id,front,back,topic,reps,lapses,interval_days,ease,due_on,last_reviewed_at,last_rating,review_count,created_at,origin,source_file_id,source_page';
 const CARD_REVIEW_COLS = 'id,card_id,rating,was_new,interval_before,interval_after,due_after,reviewed_on,reviewed_at';
 const REVIEW_SETTINGS_COLS = 'id,new_per_day';
 const toDeck = (r: Row): Deck => ({
@@ -1326,7 +1382,7 @@ const toCard = (r: Row): Flashcard => ({
   id: String(r.id), deckId: String(r.deck_id), lectureId: strOrNull(r.lecture_id), front: String(r.front), back: String(r.back), topic: String(r.topic ?? ''),
   reps: Number(r.reps), lapses: Number(r.lapses), intervalDays: Number(r.interval_days), ease: Number(r.ease), dueOn: strOrNull(r.due_on),
   lastReviewedAt: strOrNull(r.last_reviewed_at), lastRating: r.last_rating ? toRating(r.last_rating) : null, reviewCount: Number(r.review_count),
-  createdAt: String(r.created_at),
+  createdAt: String(r.created_at), ...toSource(r),
 });
 const toCardReview = (r: Row): CardReview => ({
   id: String(r.id), cardId: String(r.card_id), rating: toRating(r.rating), wasNew: Boolean(r.was_new),
@@ -1373,10 +1429,10 @@ const cardRow = (c: Partial<CardInput>): Row => {
   if (c.topic !== undefined) r.topic = c.topic.trim();
   return r;
 };
-/** One or many cards in one insert: all saved, or none (Q-54 a). */
-export async function createCards(list: CardInput[]): Promise<number> {
+/** One or many cards in one insert: all saved, or none (Q-54 a). Phase 9C: with their source when generated. */
+export async function createCards(list: Array<CardInput & Partial<AiSource>>): Promise<number> {
   if (!list.length) return 0;
-  const rows = await run(browserClient().from('flashcards').insert(list.map(cardRow)).select('id')) as Row[];
+  const rows = await run(browserClient().from('flashcards').insert(list.map((c) => ({ ...cardRow(c), ...sourceRow(c) }))).select('id')) as Row[];
   return rows.length;
 }
 export async function updateCard(id: string, c: Partial<CardInput>): Promise<void> {
@@ -1402,7 +1458,12 @@ export async function saveReviewSettings(current: ReviewSettings, newPerDay: num
 
 // ------------------------------------------------------------------ Phase 7B: practice questions and quizzes
 
-const QUESTION_COLS = 'id,course_id,lecture_id,kind,prompt,options,correct,answer,explanation,topic,created_at';
+const QUESTION_COLS = 'id,course_id,lecture_id,kind,prompt,options,correct,answer,explanation,topic,created_at,origin,source_file_id,source_page';
+/** Phase 9C: origin and source of a card or question (columns added by 20261129000100_generate_9c.sql). */
+function toSource(r: Row): Pick<Flashcard, 'origin' | 'sourceFileId' | 'sourcePage'> {
+  return { origin: r.origin === 'ai' ? 'ai' : 'manual', sourceFileId: strOrNull(r.source_file_id), sourcePage: r.source_page == null ? null : Number(r.source_page) };
+}
+const sourceRow = (c: Partial<AiSource>): Row => (c.origin === 'ai' ? { origin: 'ai', source_file_id: c.sourceFileId ?? null, source_page: c.sourcePage ?? null } : {});
 const ATTEMPT_COLS = 'id,scope,course_id,exam_id,question_count,started_at,finished_at';
 const ANSWER_COLS = 'id,attempt_id,question_id,result,chosen,response,answered_on,answered_at';
 const toQuestion = (r: Row): Question => ({
@@ -1410,7 +1471,7 @@ const toQuestion = (r: Row): Question => ({
   kind: (QUESTION_KINDS as readonly string[]).includes(String(r.kind)) ? (r.kind as QuestionKind) : 'short',
   prompt: String(r.prompt), options: Array.isArray(r.options) ? (r.options as unknown[]).map(String) : [],
   correct: r.correct === null || r.correct === undefined ? null : Number(r.correct), answer: String(r.answer ?? ''),
-  explanation: String(r.explanation ?? ''), topic: String(r.topic ?? ''), createdAt: String(r.created_at),
+  explanation: String(r.explanation ?? ''), topic: String(r.topic ?? ''), createdAt: String(r.created_at), ...toSource(r),
 });
 const toAttempt = (r: Row): Attempt => ({
   id: String(r.id), scope: (ATTEMPT_SCOPES as readonly string[]).includes(String(r.scope)) ? (r.scope as AttemptScope) : 'all',
@@ -1438,6 +1499,12 @@ const questionRow = (q: Partial<QuestionInput>): Row => {
 };
 export async function createQuestion(q: QuestionInput): Promise<Question> {
   return toQuestion(await run(browserClient().from('practice_questions').insert(questionRow(q)).select(QUESTION_COLS).single()) as unknown as Row);
+}
+/** Phase 9C: many generated questions in one insert (all saved, or none), with their source. */
+export async function createQuestions(list: Array<QuestionInput & Partial<AiSource>>): Promise<number> {
+  if (!list.length) return 0;
+  const rows = await run(browserClient().from('practice_questions').insert(list.map((q) => ({ ...questionRow(q), ...sourceRow(q) }))).select('id')) as Row[];
+  return rows.length;
 }
 export async function updateQuestion(id: string, q: Partial<QuestionInput>): Promise<void> {
   one(await run(browserClient().from('practice_questions').update(questionRow(q)).eq('id', id).select('id')) as Row[]);
