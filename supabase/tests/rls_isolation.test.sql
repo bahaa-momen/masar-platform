@@ -365,7 +365,8 @@ select tests.ok(not exists (
                                                                      'insight_settings','insight_responses',
                                                                      'library_folders','files','file_links','public_library_saves',
                                                                      'flashcard_decks','flashcards','card_reviews','review_settings',
-                                                                     'practice_questions','practice_attempts','attempt_answers')))), 'catalog: API roles hold no DELETE/TRUNCATE (except own academic rows)');
+                                                                     'practice_questions','practice_attempts','attempt_answers',
+                                                                     'notification_settings','notification_states','reminders')))), 'catalog: API roles hold no DELETE/TRUNCATE (except own academic rows)');
 select tests.ok(not exists (
   select 1 from information_schema.role_table_grants
    where table_schema = 'public' and grantee = 'anon'), 'catalog: anon holds no table rights');
