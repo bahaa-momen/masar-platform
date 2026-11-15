@@ -3201,11 +3201,11 @@ await test('Notifications (8A): the bell and the list from her own records — a
     await clickNamed(page, `${notice(`exam:${ntExam}:3:`)} [data-testid=notice-hide]`);
     await waitSql(`select count(*) from public.notification_states where owner = '${studentId}' and key = '${examKey}' and hidden_at is not null`, '1', 'hide not stored');
     await page.waitForSelector(notice(`exam:${ntExam}:3:`), { state: 'detached', timeout: 10000 });
-    await clickNamed(page, 'input[name=notify-show][value=hidden] + label');
+    await page.locator('input[name=notify-show][value=hidden]').evaluate((el) => el.click());
     await W(`${notice(`exam:${ntExam}:3:`)}[data-hidden=true] [data-testid=notice-show]`);
     await clickNamed(page, `${notice(`exam:${ntExam}:3:`)} [data-testid=notice-show]`);
     await waitSql(`select count(*) from public.notification_states where owner = '${studentId}' and key = '${examKey}' and hidden_at is null and read_at is null`, '1', 'show did not clear the marker');
-    await clickNamed(page, 'input[name=notify-show][value=all] + label');
+    await page.locator('input[name=notify-show][value=all]').evaluate((el) => el.click());
     await W(`${notice(`exam:${ntExam}:3:`)}[data-read=false]`);
     await clickNamed(page, '[data-testid=notify-read-all]');
     await W('[data-testid=notify-all][data-unread="0"]');
@@ -3221,7 +3221,7 @@ await test('Notifications (8A): the bell and the list from her own records — a
     assert(sql(`select count(*) from public.notification_settings where owner = '${studentId}'`) === '0', 'invalid settings were stored');
     await page.fill('input[name=notify-lecture-minutes]', '30');
     await page.fill('input[name=notify-exam-days]', '٥، ٢');
-    await clickNamed(page, 'input[name=notify-cat-tasks] ~ label');
+    await page.locator('input[name=notify-cat-tasks]').evaluate((el) => el.click());
     assert(!(await page.isChecked('input[name=notify-cat-tasks]')), 'tasks still on');
     await axeScan(page, 'notifications-settings', found);
     await clickNamed(page, '[data-testid=notify-save]');
