@@ -7,6 +7,7 @@ import { AuthShell } from '../../src/features/auth/AuthShell';
 import { useAuth } from '../../src/services/auth';
 import { formatDate, formatTime } from '../../src/lib/format';
 import { useAccount, useProductAuth } from '../auth/ProductAuth';
+import { pingUsage } from '../usage';
 import {
   FEEDBACK_TYPES, MAX_FILES, attachFiles, attachmentUrl, canReopen, categoryName, closeTicket, closesOn, errorOf, fileProblem,
   loadCategories, loadMyFeedback, loadMyTickets, loadThread, openTicket, replyTicket, seenTicket, sendFeedback,
@@ -31,6 +32,9 @@ export function SupportPage({ path }: { path: string }) {
   const view = path === '' ? 'list' : path === 'new' ? 'new' : path === 'feedback' ? 'feedback' : UUID.test(path) ? 'ticket' : 'list';
   const title = t(`${S}.titles.${view}`);
   useEffect(() => { document.title = t(`${S}.pageTitle`, { page: title, name: brandName }); }, [t, title, brandName]);
+  // Phase 10D (Q-85 b): the anonymous daily counter
+  const signedStudent = Boolean(session) && !account?.staffRole;
+  useEffect(() => { if (signedStudent) pingUsage('support'); }, [signedStudent]);
 
   if (!session) {
     return (

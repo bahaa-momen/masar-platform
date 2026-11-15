@@ -18,4 +18,5 @@ export const PRODUCT_TEXT_ALIASES: Record<string, string> = {
   'admin.settings.desc': 'product.alias.settingsDesc',
   'admin.students.notFoundDesc': 'product.alias.studentNotFound',
   'admin.support.replySent': 'product.alias.replySent',
+  'admin.students.desc': 'product.alias.studentsDesc',
 };

@@ -14,6 +14,7 @@ import { AccessProvider, useAccess } from '../../src/features/app/common';
 import { AppGate } from '../../src/features/app/Gate';
 import { AppNotFound } from '../../src/features/app/pages/Placeholders';
 import { ProductSubscriptionPage } from './ProductSubscriptionPage';
+import { pingUsage } from '../usage';
 import { GROUPS, appHref, parseAppHash, sectionById, type AppPath, type SectionId } from '../../src/features/app/nav';
 import { ProductPlanned, PRODUCT_LIVE } from './ProductPlanned';
 import { ProductAssistant } from './assistant/AssistantPage';
@@ -221,6 +222,11 @@ export function ProductStudentApp() {
     const what = gated ? t(`student.gate.${screen}.title`) : page?.id === 'notFound' ? t('student.notFound.title') : page ? t(`student.nav.${page.id}`) : '';
     document.title = t('student.titles.page', { page: what, name: brandName });
   }, [gated, screen, page?.id, t, brandName]);
+
+  // Phase 10D (Q-85 b): +1 for this section today — no name, no id, no content.
+  useEffect(() => {
+    if (!gated && page && page.id !== 'notFound') pingUsage(page.id);
+  }, [gated, page?.id]);
 
   if (!path || !page) return null;
   if (screen !== 'app' && screen !== 'readOnly') return <AppGate screen={screen} />;

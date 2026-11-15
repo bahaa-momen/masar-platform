@@ -4062,7 +4062,7 @@ await test('Assistant (9B): off by default (no input, no AI button, what works w
     await axeScan(page, 'assistant-consent', found);
     await page.click('[data-testid=ai-agree]');
     await waitNamed(page, '[data-testid=product-assistant][data-state=ready] [data-testid=ai-usage][data-month="0"]', { timeout: 20000 });
-    assert(sql(`select version from public.ai_consents where user_id = '${studentId}'`) === '1', 'consent not stored');
+    assert(sql(`select version from public.ai_consents where user_id = '${studentId}'`) === '2', 'consent not stored (version 2 since 10D: D-05 named)');
     // her use, from the database: 80 % of 0.75 $ this month, then over it
     sql(`insert into public.ai_usage (user_id, kind, model, status, reserved_micros, cost_micros, created_at) values ('${studentId}', 'chat', 'claude-haiku-5-5', 'done', 0, 600000, now())`);
     await page.reload();
@@ -4152,7 +4152,7 @@ await test('Assistant (9B, owner): settings — on/off, monthly limit and budget
     await stubAi(s.page, true);
     await go(s.page, '#app/assistant');
     await waitNamed(s.page, '[data-testid=product-assistant][data-state=consent]', { timeout: 20000 });
-    sql(`insert into public.ai_consents (user_id, version) values ('${studentId}', 1)`);
+    sql(`insert into public.ai_consents (user_id, version) values ('${studentId}', 2)`);
     await s.page.reload();
     await waitNamed(s.page, '[data-testid=ai-usage][data-month="10"]', { timeout: 20000 });
   } finally {
@@ -4164,7 +4164,7 @@ await test('Assistant (9B, owner): settings — on/off, monthly limit and budget
 await test('Generate (9C): from her file (pages 2–3 only sent) a draft of cards she edits/unticks then saves into a deck — labelled "AI-generated" with file and page, kept for good; questions saved to the bank with their kinds; a summary saved, listed, deleted; refusals shown; nothing saved before "Save"; axe', async () => {
   aiReset();
   sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`);
-  sql(`update public.platform_settings set ai_enabled = true where id = 1; insert into public.ai_consents (user_id, version) values ('${studentId}', 1)`);
+  sql(`update public.platform_settings set ai_enabled = true where id = 1; insert into public.ai_consents (user_id, version) values ('${studentId}', 2)`);
   const fileId = sql(`insert into public.files (owner, name, mime_type, size_bytes, status) values ('${studentId}', 'gen-circuits.pdf', 'application/pdf', 1000, 'uploading') returning id`).split('\n')[0];
   sql(`update public.files set status = 'ready' where id = '${fileId}'`);
   sql(`insert into public.file_texts (owner, file_id, status, extractor, pages, page_count) values ('${studentId}', '${fileId}', 'ok', 'pdf', array['مقدمة','قانون أوم','قانون كيرشوف','ثيفنن'], 4)`);
@@ -4258,7 +4258,7 @@ await test('Chat (9D): a quick prompt sends her warnings (and no file); the answ
   aiReset();
   sql(`delete from public.ai_conversations where owner = '${studentId}'`);
   sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`);
-  sql(`update public.platform_settings set ai_enabled = true where id = 1; insert into public.ai_consents (user_id, version) values ('${studentId}', 1)`);
+  sql(`update public.platform_settings set ai_enabled = true where id = 1; insert into public.ai_consents (user_id, version) values ('${studentId}', 2)`);
   const taskId = sql(`insert into public.tasks (owner, title, due_at, priority) values ('${studentId}', 'تقرير المختبر 9D', now() - interval '1 day', 'high'), ('${studentId}', 'واجب 9D', now() - interval '2 days', 'medium') returning id`).split('\n')[0];
   const fileId = sql(`insert into public.files (owner, name, mime_type, size_bytes, status) values ('${studentId}', 'chat-circuits.pdf', 'application/pdf', 1000, 'uploading') returning id`).split('\n')[0];
   sql(`update public.files set status = 'ready' where id = '${fileId}'`);
@@ -4938,6 +4938,60 @@ await test('Support (10C): the student opens a ticket with an image (Q-81 a) →
     await o.ctx.close();
     sql(`update public.profiles set status = '${statusBefore}' where id = '${studentId}'`);
     sql(`delete from public.ticket_attachments; delete from storage.objects where bucket_id = 'tickets'; delete from public.support_messages; delete from public.support_tickets; delete from public.feedback; delete from public.ticket_categories where not builtin`);
+  }
+});
+
+await test('Operations and D-05 (10D): a student opening a section counts once in the anonymous daily counter (Q-85 b) and the overview shows it; the owner opens a student\'s content read-only only with a written reason, reads a table, closes — every step in the audit log; the privacy policy names the exception', async () => {
+  const SPEC = 'تخصص 10D للقراءة';
+  sql(`insert into public.specializations (owner, name) values ('${studentId}', '${SPEC}')`);
+  const o = await ownerPage();
+  const s = await newPage();
+  try {
+    await login(s.page, STUDENT);
+    await s.page.waitForFunction(() => location.hash !== '#login', null, { timeout: 20000 });
+    await go(s.page, '#app/courses');
+    await s.page.waitForSelector('[data-testid=product-courses]', { timeout: 20000 });
+    await waitSql(`select (count(*) > 0)::text from public.feature_usage_daily where feature = 'courses'`, 'true', 'the section was not counted');
+    assert(sql(`select count(*) from information_schema.columns where table_name = 'feature_usage_daily'`) === '3', 'the counter holds more than day, feature, opens');
+    await go(o.page, '#admin/overview');
+    await o.page.waitForSelector('[data-testid=ops-usage]', { timeout: 20000 });
+    assert((await o.page.locator('[data-testid=ops-numbers]').innerText()).includes(tr('product.admin.ops.features.courses')), 'courses not in the usage');
+    assert(!(await o.page.content()).includes(SPEC), 'academic content on the overview');
+    // D-05
+    await go(o.page, `#admin/students/${studentId}`);
+    await o.page.waitForSelector('[data-testid=exceptional-access] [data-testid=open-access]', { timeout: 20000 });
+    assert(!(await o.page.content()).includes(SPEC), 'content visible before opening');
+    await o.page.click('[data-testid=open-access]');
+    await o.page.waitForSelector('textarea[name=access-reason][aria-invalid=true]');
+    assert(sql(`select count(*) from public.exceptional_access`) === '0', 'opened without a reason');
+    await o.page.fill('textarea[name=access-reason]', 'اختبار 10D: اشتباه بمشاركة الحساب');
+    await o.page.check('input[name=access-ack]');
+    await o.page.click('[data-testid=open-access]');
+    await o.page.waitForSelector('[data-testid=read-access]', { timeout: 20000 });
+    await o.page.selectOption('select[name=access-table]', 'specializations');
+    await o.page.click('[data-testid=read-access]');
+    await o.page.waitForSelector('[data-testid=access-rows]', { timeout: 20000 });
+    assert((await o.page.locator('[data-testid=access-rows]').innerText()).includes(SPEC), 'the content was not shown');
+    assert(sql(`select count(*) from public.audit_log where action = 'access.open' and target_id = '${studentId}' and after ->> 'reason' = 'اختبار 10D: اشتباه بمشاركة الحساب'`) === '1', 'opening not audited with its reason');
+    assert(sql(`select count(*) from public.audit_log where action = 'access.read' and after ->> 'table' = 'specializations'`) === '1', 'reading not audited');
+    await o.page.click('[data-testid=close-access]');
+    await waitSql(`select count(*) from public.audit_log where action = 'access.close'`, '1', 'closing not audited');
+    await o.page.waitForSelector('[data-testid=open-access]');
+    assert(!(await o.page.locator('[data-testid=exceptional-access]').innerText()).includes(SPEC), 'content still shown after closing');
+    await go(o.page, '#admin/audit');
+    await o.page.reload(); // the dashboard loads the log once; reload to see the new lines
+    await o.page.waitForSelector('[data-audit="access.read"]', { timeout: 20000 });
+    await o.page.selectOption('select[name=action]', 'access.open');
+    assert(await o.page.locator('[data-audit]').count() === 1, 'the action filter');
+    // the privacy policy says it in general
+    await go(s.page, '#privacy');
+    await s.page.waitForFunction((x) => document.querySelector('#main')?.textContent?.includes(x), tr('product.legal.privacy.s4.p').slice(-40), { timeout: 20000 });
+    await o.page.screenshot({ path: `${SHOTS}/97-ops-10d.png` });
+    return 'counted, overview, reason required, read, closed, audited, policy';
+  } finally {
+    await o.ctx.close();
+    await s.ctx.close();
+    sql(`delete from public.specializations where name = '${SPEC}'`);
   }
 });
 

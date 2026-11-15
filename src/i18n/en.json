@@ -1206,7 +1206,8 @@
         "library": "Public library",
         "announcement": "Announcement",
         "tip": "Daily tip",
-        "verse": "Section verse"
+        "verse": "Section verse",
+        "access": "Exceptional access"
       },
       "actions": {
         "student": {
@@ -1282,6 +1283,11 @@
         "verse": {
           "create": "Add a verse",
           "update": "Edit a verse"
+        },
+        "access": {
+          "open": "Exceptional access opened (D-05)",
+          "read": "Academic content read (D-05)",
+          "close": "Exceptional access closed"
         }
       }
     },
@@ -5053,7 +5059,7 @@
             "device": "Files you only view from your device (\"View a file from your device\") are never sent.",
             "provider": "The service: Claude by Anthropic. It processes the request to return the answer. How long the company keeps requests will be stated in the privacy policy before launch.",
             "stored": "The text of requests for cards, questions and summaries is not stored. Only conversations are kept in your account so you can return to them (the last 200), and you delete them when you want. The tokens used and their cost are kept to count your limit.",
-            "staff": "Staff never see your requests, answers, conversations or files; they see only your share of the monthly limit.",
+            "staff": "Supervisors and the admin team never see your requests, answers, conversations or files; they see only your share of the monthly limit. One exception: the platform owner may read your content, read only, when a breach of the terms is suspected, with a written reason; every such reading is recorded in a log that cannot be changed or deleted.",
             "limits": "Every student has the same monthly and daily limit; when it is reached the assistant stops until it renews."
           },
           "change": "You can withdraw your consent any time on this page: the assistant stops and nothing is sent after that.",
@@ -5193,7 +5199,7 @@
           "newConv": "New conversation",
           "new": "Start a new conversation",
           "untitled": "Untitled",
-          "kept": "Conversations are kept in your account so you can come back to them (the last {n}), and you can delete them. Staff never see them.",
+          "kept": "Conversations are kept in your account so you can come back to them (the last {n}), and you can delete them. Staff never see them (the owner's single exception is in the privacy policy).",
           "loading": "Loading the conversation…",
           "start": "Type your question, or start with one of these:",
           "quick": {
@@ -5970,6 +5976,92 @@
         "catNameNeeded": "The name is required.",
         "catActive": "Visible to students",
         "catAdd": "Add the type"
+      },
+      "ops": {
+        "loading": "Loading the numbers…",
+        "error": "The operations numbers could not be loaded.",
+        "studentsTitle": "Students (numbers)",
+        "total": "All students",
+        "new7": "New in 7 days",
+        "new30": "New in 30 days",
+        "expiring7": "Expiring within 7 days",
+        "states": {
+          "active": "Active",
+          "read_only": "Read-only",
+          "locked": "Locked",
+          "pending": "Pending activation",
+          "suspended": "Suspended",
+          "deactivated": "Deactivated",
+          "none": "No subscription"
+        },
+        "supportTitle": "Support, feedback and storage",
+        "open": "Tickets waiting for support",
+        "pending": "Tickets waiting for the student",
+        "unassigned": "Unassigned tickets",
+        "oldest": "Oldest waiting ticket",
+        "hours": "{n} h",
+        "tickets7": "New tickets in 7 days",
+        "feedbackNew": "New feedback",
+        "rating": "Average rating (30 days)",
+        "ratingValue": "{n} of 5 ({c} ratings)",
+        "storage": "Total file storage",
+        "usageTitle": "Feature use",
+        "usageMeta": "How often each section was opened, 30 days (and 7) — an anonymous counter, no names, no content",
+        "usageValue": "{m} (7 days: {w})",
+        "noUsage": "No use recorded yet.",
+        "staffTitle": "Admin team",
+        "name": "Name",
+        "available": "Available",
+        "responsibleFor": "Students responsible for",
+        "assigned": "Open assigned tickets",
+        "features": {
+          "home": "Home",
+          "calendar": "Calendar",
+          "notifications": "Notifications",
+          "courses": "Courses",
+          "lectures": "Lectures",
+          "library": "Library",
+          "review": "Smart review",
+          "assistant": "Assistant",
+          "timetable": "Timetable",
+          "tasks": "Tasks",
+          "exams": "Exams",
+          "planner": "Semester planner",
+          "focus": "Focus sessions",
+          "progress": "Progress",
+          "grades": "Grades and GPA",
+          "space": "My space",
+          "settings": "Settings and privacy",
+          "subscription": "Subscription and support",
+          "support": "Support"
+        }
+      },
+      "exceptional": {
+        "title": "Exceptional access — owner only (D-05)",
+        "desc": "Read only, when a violation is suspected, for one hour. A written reason is required. Every opening and every read is recorded in the audit log and cannot be deleted or changed. The student gets no notice for each opening; the policy states this exception in general.",
+        "reason": "Reason for opening",
+        "reasonHint": "Write the reason clearly (at least 10 characters). It is kept in the audit log as written.",
+        "reasonShort": "Write a reason of at least 10 characters.",
+        "ack": "I understand this opening is recorded, cannot be deleted, and is read only.",
+        "ackNeeded": "First confirm that you understand the opening is recorded.",
+        "open": "Open read-only for one hour",
+        "opened": "Access opened for one hour, and recorded.",
+        "openBadge": "Access open",
+        "until": "until {time}",
+        "table": "Table",
+        "read": "Show (recorded)",
+        "close": "Close access now",
+        "closed": "Access closed.",
+        "count": "{n} rows of {table} (up to 500, newest first).",
+        "none": "Nothing in this table.",
+        "expired": "The access time is over. Open again with a written reason if needed.",
+        "mfa": "Two-step verification is required.",
+        "error": "The request could not be completed."
+      },
+      "audit": {
+        "from": "From",
+        "to": "To",
+        "limit": "This page shows the latest 1000 lines of the log."
       }
     },
     "mfa": {
@@ -6023,7 +6115,8 @@
       "staffServerNote": "These permissions are enforced by the server and the database, not the browser.",
       "settingsDesc": "Owner only. Changes are saved to the database and recorded in the audit log.",
       "studentNotFound": "You may not have permission to see it, or the link is wrong.",
-      "replySent": "Reply sent. The ticket is now waiting for the student."
+      "replySent": "Reply sent. The ticket is now waiting for the student.",
+      "studentsDesc": "Account card only: name, contact and status. Supervisors never see any academic content; only the owner can open it, with a written, recorded reason (D-05)."
     },
     "legal": {
       "draftTitle": "Draft — not yet reviewed by a lawyer",
@@ -6045,7 +6138,7 @@
         },
         "s4": {
           "h": "Who sees your data",
-          "p": "Your study content and settings are yours alone. The admin team sees only your account card (name, e-mail, WhatsApp number, subscription state), never your courses, notes, files or grades. Every opening of your card is recorded in an audit log that cannot be edited."
+          "p": "Your study content and settings are yours alone. The admin team sees only your account card (name, e-mail, WhatsApp number, subscription state), never your courses, notes, files, grades or assistant conversations. Every opening of your card is recorded in an audit log that cannot be edited. One exception: the platform owner alone may read your study content, read only, when a breach of the terms of use is suspected, with a written reason and for a limited time; every such reading is recorded in the same log and cannot be deleted. No supervisor is ever given this."
         },
         "s5": {
           "h": "Where it is stored",

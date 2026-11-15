@@ -8,12 +8,14 @@ import { useAdmin } from '../store';
 import { adminHref } from '../nav';
 import { AdminPage, SimTag, SubBadge, useAdminText } from '../ui';
 import { useProductMode } from '../../../lib/productMode';
+import { useAdminMode } from '../mode';
 
 /** Aggregated numbers only (Phase 0 §2.3): no student content and no per-student analytics. */
 export function OverviewPage() {
   const { t, tx, when, fmt } = useAdminText();
   const { state, now, can, actorId } = useAdmin();
-  const product = useProductMode(); // Phase 2: no sample usage numbers; support is Phase 10
+  const product = useProductMode(); // Phase 2: no sample usage numbers (Phase 10D: the real ones come from OpsNumbers)
+  const { OpsNumbers } = useAdminMode();
   const soon = Math.max(...state.settings.reminderDays);
   const views = useMemo(() => state.subscriptions.map((s) => ({ s, v: subView(s, now, soon) })), [state.subscriptions, now, soon]);
   const count = (...v: SubView[]) => views.filter((x) => v.includes(x.v)).length;
@@ -36,7 +38,7 @@ export function OverviewPage() {
   return (
     <AdminPage title={t('admin.nav.overview')} description={t('admin.overview.desc')} badge={<SimTag />}>
       <ul className="ad-stats" aria-label={t('admin.overview.statsLabel')}>
-        {stats.filter((s) => !product || (s.id !== 'tickets' && s.id !== 'feedback')).map((s) => (
+        {stats.map((s) => (
           <li key={s.id} className="ad-stat" data-stat={s.id}>
             <span className="ad-stat__label">{t(`admin.overview.stats.${s.id}`)}</span>
             <span className="ad-stat__value">{formatNumber(s.value, fmt)}</span>
@@ -66,7 +68,7 @@ export function OverviewPage() {
             </ul>
           </Card>
         )}
-        {!product && <Card title={t('admin.overview.support')} headingLevel={2}>
+        {(!product || can('tickets.view')) && <Card title={t('admin.overview.support')} headingLevel={2}>
           <p>{t('admin.overview.supportLine', { open: formatNumber(openTickets.length, fmt), none: formatNumber(unassigned, fmt) })}</p>
           {unassigned > 0 && <Badge tone="warning">{t('admin.overview.needsOwner')}</Badge>}
         </Card>}
@@ -78,6 +80,7 @@ export function OverviewPage() {
           </div>
         </Card>}
       </div>
+      {OpsNumbers && can('reports.view') && <OpsNumbers />}
     </AdminPage>
   );
 }

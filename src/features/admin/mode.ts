@@ -33,6 +33,10 @@ export interface AdminMode {
   TicketExtras?: ComponentType<{ ticketId: string }>;
   /** Phase 10C (Q-82), product only: the owner's ticket categories (rename, hide, add). */
   TicketCategories?: ComponentType;
+  /** Phase 10D (D-05), product only: the owner's exceptional, read-only access to a student's academic content. */
+  StudentExceptional?: ComponentType<{ studentId: string }>;
+  /** Phase 10D (Q-85 b), product only: the operations numbers on the overview (aggregates only). */
+  OpsNumbers?: ComponentType;
 }
 /** A product-only section exists only where the running mode provides its page. */
 export const hasProductPage = (m: Pick<AdminMode, 'PublicLibrary' | 'Announcements'>, id: AdminSectionId): boolean =>
