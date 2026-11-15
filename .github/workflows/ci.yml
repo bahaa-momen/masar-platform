@@ -1,8 +1,7 @@
 name: ci
+# Run on request only (2026-11-15): GitHub Actions minutes are limited. Before an approval:
+#   gh workflow run ci.yml --ref <branch>
 on:
-  push:
-    branches: [main, phase-2, 'phase-*']
-  pull_request:
   workflow_dispatch:
 
 jobs:
