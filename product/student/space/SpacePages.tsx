@@ -1,26 +1,29 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { useApp } from '../../../src/i18n/I18nProvider';
-import { Button, Card, IconButton, Modal, TextArea, useToast } from '../../../src/components/ui';
-import { EmptyState, ErrorState, PlannedNotice, Skeleton } from '../../../src/components/states';
+import { Button, Card, Checkbox, IconButton, Modal, Segmented, TextArea, TextField, useToast } from '../../../src/components/ui';
+import { useAuth } from '../../../src/services/auth';
+import { useProductAuth } from '../../auth/ProductAuth';
+import { EmptyState, ErrorState, Skeleton } from '../../../src/components/states';
 import { formatDate, formatTime } from '../../../src/lib/format';
 import { PageHeader, useAccess } from '../../../src/features/app/common';
-import { appHref } from '../../../src/features/app/nav';
+import { GROUPS, appHref } from '../../../src/features/app/nav';
 import { announceAcademicChange } from '../courses/AcademicProvider';
 import {
   NOTE_BODY_MAX, createQuickNote, createTask, deleteQuickNote, loadQuickNotes, toAcademicError, updateQuickNote, zoneOf,
   type AcademicErrorCode, type QuickNote,
 } from '../courses/api';
 import { taskFromNote } from '../templates/model';
+import { DISPLAY_NAME_MAX, removeAvatar, updateDisplayName, uploadAvatar, type PersonalSpaceInput } from '../courses/api';
+import { useSpace } from './SpaceProvider';
+import { Avatar, SP, VERSES_APPROVED, toAvatarBlob } from './parts';
+import { CAL_VIEWS, HOME_WIDGETS, MOTIVATION_MAX, NAV_IDS, TASK_VIEWS, move, orderIn, sortGroup } from './model';
 import './space.css';
-
-/** Texts: product.student.space.* */
-const SP = 'product.student.space';
 
 /**
  * The personal space (§7). Phase 8B: the ideas box (Q-61 a) — notes and ideas written in a second
- * (here or from the "+" of the top bar), edited, deleted, or turned into a task. Phase 8C adds the
- * personalisation of this space.
+ * (here or from the "+" of the top bar), edited, deleted, or turned into a task. Phase 8C: her picture
+ * and name, and the personalisation (home widgets, menu order, default views, motivation, verses, tip).
  */
 export function ProductSpace({ rest }: { rest: string[] }) {
   const { t } = useApp();
@@ -28,8 +31,9 @@ export function ProductSpace({ rest }: { rest: string[] }) {
   return (
     <div className="st-page" data-page="space" data-testid="product-space">
       <PageHeader title={t('student.nav.space')} description={t(`${SP}.desc`)} />
+      <ProfileCard />
+      <Personalize />
       <IdeasBox />
-      <PlannedNotice title={t(`${SP}.laterTitle`)} description={t(`${SP}.laterDesc`)} />
     </div>
   );
 }
@@ -146,5 +150,174 @@ function EditIdea({ note, onClose, onSave, writeReason }: { note: QuickNote | nu
           error={tried && err ? t(`product.student.planning.v.${err}`) : undefined} onChange={(ev: ChangeEvent<HTMLTextAreaElement>) => setBody(ev.target.value)} />
       </form>
     </Modal>
+  );
+}
+
+// ------------------------------------------------------------------ Phase 8C
+
+function ProfileCard() {
+  const { t } = useApp();
+  const toast = useToast();
+  const access = useAccess();
+  const { session } = useAuth();
+  const auth = useProductAuth();
+  const { avatar, reloadAvatar } = useSpace();
+  const writeReason = access.state === 'readOnly' ? t('product.student.courses.readOnly') : undefined;
+  const file = useRef<HTMLInputElement>(null);
+  const [name, setName] = useState(session?.user.fullName ?? '');
+  const [busy, setBusy] = useState<string | null>(null);
+  const [tried, setTried] = useState(false);
+  useEffect(() => { setName(session?.user.fullName ?? ''); }, [session?.user.fullName]);
+  const nameErr = !name.trim() ? 'required' : name.trim().length > DISPLAY_NAME_MAX ? 'tooLong' : undefined;
+  const fail = (e: unknown) => toast.show(t(`product.student.courses.errors.${toAcademicError(e).code}`), 'error');
+  const saveName = async (e: FormEvent) => {
+    e.preventDefault();
+    setTried(true);
+    if (nameErr || busy || writeReason) return;
+    setBusy('name');
+    try { await updateDisplayName(name); await auth.refresh(); toast.show(t(`${SP}.profile.nameSaved`), 'success'); setTried(false); } catch (x) { fail(x); }
+    setBusy(null);
+  };
+  const pick = async (ev: ChangeEvent<HTMLInputElement>) => {
+    const f = ev.target.files?.[0];
+    ev.target.value = '';
+    if (!f) return;
+    let blob: Blob;
+    try { blob = await toAvatarBlob(f); } catch { toast.show(t(`${SP}.profile.badImage`), 'error'); return; }
+    setBusy('pic');
+    try { await uploadAvatar(blob); await reloadAvatar(); toast.show(t(`${SP}.profile.picSaved`), 'success'); } catch (x) { fail(x); }
+    setBusy(null);
+  };
+  const drop = async () => {
+    setBusy('drop');
+    try { await removeAvatar(); await reloadAvatar(); toast.show(t(`${SP}.profile.picRemoved`), 'success'); } catch (x) { fail(x); }
+    setBusy(null);
+  };
+  return (
+    <Card title={t(`${SP}.profile.title`)} headingLevel={2} data-testid="space-profile">
+      <div className="sp-profile">
+        <div className="sp-profile__pic">
+          <Avatar name={name || '?'} size={96} />
+          <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" className="visually-hidden" tabIndex={-1} aria-hidden="true"
+            onChange={(ev: ChangeEvent<HTMLInputElement>) => { void pick(ev); }} data-testid="avatar-input" />
+          <div className="sp-profile__btns">
+            <Button size="sm" icon="upload" loading={busy === 'pic'} disabledReason={writeReason} onClick={() => file.current?.click()} data-testid="avatar-pick">
+              {t(avatar ? `${SP}.profile.change` : `${SP}.profile.add`)}</Button>
+            {avatar && <Button size="sm" icon="trash" variant="ghost" loading={busy === 'drop'} disabledReason={writeReason} onClick={() => { void drop(); }} data-testid="avatar-remove">{t(`${SP}.profile.remove`)}</Button>}
+          </div>
+          <p className="st-small st-muted">{t(`${SP}.profile.picHint`)}</p>
+        </div>
+        <form noValidate onSubmit={saveName} className="st-stack sp-profile__name" data-testid="name-form">
+          <TextField name="display-name" label={t(`${SP}.profile.name`)} value={name} maxLength={DISPLAY_NAME_MAX} autoComplete="name"
+            error={tried && nameErr ? t(`product.student.planning.v.${nameErr}`) : undefined} onChange={(ev: ChangeEvent<HTMLInputElement>) => setName(ev.target.value)} />
+          <div><Button type="submit" variant="primary" loading={busy === 'name'} disabledReason={writeReason} data-testid="name-save">{t(`${SP}.save`)}</Button></div>
+        </form>
+      </div>
+    </Card>
+  );
+}
+
+const draftOf = (s: PersonalSpaceInput): PersonalSpaceInput => ({
+  ...s, homeOrder: orderIn(HOME_WIDGETS, s.homeOrder), navOrder: orderIn(NAV_IDS, s.navOrder),
+});
+const DEFAULT_DRAFT: PersonalSpaceInput = {
+  homeOrder: [...HOME_WIDGETS], homeHidden: [], navOrder: [...NAV_IDS], motivation: '', tasksView: 'open', calendarView: 'month', showVerses: true, showTip: true,
+};
+
+function Personalize() {
+  const { t } = useApp();
+  const toast = useToast();
+  const access = useAccess();
+  const { space, ready, save } = useSpace();
+  const writeReason = access.state === 'readOnly' ? t('product.student.courses.readOnly') : undefined;
+  const [d, setD] = useState<PersonalSpaceInput>(() => draftOf(space));
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { setD(draftOf(space)); }, [space]);
+  const set = (p: Partial<PersonalSpaceInput>) => setD((x) => ({ ...x, ...p }));
+  const motErr = d.motivation.trim().length > MOTIVATION_MAX ? 'tooLong' : undefined;
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (busy || writeReason || motErr) return;
+    setBusy(true);
+    try { await save(d); toast.show(t(`${SP}.custom.saved`), 'success'); }
+    catch (x) { toast.show(t(`product.student.courses.errors.${toAcademicError(x).code}`), 'error'); }
+    setBusy(false);
+  };
+  const hidden = new Set(d.homeHidden);
+  const toggle = (id: string, on: boolean) => set({ homeHidden: on ? d.homeHidden.filter((x) => x !== id) : [...d.homeHidden, id] });
+  const moveNav = (group: string[], id: string, by: -1 | 1) => {
+    const sorted = sortGroup(group, d.navOrder);
+    const moved = move(sorted, id, by);
+    // rebuild the full order: every group keeps its place, this group takes the new order
+    const full = GROUPS.flatMap((g) => (g.sections.some((s) => s.id === id) ? moved : sortGroup(g.sections.map((s) => s.id), d.navOrder)));
+    set({ navOrder: full });
+  };
+  if (!ready) return <Skeleton lines={4} label={t(`${SP}.loading`)} />;
+  return (
+    <Card title={t(`${SP}.custom.title`)} headingLevel={2} data-testid="space-custom">
+      <form noValidate onSubmit={submit} className="st-stack" data-testid="custom-form">
+        <p className="st-small st-muted">{t(`${SP}.custom.hint`)} <a href={`${appHref('settings')}`} data-testid="custom-to-settings">{t(`${SP}.custom.toSettings`)}</a></p>
+
+        <fieldset className="sp-fieldset" data-testid="custom-home">
+          <legend className="sp-legend">{t(`${SP}.custom.home`)}</legend>
+          <ol className="sp-order">
+            {d.homeOrder.map((id, i) => (
+              <li key={id} className={`sp-order__row ${hidden.has(id) ? 'is-off' : ''}`} data-widget-row={id}>
+                <Checkbox label={t(`${SP}.widgets.${id}`)} checked={!hidden.has(id)} onChange={(ev: ChangeEvent<HTMLInputElement>) => toggle(id, ev.target.checked)} data-testid={`show-${id}`} />
+                <span className="sp-order__btns">
+                  <IconButton icon="chevronUp" size="sm" label={t(`${SP}.custom.up`, { name: t(`${SP}.widgets.${id}`) })} disabledReason={i === 0 ? t(`${SP}.custom.first`) : undefined}
+                    onClick={() => set({ homeOrder: move(d.homeOrder, id, -1) })} data-testid={`up-${id}`} />
+                  <IconButton icon="chevronDown" size="sm" label={t(`${SP}.custom.down`, { name: t(`${SP}.widgets.${id}`) })} disabledReason={i === d.homeOrder.length - 1 ? t(`${SP}.custom.last`) : undefined}
+                    onClick={() => set({ homeOrder: move(d.homeOrder, id, 1) })} data-testid={`down-${id}`} />
+                </span>
+              </li>
+            ))}
+          </ol>
+        </fieldset>
+
+        <fieldset className="sp-fieldset" data-testid="custom-nav">
+          <legend className="sp-legend">{t(`${SP}.custom.nav`)}</legend>
+          <p className="st-small st-muted">{t(`${SP}.custom.navHint`)}</p>
+          {GROUPS.map((g) => {
+            const ids = sortGroup(g.sections.map((s) => s.id), d.navOrder);
+            if (ids.length < 2) return null;
+            return (
+              <div key={g.id} className="sp-nav-group">
+                <p className="sp-nav-group__title">{t(`student.groups.${g.id}`)}</p>
+                <ol className="sp-order">
+                  {ids.map((id, i) => (
+                    <li key={id} className="sp-order__row" data-nav-row={id}>
+                      <span>{t(`student.nav.${id}`)}</span>
+                      <span className="sp-order__btns">
+                        <IconButton icon="chevronUp" size="sm" label={t(`${SP}.custom.up`, { name: t(`student.nav.${id}`) })} disabledReason={i === 0 ? t(`${SP}.custom.first`) : undefined}
+                          onClick={() => moveNav(ids, id, -1)} data-testid={`nav-up-${id}`} />
+                        <IconButton icon="chevronDown" size="sm" label={t(`${SP}.custom.down`, { name: t(`student.nav.${id}`) })} disabledReason={i === ids.length - 1 ? t(`${SP}.custom.last`) : undefined}
+                          onClick={() => moveNav(ids, id, 1)} data-testid={`nav-down-${id}`} />
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            );
+          })}
+        </fieldset>
+
+        <Segmented legend={t(`${SP}.custom.tasksView`)} name="space-tasks-view" value={d.tasksView}
+          options={TASK_VIEWS.map((v) => ({ value: v, label: t(`product.student.tasks.when.${v}`) }))} onChange={(v) => set({ tasksView: v as PersonalSpaceInput['tasksView'] })} />
+        <Segmented legend={t(`${SP}.custom.calendarView`)} name="space-cal-view" value={d.calendarView}
+          options={CAL_VIEWS.map((v) => ({ value: v, label: t(`student.calendar.${v}`) }))} onChange={(v) => set({ calendarView: v as PersonalSpaceInput['calendarView'] })} />
+
+        <TextField name="motivation" label={t(`${SP}.custom.motivation`)} hint={t(`${SP}.custom.motivationHint`)} value={d.motivation} maxLength={MOTIVATION_MAX}
+          error={motErr ? t(`product.student.planning.v.${motErr}`) : undefined} onChange={(ev: ChangeEvent<HTMLInputElement>) => set({ motivation: ev.target.value })} />
+
+        {VERSES_APPROVED && <Checkbox label={t(`${SP}.custom.showVerses`)} checked={d.showVerses} onChange={(ev: ChangeEvent<HTMLInputElement>) => set({ showVerses: ev.target.checked })} data-testid="show-verses" />}
+        <Checkbox label={t(`${SP}.custom.showTip`)} checked={d.showTip} onChange={(ev: ChangeEvent<HTMLInputElement>) => set({ showTip: ev.target.checked })} data-testid="show-tip" />
+
+        <div className="pc-actions">
+          <Button type="submit" variant="primary" loading={busy} disabledReason={writeReason} data-testid="custom-save">{t(`${SP}.custom.save`)}</Button>
+          <Button onClick={() => setD(DEFAULT_DRAFT)} disabledReason={writeReason} data-testid="custom-reset">{t(`${SP}.custom.reset`)}</Button>
+        </div>
+      </form>
+    </Card>
   );
 }

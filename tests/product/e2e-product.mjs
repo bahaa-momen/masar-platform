@@ -350,7 +350,7 @@ await test('Student (active): real structure, no sample data; settings saved to 
   await page.waitForSelector('[data-testid=student-app][data-mode=product]');
   // Phase 3B-2: the home page is real; a new student (no semester yet) is invited to create one (was "planned" before).
   await page.waitForSelector('[data-testid=product-home] [data-testid=home-start]', { timeout: 15000 });
-  assert(await page.locator('[data-testid=product-home] [data-testid=home-locked]').count() === 1, 'later widgets not shown locked');
+  assert(await page.locator('[data-testid=product-home] [data-testid=home-customize]').count() === 1, 'customise link missing (8C)');
   assert(await page.locator('[data-testid=sample-strip]').count() === 0, 'sample-data strip present');
   await page.screenshot({ path: `${SHOTS}/08-student-home.png` });
   await go(page, '#app/settings');
@@ -1164,9 +1164,9 @@ await test('Exams, events and home (3B-2): exam with countdown and own readiness
     await page.waitForSelector('[data-testid=home-week-chip]');
     assert(await page.getAttribute('[data-testid=home-week-chip]', 'data-week') === wkNow && await page.getAttribute('[data-testid=home-week-chip]', 'data-total') === wkTotal, `week chip ≠ database (${wkNow}/${wkTotal})`);
   }
-  const lockedText = await page.locator('[data-testid=home-locked]').innerText();
-  // Phase 4A: study hours became a real widget; 5A grades and 5B early warnings too; 8A the notifications; customising (8C) stays locked
-  assert(!lockedText.includes(tr(`${HK}.locked.warnings`)) && !lockedText.includes(tr(`${HK}.locked.notifications`)) && lockedText.includes(tr(`${HK}.locked.customize`)), 'later widgets not shown locked');
+  // Phase 4A: study hours became a real widget; 5A grades and 5B early warnings too; 8A the notifications; 8C: nothing is locked, the page links to «my space»
+  assert(await page.locator('[data-testid=home-locked]').count() === 0, 'a locked widgets area is still shown');
+  assert((await page.locator('[data-testid=home-customize]').innerText()).includes(tr(`${HK}.customize`)), 'customise link missing (8C)');
   assert(await page.locator('[data-testid=home-notices]').count() === 1, 'latest notifications widget missing (8A)');
   await page.waitForSelector('[data-widget=insights]');
   await axeScan(page, 'home', found);
@@ -1183,8 +1183,8 @@ await test('Exams, events and home (3B-2): exam with countdown and own readiness
     await go(page, '#app/home');
     await page.reload();
     await page.waitForFunction(() => document.documentElement.lang === 'en', null, { timeout: 15000 });
-    await page.waitForSelector('[data-testid=home-locked]');
-    assert((await page.locator('[data-testid=home-locked]').innerText()).includes(trEn(`${HK}.locked.customize`)), 'English home texts missing');
+    await page.waitForSelector('[data-testid=home-customize]');
+    assert((await page.locator('[data-testid=home-customize]').innerText()).includes(trEn(`${HK}.customize`)), 'English home texts missing');
     for (const h of [`#app/exams/${examA}`, `#app/tasks/${taskA}`, `#app/calendar/event/${gymFirst}`, '#app/tasks', '#app/calendar']) {
       await go(page, h);
       await page.waitForSelector('#page-title', { timeout: 15000 });
@@ -1424,7 +1424,7 @@ await test('Focus (4A): start linked to a lecture, the timer keeps running acros
   const weekDb = sql(`select coalesce(sum(active_seconds), 0) from public.study_sessions where owner = '${studentId}' and status = 'finished' and (started_at at time zone 'Asia/Hebron')::date >= date_trunc('week', (now() at time zone 'Asia/Hebron')::date + 2)::date - 2`);
   const weekUi = await page.getAttribute('[data-testid=goal-home-week]', 'data-seconds');
   assert(weekUi === weekDb, `home week ${weekUi} vs database ${weekDb}`);
-  assert(!(await page.locator('[data-testid=home-locked]').innerText()).includes(tr('product.student.home.locked.studyHours')), 'study hours still shown locked');
+  assert(await page.locator('[data-widget=study]').count() === 1 && await page.locator('[data-testid=home-locked]').count() === 0, 'study hours widget missing');
   // calendar: the manual session on yesterday, opening it
   await go(page, `#app/calendar/day/${isoIn(-1)}`);
   await W(`[data-testid=calendar] [data-kind=study][data-event="${sessionManual}"] a`);
@@ -1934,7 +1934,7 @@ await test('Grades (5A): a system from the generic 4-point template (Q-21), vali
   await W('[data-testid=planner-gpa-goals]');
   await go(page, '#app/home');
   await W('[data-testid=home-grades]');
-  assert(!(await page.locator('[data-testid=home-locked]').innerText()).includes(tr('product.student.home.locked.warnings')), 'early warnings still shown locked (5B is live)');
+  assert(await page.locator('[data-widget=insights]').count() === 1 && await page.locator('[data-testid=home-locked]').count() === 0, 'early warnings widget missing (5B is live)');
   // English: no missing key (a missing key is a console error)
   sql(`update public.student_preferences set language = 'en' where user_id = '${studentId}'`);
   try {
@@ -3665,6 +3665,172 @@ await test('Search, quick add, ideas and templates (8B): another student finds n
     sql(`delete from public.tasks where owner = '${studentId}' and (id = '${sbTask}' or title in ('مهمة-سريعة', 'اسأل الدكتور عن صيغة التقرير') or exam_id in (select id from public.exams where owner = '${studentId}' and title = 'نهائي-القالب'))`);
     sql(`delete from public.exams where owner = '${studentId}' and (title = 'نهائي-القالب' or (course_id = '${courseA}' and title = '' and kind = 'midterm' and starts_at > now() + interval '11 days'))`);
     sql(`delete from public.calendar_events where owner = '${studentId}' and title = 'موعد-سريع'`);
+  }
+});
+
+// ------------------------------------------------------------------ Phase 8C: my space, the picture, the daily tip
+const SPK = 'product.student.space';
+const PNG1 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+let spName = '';
+
+await test('My space (8C): hide a home card and move one, motivation, default task and calendar views, the menu order inside a group — saved and applied on the home page, the tasks list, the calendar and the menu; the daily tip from the active tips; no verse before the owner approves the list; her name and picture (a non-image refused), the owner sees the picture on her account card; the owner adds a tip (validation), turns it off (audited) and students no longer read it; default layout; English; axe', async () => {
+  sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`);
+  sql(`delete from public.personal_space where owner = '${studentId}'`);
+  spName = sql(`select display_name from public.profiles where id = '${studentId}'`);
+  const found = [];
+  const { page, ctx, logs } = await newPage();
+  const W = (sel, o) => waitNamed(page, sel, { timeout: 20000, ...o });
+  const pick = (sel) => page.locator(sel).evaluate((el) => el.click());
+  let tip = '';
+  try {
+    await login(page, STUDENT);
+    await page.waitForFunction(() => location.hash === '#account');
+    await go(page, '#app/space');
+    await W('[data-testid=space-custom] [data-widget-row=courses]');
+    await W('[data-testid=space-profile]');
+    assert(await page.locator('[data-testid=show-verses]').count() === 0, 'the verses switch shows before the owner approved the list');
+    assert(await page.locator('[data-testid=section-verse]').count() === 0, 'a verse shows before the owner approved the list');
+    await axeScan(page, 'space', found);
+    // the home cards: hide the grades card, move «courses» one place up; motivation; default views; menu
+    await pick('[data-testid=show-grades]');
+    await page.waitForSelector('[data-widget-row=grades].is-off');
+    await clickNamed(page, '[data-testid=up-courses]');
+    assert(await disabled(page, '[data-testid=up-notices]'), 'the first card can still move up');
+    await page.fill('input[name=motivation]', 'خطوة كل يوم');
+    await pick('input[name=space-tasks-view][value=today]');
+    await pick('input[name=space-cal-view][value=week]');
+    await clickNamed(page, '[data-testid=nav-up-exams]');
+    await clickNamed(page, '[data-testid=custom-save]');
+    await waitSql(`select array_to_string(home_hidden, ',') || '|' || home_order[9] || '|' || motivation || '|' || tasks_view || '|' || calendar_view || '|' || (array_position(nav_order, 'exams') < array_position(nav_order, 'tasks'))::text from public.personal_space where owner = '${studentId}'`,
+      'grades|courses|خطوة كل يوم|today|week|true', 'personalisation not stored');
+    // the menu, inside the «planning» group: exams now before tasks; the groups do not move
+    const nav = await page.locator('.st-sidebar .st-nav__link').evaluateAll((els) => els.map((e) => e.getAttribute('data-section')));
+    assert(nav.indexOf('exams') < nav.indexOf('tasks') && nav.indexOf('tasks') > nav.indexOf('home'), `menu order ${nav.join(',')}`);
+    // the home page
+    await go(page, '#app/home');
+    await W('[data-testid=home-dashboard] [data-cell]');
+    const cells = await page.locator('[data-testid=home-dashboard] [data-cell]').evaluateAll((els) => els.map((e) => e.getAttribute('data-cell')));
+    assert(!cells.includes('grades') && cells.indexOf('courses') < cells.indexOf('insights') && cells[0] === 'notices', `home cards ${cells.join(',')}`);
+    assert((await page.locator('[data-testid=home-motivation]').innerText()).includes('خطوة كل يوم'), 'motivation missing on home');
+    await W('[data-testid=home-tip]');
+    tip = await page.getAttribute('[data-testid=home-tip]', 'data-tip');
+    assert(sql(`select active::text from public.daily_tips where id = '${tip}'`) === 'true', 'the tip shown is not an active tip');
+    assert(await page.locator('[data-testid=section-verse]').count() === 0, 'a verse shows on home before approval');
+    await axeScan(page, 'home-space', found);
+    // the default views
+    await go(page, '#app/tasks');
+    await W('input[name=task-when][value=today]:checked');
+    await go(page, '#app/calendar');
+    await W('input[name=cal-view][value=week]:checked');
+    await go(page, '#app/calendar/month');
+    await W('input[name=cal-view][value=month]:checked');
+    // her name
+    await go(page, '#app/space');
+    await W('input[name=display-name]');
+    await page.fill('input[name=display-name]', '');
+    await clickNamed(page, '[data-testid=name-save]');
+    await W('input[name=display-name][aria-invalid=true]');
+    await page.fill('input[name=display-name]', 'اسم-مساحتي');
+    await clickNamed(page, '[data-testid=name-save]');
+    await waitSql(`select display_name from public.profiles where id = '${studentId}'`, 'اسم-مساحتي', 'name not stored');
+    // her picture: a text file is refused, a PNG is made 256 px JPEG and stored at {her id}/avatar
+    await page.setInputFiles('[data-testid=avatar-input]', [{ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('x') }]);
+    await page.waitForTimeout(800);
+    assert(sql(`select count(*) from storage.objects where bucket_id = 'avatars'`) === '0', 'a non-image was stored as the picture');
+    await page.setInputFiles('[data-testid=avatar-input]', [{ name: 'me.png', mimeType: 'image/png', buffer: PNG1 }]);
+    await waitSql(`select name || '|' || (metadata->>'mimetype') from storage.objects where bucket_id = 'avatars'`, `${studentId}/avatar|image/jpeg`, 'picture not stored', 15000);
+    await W('[data-testid=space-profile] [data-testid=avatar-img]');
+    await W('[data-testid=avatar-remove]');
+    await axeScan(page, 'space-profile', found);
+    // default layout (not saved until she saves)
+    await clickNamed(page, '[data-testid=custom-reset]');
+    assert(await page.locator('[data-widget-row=grades].is-off').count() === 0 && (await page.inputValue('input[name=motivation]')) === '', 'default layout did not reset the form');
+    assert(sql(`select tasks_view from public.personal_space where owner = '${studentId}'`) === 'today', 'reset was saved without pressing save');
+    // English
+    sql(`update public.student_preferences set language = 'en' where user_id = '${studentId}'`);
+    await page.reload();
+    await page.waitForFunction(() => document.documentElement.lang === 'en', null, { timeout: 15000 });
+    await W('[data-testid=space-custom]');
+    assert((await page.locator('[data-testid=space-custom]').innerText()).includes(trEn(`${SPK}.custom.nav`)), 'English space texts missing');
+    await go(page, '#app/home');
+    await W('[data-testid=home-tip]');
+    assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+  } finally { sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`); await ctx.close(); }
+
+  // the owner: the picture on her account card; the daily tips
+  const o = await ownerPage();
+  let mine = '';
+  try {
+    const OW = (sel, opt) => waitNamed(o.page, sel, { timeout: 20000, ...opt });
+    await go(o.page, `#admin/students/${studentId}`);
+    await OW('[data-testid=student-avatar][data-has=true] [data-testid=student-avatar-img]');
+    await go(o.page, '#admin/announcements');
+    await OW('[data-testid=tips-admin] [data-testid=tip-list] [data-tip]');
+    await clickNamed(o.page, '[data-testid=tip-add]');
+    await OW('[data-testid=tip-form]');
+    await clickNamed(o.page, '[data-testid=tip-save]');
+    await OW('textarea[name=tip-body][aria-invalid=true]');
+    await o.page.fill('textarea[name=tip-body]', 'نصيحة-الاختبار: راجع ملخصك قبل النوم.');
+    await o.page.selectOption('[data-testid=tip-occasion]', 'exams');
+    await axeScan(o.page, 'admin-tip-form', found);
+    await clickNamed(o.page, '[data-testid=tip-save]');
+    await waitSql(`select occasion || '|' || active from public.daily_tips where body like 'نصيحة-الاختبار%'`, 'exams|true', 'tip not stored');
+    mine = sql(`select id from public.daily_tips where body like 'نصيحة-الاختبار%'`);
+    assert(sql(`select count(*) from public.audit_log where action = 'tip.create' and target_id = '${mine}'`) === '1', 'adding a tip not audited');
+    await o.page.selectOption('[data-testid=tip-filter]', 'exams');
+    await clickNamed(o.page, `[data-tip="${mine}"] [data-testid=tip-toggle]`);
+    await waitSql(`select active::text from public.daily_tips where id = '${mine}'`, 'false', 'turning the tip off not stored');
+    assert(sql(`select count(*) from public.audit_log where action = 'tip.update' and target_id = '${mine}'`) === '1', 'turning off not audited');
+    await OW(`[data-tip="${mine}"][data-active=false]`);
+    await axeScan(o.page, 'admin-tips', found);
+  } finally { await o.ctx.close(); }
+  const reads = sql(`set role authenticated; select set_config('request.jwt.claims', '{"sub":"${studentId}","role":"authenticated","aal":"aal1"}', false); select count(*) from public.daily_tips where id = '${mine}'`).split('\n').filter(Boolean).pop();
+  assert(reads === '0', 'the student still reads a turned-off tip');
+  sql(`delete from public.daily_tips where id = '${mine}'`);
+  const serious = found.filter((v) => ['serious', 'critical'].includes(v.impact));
+  assert(!serious.length, `axe: ${JSON.stringify(serious)}`);
+  return `${found.length} minor axe findings`;
+});
+
+await test('My space (8C): another student reads none of it (not her row, not her picture); the owner reads no personal space; read-only keeps the page and the home page as she arranged them with every change unavailable, nothing written; removing the picture', async () => {
+  const other = sql(`select id from public.profiles where email = 'student2@example.com'`);
+  const as = (uid, aal, q) => sql(`set role authenticated; select set_config('request.jwt.claims', '{"sub":"${uid}","role":"authenticated","aal":"${aal}"}', false); ${q}`).split('\n').filter(Boolean).pop();
+  assert(as(other, 'aal1', 'select count(*) from public.personal_space') === '0', 'another student reads the personal space');
+  assert(as(other, 'aal1', `select count(*) from storage.objects where bucket_id = 'avatars'`) === '0', 'another student reads the picture');
+  const owner = sql(`select id from public.profiles where email = '${OWNER}'`);
+  assert(as(owner, 'aal2', 'select count(*) from public.personal_space') === '0', 'the owner reads the personal space');
+  const before = sql(`select updated_at::text from public.personal_space where owner = '${studentId}'`);
+  sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);
+  try {
+    const { page, ctx, logs } = await newPage();
+    await login(page, STUDENT);
+    await page.waitForFunction(() => location.hash === '#account');
+    await go(page, '#app/space');
+    await waitNamed(page, '[data-testid=space-custom] [data-widget-row=grades].is-off', { timeout: 20000 });
+    for (const sel of ['custom-save', 'custom-reset', 'name-save', 'avatar-pick', 'avatar-remove']) assert(await disabled(page, `[data-testid=${sel}]`), `${sel} available in read-only`);
+    await go(page, '#app/home');
+    await waitNamed(page, '[data-testid=home-motivation]', { timeout: 20000 });
+    assert(await page.locator('[data-cell=grades]').count() === 0, 'the hidden card shows in read-only');
+    assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+    await ctx.close();
+    assert(sql(`select updated_at::text from public.personal_space where owner = '${studentId}'`) === before, 'the personal space was written in read-only');
+  } finally {
+    sql(`update public.subscriptions set expires_at = now() + interval '30 days' where student_id = '${studentId}' and status = 'active'`);
+  }
+  // removing the picture (full access again)
+  const { page, ctx } = await newPage();
+  try {
+    await login(page, STUDENT);
+    await page.waitForFunction(() => location.hash === '#account');
+    await go(page, '#app/space');
+    await waitNamed(page, '[data-testid=avatar-remove]', { timeout: 20000 });
+    await clickNamed(page, '[data-testid=avatar-remove]');
+    await waitSql(`select count(*) from storage.objects where bucket_id = 'avatars'`, '0', 'picture not removed', 15000);
+    await waitNamed(page, '[data-testid=space-profile] [data-testid=avatar-initial]', { timeout: 15000 });
+  } finally {
+    await ctx.close();
+    sql(`delete from public.personal_space where owner = '${studentId}'`);
+    if (spName) sql(`update public.profiles set display_name = '${spName.replace(/'/g, "''")}' where id = '${studentId}'`);
   }
 });
 

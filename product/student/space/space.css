@@ -8,3 +8,31 @@
 .sp-idea__main p { margin: 0; }
 .sp-idea__body { white-space: pre-wrap; overflow-wrap: anywhere; }
 .sp-idea__actions { flex: none; display: flex; gap: var(--space-1); align-items: center; flex-wrap: wrap; }
+
+/* Phase 8C — profile, personalisation, the verse and the daily tip. */
+.sp-profile { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: flex-start; }
+.sp-profile__pic { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); flex: none; max-inline-size: 16rem; text-align: center; }
+.sp-profile__pic p { margin: 0; }
+.sp-profile__btns { display: flex; gap: var(--space-1); flex-wrap: wrap; justify-content: center; }
+.sp-profile__name { flex: 1 1 16rem; min-inline-size: 0; }
+.sp-avatar { border-radius: var(--radius-pill); object-fit: cover; border: 1px solid var(--color-line); background: var(--color-surface-2); }
+.sp-avatar--initial { display: inline-flex; align-items: center; justify-content: center; color: var(--color-brand); background: var(--color-brand-soft); font-weight: var(--weight-semibold); font-size: var(--text-lg); }
+
+.sp-fieldset { border: 1px solid var(--color-line); border-radius: var(--radius-md); padding: var(--space-3); margin: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.sp-legend { font-weight: var(--weight-semibold); padding-inline: var(--space-1); }
+.sp-order { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.sp-order__row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding-block: var(--space-1); padding-inline: var(--space-2); border-radius: var(--radius-md); background: var(--color-surface); border: 1px solid var(--color-line); }
+.sp-order__row.is-off { border-style: dashed; background: var(--color-surface-2); }
+.sp-order__btns { display: flex; gap: var(--space-1); flex: none; }
+.sp-nav-group { display: flex; flex-direction: column; gap: var(--space-1); }
+.sp-nav-group__title { margin: 0; font-size: var(--text-sm); color: var(--color-muted); font-weight: var(--weight-semibold); }
+
+.sp-verse { margin: 0 0 var(--space-3); padding-block: var(--space-2); padding-inline: var(--space-3); border-inline-start: 3px solid var(--color-gold); background: var(--color-gold-soft); border-radius: var(--radius-md); }
+.sp-verse__text { margin: 0; font-size: var(--text-lg); line-height: 2; color: var(--color-ink); }
+.sp-verse__ref { font-size: var(--text-xs); color: var(--color-muted); }
+
+.sp-home { display: flex; flex-direction: column; gap: var(--space-2); margin-block-end: var(--space-3); }
+.sp-motivation { margin: 0; display: flex; align-items: center; gap: var(--space-2); font-weight: var(--weight-semibold); color: var(--color-brand); overflow-wrap: anywhere; }
+.sp-tip { padding-block: var(--space-2); padding-inline: var(--space-3); border-radius: var(--radius-md); background: var(--color-brand-soft); border: 1px solid var(--color-line); }
+.sp-tip__title { margin: 0 0 var(--space-1); display: flex; align-items: center; gap: var(--space-1); font-size: var(--text-sm); font-weight: var(--weight-semibold); color: var(--color-brand); }
+.sp-tip__body { margin: 0; overflow-wrap: anywhere; }

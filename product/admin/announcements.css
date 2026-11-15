@@ -4,3 +4,10 @@
 .an-meta { margin: 0; }
 .an-row { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .an-row > * { flex: 1 1 10rem; }
+
+/* Phase 8C — the daily tips */
+.an-tip { display: flex; flex-direction: column; gap: var(--space-1); padding-block: var(--space-2); padding-inline: var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface); }
+.an-tip[data-active='false'] { border-style: dashed; background: var(--color-surface-2); }
+.an-tip p { margin: 0; }
+.an-tip__actions { display: flex; gap: var(--space-1); flex-wrap: wrap; }
+.ad-avatar { border-radius: var(--radius-pill); object-fit: cover; border: 1px solid var(--color-line); }

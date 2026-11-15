@@ -33,6 +33,9 @@ import { NotifyBell } from './notify/parts';
 import { SearchButton } from './search/SearchDialog';
 import { QuickAdd } from './capture/QuickAdd';
 import { ProductSpace } from './space/SpacePages';
+import { SpaceProvider, useSpace } from './space/SpaceProvider';
+import { SectionVerse } from './space/parts';
+import { sortGroup } from './space/model';
 import '../../src/features/app/app.css';
 import './theme.css';
 
@@ -41,6 +44,7 @@ import './theme.css';
  * read the student's own data; every other section says which phase builds it.
  * No simulation controls. Phase 8A: the notification bell is real (NotifyProvider computes the
  * notifications from the student's records). Phase 8B: the global search (Ctrl+K) and quick add are real.
+ * Phase 8C: «my space» (SpaceProvider) orders the menu inside each group and adds the reviewed verse.
  * The account gate (pending / suspended / locked) is the approved 1D gate, without its simulation part.
  */
 function useAppPath(): AppPath | null {
@@ -68,13 +72,14 @@ function NavLink({ id, current, onNavigate }: { id: SectionId; current: boolean;
 
 function NavGroups({ current, onNavigate, idPrefix }: { current: string; onNavigate?: () => void; idPrefix: string }) {
   const { t } = useApp();
+  const { space } = useSpace();
   return (
     <>
       {GROUPS.map((g) => (
         <div key={g.id} className="st-nav__group" role="group" aria-labelledby={`${idPrefix}-${g.id}`}>
           <p id={`${idPrefix}-${g.id}`} className="st-nav__group-title">{t(`student.groups.${g.id}`)}</p>
           <ul className="st-nav__list">
-            {g.sections.map((s) => <li key={s.id}><NavLink id={s.id} current={current === s.id} onNavigate={onNavigate} /></li>)}
+            {sortGroup(g.sections.map((s) => s.id), space.navOrder).map((id) => <li key={id}><NavLink id={id} current={current === id} onNavigate={onNavigate} /></li>)}
           </ul>
         </div>
       ))}
@@ -146,7 +151,7 @@ function Shell({ current, children }: { current: string; children: ReactNode }) 
           </div>
         </header>
         <Banners />
-        <main id="main" tabIndex={-1} className="st-main">{children}</main>
+        <main id="main" tabIndex={-1} className="st-main"><SectionVerse section={current} />{children}</main>
       </div>
       <nav className="st-bottombar" aria-label={t('student.shell.bottomNav')}>
         <ul>
@@ -222,7 +227,7 @@ export function ProductStudentApp() {
     <AccessProvider value={access}>
       {/* Phase 4A: the running study session lives above the pages, so it keeps counting between them. */}
       {/* Phase 8A: the notifications too (the bell in the top bar, the reminders on the item pages). */}
-      <FocusProvider><NotifyProvider><Shell current={page.id}>{page.node}</Shell></NotifyProvider></FocusProvider>
+      <FocusProvider><NotifyProvider><SpaceProvider><Shell current={page.id}>{page.node}</Shell></SpaceProvider></NotifyProvider></FocusProvider>
     </AccessProvider>
   );
 }

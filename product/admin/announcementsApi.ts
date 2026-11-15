@@ -112,3 +112,21 @@ export function formOf(a: AdminAnnouncement | null, zone: string): AnnForm {
   const e = a.endsAt ? wall(a.endsAt, zone) : { date: '', time: '' };
   return { title: a.title, body: a.body, link: a.linkUrl ?? '', startNow: false, startDate: s.date, startTime: s.time, endDate: e.date, endTime: e.time };
 }
+
+// ------------------------------------------------------------------ Phase 8C: the daily tips (Q-65 c)
+export type TipOccasion = 'general' | 'ramadan' | 'semester_start' | 'exams';
+export const TIP_OCCASIONS: TipOccasion[] = ['general', 'ramadan', 'semester_start', 'exams'];
+export const TIP_MAX = 300;
+export interface AdminTip { id: string; body: string; occasion: TipOccasion; active: boolean; updatedAt: string }
+
+export async function loadTipsAdmin(sb: SupabaseClient): Promise<AdminTip[]> {
+  const { data, error } = await sb.from('daily_tips').select('id,body,occasion,active,updated_at').order('created_at', { ascending: true }).limit(1000);
+  if (error) throw toAnnError(error);
+  return ((data ?? []) as Row[]).map((r) => ({ id: String(r.id), body: String(r.body), occasion: String(r.occasion) as TipOccasion, active: r.active !== false, updatedAt: String(r.updated_at) }));
+}
+/** Create (id null) or edit; turning a tip off is an edit with active = false. Audited by the database. */
+export async function saveTip(sb: SupabaseClient, id: string | null, f: { body: string; occasion: TipOccasion; active: boolean }): Promise<string> {
+  const { data, error } = await sb.rpc('admin_tip_save', { p_id: id, p_body: f.body.trim(), p_occasion: f.occasion, p_active: f.active });
+  if (error) throw toAnnError(error);
+  return String(data);
+}

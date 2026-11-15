@@ -1602,3 +1602,85 @@ export async function createTemplate(name: string, items: TemplateItem[]): Promi
 export async function deleteTemplate(id: string): Promise<void> {
   one(await run(browserClient().from('user_templates').delete().eq('id', id).select('id')) as Row[]);
 }
+
+// ------------------------------------------------------------------ Phase 8C (supabase/migrations/20261126000100_space_8c.sql)
+/** «My space» (one row per student; none yet = the defaults). Ids are checked by the database. */
+export interface PersonalSpace {
+  id: string | null;
+  homeOrder: string[]; homeHidden: string[]; navOrder: string[];
+  motivation: string; tasksView: 'open' | 'today' | 'week' | 'all'; calendarView: 'month' | 'week' | 'day';
+  showVerses: boolean; showTip: boolean;
+}
+export type PersonalSpaceInput = Omit<PersonalSpace, 'id'>;
+export const DEFAULT_SPACE: PersonalSpace = {
+  id: null, homeOrder: [], homeHidden: [], navOrder: [], motivation: '', tasksView: 'open', calendarView: 'month', showVerses: true, showTip: true,
+};
+export interface DailyTip { id: string; body: string; occasion: 'general' | 'ramadan' | 'semester_start' | 'exams' }
+export const DISPLAY_NAME_MAX = 120;
+export const AVATAR_MAX_BYTES = 1048576;
+
+const SPACE_COLS = 'id,home_order,home_hidden,nav_order,motivation,tasks_view,calendar_view,show_verses,show_tip';
+const strs = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
+const toSpace = (r: Row): PersonalSpace => ({
+  id: String(r.id), homeOrder: strs(r.home_order), homeHidden: strs(r.home_hidden), navOrder: strs(r.nav_order),
+  motivation: String(r.motivation ?? ''),
+  tasksView: (['open', 'today', 'week', 'all'].includes(String(r.tasks_view)) ? r.tasks_view : 'open') as PersonalSpace['tasksView'],
+  calendarView: (['month', 'week', 'day'].includes(String(r.calendar_view)) ? r.calendar_view : 'month') as PersonalSpace['calendarView'],
+  showVerses: r.show_verses !== false, showTip: r.show_tip !== false,
+});
+const spaceRow = (v: PersonalSpaceInput): Row => ({
+  home_order: v.homeOrder, home_hidden: v.homeHidden, nav_order: v.navOrder, motivation: v.motivation.trim(),
+  tasks_view: v.tasksView, calendar_view: v.calendarView, show_verses: v.showVerses, show_tip: v.showTip,
+});
+
+export async function loadSpace(): Promise<PersonalSpace> {
+  const rows = await loadAll('personal_space', SPACE_COLS, 1);
+  return rows[0] ? toSpace(rows[0]) : DEFAULT_SPACE;
+}
+/** Creates her row the first time, then updates it. */
+export async function saveSpace(current: PersonalSpace, v: PersonalSpaceInput): Promise<PersonalSpace> {
+  if (current.id === null) {
+    return toSpace(await run(browserClient().from('personal_space').insert(spaceRow(v)).select(SPACE_COLS).single()) as unknown as Row);
+  }
+  return toSpace(one(await run(browserClient().from('personal_space').update(spaceRow(v)).eq('id', current.id).select(SPACE_COLS)) as Row[]));
+}
+
+/** The active tips (the database shows a student only the active ones, and none without access). */
+export async function loadTips(): Promise<DailyTip[]> {
+  const rows = await loadAll('daily_tips', 'id,body,occasion,active', 1000);
+  return rows.filter((r) => r.active !== false).map((r) => ({ id: String(r.id), body: String(r.body), occasion: String(r.occasion) as DailyTip['occasion'] }));
+}
+
+/** Her name on the account card (the column a student may change, D-03). */
+export async function updateDisplayName(name: string): Promise<void> {
+  const { data } = await browserClient().auth.getSession();
+  const uid = data.session?.user.id;
+  if (!uid) throw new AcademicError('unknown', 'no session');
+  one(await run(browserClient().from('profiles').update({ display_name: name.trim() }).eq('id', uid).select('id')) as Row[]);
+}
+
+const avatarPath = async (): Promise<string> => {
+  const { data } = await browserClient().auth.getSession();
+  const uid = data.session?.user.id;
+  if (!uid) throw new AcademicError('unknown', 'no session');
+  return `${uid}/avatar`;
+};
+/** A short-lived link to her picture, or null when she has none. */
+export async function avatarUrl(): Promise<string | null> {
+  const path = await avatarPath();
+  const { data, error } = await browserClient().storage.from('avatars').createSignedUrl(path, 3600);
+  if (error || !data?.signedUrl) return null;
+  return data.signedUrl;
+}
+/** Uploads (or replaces) her picture; `blob` is already the 256 px image the browser made. */
+export async function uploadAvatar(blob: Blob): Promise<void> {
+  if (blob.size > AVATAR_MAX_BYTES) throw new AcademicError('invalid', 'avatar too big');
+  const path = await avatarPath();
+  const { error } = await browserClient().storage.from('avatars').upload(path, blob, { upsert: true, contentType: blob.type || 'image/jpeg', cacheControl: '60' });
+  if (error) throw new AcademicError(/row-level|security|403|unauthor/i.test(error.message) ? 'readOnly' : 'uploadFailed', error.message);
+}
+export async function removeAvatar(): Promise<void> {
+  const path = await avatarPath();
+  const { error } = await browserClient().storage.from('avatars').remove([path]);
+  if (error) throw new AcademicError('unknown', error.message);
+}

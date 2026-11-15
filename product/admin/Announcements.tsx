@@ -12,6 +12,7 @@ import {
   BODY_MAX, TITLE_MAX, annErrors, annPayload, formOf, loadAnnouncements, saveAnnouncement, statusOf, stopAnnouncement, toAnnError,
   type AdminAnnouncement, type AnnForm, type AnnouncementStatus,
 } from './announcementsApi';
+import { Tips } from './Tips';
 import './announcements.css';
 
 /**
@@ -19,7 +20,7 @@ import './announcements.css';
  * (the owner by default; others when the owner grants it). A message to every subscriber: title,
  * text, an optional https link, from now or a set time, until an optional end; edit, or stop it for
  * good. Every change goes through an audited database function. Students see it on their home page
- * and among their notifications, and can hide it for themselves.
+ * and among their notifications, and can hide it for themselves. Phase 8C: the daily tips (Tips.tsx) below.
  */
 const A = 'product.admin.announcements';
 const TONE: Record<AnnouncementStatus, 'brand' | 'gold' | 'neutral' | 'danger'> = { running: 'brand', scheduled: 'gold', ended: 'neutral', stopped: 'neutral' };
@@ -76,6 +77,7 @@ export function Announcements() {
           </ul>
         )}
         <p className="ad-small ad-muted">{t(`${A}.privacy`)}</p>
+        <Tips />
       </div>
       <AnnDialog dialog={dialog?.kind === 'add' || dialog?.kind === 'edit' ? dialog : null} onClose={() => setDialog(null)} onDone={done} />
       <StopDialog a={dialog?.kind === 'stop' ? dialog.a : null} onClose={() => setDialog(null)} onDone={done} />

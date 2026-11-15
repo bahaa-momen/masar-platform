@@ -1,6 +1,7 @@
 import { LinkedFiles } from '../library/parts';
 import { useState } from 'react';
 import type { ChangeEvent } from 'react';
+import { useSpace } from '../space/SpaceProvider';
 import { useApp } from '../../../src/i18n/I18nProvider';
 import { Badge, Button, Card, Checkbox, Select, TextField } from '../../../src/components/ui';
 import { EmptyState } from '../../../src/components/states';
@@ -168,11 +169,12 @@ function TaskDetail({ id, data }: { id: string; data: AcademicData }) {
 /** #app/tasks · #app/tasks/:id */
 export function TasksPages({ rest, data }: { rest: string[]; data: AcademicData }) {
   const { t } = useApp();
+  const { space } = useSpace();
   if (rest[0]) return <TaskDetail id={rest[0]} data={data} />;
   return (
     <>
       <PageHeader title={t('student.nav.tasks')} description={t(`${PT}.desc`)} />
-      <TaskList data={data} />
+      <TaskList key={space.tasksView} data={data} initialWhen={space.tasksView} />
     </>
   );
 }

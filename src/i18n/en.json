@@ -1199,7 +1199,8 @@
         "settings": "Settings",
         "account": "Account",
         "library": "Public library",
-        "announcement": "Announcement"
+        "announcement": "Announcement",
+        "tip": "Daily tip"
       },
       "actions": {
         "student": {
@@ -1264,6 +1265,10 @@
           "create": "Announcement published",
           "update": "Announcement edited",
           "stop": "Announcement stopped"
+        },
+        "tip": {
+          "create": "Add a daily tip",
+          "update": "Edit a daily tip"
         }
       }
     },
@@ -2953,14 +2958,6 @@
           "desc": "Everything on this page comes from your data: create your current semester and add its courses, then your timetable, tasks and exams.",
           "action": "Create a semester"
         },
-        "locked": {
-          "title": "Coming in later phases",
-          "studyHours": "Study hours and focus timer — Phase 4",
-          "grades": "Grades, GPA and early warnings — Phase 5",
-          "notifications": "Notifications and reminders — Phase 8",
-          "customize": "Customising the home page — Phase 8",
-          "warnings": "Early warnings, explained suggestions and the progress page — Phase 5"
-        },
         "quick": {
           "task": "New task",
           "exam": "New exam",
@@ -2991,7 +2988,8 @@
           "more": "Progress page",
           "none": "No new warnings",
           "moreN": "and {n} more on the progress page."
-        }
+        },
+        "customize": "Customise the home page in “My space”"
       },
       "focus": {
         "desc": "A focus timer that measures your actual study time on the server: paused and break time never counts.",
@@ -4785,9 +4783,7 @@
         "title": "Title"
       },
       "space": {
-        "desc": "Your own space: the ideas box now, and personalising the platform soon.",
-        "laterTitle": "Personalising — coming in this phase",
-        "laterDesc": "The home page's order and cards, your picture, your motivational message, the order of sections, the verses and the daily tip.",
+        "desc": "Your own space: your picture and name, the platform arranged your way, and your ideas box.",
         "added": "Idea saved.",
         "converted": "It is now a task. Complete it from «Tasks».",
         "saved": "Change saved.",
@@ -4813,6 +4809,57 @@
           "deleteDesc": "This idea is deleted for good.",
           "deleteKeepsTask": "This idea is deleted for good. The task you made from it stays.",
           "text": "Text"
+        },
+        "verse": {
+          "label": "Verse"
+        },
+        "tip": {
+          "title": "Today's tip"
+        },
+        "profile": {
+          "title": "Your picture and name",
+          "name": "Your name as shown in the platform",
+          "add": "Add a picture",
+          "change": "Change picture",
+          "remove": "Remove picture",
+          "picHint": "JPEG, PNG or WebP. Made small on your device before upload.",
+          "badImage": "The picture could not be read. Choose a JPEG, PNG or WebP file.",
+          "picSaved": "Picture saved.",
+          "picRemoved": "Picture removed.",
+          "nameSaved": "Name saved."
+        },
+        "widgets": {
+          "notices": "Notifications",
+          "today": "Today's lectures",
+          "tasks": "Tasks",
+          "exams": "Coming exams",
+          "events": "Today's events",
+          "study": "Study hours",
+          "plan": "Today's plan",
+          "grades": "Averages",
+          "insights": "Smart warnings",
+          "courses": "Current courses"
+        },
+        "custom": {
+          "title": "Personalise the platform",
+          "hint": "Arrange the home page and the menu your way, then press “Save”. Theme and colour are in settings:",
+          "toSettings": "Open settings",
+          "home": "Home page cards (show and order)",
+          "nav": "Order of the menu sections",
+          "navHint": "The order changes inside each group only.",
+          "up": "Move “{name}” up",
+          "down": "Move “{name}” down",
+          "first": "Already first",
+          "last": "Already last",
+          "tasksView": "Default view of the tasks list",
+          "calendarView": "Default view of the calendar",
+          "motivation": "Your motivational message",
+          "motivationHint": "Shown at the top of the home page. Up to 200 characters.",
+          "showVerses": "Show a short verse at the top of some sections",
+          "showTip": "Show today's tip on the home page",
+          "save": "Save",
+          "reset": "Default layout",
+          "saved": "Saved."
         }
       },
       "templates": {
@@ -5149,6 +5196,57 @@
         "stopTitle": "Stop «{title}»",
         "stopDesc": "The announcement disappears for every subscriber at once, and stays here and in the audit log. It cannot run again (write a new one if needed).",
         "stopped": "«{title}» stopped."
+      },
+      "avatar": {
+        "title": "Profile picture",
+        "loading": "Loading…",
+        "none": "The student has not added a picture.",
+        "alt": "The student's picture"
+      },
+      "tips": {
+        "title": "Daily tips",
+        "desc": "A short study tip on the student's home page, one a day by occasion. Attributed to no one. Every change is in the audit log.",
+        "add": "Add a tip",
+        "addTitle": "New tip",
+        "editTitle": "Edit tip",
+        "edit": "Edit",
+        "turnOff": "Turn off",
+        "turnOn": "Turn on",
+        "off": "Off",
+        "turnedOff": "Tip turned off.",
+        "turnedOn": "Tip turned on.",
+        "added": "Tip added.",
+        "saved": "Saved.",
+        "loading": "Loading…",
+        "loadError": "The tips could not be loaded.",
+        "empty": "No tips here",
+        "filter": "Occasion",
+        "all": "All ({n})",
+        "body": "Text",
+        "bodyHint": "One line, up to 300 characters.",
+        "occasionLabel": "Occasion",
+        "activeLabel": "On (students see it)",
+        "cancel": "Cancel",
+        "save": "Save",
+        "occasion": {
+          "general": "General",
+          "ramadan": "Ramadan",
+          "semester_start": "Start of semester",
+          "exams": "Exam days"
+        },
+        "v": {
+          "required": "Write the text.",
+          "tooLong": "Longer than 300 characters.",
+          "lines": "One line only."
+        },
+        "errors": {
+          "forbidden": "You do not hold the announcements permission, or the two-step session ended.",
+          "notFound": "The announcement was not found. Refresh the page.",
+          "body": "The tip text is not valid (one line, up to 300 characters).",
+          "limit": "The tips limit is reached.",
+          "network": "Could not connect. Try again.",
+          "unknown": "Something unexpected went wrong. Try again."
+        }
       }
     },
     "mfa": {

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { useApp } from '../../../src/i18n/I18nProvider';
 import { useAuth } from '../../../src/services/auth';
 import { Badge, Card, Progress } from '../../../src/components/ui';
-import { EmptyState, PlannedNotice } from '../../../src/components/states';
+import { EmptyState } from '../../../src/components/states';
 import { Icon, type IconName } from '../../../src/components/icons/Icon';
 import { formatDate, formatNumber, formatPercent } from '../../../src/lib/format';
 import { useNow } from '../../../src/lib/useNow';
@@ -30,6 +30,9 @@ import { useInsights } from '../insights/InsightsPages';
 import { I as IN, useInsightParams } from '../insights/parts';
 import { viewOf } from '../insights/model';
 import { AnnouncementBanner, HomeNotices } from '../notify/parts';
+import { useSpace } from '../space/SpaceProvider';
+import { visibleWidgets, type HomeWidget } from '../space/model';
+import { HomeSpaceLine } from '../space/parts';
 
 const H = 'product.student.home';
 
@@ -44,8 +47,8 @@ const More = ({ href, label }: { href: string; label: string }) => <a href={href
 /**
  * The real home page (plan §7): today's lectures and events, tasks due soon and late ones, the
  * coming exams and the current courses — all from the student's own data. Widgets of later phases
- * are shown locked with their phase (customising 8C; Phase 8A made the notifications real: the
- * running announcements on top and the latest unread notifications next to the locked widget). Phase 4A adds the
+ * (Phase 8A: the running announcements on top, the latest unread notifications as a widget; Phase 8C:
+ * the widgets show in the order she chose on «my space», hidden ones left out). Phase 4A adds the
  * real study-hours widget (finished sessions of today and this week against the student's goals).
  */
 export function HomePage({ data }: { data: AcademicData }) {
@@ -74,7 +77,122 @@ export function HomePage({ data }: { data: AcademicData }) {
   const exams = filterExams(data.exams, 'upcoming', '', now).filter((x) => !data.courses.find((c) => c.id === x.courseId)?.archivedAt).slice(0, 3);
   const courses = sem ? data.courses.filter((c) => c.semesterId === sem.id && activeCourse(c)) : [];
   const course = (id: string | null) => data.courses.find((c) => c.id === id);
+  const { space } = useSpace();
+  const shown = visibleWidgets(space.homeOrder, space.homeHidden);
 
+  const cells: Record<HomeWidget, ReactNode> = {
+    notices: <HomeNotices />,
+    today: (
+        <Widget id="today" title={t('student.home.today')} action={<More href={appHref('timetable')} label={t('student.home.toTimetable')} />}>
+          {lectures.length === 0 ? <EmptyState icon="calendar" title={t('student.home.noLectures')} /> : (
+            <ol className="st-timeline" data-testid="home-lectures">
+              {lectures.map(({ l, state }) => (
+                <li key={l.id} className={`st-timeline__item is-${state} ${l.cancelledAt ? 'is-cancelled' : ''}`} data-lecture={l.id} data-state={state}>
+                  <span className="st-timeline__time num">{formatClock(l.startsAt, fmt)}</span>
+                  <a href={appHref('lectures', l.id)} className="st-timeline__body">
+                    <CourseDot c={course(l.courseId)} />
+                    <span className="st-muted st-small">{lectureName(l, numbers.get(l.id))}</span>
+                  </a>
+                  {l.cancelledAt ? <Badge tone="danger">{t('product.student.lectures.cancelled')}</Badge>
+                    : state !== 'later' && <Badge tone={state === 'now' ? 'success' : state === 'next' ? 'brand' : 'neutral'}>{t(`student.home.state.${state}`)}</Badge>}
+                  <LectureLinks l={l} now={now} />
+                </li>
+              ))}
+            </ol>
+          )}
+        </Widget>
+    ),
+    tasks: (
+        <Widget id="tasks" title={t('student.home.tasks')} action={<More href={appHref('tasks')} label={t('student.home.allTasks')} />}>
+          {tasks.overdue > 0 && <p className="st-alert-line" data-testid="home-overdue" data-count={tasks.overdue}><Icon name="alert" size={16} /> {t('student.home.overdue', { n: n(tasks.overdue) })}</p>}
+          {tasks.list.length === 0 ? <EmptyState icon="tasks" title={t('student.home.noTasks')} /> : (
+            <ul className="st-list" data-testid="home-tasks">
+              {tasks.list.map((x) => (
+                <li key={x.id} className="st-list__row" data-task={x.id}>
+                  <TaskDoneButton task={x} />
+                  <div className="st-list__main">
+                    <a href={appHref('tasks', x.id)} className="st-list__title">{x.title}</a>
+                    <p className="st-small st-muted">{x.courseId ? <CourseDot c={course(x.courseId)} /> : t('product.student.planning.noCourse')}</p>
+                  </div>
+                  <span className={isOverdue(x, now) ? 'st-due is-late' : 'st-due'}>{due(x)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {tasks.more > 0 && <p className="st-small st-muted">{t(`${H}.more`, { n: n(tasks.more) })}</p>}
+        </Widget>
+    ),
+    exams: (
+        <Widget id="exams" title={t('student.home.exams')} action={<More href={appHref('exams')} label={t('student.home.allExams')} />}>
+          {exams.length === 0 ? <EmptyState icon="flag" title={t('student.home.noExams')} /> : (
+            <ul className="st-list" data-testid="home-exams">
+              {exams.map((x) => {
+                const text = cd(x, now);
+                return (
+                  <li key={x.id} className="st-exam" data-exam={x.id}>
+                    <a href={appHref('exams', x.id)} className="st-list__title">{examName(x, data)}</a>
+                    <p className="st-countdown num"><span aria-hidden="true">{text}</span><span className="visually-hidden">{t(`${PX}.countdown.sr`, { v: text })}</span></p>
+                    {x.readiness !== null && <Progress value={x.readiness} label={t(`${PX}.readiness.label`)} valueText={formatPercent(x.readiness / 100, fmt)} />}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Widget>
+    ),
+    events: (
+        <Widget id="events" title={t(`${H}.events`)} action={<More href={appHref('calendar', 'day', today)} label={t(`${H}.toCalendar`)} />}>
+          {events.length === 0 ? <EmptyState icon="calendar" title={t(`${H}.noEvents`)} /> : (
+            <ul className="st-list" data-testid="home-events">
+              {events.map((e) => (
+                <li key={e.id} className="st-list__row" data-event={e.id}>
+                  <Icon name={e.kind === 'milestone' ? 'star' : 'calendar'} size={16} />
+                  <div className="st-list__main">
+                    <a href={appHref('calendar', 'event', e.id)} className={`st-list__title ${e.cancelledAt ? 'is-done' : ''}`}>{e.title}</a>
+                    <p className="st-small st-muted">{eventWhen(e)}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Widget>
+    ),
+    study: (
+        <StudyWidget data={data} />
+    ),
+    plan: (
+        <PlanWidget data={data} />
+    ),
+    grades: (
+        <GradesWidget data={data} sem={sem ?? null} />
+    ),
+    insights: (
+        <InsightsWidget data={data} />
+    ),
+    courses: (
+        <Widget id="courses" title={t(`${H}.courses`)} action={<More href={appHref('courses')} label={t(`${H}.toCourses`)} />}>
+          {!sem ? <EmptyState icon="book" title={t(`${H}.noSemester`)} /> : courses.length === 0 ? <EmptyState icon="book" title={t(`${H}.noCourses`)} /> : (
+            <ul className="st-list" data-testid="home-courses">
+              {courses.map((c) => {
+                const p = courseProgress(data.lectures, c.id, now);
+                const open = data.tasks.filter((x) => x.courseId === c.id && x.status !== 'done' && !x.archivedAt).length;
+                return (
+                  <li key={c.id} className="st-list__row" data-course={c.id}>
+                    <div className="st-list__main">
+                      <a href={appHref('courses', c.id)} className="st-list__title"><CourseDot c={c} /></a>
+                      {p.ratio === null
+                        ? <p className="st-small st-muted">{t('product.student.schedule.progress.noneShort')}</p>
+                        : <Progress value={p.ratio * 100} label={t('product.student.schedule.progress.label')} valueText={`${formatPercent(p.ratio, fmt)} · ${t('product.student.schedule.progress.value', { done: n(p.done), passed: n(p.passed) })}`} />}
+                    </div>
+                    {open > 0 && <a href={appHref('courses', c.id, 'tasks')} className="st-small"><Badge tone="neutral">{`${n(open)} · ${t(`${PT}.when.open`)}`}</Badge></a>}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Widget>
+    ),
+  };
   if (!data.semesters.length) {
     return (
       <>
@@ -82,7 +200,9 @@ export function HomePage({ data }: { data: AcademicData }) {
         <AnnouncementBanner />
         <EmptyState icon="grad" title={t(`${H}.start.title`)} description={t(`${H}.start.desc`)}
           action={<a className="ui-btn ui-btn--primary ui-btn-link" href={appHref('courses', 'semesters')} data-testid="home-start"><span className="ui-btn__label">{t(`${H}.start.action`)}</span></a>} />
-        <LockedWidgets />
+        <HomeSpaceLine data={data} today={today} />
+        {shown.includes('notices') && <div className="pp-section"><HomeNotices /></div>}
+        <CustomizeLink />
       </>
     );
   }
@@ -98,119 +218,11 @@ export function HomePage({ data }: { data: AcademicData }) {
         <a className="ui-btn ui-btn--secondary ui-btn--sm ui-btn-link" href={appHref('exams')}><Icon name="flag" size={16} /><span className="ui-btn__label">{t('student.nav.exams')}</span></a>
         <a className="ui-btn ui-btn--secondary ui-btn--sm ui-btn-link" href={appHref('calendar')}><Icon name="calendar" size={16} /><span className="ui-btn__label">{t('student.nav.calendar')}</span></a>
       </nav>
+      <HomeSpaceLine data={data} today={today} />
       <div className="st-dashboard" data-testid="home-dashboard">
-        <div className="st-dashboard__cell">
-          <Widget id="today" title={t('student.home.today')} action={<More href={appHref('timetable')} label={t('student.home.toTimetable')} />}>
-            {lectures.length === 0 ? <EmptyState icon="calendar" title={t('student.home.noLectures')} /> : (
-              <ol className="st-timeline" data-testid="home-lectures">
-                {lectures.map(({ l, state }) => (
-                  <li key={l.id} className={`st-timeline__item is-${state} ${l.cancelledAt ? 'is-cancelled' : ''}`} data-lecture={l.id} data-state={state}>
-                    <span className="st-timeline__time num">{formatClock(l.startsAt, fmt)}</span>
-                    <a href={appHref('lectures', l.id)} className="st-timeline__body">
-                      <CourseDot c={course(l.courseId)} />
-                      <span className="st-muted st-small">{lectureName(l, numbers.get(l.id))}</span>
-                    </a>
-                    {l.cancelledAt ? <Badge tone="danger">{t('product.student.lectures.cancelled')}</Badge>
-                      : state !== 'later' && <Badge tone={state === 'now' ? 'success' : state === 'next' ? 'brand' : 'neutral'}>{t(`student.home.state.${state}`)}</Badge>}
-                    <LectureLinks l={l} now={now} />
-                  </li>
-                ))}
-              </ol>
-            )}
-          </Widget>
-        </div>
-        <div className="st-dashboard__cell">
-          <Widget id="tasks" title={t('student.home.tasks')} action={<More href={appHref('tasks')} label={t('student.home.allTasks')} />}>
-            {tasks.overdue > 0 && <p className="st-alert-line" data-testid="home-overdue" data-count={tasks.overdue}><Icon name="alert" size={16} /> {t('student.home.overdue', { n: n(tasks.overdue) })}</p>}
-            {tasks.list.length === 0 ? <EmptyState icon="tasks" title={t('student.home.noTasks')} /> : (
-              <ul className="st-list" data-testid="home-tasks">
-                {tasks.list.map((x) => (
-                  <li key={x.id} className="st-list__row" data-task={x.id}>
-                    <TaskDoneButton task={x} />
-                    <div className="st-list__main">
-                      <a href={appHref('tasks', x.id)} className="st-list__title">{x.title}</a>
-                      <p className="st-small st-muted">{x.courseId ? <CourseDot c={course(x.courseId)} /> : t('product.student.planning.noCourse')}</p>
-                    </div>
-                    <span className={isOverdue(x, now) ? 'st-due is-late' : 'st-due'}>{due(x)}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {tasks.more > 0 && <p className="st-small st-muted">{t(`${H}.more`, { n: n(tasks.more) })}</p>}
-          </Widget>
-        </div>
-        <div className="st-dashboard__cell">
-          <Widget id="exams" title={t('student.home.exams')} action={<More href={appHref('exams')} label={t('student.home.allExams')} />}>
-            {exams.length === 0 ? <EmptyState icon="flag" title={t('student.home.noExams')} /> : (
-              <ul className="st-list" data-testid="home-exams">
-                {exams.map((x) => {
-                  const text = cd(x, now);
-                  return (
-                    <li key={x.id} className="st-exam" data-exam={x.id}>
-                      <a href={appHref('exams', x.id)} className="st-list__title">{examName(x, data)}</a>
-                      <p className="st-countdown num"><span aria-hidden="true">{text}</span><span className="visually-hidden">{t(`${PX}.countdown.sr`, { v: text })}</span></p>
-                      {x.readiness !== null && <Progress value={x.readiness} label={t(`${PX}.readiness.label`)} valueText={formatPercent(x.readiness / 100, fmt)} />}
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </Widget>
-        </div>
-        <div className="st-dashboard__cell">
-          <Widget id="events" title={t(`${H}.events`)} action={<More href={appHref('calendar', 'day', today)} label={t(`${H}.toCalendar`)} />}>
-            {events.length === 0 ? <EmptyState icon="calendar" title={t(`${H}.noEvents`)} /> : (
-              <ul className="st-list" data-testid="home-events">
-                {events.map((e) => (
-                  <li key={e.id} className="st-list__row" data-event={e.id}>
-                    <Icon name={e.kind === 'milestone' ? 'star' : 'calendar'} size={16} />
-                    <div className="st-list__main">
-                      <a href={appHref('calendar', 'event', e.id)} className={`st-list__title ${e.cancelledAt ? 'is-done' : ''}`}>{e.title}</a>
-                      <p className="st-small st-muted">{eventWhen(e)}</p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Widget>
-        </div>
-        <div className="st-dashboard__cell">
-          <StudyWidget data={data} />
-        </div>
-        <div className="st-dashboard__cell">
-          <PlanWidget data={data} />
-        </div>
-        <div className="st-dashboard__cell">
-          <GradesWidget data={data} sem={sem ?? null} />
-        </div>
-        <div className="st-dashboard__cell">
-          <InsightsWidget data={data} />
-        </div>
-        <div className="st-dashboard__cell">
-          <Widget id="courses" title={t(`${H}.courses`)} action={<More href={appHref('courses')} label={t(`${H}.toCourses`)} />}>
-            {!sem ? <EmptyState icon="book" title={t(`${H}.noSemester`)} /> : courses.length === 0 ? <EmptyState icon="book" title={t(`${H}.noCourses`)} /> : (
-              <ul className="st-list" data-testid="home-courses">
-                {courses.map((c) => {
-                  const p = courseProgress(data.lectures, c.id, now);
-                  const open = data.tasks.filter((x) => x.courseId === c.id && x.status !== 'done' && !x.archivedAt).length;
-                  return (
-                    <li key={c.id} className="st-list__row" data-course={c.id}>
-                      <div className="st-list__main">
-                        <a href={appHref('courses', c.id)} className="st-list__title"><CourseDot c={c} /></a>
-                        {p.ratio === null
-                          ? <p className="st-small st-muted">{t('product.student.schedule.progress.noneShort')}</p>
-                          : <Progress value={p.ratio * 100} label={t('product.student.schedule.progress.label')} valueText={`${formatPercent(p.ratio, fmt)} · ${t('product.student.schedule.progress.value', { done: n(p.done), passed: n(p.passed) })}`} />}
-                      </div>
-                      {open > 0 && <a href={appHref('courses', c.id, 'tasks')} className="st-small"><Badge tone="neutral">{`${n(open)} · ${t(`${PT}.when.open`)}`}</Badge></a>}
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </Widget>
-        </div>
+        {shown.map((id) => <div key={id} className="st-dashboard__cell" data-cell={id}>{cells[id]}</div>)}
       </div>
-      <LockedWidgets />
+      <CustomizeLink />
     </>
   );
 }
@@ -368,18 +380,12 @@ function InsightsWidget({ data }: { data: AcademicData }) {
   );
 }
 
-function LockedWidgets() {
+/** Phase 8C: the home page is arranged on «my space» (which widgets show, and their order). */
+function CustomizeLink() {
   const { t } = useApp();
   return (
-    <>
-      {/* Phase 8A: the latest unread notifications */}
-      <div className="pp-section"><HomeNotices /></div>
-      <section className="st-stack pp-section" aria-labelledby="home-locked" data-testid="home-locked">
-        <h2 id="home-locked" className="st-section__title">{t(`${H}.locked.title`)}</h2>
-        <div className="st-grid">
-          <PlannedNotice title={t('product.student.courses.detail.plannedTitle', { n: '8' })} description={t(`${H}.locked.customize`)} />
-        </div>
-      </section>
-    </>
+    <p className="pp-section st-small" data-testid="home-customize">
+      <a href={appHref('space')} className="st-link-sm"><Icon name="settings" size={16} /> {t(`${H}.customize`)}</a>
+    </p>
   );
 }

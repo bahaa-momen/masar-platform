@@ -111,6 +111,8 @@ jobs:
         run: node tests/product/unit-notify.mjs
       - name: Search, templates and ideas box rules unit tests (Phase 8B)
         run: node tests/product/unit-capture.mjs
+      - name: My space rules unit tests (Phase 8C)
+        run: node tests/product/unit-space.mjs
       - name: Start Supabase (local, throw-away) with product auth settings
         run: |
           test -f supabase/config.toml || (cd /tmp && rm -rf supabase && supabase init --force >/dev/null && cp /tmp/supabase/config.toml "$GITHUB_WORKSPACE/supabase/config.toml")
