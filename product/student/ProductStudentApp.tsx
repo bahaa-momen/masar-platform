@@ -16,6 +16,7 @@ import { AppNotFound } from '../../src/features/app/pages/Placeholders';
 import { ProductSubscriptionPage } from './ProductSubscriptionPage';
 import { GROUPS, appHref, parseAppHash, sectionById, type AppPath, type SectionId } from '../../src/features/app/nav';
 import { ProductPlanned, PRODUCT_LIVE } from './ProductPlanned';
+import { ProductAssistant } from './assistant/AssistantPage';
 import { ProductSettingsPage } from './ProductSettingsPage';
 import { ProductCourses } from './courses/CoursesPages';
 import { ProductCalendar, ProductLectures, ProductTimetable } from './schedule/SchedulePages';
@@ -198,6 +199,7 @@ function pageFor(path: AppPath): { id: string; node: ReactNode } {
   if (s.id === 'review') return { id: s.id, node: <ProductReview rest={path.rest} /> };
   if (s.id === 'notifications') return { id: s.id, node: <ProductNotifications rest={path.rest} /> };
   if (s.id === 'space') return { id: s.id, node: <ProductSpace rest={path.rest} /> };
+  if (s.id === 'assistant') return { id: s.id, node: <ProductAssistant /> };
   return { id: s.id, node: <ProductPlanned section={s} /> };
 }
 

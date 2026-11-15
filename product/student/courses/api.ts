@@ -1242,6 +1242,33 @@ export async function downloadFile(f: Pick<LibFile, 'storagePath'>): Promise<Blo
   return data;
 }
 
+// ------------------------------------------------------------------ Phase 9B: the AI assistant's foundation (D-07 a, C-7 a)
+
+/** Her assistant state (numbers; the page shows percentages). */
+export interface AiStatus {
+  enabled: boolean; consented: boolean; canUse: boolean; budgetReached: boolean;
+  monthUsed: number; monthCap: number; dayUsed: number; dayCap: number; monthResetsAt: string; dayResetsAt: string;
+}
+export async function loadAiStatus(): Promise<AiStatus> {
+  const r = await run(browserClient().rpc('my_ai_status')) as unknown as Row;
+  return {
+    enabled: Boolean(r.enabled), consented: Boolean(r.consented), canUse: Boolean(r.can_use), budgetReached: Boolean(r.budget_reached),
+    monthUsed: Number(r.month_used_micros ?? 0), monthCap: Number(r.month_cap_micros ?? 0), dayUsed: Number(r.day_used_micros ?? 0), dayCap: Number(r.day_cap_micros ?? 0),
+    monthResetsAt: String(r.month_resets_at), dayResetsAt: String(r.day_resets_at),
+  };
+}
+export async function setAiConsent(on: boolean): Promise<void> {
+  await run(browserClient().rpc('ai_consent_set', { p_on: on }));
+}
+/** Is the provider key set on the server? (the AI Edge Function answers true / false — never the key). Null = the function could not be reached. */
+export async function aiConfigured(): Promise<boolean | null> {
+  try {
+    const { data, error } = await browserClient().functions.invoke('ai', { body: { op: 'health' } });
+    if (error || !data) return null;
+    return Boolean((data as { configured?: unknown }).configured);
+  } catch { return null; }
+}
+
 // ------------------------------------------------------------------ Phase 6C: the public library
 
 const PUBLIC_COLS = 'id,title,description,university,specialization,course_name,course_code,tags,author,file_name,mime_type,size_bytes,storage_path,status,created_at,updated_at,published_at';

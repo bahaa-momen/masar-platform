@@ -182,13 +182,14 @@ function Inner() {
  * Phase 1E admin dashboard (#admin/...). With no props: the labelled in-memory simulation (preview).
  * Phase 2 passes the live store (real tables and RPCs) and `live`.
  */
-export function AdminApp({ Provider = AdminStoreProvider, live = false, later = {}, StaffActions, StudentStorage, StorageQuotaSetting, PublicLibrary, Announcements, StudentAvatar }: {
+export function AdminApp({ Provider = AdminStoreProvider, live = false, later = {}, StaffActions, StudentStorage, StorageQuotaSetting, PublicLibrary, Announcements, StudentAvatar, AiSettings, StudentAi }: {
   Provider?: ComponentType<{ children: ReactNode }>; live?: boolean; later?: AdminMode['later']; StaffActions?: AdminMode['StaffActions'];
   StudentStorage?: AdminMode['StudentStorage']; StorageQuotaSetting?: AdminMode['StorageQuotaSetting'];
   PublicLibrary?: AdminMode['PublicLibrary']; Announcements?: AdminMode['Announcements']; StudentAvatar?: AdminMode['StudentAvatar'];
+  AiSettings?: AdminMode['AiSettings']; StudentAi?: AdminMode['StudentAi'];
 } = {}) {
   return (
-    <ModeContext.Provider value={{ live, later, StaffActions, StudentStorage, StorageQuotaSetting, PublicLibrary, Announcements, StudentAvatar }}>
+    <ModeContext.Provider value={{ live, later, StaffActions, StudentStorage, StorageQuotaSetting, PublicLibrary, Announcements, StudentAvatar, AiSettings, StudentAi }}>
       <Provider>
         <Inner />
       </Provider>

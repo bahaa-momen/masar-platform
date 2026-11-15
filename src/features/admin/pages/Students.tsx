@@ -149,7 +149,7 @@ function DeleteDialog({ st, onClose }: { st: Student; onClose: () => void }) {
  * shown here. Opening the page records an "admin access" entry in the audit log.
  */
 export function StudentDetail({ id }: { id: string }) {
-  const { StudentStorage, StudentAvatar } = useAdminMode();
+  const { StudentStorage, StudentAvatar, StudentAi } = useAdminMode();
   const { t, tx, when, day, staffName, fmt } = useAdminText();
   const { state, now, dispatch, actorId, can } = useAdmin();
   const product = useProductMode(); // Phase 2: deletion waits for D-08
@@ -195,6 +195,7 @@ export function StudentDetail({ id }: { id: string }) {
         </Card>
         {StudentAvatar && <StudentAvatar studentId={st.id} />}
         {StudentStorage && <StudentStorage studentId={st.id} />}
+        {StudentAi && <StudentAi studentId={st.id} />}
         <Card title={t('admin.students.manage')} headingLevel={2}>
           <div className="ad-stack">
             <div className="ad-actions">

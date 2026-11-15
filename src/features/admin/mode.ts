@@ -9,7 +9,7 @@ import type { Staff } from './model';
  * phase, and `StaffActions` adds server-side actions to a staff member's page (P2-7 MFA reset);
  * `StudentStorage` / `StorageQuotaSetting` (6B, Q-41) add the storage limit controls; `PublicLibrary` (6C) is the
  * public library section; `Announcements` (8A, Q-59) the announcements section; `StudentAvatar` (8C) the
- * student's picture. The preview passes none.
+ * student's picture; `AiSettings` / `StudentAi` (9B) the AI assistant's settings and a student's use. The preview passes none.
  */
 export interface AdminMode {
   live: boolean;
@@ -25,6 +25,10 @@ export interface AdminMode {
   Announcements?: ComponentType;
   /** Phase 8C (Q-63, amended), product only: the student's profile picture for staff holding users.view. */
   StudentAvatar?: ComponentType<{ studentId: string }>;
+  /** Phase 9B (D-07 a, Q-72 a), product only: the AI assistant settings and totals (numbers only). */
+  AiSettings?: ComponentType;
+  /** Phase 9B (Q-72 a), product only: a student's AI use this month (a percentage) and her own limit. */
+  StudentAi?: ComponentType<{ studentId: string }>;
 }
 /** A product-only section exists only where the running mode provides its page. */
 export const hasProductPage = (m: Pick<AdminMode, 'PublicLibrary' | 'Announcements'>, id: AdminSectionId): boolean =>

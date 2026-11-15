@@ -1211,7 +1211,8 @@
           "delete": "Permanently deleted",
           "responsible": "Responsible staff changed",
           "invite_resent": "Invitation re-sent",
-          "storage_quota": "Changed a student's storage limit"
+          "storage_quota": "Changed a student's storage limit",
+          "ai_cap": "A student’s AI assistant limit changed"
         },
         "sub": {
           "create": "Subscription created",
@@ -1246,7 +1247,8 @@
         "settings": {
           "update": "Platform settings changed",
           "storage_quota": "Changed the general storage limit",
-          "library_quota": "Changed the public library space limit"
+          "library_quota": "Changed the public library space limit",
+          "ai": "AI assistant settings changed"
         },
         "account": {
           "register": "Account created"
@@ -5008,6 +5010,68 @@
           "semMid": "Review your progress mid-semester",
           "semFinals": "Start preparing for the finals early"
         }
+      },
+      "assistant": {
+        "desc": "Helps you organise your study and understand your courses — from your own records and files only.",
+        "loading": "Loading the assistant…",
+        "loadErrorTitle": "Couldn't load the assistant",
+        "loadError": "Check your connection and try again.",
+        "retry": "Try again",
+        "off": {
+          "title": "The AI assistant isn't on yet",
+          "desc": "The platform hasn't turned the AI assistant on yet. When it does, the consent screen appears here, then its features. Nothing of yours is sent before that.",
+          "unreachable": "The assistant is turned on, but its service isn't ready or couldn't be reached. Nothing of yours is sent. Try later."
+        },
+        "readonly": {
+          "title": "The assistant stops when the subscription ends",
+          "desc": "The AI assistant works with an active subscription only. In read-only mode all your data stays readable, and the assistant returns as soon as you renew."
+        },
+        "consent": {
+          "title": "Before you use the AI assistant",
+          "intro": "The assistant uses an outside AI service. Read what happens to your data, then agree if you wish:",
+          "points": {
+            "records": "For each request, only the records it needs (courses, lectures, tasks, exams, plan) are sent to the service to answer you.",
+            "files": "No file is sent unless you pick it for that request, and no other file.",
+            "device": "Files you only view from your device (\"View a file from your device\") are never sent.",
+            "provider": "The service: Claude by Anthropic. It processes the request to return the answer. How long the company keeps requests will be stated in the privacy policy before launch.",
+            "stored": "This stage stores neither your requests nor the answers — only the amount used and its cost, to count your limit.",
+            "staff": "The admin team sees none of your requests, answers or files — only the share of your monthly limit you used.",
+            "limits": "Every student has the same monthly and daily limit; when it is reached the assistant stops until it renews."
+          },
+          "change": "You can withdraw your consent any time on this page: the assistant stops and nothing is sent after that.",
+          "agree": "I agree — turn the assistant on",
+          "withdraw": "Withdraw my consent",
+          "given": "Your consent is recorded.",
+          "withdrawn": "Consent withdrawn — nothing will be sent from now on.",
+          "failed": "Couldn't save your choice. Try again."
+        },
+        "usage": {
+          "title": "Your use",
+          "month": "This month",
+          "day": "Today",
+          "resets": "The monthly limit renews on {month}, the daily one on {day}.",
+          "note": "An estimate from what was actually used; a request in progress holds its cost until it ends.",
+          "stop": {
+            "month": "You reached this month's limit. The assistant stops until {date}; all your data and what you created stay.",
+            "day": "You reached today's limit. The assistant returns on {date}.",
+            "budget": "The assistant is paused for every student this month: the platform's budget is used up. It returns on {date} or when the admin raises it."
+          }
+        },
+        "features": {
+          "title": "Assistant features",
+          "soon": "In progress",
+          "cards": "Make review cards from a lecture or a file (you review them before saving)",
+          "questions": "Make practice questions from a lecture or a file (you review them before saving)",
+          "summary": "Summarise a file",
+          "chat": "A conversation that answers from your courses and files, citing the source"
+        },
+        "now": {
+          "title": "What works now without AI",
+          "desc": "These tools work fully and send nothing to any outside service:",
+          "search": "Search inside your files (the library or Ctrl+K)",
+          "warnings": "Early warnings, their reasons and plans (Progress)",
+          "review": "Cards and questions you write yourself, with spaced review"
+        }
       }
     },
     "settings": {
@@ -5274,6 +5338,70 @@
           "limit": "The tips limit is reached.",
           "network": "Could not connect. Try again.",
           "unknown": "Something unexpected went wrong. Try again."
+        }
+      },
+      "ai": {
+        "title": "AI assistant",
+        "desc": "Turning the assistant on for students, and its limits. Nobody here sees what a student asks or is answered.",
+        "loading": "Loading…",
+        "loadError": "Couldn't load.",
+        "key": "Service key on the server",
+        "model": "Model",
+        "health": {
+          "checking": "Checking…",
+          "set": "Set",
+          "missing": "Not set",
+          "unreachable": "Couldn't reach the assistant function (not deployed yet?)"
+        },
+        "keyHowTo": "The key is added in the Supabase dashboard only: Edge Functions → Secrets → ANTHROPIC_API_KEY. Never type it here or anywhere else.",
+        "enabled": "Turn the assistant on for students",
+        "monthlyLabel": "Monthly limit per student (USD)",
+        "monthlyHint": "0 to 100. The daily limit is a fifth of it. The same for everyone.",
+        "budgetLabel": "Platform monthly budget (USD)",
+        "budgetHint": "0 to 10000. When reached, the assistant stops for everyone until next month. Set a matching limit in the provider account too.",
+        "rangeMonthly": "Enter a number from 0 to 100.",
+        "rangeBudget": "Enter a number from 0 to 10000.",
+        "save": "Save",
+        "saved": "Assistant settings saved.",
+        "failed": "Couldn't save.",
+        "monthTitle": "This month",
+        "monthCost": "Cost",
+        "ofBudget": "of the budget",
+        "monthCalls": "Successful requests",
+        "monthFailed": "{n} failed",
+        "monthStudents": "Students who used it",
+        "monthTests": "Connection tests",
+        "numbersOnly": "Numbers only: no requests, answers or files are shown.",
+        "test": "Test the connection",
+        "testNeedsKey": "Add the key first.",
+        "recheck": "Check the key again",
+        "testOk": "The connection works. Reply: “{reply}” — {input} tokens in, {output} out, cost {cost}.",
+        "testError": {
+          "not_configured": "The key isn't set on the server.",
+          "provider": "The service refused the request. Check the key and the account balance.",
+          "provider_timeout": "The service didn't answer in time.",
+          "ai_budget": "This month's platform budget is used up.",
+          "mfa_required": "Two-step verification is needed.",
+          "forbidden": "You don't have the settings permission.",
+          "auth": "Your session ended. Sign in again.",
+          "unreachable": "Couldn't reach the assistant function.",
+          "other": "The test failed."
+        },
+        "student": {
+          "title": "AI assistant",
+          "used": "Used this month",
+          "limit": "Monthly limit",
+          "custom": "Her own limit",
+          "general": "The general limit",
+          "reason": "Reason",
+          "numbersOnly": "A share only: what the student asked and was answered is not shown.",
+          "edit": "Own limit",
+          "reset": "Back to the general limit",
+          "editTitle": "This student's own assistant limit",
+          "label": "Monthly limit (USD)",
+          "reasonLabel": "Reason (optional)",
+          "saved": "Own limit saved.",
+          "resetDone": "The student is back on the general limit."
         }
       }
     },

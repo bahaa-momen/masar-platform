@@ -6,6 +6,7 @@ import { StorageQuotaSetting, StudentStorage } from './StorageQuota';
 import { PublicLibrary } from './PublicLibrary';
 import { Announcements } from './Announcements';
 import { StudentAvatar } from './StudentAvatar';
+import { AiSettings, StudentAi } from './AiSettings';
 
 /** Sections built in a later phase on real data (Phase 0 roadmap). */
 const LATER = { support: '10', feedback: '10', contact: '10' } as const;
@@ -15,7 +16,7 @@ export function AdminArea() {
   return (
     <MfaGate>
       <AdminApp Provider={LiveAdminStoreProvider} live later={LATER} StaffActions={StaffMfaReset}
-        StudentStorage={StudentStorage} StorageQuotaSetting={StorageQuotaSetting} PublicLibrary={PublicLibrary} Announcements={Announcements} StudentAvatar={StudentAvatar} />
+        StudentStorage={StudentStorage} StorageQuotaSetting={StorageQuotaSetting} PublicLibrary={PublicLibrary} Announcements={Announcements} StudentAvatar={StudentAvatar} AiSettings={AiSettings} StudentAi={StudentAi} />
     </MfaGate>
   );
 }

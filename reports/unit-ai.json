@@ -1,0 +1,42 @@
+[
+  {
+    "name": "D-07 prices: Haiku 5.5 — 0.10 $ in / 0.50 $ out per million tokens, in micro-dollars, rounded up; the estimate covers the whole prompt and every output token",
+    "ok": true
+  },
+  {
+    "name": "CORS: the production and staging sites (and a local build) only; preflight answered",
+    "ok": true
+  },
+  {
+    "name": "errors: database codes kept only when known (no internal text leaks); HTTP status for each",
+    "ok": true
+  },
+  {
+    "name": "server keys: the Supabase defaults, or the newer JSON key lists; a new sb_secret key goes as apikey only, a JWT key also as Authorization",
+    "ok": true
+  },
+  {
+    "name": "health: signed-in only; says whether the key is set — true or false, never the key",
+    "ok": true
+  },
+  {
+    "name": "test call: her token for identity and the reservation; the provider gets the server's key and model; the server key settles the real tokens and cost",
+    "ok": true
+  },
+  {
+    "name": "refusals: a limit or a missing consent stops before the provider (nothing spent); no key = not configured",
+    "ok": true
+  },
+  {
+    "name": "provider errors: a wrong key or a time-out is settled as failed with no cost, and the owner sees its type (not its message)",
+    "ok": true
+  },
+  {
+    "name": "requests: POST with a JSON body and a known operation only",
+    "ok": true
+  },
+  {
+    "name": "the student page: off until the owner turns it on AND the key is set (an unreachable function = off); read-only stops it; consent first",
+    "ok": true
+  }
+]

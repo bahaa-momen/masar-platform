@@ -49,8 +49,9 @@ check('P-7a @supabase value imports only in product/supabase/', lines(code([...p
 check('P-7b fetch() only in product/admin/api.ts and product/supabase/storage.ts', lines(code([...product, ...src]))
   .filter(([f, , l]) => !isComment(l) && /\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket\(/.test(l) && f !== 'product/admin/api.ts' && f !== 'product/supabase/storage.ts').map(fmt));
 
-// P-8. Secrets never in the repository's code (the secret key lives in Netlify only).
-const secretRe = /sb_secret_[A-Za-z0-9]|eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.|service_role["']?\s*[:=]\s*["'][A-Za-z0-9]/;
+// P-8. Secrets never in the repository's code (the secret key lives in Netlify only; Phase 9B: nor an
+// Anthropic API key — it lives in the Supabase Edge Function secrets only).
+const secretRe = /sb_secret_[A-Za-z0-9]|sk-ant-[A-Za-z0-9_-]{20,}|eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.|service_role["']?\s*[:=]\s*["'][A-Za-z0-9]/;
 const tracked = [...product, ...src, ...walk('scripts'), ...walk('tests'), ...walk('supabase'), 'netlify.toml', 'next.config.mjs', 'package.json']
   .filter((f) => fs.existsSync(f) && fs.statSync(f).isFile() && /\.(tsx?|mjs|js|json|toml|sql|ya?ml|md|sh)$/.test(f));
 check('P-8 No secret keys or service-role tokens in the repository code', lines(tracked).filter(([, , l]) => secretRe.test(l)).map(([f, n]) => `${f}:${n}`));

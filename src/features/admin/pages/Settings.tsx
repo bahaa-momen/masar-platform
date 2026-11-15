@@ -12,7 +12,7 @@ const DAY_CHOICES = [14, 7, 5, 3, 2, 1];
 
 /** Platform settings (owner only). The 72 h read-only period is fixed by D-04 and is not a setting (D-04c). */
 export function SettingsPage() {
-  const { StorageQuotaSetting } = useAdminMode();
+  const { StorageQuotaSetting, AiSettings } = useAdminMode();
   const { t, fmt } = useAdminText();
   const { update, brandName } = useApp();
   const { state } = useAdmin();
@@ -54,6 +54,7 @@ export function SettingsPage() {
           <dt>{t('admin.settings.prices')}</dt><dd>{t('admin.settings.pricesPending')}</dd>
         </dl>
       </Card>
+      {AiSettings && <AiSettings />}
     </AdminPage>
   );
 }

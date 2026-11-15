@@ -4024,6 +4024,143 @@ await test('Content search (9A): another student finds none of her pages (Ctrl+K
   } finally { await ctx.close(); }
 });
 
+// ------------------------------------------------------------------ Phase 9B: the AI assistant's foundation
+const aiReset = () => sql(`delete from public.ai_usage; delete from public.ai_consents; delete from public.ai_cap_overrides; update public.platform_settings set ai_enabled = false, ai_monthly_cents = 75, ai_budget_cents = 3000 where id = 1`);
+/** The AI Edge Function as the browser sees it, without a real provider (the real one is tested by the owner after deployment). */
+const AI_CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, x-client-info, apikey, content-type, x-region', 'access-control-allow-methods': 'POST, OPTIONS' };
+const stubAi = (page, configured) => page.route('**/functions/v1/ai', (r) => r.request().method() === 'OPTIONS'
+  ? r.fulfill({ status: 204, headers: AI_CORS })
+  : r.fulfill({ status: 200, contentType: 'application/json', headers: AI_CORS, body: JSON.stringify({ configured, model: 'claude-haiku-5-5' }) }));
+
+await test('Assistant (9B): off by default (no input, no AI button, what works without AI listed); on but no key = still off; with the key: consent first (C-7 points) → recorded; her use as percentages from the database, the month limit stops it with the date; withdraw; read-only stops it; nothing of hers sent; English; axe', async () => {
+  aiReset();
+  sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`);
+  const { page, ctx, logs } = await newPage();
+  const found = [];
+  try {
+    await login(page, STUDENT);
+    await page.waitForFunction(() => location.hash === '#account');
+    await go(page, '#app/assistant');
+    await waitNamed(page, '[data-testid=product-assistant][data-state=off]', { timeout: 20000 });
+    assert(await page.locator('[data-testid=product-planned]').count() === 0, 'the assistant is still the planned page');
+    assert(await page.locator('.st-nav__link[data-section=assistant] .st-nav__soon').count() === 0, 'assistant still "soon" in the menu');
+    assert(await page.locator('[data-testid=product-assistant] textarea, [data-testid=ai-agree]').count() === 0, 'an input or a button while the assistant is off');
+    assert(await page.locator('[data-testid=ai-now] a').count() === 3, 'what works without AI');
+    await axeScan(page, 'assistant-off', found);
+    // the owner turned it on, but the key is not set on the server
+    sql(`update public.platform_settings set ai_enabled = true where id = 1`);
+    await stubAi(page, false);
+    await page.reload();
+    await waitNamed(page, '[data-testid=product-assistant][data-state=off]', { timeout: 20000 });
+    // with the key: consent first
+    await page.unroute('**/functions/v1/ai');
+    await stubAi(page, true);
+    await page.reload();
+    await waitNamed(page, '[data-testid=product-assistant][data-state=consent] [data-testid=ai-consent]', { timeout: 20000 });
+    assert(await page.locator('[data-testid=ai-consent] li').count() === 7, 'the seven consent points (C-7)');
+    assert(await page.locator('[data-testid=ai-features] [data-feature]').count() === 4 && await page.locator('[data-testid=ai-features] button').count() === 0, 'features shown as planned, without buttons');
+    await axeScan(page, 'assistant-consent', found);
+    await page.click('[data-testid=ai-agree]');
+    await waitNamed(page, '[data-testid=product-assistant][data-state=ready] [data-testid=ai-usage][data-month="0"]', { timeout: 20000 });
+    assert(sql(`select version from public.ai_consents where user_id = '${studentId}'`) === '1', 'consent not stored');
+    // her use, from the database: 80 % of 0.75 $ this month, then over it
+    sql(`insert into public.ai_usage (user_id, kind, model, status, reserved_micros, cost_micros, created_at) values ('${studentId}', 'chat', 'claude-haiku-5-5', 'done', 0, 600000, now())`);
+    await page.reload();
+    await waitNamed(page, '[data-testid=ai-usage][data-month="80"]', { timeout: 20000 });
+    assert(await page.locator('[data-testid=ai-usage] [role=progressbar]').count() === 2, 'month and day bars');
+    sql(`insert into public.ai_usage (user_id, kind, model, status, reserved_micros, cost_micros, created_at) values ('${studentId}', 'chat', 'claude-haiku-5-5', 'reserved', 200000, 0, now())`);
+    await page.reload();
+    await waitNamed(page, '[data-testid=ai-usage][data-month="100"][data-stop=month] [data-testid=ai-stop]', { timeout: 20000 });
+    await axeScan(page, 'assistant-ready', found);
+    // English
+    sql(`update public.student_preferences set language = 'en' where user_id = '${studentId}'`);
+    await page.reload();
+    await waitNamed(page, '[data-testid=ai-usage]', { timeout: 20000 });
+    assert((await page.locator('[data-testid=ai-usage]').innerText()).includes('This month'), 'English');
+    sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`);
+    await page.reload();
+    // withdraw
+    await waitNamed(page, '[data-testid=ai-withdraw]', { timeout: 20000 });
+    await page.click('[data-testid=ai-withdraw]');
+    await waitNamed(page, '[data-testid=product-assistant][data-state=consent]', { timeout: 20000 });
+    assert(sql(`select count(*) from public.ai_consents where user_id = '${studentId}'`) === '0', 'consent not withdrawn');
+    // read-only stops it
+    sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);
+    try {
+      await page.reload();
+      await waitNamed(page, '[data-testid=product-assistant][data-state=readonly] [data-testid=ai-readonly]', { timeout: 20000 });
+    } finally {
+      sql(`update public.subscriptions set expires_at = now() + interval '30 days' where student_id = '${studentId}' and status = 'active'`);
+    }
+    // the database stores no request or answer (numbers only)
+    assert(sql(`select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'ai_usage' and column_name ~ '(prompt|answer|content|text|body)'`) === '0', 'a prompt column');
+    assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+    const bad = found.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    assert(!bad.length, `axe: ${bad.length} serious/critical: ${[...new Set(bad.map((v) => `${v.screen}:${v.id}`))].join(', ')}`);
+  } finally {
+    await ctx.close();
+    sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`);
+    aiReset();
+  }
+});
+
+await test('Assistant (9B, owner): settings — on/off, monthly limit and budget validated and saved, audited; the key state from the function (true/false only); the connection test needs the key; month totals; a student\'s use as a percentage and her own limit (audited) that she then sees; numbers only', async () => {
+  aiReset();
+  const o = await ownerPage();
+  try {
+    await go(o.page, '#admin/settings');
+    await o.page.waitForSelector('[data-testid=ai-settings][data-enabled=false]', { timeout: 20000 });
+    await o.page.waitForSelector('[data-testid=ai-settings]:not([data-health=checking])', { timeout: 20000 });
+    const health = await o.page.locator('[data-testid=ai-settings]').getAttribute('data-health');
+    assert(health === 'missing' || health === 'unreachable', `no key in CI, got ${health}`);
+    assert(await disabled(o.page, '[data-testid=ai-test]'), 'the connection test without a key');
+    await o.page.locator('input[name=ai-enabled]').evaluate((el) => el.click());
+    await o.page.fill('input[name=ai-monthly]', '150');
+    await o.page.click('[data-testid=ai-save]');
+    await o.page.waitForSelector('input[name=ai-monthly][aria-invalid=true]');
+    await o.page.fill('input[name=ai-monthly]', '1.5');
+    await o.page.fill('input[name=ai-budget]', '50');
+    await o.page.click('[data-testid=ai-save]');
+    await waitSql(`select ai_enabled || ':' || ai_monthly_cents || ':' || ai_budget_cents from public.platform_settings where id = 1`, 'true:150:5000', 'AI settings not saved');
+    assert(sql(`select count(*) from public.audit_log where action = 'settings.ai'`) === '1', 'not audited');
+    // month totals (numbers only)
+    sql(`insert into public.ai_usage (user_id, kind, model, status, reserved_micros, cost_micros) values ('${studentId}', 'chat', 'claude-haiku-5-5', 'done', 0, 300000)`);
+    await o.page.reload();
+    await o.page.waitForSelector('[data-testid=ai-month][data-micros="300000"][data-calls="1"]', { timeout: 20000 });
+    // with a (stubbed) key the test button is available
+    await stubAi(o.page, true);
+    await o.page.click('[data-testid=ai-recheck]');
+    await o.page.waitForSelector('[data-testid=ai-settings][data-health=set]', { timeout: 20000 });
+    assert(!(await disabled(o.page, '[data-testid=ai-test]')), 'test still unavailable with the key');
+    // a student's page: her share and her own limit
+    await go(o.page, `#admin/students/${studentId}`);
+    await o.page.waitForSelector('[data-testid=student-ai][data-share="20"]', { timeout: 20000 });
+    await o.page.click('[data-testid=student-ai-edit]');
+    await o.page.fill('input[name=student-ai-usd]', '3');
+    await o.page.fill('input[name=student-ai-reason]', 'مشروع تخرج');
+    await o.page.click('[data-testid=student-ai-save]');
+    await o.page.waitForSelector('[data-testid=student-ai][data-custom="300"][data-share="10"]', { timeout: 20000 });
+    assert(sql(`select count(*) from public.audit_log where action = 'student.ai_cap' and target_id = '${studentId}'`) === '1', 'own limit not audited');
+    await go(o.page, '#admin/audit');
+    await o.page.waitForSelector('[data-audit]');
+    assert((await o.page.locator('main').innerText()).includes(tr('admin.audit.actions.settings.ai')), 'audit label missing');
+  } finally { await o.ctx.close(); }
+  const s = await newPage();
+  try {
+    await login(s.page, STUDENT);
+    await s.page.waitForFunction(() => location.hash === '#account');
+    await stubAi(s.page, true);
+    await go(s.page, '#app/assistant');
+    await waitNamed(s.page, '[data-testid=product-assistant][data-state=consent]', { timeout: 20000 });
+    sql(`insert into public.ai_consents (user_id, version) values ('${studentId}', 1)`);
+    await s.page.reload();
+    await waitNamed(s.page, '[data-testid=ai-usage][data-month="10"]', { timeout: 20000 });
+  } finally {
+    await s.ctx.close();
+    aiReset();
+  }
+});
+
 await test('Student: expiry → read-only for 72 h, then locked (server clock), nothing deleted', async () => {
   sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`); // Phase 3A: no cascade from an earlier failure
   sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);

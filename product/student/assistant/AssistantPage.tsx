@@ -1,0 +1,116 @@
+import { useCallback, useEffect, useState } from 'react';
+import { useApp } from '../../../src/i18n/I18nProvider';
+import { Badge, Button, Card, Progress, useToast } from '../../../src/components/ui';
+import { ErrorState, Skeleton } from '../../../src/components/states';
+import { PageHeader } from '../../../src/features/app/common';
+import { appHref } from '../../../src/features/app/nav';
+import { formatDate, formatPercent } from '../../../src/lib/format';
+import { aiConfigured, loadAiStatus, setAiConsent, type AiStatus } from '../courses/api';
+import { assistantState, type AssistantState } from './model';
+import './assistant.css';
+
+/**
+ * Phase 9B (plan docs/phase9-plan.md §9B; D-07 a, C-7 a) — the assistant page. It never pretends:
+ *   off       — the owner has not turned it on, or the provider key is not set on the server
+ *               (the Edge Function answers true / false, never the key): what works without AI.
+ *   consent   — C-7 a: what is sent, to whom, and when; nothing is sent before "I agree".
+ *   readonly  — D-04: the assistant stops outside an active subscription.
+ *   ready     — her use this month and today (percentages), the reset dates, withdrawing consent;
+ *               the features of 9C and 9D are shown as planned, with no button.
+ * Texts: product.student.assistant.*
+ */
+const AS = 'product.student.assistant';
+
+type Load = { status: 'loading' } | { status: 'error' } | { status: 'ready'; st: AiStatus; configured: boolean | null };
+
+export function ProductAssistant() {
+  const { t } = useApp();
+  const toast = useToast();
+  const [load, setLoad] = useState<Load>({ status: 'loading' });
+  const [busy, setBusy] = useState(false);
+  const read = useCallback(async () => {
+    setLoad({ status: 'loading' });
+    try {
+      const st = await loadAiStatus();
+      const configured = st.enabled ? await aiConfigured() : false;
+      setLoad({ status: 'ready', st, configured });
+    } catch { setLoad({ status: 'error' }); }
+  }, []);
+  useEffect(() => { void read(); }, [read]);
+  const consent = async (on: boolean) => {
+    setBusy(true);
+    try {
+      await setAiConsent(on);
+      toast.show(t(on ? `${AS}.consent.given` : `${AS}.consent.withdrawn`), 'success');
+      await read();
+    } catch { toast.show(t(`${AS}.consent.failed`), 'error'); } finally { setBusy(false); }
+  };
+  const state: AssistantState | 'loading' | 'error' = load.status === 'ready' ? assistantState(load.st, load.configured) : load.status;
+  return (
+    <div className="st-page" data-page="assistant" data-testid="product-assistant" data-state={state}>
+      <PageHeader title={t('student.nav.assistant')} description={t(`${AS}.desc`)} />
+      {load.status === 'loading' && <Skeleton lines={4} label={t(`${AS}.loading`)} />}
+      {load.status === 'error' && <ErrorState title={t(`${AS}.loadErrorTitle`)} description={t(`${AS}.loadError`)} action={<Button onClick={() => { void read(); }}>{t(`${AS}.retry`)}</Button>} />}
+      {load.status === 'ready' && <>
+        {state === 'off' && (
+          <Card title={t(`${AS}.off.title`)} headingLevel={2} data-testid="ai-off">
+            <p>{t(load.configured === null && load.st.enabled ? `${AS}.off.unreachable` : `${AS}.off.desc`)}</p>
+          </Card>
+        )}
+        {state === 'readonly' && (
+          <Card title={t(`${AS}.readonly.title`)} headingLevel={2} data-testid="ai-readonly">
+            <p>{t(`${AS}.readonly.desc`)}</p>
+            {load.st.consented && <div className="as-actions"><Button size="sm" loading={busy} onClick={() => { void consent(false); }} data-testid="ai-withdraw">{t(`${AS}.consent.withdraw`)}</Button></div>}
+          </Card>
+        )}
+        {state === 'consent' && (
+          <Card title={t(`${AS}.consent.title`)} headingLevel={2} data-testid="ai-consent">
+            <p>{t(`${AS}.consent.intro`)}</p>
+            <ul className="as-list">
+              {(['records', 'files', 'device', 'provider', 'stored', 'staff', 'limits'] as const).map((k) => <li key={k}>{t(`${AS}.consent.points.${k}`)}</li>)}
+            </ul>
+            <p className="st-small st-muted">{t(`${AS}.consent.change`)}</p>
+            <div className="as-actions"><Button variant="primary" loading={busy} onClick={() => { void consent(true); }} data-testid="ai-agree">{t(`${AS}.consent.agree`)}</Button></div>
+          </Card>
+        )}
+        {state === 'ready' && <Usage st={load.st} busy={busy} onWithdraw={() => { void consent(false); }} />}
+        {(state === 'ready' || state === 'consent') && (
+          <Card title={t(`${AS}.features.title`)} headingLevel={2} data-testid="ai-features">
+            <ul className="as-features">
+              {(['cards', 'questions', 'summary', 'chat'] as const).map((k) => (
+                <li key={k} data-feature={k}><span>{t(`${AS}.features.${k}`)}</span> <Badge tone="neutral">{t(`${AS}.features.soon`)}</Badge></li>
+              ))}
+            </ul>
+          </Card>
+        )}
+        <Card title={t(`${AS}.now.title`)} headingLevel={2} data-testid="ai-now">
+          <p className="st-small">{t(`${AS}.now.desc`)}</p>
+          <ul className="as-list">
+            <li><a href={appHref('library')}>{t(`${AS}.now.search`)}</a></li>
+            <li><a href={appHref('progress')}>{t(`${AS}.now.warnings`)}</a></li>
+            <li><a href={appHref('review')}>{t(`${AS}.now.review`)}</a></li>
+          </ul>
+        </Card>
+      </>}
+    </div>
+  );
+}
+
+function Usage({ st, busy, onWithdraw }: { st: AiStatus; busy: boolean; onWithdraw: () => void }) {
+  const { t, fmt } = useApp();
+  const pct = (used: number, cap: number) => (cap > 0 ? Math.min(1, used / cap) : 1);
+  const month = pct(st.monthUsed, st.monthCap);
+  const day = pct(st.dayUsed, st.dayCap);
+  const when = (iso: string) => formatDate(new Date(iso), fmt, 'long');
+  const stop = st.budgetReached ? 'budget' : month >= 1 ? 'month' : day >= 1 ? 'day' : null;
+  return (
+    <Card title={t(`${AS}.usage.title`)} headingLevel={2} data-testid="ai-usage" data-month={Math.round(month * 100)} data-day={Math.round(day * 100)} data-stop={stop ?? ''}>
+      <Progress value={month * 100} label={t(`${AS}.usage.month`)} valueText={formatPercent(month, fmt)} tone={month >= 0.8 ? 'gold' : 'brand'} />
+      <Progress value={day * 100} label={t(`${AS}.usage.day`)} valueText={formatPercent(day, fmt)} tone={day >= 0.8 ? 'gold' : 'brand'} />
+      <p className="st-small st-muted">{t(`${AS}.usage.resets`, { month: when(st.monthResetsAt), day: when(st.dayResetsAt) })}</p>
+      {stop && <p className="as-stop" role="status" data-testid="ai-stop">{t(`${AS}.usage.stop.${stop}`, { date: when(stop === 'day' ? st.dayResetsAt : st.monthResetsAt) })}</p>}
+      <p className="st-small st-muted">{t(`${AS}.usage.note`)}</p>
+      <div className="as-actions"><Button size="sm" loading={busy} onClick={onWithdraw} data-testid="ai-withdraw">{t(`${AS}.consent.withdraw`)}</Button></div>
+    </Card>
+  );
+}
