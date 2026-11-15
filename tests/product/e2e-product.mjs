@@ -3145,6 +3145,11 @@ await test('Practice (7B): another student sees none of it, the owner sees nothi
 });
 
 // ------------------------------------------------------------------ Phase 8A: notifications, reminders, announcements
+/** waitForSelector that names the selector and where the page is when it times out. */
+const waitNamed = (page, sel, o) => page.waitForSelector(sel, o).catch(async (e) => {
+  const where = await page.evaluate(() => `${location.hash} | ${(document.querySelector('#main')?.textContent ?? '').replace(/\s+/g, ' ').slice(0, 160)}`).catch(() => '');
+  throw new Error(`${sel} — ${String(e.message).split('\n')[0]} — at ${where}`);
+});
 const NT = 'product.student.notify';
 let ntTask = '';
 let ntExam = '';
@@ -3191,11 +3196,11 @@ await test('Notifications (8A): the bell and the list from her own records — a
     await page.click(`${notice(`exam:${ntExam}:3:`)} [data-testid=notice-hide]`);
     await waitSql(`select count(*) from public.notification_states where owner = '${studentId}' and key = '${examKey}' and hidden_at is not null`, '1', 'hide not stored');
     await page.waitForSelector(notice(`exam:${ntExam}:3:`), { state: 'detached', timeout: 10000 });
-    await page.check('input[name=notify-show][value=hidden]', { force: true });
+    await page.click('input[name=notify-show][value=hidden] + label');
     await W(`${notice(`exam:${ntExam}:3:`)}[data-hidden=true] [data-testid=notice-show]`);
     await page.click(`${notice(`exam:${ntExam}:3:`)} [data-testid=notice-show]`);
     await waitSql(`select count(*) from public.notification_states where owner = '${studentId}' and key = '${examKey}' and hidden_at is null and read_at is null`, '1', 'show did not clear the marker');
-    await page.check('input[name=notify-show][value=all]', { force: true });
+    await page.click('input[name=notify-show][value=all] + label');
     await W(`${notice(`exam:${ntExam}:3:`)}[data-read=false]`);
     await page.click('[data-testid=notify-read-all]');
     await W('[data-testid=notify-all][data-unread="0"]');
@@ -3211,7 +3216,8 @@ await test('Notifications (8A): the bell and the list from her own records — a
     assert(sql(`select count(*) from public.notification_settings where owner = '${studentId}'`) === '0', 'invalid settings were stored');
     await page.fill('input[name=notify-lecture-minutes]', '30');
     await page.fill('input[name=notify-exam-days]', '٥، ٢');
-    await page.uncheck('input[name=notify-cat-tasks]', { force: true });
+    await page.click('input[name=notify-cat-tasks] ~ label');
+    assert(!(await page.isChecked('input[name=notify-cat-tasks]')), 'tasks still on');
     await axeScan(page, 'notifications-settings', found);
     await page.click('[data-testid=notify-save]');
     await waitSql(`select lecture_minutes || '|' || exam_days::text || '|' || disabled::text from public.notification_settings where owner = '${studentId}'`, '30|{5,2}|{tasks}', 'settings not stored');
@@ -3362,19 +3368,22 @@ await test('Notifications (8A): the bell and the list from her own records — a
 
 await test('Notifications (8A): another student sees none of it; the owner sees no reminders, markers or settings; read-only keeps the list and reminders visible with every change unavailable, nothing written, and the read-only notice shows', async () => {
   assert(ntTask, 'no task from the previous test');
+  // independent of how far the previous test went: her own reminder on the task
+  sql(`delete from public.reminders where owner = '${studentId}'; delete from public.notification_settings where owner = '${studentId}'`);
+  sql(`insert into public.reminders (owner, task_id, remind_at, note) values ('${studentId}', '${ntTask}', now() + interval '1 day', 'راجع المتطلبات')`);
   const o = await newPage();
   try {
     await login(o.page, 'student2@example.com');
     await o.page.waitForFunction(() => location.hash === '#account');
     await go(o.page, '#app/notifications/reminders');
-    await o.page.waitForSelector('[data-testid=notify-reminders]', { timeout: 20000 });
+    await waitNamed(o.page, '[data-testid=notify-reminders]', { timeout: 20000 });
     await o.page.waitForTimeout(500);
     assert(!(await o.page.locator('#main').innerText()).includes('راجع المتطلبات'), 'the other student sees the first student\'s reminder');
     await go(o.page, '#app/notifications');
-    await o.page.waitForSelector('[data-testid=notify-all]', { timeout: 20000 });
+    await waitNamed(o.page, '[data-testid=notify-all]', { timeout: 20000 });
     assert(await o.page.locator(`[data-notice*="${ntTask}"], [data-notice*="${ntExam}"]`).count() === 0, 'the other student gets the first student\'s notifications');
     await go(o.page, `#app/tasks/${ntTask}`);
-    await o.page.waitForSelector('#page-title', { timeout: 15000 });
+    await waitNamed(o.page, '#page-title', { timeout: 15000 });
     assert(await o.page.locator('[data-testid=item-reminders]').count() === 0, 'the other student opens the task with its reminders');
   } finally { await o.ctx.close(); }
   const owner = sql(`select id from public.profiles where email = '${OWNER}'`);
@@ -3387,16 +3396,16 @@ await test('Notifications (8A): another student sees none of it; the owner sees 
     await login(page, STUDENT);
     await page.waitForFunction(() => location.hash === '#account');
     await go(page, '#app/notifications');
-    await page.waitForSelector('[data-testid=notify-list] [data-notice^="sub:ro:"]', { timeout: 20000 });
+    await waitNamed(page, '[data-testid=notify-list] [data-notice^="sub:ro:"]', { timeout: 20000 });
     assert(await disabled(page, '[data-testid=notify-read-all]'), 'read all available in read-only');
     assert(await disabled(page, '[data-testid=notify-list] [data-testid=notice-read]'), 'mark read available in read-only');
     await page.click('[data-testid=notify-list] [data-notice^="sub:ro:"] a.nt-item__link');
     await page.waitForTimeout(800);
     await go(page, `#app/tasks/${ntTask}`);
-    await page.waitForSelector('[data-testid=item-reminders] [data-testid=reminder-list] [data-reminder]', { timeout: 20000 });
+    await waitNamed(page, '[data-testid=item-reminders] [data-testid=reminder-list] [data-reminder]', { timeout: 20000 });
     for (const sel of ['reminder-add', 'reminder-edit', 'reminder-delete']) assert(await disabled(page, `[data-testid=item-reminders] [data-testid=${sel}]`), `${sel} available in read-only`);
     await go(page, '#app/notifications/settings');
-    await page.waitForSelector('[data-testid=notify-save]', { timeout: 20000 });
+    await waitNamed(page, '[data-testid=notify-save]', { timeout: 20000 });
     assert(await disabled(page, '[data-testid=notify-save]'), 'save settings available in read-only');
     assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
     await ctx.close();
