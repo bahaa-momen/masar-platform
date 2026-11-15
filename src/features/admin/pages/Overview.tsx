@@ -12,12 +12,15 @@ import { useProductMode } from '../../../lib/productMode';
 /** Aggregated numbers only (Phase 0 §2.3): no student content and no per-student analytics. */
 export function OverviewPage() {
   const { t, tx, when, fmt } = useAdminText();
-  const { state, now, can } = useAdmin();
+  const { state, now, can, actorId } = useAdmin();
   const product = useProductMode(); // Phase 2: no sample usage numbers; support is Phase 10
   const soon = Math.max(...state.settings.reminderDays);
   const views = useMemo(() => state.subscriptions.map((s) => ({ s, v: subView(s, now, soon) })), [state.subscriptions, now, soon]);
   const count = (...v: SubView[]) => views.filter((x) => v.includes(x.v)).length;
   const upcoming = views.filter((x) => x.v === 'expiring' || x.v === 'readOnly').sort((a, b) => (a.s.expiresAt ?? '').localeCompare(b.s.expiresAt ?? '')).slice(0, 6);
+  // Phase 10A (Q-78 a), product only: the renewals of the students she/he is responsible for, all of them
+  const mine = views.filter((x) => (x.v === 'expiring' || x.v === 'readOnly' || x.v === 'locked') && state.students.find((st) => st.id === x.s.studentId)?.responsible === actorId)
+    .sort((a, b) => (a.s.expiresAt ?? '').localeCompare(b.s.expiresAt ?? ''));
   const openTickets = state.tickets.filter((k) => k.status === 'open');
   const unassigned = openTickets.filter((k) => !k.assignedTo).length;
   const max = Math.max(...FEATURE_USAGE.map((f) => f.count));
@@ -53,6 +56,16 @@ export function OverviewPage() {
           ) : <EmptyState title={t('admin.overview.noRenewals')} icon="check" />}
           {can('subscriptions.view') && <a href={adminHref('subscriptions')}>{t('admin.overview.allSubs')}</a>}
         </Card>
+        {product && mine.length > 0 && (
+          <Card title={t('admin.overview.mine')} meta={t('admin.overview.mineMeta', { n: formatNumber(mine.length, fmt) })} headingLevel={2}>
+            <ul className="ad-list" data-testid="overview-mine">
+              {mine.map(({ s, v }) => {
+                const st = state.students.find((x) => x.id === s.studentId);
+                return <li key={s.id} data-sub={s.id}><a href={adminHref('students', s.studentId)}>{st ? tx(st.name) : '—'}</a> <SubBadge view={v} /> <span className="ad-small ad-muted">{when(s.expiresAt)}</span></li>;
+              })}
+            </ul>
+          </Card>
+        )}
         {!product && <Card title={t('admin.overview.support')} headingLevel={2}>
           <p>{t('admin.overview.supportLine', { open: formatNumber(openTickets.length, fmt), none: formatNumber(unassigned, fmt) })}</p>
           {unassigned > 0 && <Badge tone="warning">{t('admin.overview.needsOwner')}</Badge>}

@@ -930,7 +930,9 @@
       "supportLine": "{open} open tickets, {none} of them unassigned.",
       "needsOwner": "Needs an owner",
       "usage": "Feature usage",
-      "usageMeta": "Sample aggregated counts for the last 30 days"
+      "usageMeta": "Sample aggregated counts for the last 30 days",
+      "mine": "Your students: renewals to follow up",
+      "mineMeta": "{n} of the students you are responsible for"
     },
     "students": {
       "desc": "Account card only: name, contact and status. Staff never see courses, notes, files or grades.",
@@ -1062,7 +1064,10 @@
         "suspend": "{name}'s subscription was suspended.",
         "deactivate": "{name}'s subscription was deactivated.",
         "note": "Notes saved."
-      }
+      },
+      "whose": "Students",
+      "whoseAll": "All students",
+      "whoseMine": "Those I am responsible for"
     },
     "support": {
       "desc": "Tickets, assignment, replies and internal notes. Students never see internal notes.",

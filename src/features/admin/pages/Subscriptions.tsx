@@ -7,6 +7,7 @@ import { MAX_DAYS, subView, type SubAction, type Subscription, type SubView } fr
 import { LINKED_SUB, useAdmin, type DispatchResult } from '../store';
 import { adminHref } from '../nav';
 import { AdminPage, PermButton, PRESET_DAYS, SubBadge, SimTag, fieldError, useAdminText, useRun } from '../ui';
+import { useProductMode } from '../../../lib/productMode';
 
 type Kind = Exclude<SubAction, 'create'>;
 
@@ -117,17 +118,20 @@ const FILTERS: Array<'all' | SubView> = ['all', 'active', 'expiring', 'readOnly'
 
 export function SubscriptionsPage() {
   const { t, tx, when, staffName, fmt } = useAdminText();
-  const { state, now } = useAdmin();
+  const { state, now, actorId } = useAdmin();
+  const product = useProductMode();
   const [filter, setFilter] = useState<'all' | SubView>('all');
+  // Phase 10A (Q-78 a), product only: "my students" = those whose responsible supervisor is me
+  const [mine, setMine] = useState(false);
   const [q, setQ] = useState('');
   const [managing, setManaging] = useState<string | null>(null);
   const soon = Math.max(...state.settings.reminderDays);
 
   const rows = useMemo(() => state.subscriptions
     .map((s) => ({ s, view: subView(s, now, soon), st: state.students.find((x) => x.id === s.studentId) }))
-    .filter((r) => r.st && (filter === 'all' || r.view === filter))
+    .filter((r) => r.st && (filter === 'all' || r.view === filter) && (!mine || r.st.responsible === actorId))
     .filter((r) => !q.trim() || `${tx(r.st!.name)} ${r.st!.email}`.toLowerCase().includes(q.trim().toLowerCase()))
-    .sort((a, b) => (a.s.expiresAt ?? '9').localeCompare(b.s.expiresAt ?? '9')), [state, now, soon, filter, q, tx]);
+    .sort((a, b) => (a.s.expiresAt ?? '9').localeCompare(b.s.expiresAt ?? '9')), [state, now, soon, filter, q, tx, mine, actorId]);
 
   const managed = managing ? state.subscriptions.find((x) => x.id === managing) ?? null : null;
   const managedStudent = managed ? state.students.find((x) => x.id === managed.studentId) : null;
@@ -143,6 +147,10 @@ export function SubscriptionsPage() {
         <Select label={t('admin.sub.filter')} value={filter} onChange={(e: Change) => setFilter(e.currentTarget.value as 'all' | SubView)} name="filter"
           options={FILTERS.map((f) => ({ value: f, label: `${f === 'all' ? t('admin.common.all') : t(`admin.sub.view.${f}`)} (${formatNumber(counts[f] ?? 0, fmt)})` }))} />
         <TextField label={t('admin.common.search')} type="search" value={q} onChange={(e: Change) => setQ(e.currentTarget.value)} name="q" />
+        {product && (
+          <Select label={t('admin.sub.whose')} value={mine ? 'mine' : 'all'} onChange={(e: Change) => setMine(e.currentTarget.value === 'mine')} name="whose"
+            options={[{ value: 'all', label: t('admin.sub.whoseAll') }, { value: 'mine', label: t('admin.sub.whoseMine') }]} />
+        )}
       </div>
       <p className="ad-small ad-muted">{t('admin.sub.d04', { hours: 72 })}</p>
       <Table caption={t('admin.sub.caption')} rowKey={(r) => r.s.id} rows={rows}

@@ -4683,6 +4683,52 @@ await test('In person and attendance (L-2D): a course absence limit (validation)
   }
 });
 
+await test('Subscriptions (10A, owner): the renewals of her/his own students on the overview (Q-78 a); "those I am responsible for" filter; renew with the 90-day preset (Q-87) from the later of now and the end, extend 7 days, a note — each in the history, the events and the audit log in the same step; no academic content anywhere on the way', async () => {
+  const subId = sql(`select id from public.subscriptions where student_id = '${studentId}' and status = 'active'`);
+  const before = sql(`select expires_at from public.subscriptions where id = '${subId}'`);
+  const ownerId = sql(`select user_id from public.staff_members where role = 'owner'`);
+  const respBefore = sql(`select coalesce(responsible::text, '') from public.profiles where id = '${studentId}'`);
+  sql(`update public.subscriptions set expires_at = now() + interval '2 days' where id = '${subId}'; update public.profiles set responsible = '${ownerId}' where id = '${studentId}'`);
+  const audits = Number(sql(`select count(*) from public.audit_log where target_id = '${subId}'`));
+  const o = await ownerPage();
+  try {
+    await go(o.page, '#admin');
+    await o.page.reload();
+    await o.page.waitForSelector('[data-testid=admin-app]', { timeout: 20000 });
+    await o.page.waitForSelector(`[data-testid=overview-mine] li[data-sub="${subId}"]`, { timeout: 20000 });
+    await go(o.page, '#admin/subscriptions');
+    await o.page.waitForSelector('select[name=whose]');
+    await o.page.selectOption('select[name=whose]', 'mine');
+    await o.page.waitForSelector(`[data-manage="${subId}"]`);
+    const rows = await o.page.locator('[data-manage]').count();
+    assert(rows === Number(sql(`select count(*) from public.subscriptions s join public.profiles p on p.id = s.student_id where p.responsible = '${ownerId}'`)), `"mine" shows ${rows} rows`);
+    await o.page.click(`[data-manage="${subId}"]`);
+    await o.page.waitForSelector('[data-testid=sub-manage] [data-action=renew]');
+    await o.page.click('[data-testid=sub-manage] [data-action=renew]');
+    await o.page.locator('.ad-presets button', { hasText: '90' }).first().click();
+    await o.page.click('[data-testid=sub-confirm]');
+    await waitSql(`select count(*) from public.subscription_events where subscription_id = '${subId}' and action = 'renew' and new_expires_at - old_expires_at = interval '90 days'`, '1', 'renew from the current end by 90 days');
+    await o.page.click('[data-testid=sub-manage] [data-action=extend]');
+    await o.page.fill('input[name=days]', '7');
+    await o.page.click('[data-testid=sub-confirm]');
+    await waitSql(`select count(*) from public.subscription_events where subscription_id = '${subId}' and action = 'extend' and new_expires_at - old_expires_at = interval '7 days'`, '1', 'extend by 7 days');
+    await o.page.click('[data-testid=sub-manage] [data-action=note]');
+    await o.page.fill('textarea[name=note]', 'دفع عبر واتساب 10A');
+    await o.page.click('[data-testid=sub-confirm]');
+    await waitSql(`select admin_notes from public.subscriptions where id = '${subId}'`, 'دفع عبر واتساب 10A', 'note not saved');
+    assert(Number(sql(`select count(*) from public.audit_log where target_id = '${subId}'`)) === audits + 3, 'every action audited once');
+    // the history in the dialog
+    const hist = await o.page.locator('[data-testid=sub-manage] table tbody tr').count();
+    assert(hist >= 3, `history rows: ${hist}`);
+    assert(!o.logs.filter((l) => !/Failed to load resource/.test(l)).length, o.logs.join(' | '));
+    await o.page.screenshot({ path: `${SHOTS}/94-subscriptions-10a.png` });
+    return `renewed 90, extended 7, noted; ${hist} history rows`;
+  } finally {
+    await o.ctx.close();
+    sql(`update public.subscriptions set expires_at = '${before}', admin_notes = '' where id = '${subId}'; update public.profiles set responsible = ${respBefore ? `'${respBefore}'` : 'null'} where id = '${studentId}'`);
+  }
+});
+
 await test('Student: expiry → read-only for 72 h, then locked (server clock), nothing deleted', async () => {
   sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`); // Phase 3A: no cascade from an earlier failure
   sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);
