@@ -1,3 +1,4 @@
+import { createContext, useContext } from 'react';
 import { useApp } from '../../i18n/I18nProvider';
 import { Badge, Button, Card } from '../../components/ui';
 import { EmptyState } from '../../components/states';
@@ -5,13 +6,20 @@ import { Icon } from '../../components/icons/Icon';
 import { contactChannels, type ContactChannel } from '../../config/contact';
 import { whatsappUrl } from '../../lib/whatsapp';
 
+/** Phase 10B: the real product passes the channels the owner set (contact_channels()); the preview passes none. */
+export interface LiveContact { channels: Array<ContactChannel & { mine?: boolean }>; message: string }
+export const LiveContactContext = createContext<LiveContact | null>(null);
+
 /**
  * WhatsApp contact options. With no configured channels it shows an honest empty
  * state and a disabled button with its reason — never a placeholder number.
+ * Phase 10B (Q-80 a): a supervisor who is not available now still shows, with a note.
  */
-export function ContactChannels({ channels = contactChannels }: { channels?: ContactChannel[] }) {
+export function ContactChannels({ channels: given }: { channels?: ContactChannel[] }) {
   const { t, brandName } = useApp();
-  const message = t('public.subscribe.waMessage', { name: brandName });
+  const live = useContext(LiveContactContext);
+  const channels: Array<ContactChannel & { mine?: boolean }> = given ?? live?.channels ?? contactChannels;
+  const message = live?.message.trim() || t('public.subscribe.waMessage', { name: brandName });
   if (!channels.length) {
     return (
       <div className="pub-stack">
@@ -23,13 +31,16 @@ export function ContactChannels({ channels = contactChannels }: { channels?: Con
   return (
     <ul className="pub-grid pub-grid--2 pub-channels">
       {channels.map((c) => {
-        const url = c.available ? whatsappUrl(c.whatsapp, message) : null;
+        // Phase 10B (Q-80 a): the number works even when not available now — the badge and note say so
+        const url = live ? whatsappUrl(c.whatsapp, message) : (c.available ? whatsappUrl(c.whatsapp, message) : null);
         return (
-          <li key={c.id}>
-            <Card title={c.displayName} meta={t('public.subscribe.hours', { hours: c.hours })}>
+          <li key={c.id} data-channel={c.id} data-mine={c.mine ? 'true' : undefined}>
+            <Card title={c.displayName} meta={c.hours ? t('public.subscribe.hours', { hours: c.hours }) : undefined}>
               <Badge tone={c.available ? 'success' : 'neutral'}>{c.available ? t('public.subscribe.available') : t('public.subscribe.unavailable')}</Badge>
+              {c.mine && <Badge tone="brand">{t('public.subscribe.yours')}</Badge>}
+              {live && !c.available && <p className="pub-muted">{t('public.subscribe.laterReply')}</p>}
               {url ? (
-                <a className="ui-btn ui-btn--primary ui-btn-link" href={url} target="_blank" rel="noopener noreferrer"><Icon name="chat" /> <span className="ui-btn__label">{t('public.subscribe.whatsapp')}</span></a>
+                <a className={`ui-btn ${c.available ? 'ui-btn--primary' : 'ui-btn--secondary'} ui-btn-link`} href={url} target="_blank" rel="noopener noreferrer" data-testid="whatsapp-link"><Icon name="chat" /> <span className="ui-btn__label">{t('public.subscribe.whatsapp')}</span></a>
               ) : (
                 <div><Button icon="chat" disabledReason={c.available ? t('public.subscribe.whatsappReason') : t('public.subscribe.unavailable')}>{t('public.subscribe.whatsapp')}</Button></div>
               )}

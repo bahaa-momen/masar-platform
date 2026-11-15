@@ -1784,7 +1784,9 @@
       "hours": "Working hours: {hours}",
       "waMessage": "Hello, I'd like to ask about subscribing to {name}.",
       "cta": "Create your account now",
-      "ctaDesc": "After sign-up, your account waits until a supervisor activates it."
+      "ctaDesc": "After sign-up, your account waits until a supervisor activates it.",
+      "yours": "Your supervisor",
+      "laterReply": "Not available now — you can still write; the reply may take longer."
     },
     "planned": {
       "privacy": "Privacy policy",

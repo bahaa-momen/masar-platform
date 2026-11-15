@@ -22,7 +22,7 @@ import { adminApi } from './api';
  *   AAL2 again and writes the audit entry in the same transaction. A server refusal shows an error
  *   toast and the state is reloaded from the database, so the screen never keeps a change the
  *   server did not accept.
- * - Support, feedback and contact are Phase 10: those actions are refused here.
+ * - Support and feedback are later in Phase 10: those actions are refused here (contact: 10B).
  * - Student deletion waits for D-08: refused.
  */
 
@@ -38,12 +38,12 @@ const EMPTY: AdminState = {
 async function loadState(sb: SupabaseClient): Promise<AdminState> {
   const [profiles, staff, perms, subs, events, audit, settings] = await Promise.all([
     sb.from('profiles').select('id, display_name, email, whatsapp, status, suspension_reason, created_at, created_by, responsible'),
-    sb.from('staff_members').select('user_id, role, active, created_at'),
+    sb.from('staff_members').select('user_id, role, active, created_at, public_name, whatsapp, hours, available'),
     sb.from('staff_permissions').select('user_id, perm, kind'),
     sb.from('subscriptions').select('id, student_id, status, starts_at, expires_at, duration_days, managed_by, admin_notes, created_at'),
     sb.from('subscription_events').select('id, subscription_id, action, old_expires_at, new_expires_at, actor_id, note, at').order('at', { ascending: false }).limit(1000),
     sb.from('audit_log').select('id, at, actor_id, action, target_kind, target_id, before, after').order('at', { ascending: false }).limit(1000),
-    sb.from('platform_settings').select('platform_name, reminder_days').maybeSingle(),
+    sb.from('platform_settings').select('platform_name, reminder_days, opening_message').maybeSingle(),
   ]);
   const firstError = [profiles, staff, perms, subs, events, audit, settings].find((r) => r.error);
   if (firstError?.error) throw firstError.error;
@@ -60,8 +60,8 @@ async function loadState(sb: SupabaseClient): Promise<AdminState> {
     const mine = permRows.filter((r) => str(r.user_id) === id);
     return {
       id, role: str(s.role) as StaffRole, name: str(p?.display_name), email: str(p?.email),
-      // Public contact details are Phase 10 (staff_members has no contact columns yet).
-      publicName: '', whatsapp: '', hours: '', available: false,
+      // Phase 10B: public contact details (set by the owner; empty until then — never invented)
+      publicName: str(s.public_name), whatsapp: str(s.whatsapp), hours: str(s.hours), available: s.available === true,
       grants: mine.filter((r) => r.kind === 'grant').map((r) => str(r.perm) as PermKey),
       denies: mine.filter((r) => r.kind === 'deny').map((r) => str(r.perm) as PermKey),
       active: Boolean(s.active), createdAt: str(s.created_at),
@@ -103,7 +103,7 @@ async function loadState(sb: SupabaseClient): Promise<AdminState> {
     settings: {
       platformName: st ? strOrNull(st.platform_name) : null,
       reminderDays: Array.isArray(st?.reminder_days) ? (st?.reminder_days as number[]) : [7, 3, 1],
-      storageQuotaMb: null, openingMessage: '',
+      storageQuotaMb: null, openingMessage: st ? str(st.opening_message) : '',
     },
   };
 }
@@ -143,7 +143,11 @@ function callFor(a: AdminAction): Call | null {
     case 'staff.permissions': return rpc('admin_staff_permissions', { p_staff: a.id, p_grants: a.grants, p_denies: a.denies });
     case 'staff.active': return rpc('admin_staff_active', { p_staff: a.id, p_active: a.active });
     case 'settings.update': return rpc('admin_settings_update', { p_platform_name: a.platformName, p_reminder_days: a.reminderDays });
-    default: return null; // student.delete (D-08), tickets / feedback / contact (Phase 10)
+    // Phase 10B: WhatsApp contact
+    case 'contact.update': return rpc('admin_contact_update', { p_staff: a.staffId, p_public_name: a.publicName, p_whatsapp: a.whatsapp, p_hours: a.hours, p_available: a.available });
+    case 'contact.availability': return rpc('admin_contact_availability', { p_staff: a.staffId, p_available: a.available });
+    case 'contact.message': return rpc('admin_contact_message', { p_message: a.openingMessage });
+    default: return null; // student.delete (D-08), tickets / feedback (later in Phase 10)
   }
 }
 

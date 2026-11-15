@@ -17,6 +17,7 @@ import { LegalDraftPage } from './LegalDraftPage';
 import { StaffAccountPage } from './StaffAccountPage';
 import { useAccount } from './auth/ProductAuth';
 import { productStore } from './i18n/store';
+import { LiveContactProvider } from './LiveContact';
 
 /**
  * Code split per area (D-27): the student app and the admin dashboard load only when opened,
@@ -78,5 +79,6 @@ export function ProductApp() {
     case 'terms': page = <LegalDraftPage kind="terms" />; break;
     default: page = <NotFound />; // includes #design-system: the gallery stays in the preview only
   }
-  return <PublicLayout current={route} restricted={restricted}>{page}</PublicLayout>;
+  // Phase 10B: the WhatsApp channels the owner set (subscribe page and account screens)
+  return <LiveContactProvider><PublicLayout current={route} restricted={restricted}>{page}</PublicLayout></LiveContactProvider>;
 }

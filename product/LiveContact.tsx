@@ -1,0 +1,32 @@
+import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
+import { LiveContactContext, type LiveContact } from '../src/features/public/ContactChannels';
+import { browserClient } from './supabase/client';
+
+/**
+ * Phase 10B — the WhatsApp channels the owner set in the dashboard (public.contact_channels(): active staff
+ * with a number; for a signed-in student her responsible supervisor first — Q-79 a). Until it arrives, or if
+ * it fails, the honest empty state shows (never an invented number).
+ */
+export function LiveContactProvider({ children }: { children: ReactNode }) {
+  const [value, setValue] = useState<LiveContact>({ channels: [], message: '' });
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      try {
+        const { data, error } = await browserClient().rpc('contact_channels');
+        if (error || !data || !alive) return;
+        const d = data as { message?: string; channels?: Array<Record<string, unknown>> };
+        setValue({
+          message: String(d.message ?? ''),
+          channels: (d.channels ?? []).map((c) => ({
+            id: String(c.id), displayName: String(c.name ?? ''), whatsapp: String(c.whatsapp ?? ''), hours: String(c.hours ?? ''),
+            available: c.available === true, mine: c.mine === true,
+          })),
+        });
+      } catch { /* the empty state stays */ }
+    })();
+    return () => { alive = false; };
+  }, []);
+  return <LiveContactContext.Provider value={value}>{children}</LiveContactContext.Provider>;
+}

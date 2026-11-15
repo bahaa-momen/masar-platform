@@ -305,7 +305,7 @@ await test('Owner: activate the student for 30 days from the dashboard → datab
   await ctx.close();
 });
 
-await test('Owner: sections built later are locked (support/feedback/contact → Phase 10), deletion explained (D-08)', async () => {
+await test('Owner: sections built later are locked (support/feedback → later in Phase 10), deletion explained (D-08)', async () => {
   const { page, ctx } = await ownerPage();
   await go(page, '#admin/support');
   await page.waitForSelector('[data-testid=later-section]');
@@ -4792,6 +4792,60 @@ await test('Verses (10E, Q-86 a): the 8 approved verses are seeded (the home ver
     await o.ctx.close();
     await s.ctx.close();
     if (id) sql(`delete from public.section_verses where id = '${id}'`);
+  }
+});
+
+await test('WhatsApp contact (10B): no number → the honest empty state; the owner sets his public name, number (a local 0… number refused), hours, "not available" and the opening message — audited; a visitor\'s subscribe page shows the card with a wa.me link carrying that message, and the "not available now" note (Q-80 a); a student whose responsible supervisor he is sees "your supervisor" (Q-79 a)', async () => {
+  const ownerId = sql(`select user_id from public.staff_members where role = 'owner'`);
+  const respBefore = sql(`select coalesce(responsible::text, '') from public.profiles where id = '${studentId}'`);
+  const MSG = 'مرحبًا، أريد الاشتراك 10B';
+  const v = await newPage();
+  const o = await ownerPage();
+  let s = null;
+  try {
+    await go(v.page, '#subscribe');
+    await v.page.waitForSelector('#main', { timeout: 20000 });
+    await v.page.waitForTimeout(1200);
+    assert(await v.page.locator('[data-testid=whatsapp-link]').count() === 0, 'a WhatsApp link before any number was set');
+    await go(o.page, '#admin/contact');
+    const box = `[data-testid="contact-${ownerId}"]`;
+    await o.page.waitForSelector(`${box} input[name=whatsapp]`, { timeout: 20000 });
+    await o.page.fill(`${box} input[name=publicName]`, 'بهاء — المالك');
+    await o.page.fill(`${box} input[name=whatsapp]`, '0599000001');
+    await o.page.click(`${box} [data-testid=save-contact]`);
+    await o.page.waitForSelector(`${box} input[name=whatsapp][aria-invalid=true]`);
+    assert(sql(`select whatsapp from public.staff_members where user_id = '${ownerId}'`) === '', 'a local number was saved');
+    await o.page.fill(`${box} input[name=whatsapp]`, '+970 59 000 0001');
+    await o.page.fill(`${box} input[name=hours]`, 'الأحد–الخميس 9–5');
+    await o.page.click(`${box} [data-testid=save-contact]`);
+    await waitSql(`select public_name || '|' || whatsapp || '|' || available from public.staff_members where user_id = '${ownerId}'`, 'بهاء — المالك|970590000001|false', 'contact not saved');
+    await o.page.fill('textarea[name=openingMessage]', MSG);
+    await o.page.locator('textarea[name=openingMessage]').locator('xpath=ancestor::div[contains(@class,"ad-stack")][1]//button').first().click();
+    await waitSql(`select opening_message from public.platform_settings where id = 1`, MSG, 'opening message not saved');
+    assert(sql(`select count(*) from public.audit_log where action in ('contact.update', 'contact.message') and actor_id = '${ownerId}'`) === '2', 'not audited');
+    // a visitor
+    await v.page.reload();
+    const card = `[data-channel="${ownerId}"]`;
+    await v.page.waitForSelector(`${card} [data-testid=whatsapp-link]`, { timeout: 20000 });
+    const href = await v.page.locator(`${card} [data-testid=whatsapp-link]`).getAttribute('href');
+    assert(href === `https://wa.me/970590000001?text=${encodeURIComponent(MSG)}`, `link ${href}`);
+    assert((await v.page.locator(card).innerText()).includes(tr('public.subscribe.laterReply')), 'the "not available now" note is missing');
+    assert(await v.page.locator(`${card}[data-mine]`).count() === 0, 'a visitor sees "your supervisor"');
+    // a student whose responsible supervisor is the owner (Q-79 a)
+    sql(`update public.profiles set responsible = '${ownerId}' where id = '${studentId}'`);
+    s = await newPage();
+    await login(s.page, STUDENT);
+    await s.page.waitForFunction(() => location.hash === '#account');
+    await go(s.page, '#subscribe');
+    await s.page.waitForSelector(`${card}[data-mine=true]`, { timeout: 20000 });
+    assert(!v.logs.filter((l) => !/Failed to load resource/.test(l)).length, v.logs.join(' | '));
+    await v.page.screenshot({ path: `${SHOTS}/95-contact-10b.png` });
+    return 'number set, link with the message, note, "your supervisor"';
+  } finally {
+    await v.ctx.close();
+    await o.ctx.close();
+    if (s) await s.ctx.close();
+    sql(`update public.staff_members set public_name = '', whatsapp = '', hours = '', available = false; update public.platform_settings set opening_message = '' where id = 1; update public.profiles set responsible = ${respBefore ? `'${respBefore}'` : 'null'} where id = '${studentId}'`);
   }
 });
 
