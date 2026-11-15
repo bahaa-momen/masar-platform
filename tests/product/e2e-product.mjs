@@ -4306,7 +4306,7 @@ await test('Chat (9D): a quick prompt sends her warnings (and no file); the answ
     assert(sql(`select count(*) from public.tasks where owner = '${studentId}' and title = 'راجعي قانون أوم 9D'`) === '0', 'a suggested task added before "Add"');
     await axeScan(page, 'assistant-chat', found);
     await page.click('[data-testid=chat-add]');
-    await waitSql(`select count(*) || '|' || bool_and(all_day) from public.tasks where owner = '${studentId}' and title = 'راجعي قانون أوم 9D'`, '1|t', 'suggested task not added (all day)');
+    await waitSql(`select count(*) || '|' || bool_and(all_day) from public.tasks where owner = '${studentId}' and title = 'راجعي قانون أوم 9D'`, '1|true', 'suggested task not added (all day)');
     // a follow-up with her file: only page 2
     await page.click('.as-chat__attach summary');
     await page.selectOption('select[name=chat-file]', fileId);
