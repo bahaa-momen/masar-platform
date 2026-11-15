@@ -71,11 +71,11 @@ export const joinLive = (l: Pick<Lecture, 'startsAt' | 'durationMinutes' | 'canc
 // ------------------------------------------------------------------ slots: validation and conflicts (Q-10)
 
 export type Errors<K extends string> = Partial<Record<K, string>>;
-export interface EntryDraft { courseId: string; weekday: string; startTime: string; endTime: string; kind: SlotKind; room: string; section: string; notes: string; delivery?: SlotDelivery; meetingUrl?: string }
+export interface EntryDraft { courseId: string; weekday: string; startTime: string; endTime: string; kind: SlotKind; room: string; section: string; notes: string; delivery?: SlotDelivery; meetingUrl?: string; building?: string; validFrom?: string; validTo?: string }
 
 /** Error values are text keys under product.student.timetable.v. Same rules as the database. */
-export function validateEntry(d: EntryDraft): Errors<'courseId' | 'weekday' | 'startTime' | 'endTime' | 'room' | 'section' | 'notes' | 'meetingUrl'> {
-  const e: Errors<'courseId' | 'weekday' | 'startTime' | 'endTime' | 'room' | 'section' | 'notes' | 'meetingUrl'> = {};
+export function validateEntry(d: EntryDraft): Errors<'courseId' | 'weekday' | 'startTime' | 'endTime' | 'room' | 'section' | 'notes' | 'meetingUrl' | 'building' | 'validFrom' | 'validTo'> {
+  const e: Errors<'courseId' | 'weekday' | 'startTime' | 'endTime' | 'room' | 'section' | 'notes' | 'meetingUrl' | 'building' | 'validFrom' | 'validTo'> = {};
   if (!d.courseId) e.courseId = 'required';
   if (!/^[0-6]$/.test(d.weekday)) e.weekday = 'required';
   if (!d.startTime) e.startTime = 'required'; else if (!isHm(d.startTime)) e.startTime = 'time';
@@ -91,6 +91,12 @@ export function validateEntry(d: EntryDraft): Errors<'courseId' | 'weekday' | 's
   if (d.notes.length > 500) e.notes = 'tooLong';
   // L-1: a link is kept only for online / blended slots (an in-person slot saves none).
   if (d.delivery && usesMeeting(d.delivery)) { const le = linkError(d.meetingUrl); if (le) e.meetingUrl = le; }
+  // L-2D: the building, and optional dates of a slot that runs for part of the semester
+  if ((d.building ?? '').trim().length > 40) e.building = 'tooLong';
+  const okDate = (v: string | undefined) => !v || (isIsoDate(v) && v >= '2000-01-01' && v <= '2099-12-31');
+  if (!okDate(d.validFrom)) e.validFrom = 'date';
+  if (!okDate(d.validTo)) e.validTo = 'date';
+  else if (d.validFrom && d.validTo && okDate(d.validFrom) && d.validTo < d.validFrom) e.validTo = 'dateOrder';
   return e;
 }
 
@@ -138,14 +144,17 @@ export function occurrenceDays(weekday: number, semester: Pick<Semester, 'starts
  * time in its zone, skipping days where this slot already has a lecture (so generating again only
  * fills the gaps — e.g. after the semester was extended).
  */
-export function lecturesFor(entry: Pick<TimetableEntry, 'id' | 'courseId' | 'weekday' | 'startTime' | 'endTime' | 'timeZone' | 'room'> & Partial<Pick<TimetableEntry, 'delivery' | 'meetingUrl'>>,
+export function lecturesFor(entry: Pick<TimetableEntry, 'id' | 'courseId' | 'weekday' | 'startTime' | 'endTime' | 'timeZone' | 'room'> & Partial<Pick<TimetableEntry, 'delivery' | 'meetingUrl' | 'building' | 'validFrom' | 'validTo'>>,
   semester: Pick<Semester, 'startsOn' | 'endsOn'>, existing: Lecture[], fromKey?: string): NewLecture[] {
   const taken = new Set(existing.filter((l) => l.entryId === entry.id).map((l) => dayKey(new Date(l.startsAt), entry.timeZone)));
   const minutes = slotMinutes(entry);
-  return occurrenceDays(entry.weekday, semester, fromKey).filter((k) => !taken.has(k)).map((k) => ({
+  // L-2D: a slot with its own dates only produces lectures inside them
+  const range = { startsOn: entry.validFrom && entry.validFrom > semester.startsOn ? entry.validFrom : semester.startsOn, endsOn: entry.validTo && entry.validTo < semester.endsOn ? entry.validTo : semester.endsOn };
+  return occurrenceDays(entry.weekday, range, fromKey).filter((k) => !taken.has(k)).map((k) => ({
     courseId: entry.courseId, entryId: entry.id, startsAt: wallInstant(k, entry.startTime, entry.timeZone).toISOString(), durationMinutes: minutes, room: entry.room,
     // L-1: generated lectures take the slot's delivery and meeting link
     ...(entry.delivery !== undefined ? { delivery: entry.delivery, meetingUrl: entry.meetingUrl ?? '' } : {}),
+    ...(entry.building ? { building: entry.building } : {}),
   }));
 }
 
@@ -266,9 +275,9 @@ export function filterLectures(lectures: Lecture[], f: LectureFilter, now: Date)
   return list.sort((a, b) => (f.when === 'upcoming' ? a.startsAt.localeCompare(b.startsAt) : b.startsAt.localeCompare(a.startsAt)));
 }
 
-export interface LectureDraft { courseId: string; date: string; time: string; duration: string; title: string; number: string; topic: string; room: string; delivery?: Delivery; meetingUrl?: string; recordingUrl?: string }
-export function validateLecture(d: LectureDraft): Errors<'courseId' | 'date' | 'time' | 'duration' | 'title' | 'number' | 'topic' | 'room' | 'meetingUrl' | 'recordingUrl'> {
-  const e: Errors<'courseId' | 'date' | 'time' | 'duration' | 'title' | 'number' | 'topic' | 'room' | 'meetingUrl' | 'recordingUrl'> = {};
+export interface LectureDraft { courseId: string; date: string; time: string; duration: string; title: string; number: string; topic: string; room: string; delivery?: Delivery; meetingUrl?: string; recordingUrl?: string; building?: string; makeupOf?: string }
+export function validateLecture(d: LectureDraft): Errors<'courseId' | 'date' | 'time' | 'duration' | 'title' | 'number' | 'topic' | 'room' | 'meetingUrl' | 'recordingUrl' | 'building'> {
+  const e: Errors<'courseId' | 'date' | 'time' | 'duration' | 'title' | 'number' | 'topic' | 'room' | 'meetingUrl' | 'recordingUrl' | 'building'> = {};
   if (!d.courseId) e.courseId = 'required';
   if (!d.date) e.date = 'required';
   else if (!isIsoDate(d.date) || d.date < '2000-01-01' || d.date > '2099-12-31') e.date = 'date';
@@ -279,6 +288,7 @@ export function validateLecture(d: LectureDraft): Errors<'courseId' | 'date' | '
   if (d.number.trim() && (!/^\d{1,3}$/.test(d.number.trim()) || Number(d.number) < 1)) e.number = 'number';
   if (d.topic.length > 500) e.topic = 'tooLong';
   if (d.room.trim().length > 40) e.room = 'tooLong';
+  if ((d.building ?? '').trim().length > 40) e.building = 'tooLong';
   // L-1: only the link that goes with the delivery is checked (and saved)
   if (d.delivery && usesMeeting(d.delivery)) { const le = linkError(d.meetingUrl); if (le) e.meetingUrl = le; }
   if (d.delivery === 'recorded') { const le = linkError(d.recordingUrl); if (le) e.recordingUrl = le; }
@@ -294,7 +304,7 @@ export function lectureDraft(l: Lecture, timeZone: string): LectureDraft {
   return {
     courseId: l.courseId, date: (l.delivery === 'recorded' && l.publishedOn) || dayKey(new Date(l.startsAt), timeZone), time: hmIn(l.startsAt, timeZone), duration: String(l.durationMinutes),
     title: l.title, number: l.number === null ? '' : String(l.number), topic: l.topic, room: l.room,
-    delivery: l.delivery, meetingUrl: l.meetingUrl, recordingUrl: l.recordingUrl,
+    delivery: l.delivery, meetingUrl: l.meetingUrl, recordingUrl: l.recordingUrl, building: l.building ?? '', makeupOf: l.makeupOf ?? '',
   };
 }
 

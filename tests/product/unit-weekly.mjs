@@ -219,6 +219,35 @@ test('L-2C planWeek: due lecture reviews of the week come first, on their day (o
   assert.equal(none.suggestions.filter((x) => x.reason === 'due').length, 0); // no ladder given → no lecture reviews
 });
 
+// ------------------------------------------------------------------ L-2D: in-person lectures and attendance
+test('W-6 absenceSummary: unexcused absences over the lectures held (cancelled, recorded and future ones left out); near one before the limit; over at it', () => {
+  const now = new Date('2026-11-15T10:00:00Z');
+  const held = (i, att) => lec({ id: `h${i}`, delivery: 'in_person', startsAt: `2026-11-${String(i + 1).padStart(2, '0')}T06:00:00Z`, attendance: att });
+  const list = [...Array.from({ length: 10 }, (_, i) => held(i, i === 0 ? 'absent' : i === 1 ? 'excused' : i === 2 ? 'late' : 'attended')),
+    lec({ id: 'x', delivery: 'in_person', startsAt: '2026-11-12T06:00:00Z', attendance: 'absent', cancelledAt: '2026-11-11T00:00:00Z' }),
+    lec({ id: 'r', delivery: 'recorded', startsAt: '2026-11-12T06:00:00Z', attendance: 'absent' }),
+    lec({ id: 'f', delivery: 'in_person', startsAt: '2026-11-20T06:00:00Z', attendance: 'absent' })];
+  assert.deepEqual(m.absenceSummary(list, { id: 'c1', absenceLimit: null }, now), { held: 10, absent: 1, excused: 1, ratio: 0.1, limit: null, allowed: null, remaining: null, state: 'none' });
+  assert.equal(m.absenceSummary(list, { id: 'c1', absenceLimit: 25 }, now).state, 'ok'); // 2 of 10 would still be under 25%
+  const near = m.absenceSummary(list, { id: 'c1', absenceLimit: 20 }, now); // 2 of 10 = 20% → one more reaches it
+  assert.deepEqual([near.state, near.allowed, near.remaining], ['near', 2, 1]);
+  assert.equal(m.absenceSummary(list, { id: 'c1', absenceLimit: 10 }, now).state, 'over');
+  assert.equal(m.isSeen({ attendance: 'late' }), true);
+  assert.equal(m.isSeen({ attendance: 'excused' }), false);
+});
+test('L-2D lecturesFor: a slot with its own dates only produces lectures inside them; validateEntry checks the dates and the building', () => {
+  const sem = { startsOn: '2026-10-12', endsOn: '2027-02-05' };
+  const e = { id: 'e1', courseId: 'c1', weekday: 1, startTime: '08:00', endTime: '09:30', timeZone: HEB, room: 'B1', building: 'Eng', validFrom: '2026-11-01', validTo: '2026-11-30' };
+  const out = s.lecturesFor(e, sem, []);
+  assert.deepEqual(out.map((x) => x.startsAt.slice(0, 10)), ['2026-11-02', '2026-11-09', '2026-11-16', '2026-11-23', '2026-11-30']);
+  assert.ok(out.every((x) => x.building === 'Eng'));
+  assert.equal(s.lecturesFor({ ...e, validFrom: null, validTo: null }, sem, []).length, 17);
+  const d = { courseId: 'c1', weekday: '1', startTime: '08:00', endTime: '09:30', kind: 'lecture', room: '', section: '', notes: '' };
+  assert.deepEqual(s.validateEntry({ ...d, validFrom: '2026-12-01', validTo: '2026-11-01', building: 'x'.repeat(41) }), { validTo: 'dateOrder', building: 'tooLong' });
+  assert.deepEqual(s.validateEntry({ ...d, validFrom: '2026-13-01' }), { validFrom: 'date' });
+  assert.deepEqual(s.validateEntry({ ...d, validFrom: '', validTo: '' }), {});
+});
+
 const passed = results.filter(([, ok]) => ok).length;
 console.log(`\n${passed}/${results.length} weekly unit tests passed`);
 process.exit(passed === results.length ? 0 : 1);

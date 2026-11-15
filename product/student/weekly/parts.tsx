@@ -13,8 +13,8 @@ import { defaultSemesterId } from '../courses/model';
 import { formatDay } from '../courses/parts';
 import { createRecordedLectures, updateLecture, type AcademicData, type Lecture } from '../courses/api';
 import { lectureNumbers, wallInstant } from '../schedule/model';
-import { CourseDot, useWeekStart } from '../schedule/parts';
-import { INBOX_MAX_LINES, isAvailable, isSeen, lectureWeek, nextNumber, planInbox, validateInbox, weekNumber, weekSummary, type InboxRow } from './model';
+import { CourseDot, useLectureName, useWeekStart } from '../schedule/parts';
+import { INBOX_MAX_LINES, absenceSummary, isAvailable, isSeen, lectureWeek, nextNumber, planInbox, validateInbox, weekNumber, weekSummary, type InboxRow } from './model';
 import './weekly.css';
 
 import { W } from './keys';
@@ -63,9 +63,49 @@ export function LectureWeekFacts({ l, data }: { l: Lecture; data: AcademicData }
     <>
       <dt>{t(`${W}.week`)}</dt><dd data-testid="lecture-week">{n ? t(`${W}.weekN`, { n: formatNumber(n, fmt) }) : t(`${W}.noWeek`)}</dd>
       {l.publishedOn && <><dt>{t(`${W}.publishedOn`)}</dt><dd data-testid="lecture-published">{formatDay(l.publishedOn, fmt)}</dd></>}
+      {l.building && <><dt>{t(`${W}.inperson.building`)}</dt><dd data-testid="lecture-building">{l.building}</dd></>}
+      <MakeupFacts l={l} data={data} />
       {l.delivery !== 'in_person' && <><dt>{t(`${W}.watchLabel`)}</dt><dd data-testid="lecture-watched">{l.watchedAt
         ? t(`${W}.watchedOn`, { day: formatDay(l.watchedAt.slice(0, 10), fmt) }) : t(`${W}.watch.not_watched`)}</dd></>}
     </>
+  );
+}
+
+/** L-2D: "make-up for lecture n" / "made up by lecture n" on the lecture page. */
+function MakeupFacts({ l, data }: { l: Lecture; data: AcademicData }) {
+  const { t } = useApp();
+  const name = useLectureName();
+  const numbers = lectureNumbers(data.lectures);
+  const of = l.makeupOf ? data.lectures.find((x) => x.id === l.makeupOf) : undefined;
+  const by = data.lectures.find((x) => x.makeupOf === l.id);
+  return (
+    <>
+      {of && <><dt>{t(`${W}.inperson.makeupOf`)}</dt><dd data-testid="lecture-makeup-of"><a href={appHref('lectures', of.id)}>{name(of, numbers.get(of.id))}</a></dd></>}
+      {by && <><dt>{t(`${W}.inperson.madeUpBy`)}</dt><dd data-testid="lecture-made-up-by"><a href={appHref('lectures', by.id)}>{name(by, numbers.get(by.id))}</a></dd></>}
+    </>
+  );
+}
+
+/** L-2D (W-6 a): absences of a course over the lectures held, and the absence limit when she set one. */
+export function AbsenceView({ data, courseId }: { data: AcademicData; courseId: string }) {
+  const { t, fmt } = useApp();
+  const now = useNow(60000);
+  const c = data.courses.find((x) => x.id === courseId);
+  if (!c) return null;
+  const a = absenceSummary(data.lectures, c, now);
+  if (!a.held || (!a.absent && !a.excused && !a.limit)) return null;
+  const n = (x: number) => formatNumber(x, fmt);
+  const pct = formatNumber(Math.round(a.ratio * 100), fmt);
+  return (
+    <div className="st-stack" data-testid="absence-summary" data-state={a.state} data-absent={a.absent} data-held={a.held} data-remaining={a.remaining ?? ''}>
+      <p className="st-small">
+        {t(`${W}.inperson.absences`, { n: n(a.absent), held: n(a.held), pct })}
+        {a.excused > 0 && <> · {t(`${W}.inperson.excused`, { n: n(a.excused) })}</>}
+        {a.limit !== null && <> · {t(`${W}.inperson.limit`, { pct: n(a.limit) })}</>}
+      </p>
+      {a.state === 'near' && <p className="pc-banner" role="note" data-testid="absence-near"><Icon name="alert" size={16} /> {t(`${W}.inperson.near`, { remaining: n(Math.max(0, a.remaining ?? 0)) })}</p>}
+      {a.state === 'over' && <p className="ps-warn" role="alert" data-testid="absence-over"><Icon name="alert" size={16} /> {t(`${W}.inperson.over`)}</p>}
+    </div>
   );
 }
 

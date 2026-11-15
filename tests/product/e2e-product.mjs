@@ -4589,6 +4589,100 @@ await test('Lecture reviews (L-2C): a studied lecture enters her ladder; on its 
   }
 });
 
+await test('In person and attendance (L-2D): a course absence limit (validation) saved; a slot with a building and its own dates creates lectures only inside them, with the building; "excused" and "late" in attendance; one absence more before the limit warns ("near"), excused ones not counted; a make-up lecture linked to the cancelled one, both pages show the link; axe', async () => {
+  sql(`update public.student_preferences set language = 'ar', week_starts_on = 6, time_zone = 'Asia/Hebron' where user_id = '${studentId}'`);
+  const sem = sql(`select semester_id from public.courses where id = '${courseA}'`);
+  const courseV = sql(`insert into public.courses (owner, semester_id, name, code, color) values ('${studentId}', '${sem}', 'حضور وجاهي', 'EE450', 'brand') returning id`).split('\n')[0];
+  const today = sql(`select (now() at time zone 'Asia/Hebron')::date`);
+  // the slot starts tomorrow, so every lecture it creates is still to come (whatever the hour of the run)
+  const from = sql(`select ('${today}'::date + 1)::text`);
+  const dow = sql(`select extract(dow from '${from}'::date)::int`);
+  const to = sql(`select ('${today}'::date + 21)::text`);
+  const semEnd = sql(`select ends_on from public.semesters where id = '${sem}'`);
+  const expected = Number(sql(`select count(*) from generate_series('${from}'::date, least('${to}'::date, '${semEnd}'::date), interval '7 days')`));
+  const past = sql(`insert into public.lectures (owner, course_id, number, starts_at, duration_minutes, attendance) select '${studentId}', '${courseV}', g, now() - (g || ' days')::interval - interval '2 hours', 60, 'attended' from generate_series(1, 5) g returning id`).split('\n').filter(Boolean);
+  const [p1, p2, p3] = past;
+  sql(`update public.lectures set attendance = 'excused' where id = '${p2}'; update public.lectures set cancelled_at = now() - interval '1 day', attendance = 'unrecorded' where id = '${p3}'`);
+  const { page, ctx, logs } = await newPage();
+  const found = [];
+  const W = (sel, o) => page.waitForSelector(sel, { timeout: 15000, ...o });
+  try {
+    await login(page, STUDENT);
+    await page.waitForFunction(() => location.hash === '#account');
+    // the absence limit (validation)
+    await go(page, `#app/courses/${courseV}`);
+    await W('[data-testid=edit-course]');
+    await page.click('[data-testid=edit-course]');
+    await W('input[name=course-absence]');
+    await page.fill('input[name=course-absence]', '70');
+    await page.click('[data-testid=course-submit]');
+    await W('input[name=course-absence][aria-invalid=true]');
+    await page.fill('input[name=course-absence]', '40');
+    await page.click('[data-testid=course-submit]');
+    await waitClosed(page, 'course-form');
+    await waitSql(`select absence_limit from public.courses where id = '${courseV}'`, '40', 'absence limit not saved');
+    // a slot with a building and its own dates
+    await go(page, '#app/timetable');
+    await W('[data-testid=product-timetable] [data-testid=add-entry]');
+    await page.click('[data-testid=add-entry]');
+    await W('[data-testid=entry-form]');
+    await page.selectOption('select[name=entry-course]', courseV);
+    await page.selectOption('select[name=entry-weekday]', dow);
+    await page.fill('input[name=entry-start]', '22:00');
+    await page.fill('input[name=entry-end]', '23:00');
+    await page.fill('input[name=entry-building]', 'مبنى الهندسة');
+    await page.fill('input[name=entry-valid-from]', to);
+    await page.fill('input[name=entry-valid-to]', from);
+    await page.click('[data-testid=entry-submit]');
+    await W('input[name=entry-valid-to][aria-invalid=true]');
+    await page.fill('input[name=entry-valid-from]', from);
+    await page.fill('input[name=entry-valid-to]', to);
+    await W(`[data-testid=gen-count][data-semester="${expected}"]`);
+    if (await page.locator('[data-testid=entry-conflict]').count()) await page.locator('input[name=entry-accept-conflict]').check({ force: true });
+    await axeScan(page, 'entry-form-l2d', found);
+    await page.click('[data-testid=entry-submit]');
+    await waitClosed(page, 'entry-form');
+    const entry = sql(`select id from public.timetable_entries where course_id = '${courseV}'`);
+    assert(sql(`select building || '|' || valid_from || '|' || valid_to from public.timetable_entries where id = '${entry}'`) === `مبنى الهندسة|${from}|${to}`, 'slot building/dates');
+    await waitSql(`select count(*) || '|' || bool_and(building = 'مبنى الهندسة') || '|' || bool_and((starts_at at time zone 'Asia/Hebron')::date between '${from}' and '${to}') from public.lectures where timetable_entry_id = '${entry}'`,
+      `${expected}|true|true`, 'generated lectures outside the slot dates or without the building');
+    // attendance: one absence (the excused one does not count) → one more reaches 40% of 4 held → "near"
+    await go(page, `#app/lectures/${p1}`);
+    await W(`select[name="attendance-${p1}"]`);
+    const opts = await page.locator(`select[name="attendance-${p1}"] option`).evaluateAll((els) => els.map((e) => e.value).join(','));
+    assert(opts === 'unrecorded,attended,late,absent,excused', `attendance options: ${opts}`);
+    await page.selectOption(`select[name="attendance-${p1}"]`, 'absent');
+    await waitSql(`select attendance from public.lectures where id = '${p1}'`, 'absent', 'absence not saved');
+    await W('[data-testid=absence-summary][data-state=near][data-absent="1"][data-held="4"] [data-testid=absence-near]');
+    await axeScan(page, 'lecture-absence', found);
+    // a make-up lecture for the cancelled one
+    await go(page, `#app/courses/${courseV}/lectures`);
+    await W('[data-testid=add-lecture]');
+    await page.click('[data-testid=add-lecture]');
+    await W('[data-testid=lecture-form] select[name=lecture-makeup]');
+    await page.fill('input[name=lecture-date]', today);
+    await page.fill('input[name=lecture-time]', '21:00');
+    await page.selectOption('select[name=lecture-makeup]', p3);
+    await page.click('[data-testid=lecture-submit]');
+    await page.waitForFunction(() => /^#app\/lectures\/[0-9a-f-]{36}$/.test(location.hash), null, { timeout: 15000 });
+    const mk = await page.evaluate(() => location.hash.split('/')[2]);
+    await waitSql(`select makeup_of from public.lectures where id = '${mk}'`, p3, 'make-up link not saved');
+    await W(`[data-testid=lecture-makeup-of] a[href$="${p3}"]`);
+    await go(page, `#app/lectures/${p3}`);
+    await W(`[data-testid=lecture-made-up-by] a[href$="${mk}"]`);
+    fs.writeFileSync('reports/product/axe-l2d.json', JSON.stringify(found, null, 2));
+    for (const f of found) console.log(`      [${f.impact}] ${f.screen}: ${f.id} ×${f.n} (${f.sample})`);
+    const bad = found.filter((f) => f.impact === 'serious' || f.impact === 'critical');
+    assert(!bad.length, `axe: ${bad.length} serious/critical: ${[...new Set(bad.map((f) => `${f.screen}:${f.id}`))].join(', ')}`);
+    assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+    await page.screenshot({ path: `${SHOTS}/93-attendance.png` });
+    return `${expected} lectures inside the slot dates, near the limit, make-up linked`;
+  } finally {
+    await ctx.close();
+    sql(`delete from public.lectures where course_id = '${courseV}'; delete from public.timetable_entries where course_id = '${courseV}'; delete from public.courses where id = '${courseV}'`);
+  }
+});
+
 await test('Student: expiry → read-only for 72 h, then locked (server clock), nothing deleted', async () => {
   sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`); // Phase 3A: no cascade from an earlier failure
   sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);

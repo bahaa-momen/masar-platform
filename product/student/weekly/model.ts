@@ -49,8 +49,30 @@ export function isAvailable(l: Lecture, now: Date, timeZone: string): boolean {
   if (l.publishedOn) return l.publishedOn <= dayKey(now, timeZone);
   return new Date(l.startsAt).getTime() <= now.getTime();
 }
-/** "Seen": watched (recorded / online) or attended in person — the first stage. */
-export const isSeen = (l: Pick<Lecture, 'attendance'> & { watchedAt?: string | null }): boolean => Boolean(l.watchedAt) || l.attendance === 'attended';
+/** "Seen": watched (recorded / online) or attended in person (late counts too, L-2D) — the first stage. */
+export const isSeen = (l: Pick<Lecture, 'attendance'> & { watchedAt?: string | null }): boolean => Boolean(l.watchedAt) || l.attendance === 'attended' || l.attendance === 'late';
+
+// ------------------------------------------------------------------ L-2D: absences and the limit (W-6 a)
+
+export interface AbsenceSummary { held: number; absent: number; excused: number; ratio: number; limit: number | null; allowed: number | null; remaining: number | null; state: 'ok' | 'near' | 'over' | 'none' }
+/**
+ * Over the lectures of the course that have taken place (started, not cancelled, not "recorded"):
+ * unexcused absences ÷ lectures held. "Excused" absences are shown apart and do not count (⏳ the
+ * university's rule may differ). With a limit (percent): how many absences it allows over the lectures
+ * held so far, how many are left, and "near" when one more absence would reach it.
+ */
+export function absenceSummary(lectures: Lecture[], course: Pick<Course, 'id'> & { absenceLimit?: number | null }, now: Date): AbsenceSummary {
+  const held = lectures.filter((l) => l.courseId === course.id && !l.cancelledAt && l.delivery !== 'recorded' && new Date(l.startsAt).getTime() <= now.getTime());
+  const absent = held.filter((l) => l.attendance === 'absent').length;
+  const excused = held.filter((l) => l.attendance === 'excused').length;
+  const ratio = held.length ? absent / held.length : 0;
+  const limit = course.absenceLimit ?? null;
+  if (!limit || !held.length) return { held: held.length, absent, excused, ratio, limit, allowed: null, remaining: null, state: 'none' };
+  const allowed = Math.floor((held.length * limit) / 100);
+  const remaining = allowed - absent;
+  const state = ratio * 100 >= limit ? 'over' : (absent + 1) * 100 >= limit * held.length ? 'near' : 'ok';
+  return { held: held.length, absent, excused, ratio, limit, allowed, remaining, state };
+}
 
 export interface StageCounts { available: number; seen: number; studied: number }
 export function stageCounts(lectures: Lecture[], now: Date, timeZone: string): StageCounts {

@@ -9,15 +9,15 @@ import { usePrefsSync } from '../PrefsSync';
 import { useAcademic } from '../courses/AcademicProvider';
 import { formatDay } from '../courses/parts';
 import {
-  LIMITS, SLOT_KINDS, createEntry, createLecture, createLectures, deleteEntry, deleteLectures, shiftLectures, updateEntry, updateLecture, zoneOf,
+  ATTENDANCE, LIMITS, SLOT_KINDS, createEntry, createLecture, createLectures, deleteEntry, deleteLectures, shiftLectures, updateEntry, updateLecture, zoneOf,
   type AcademicData, type Attendance, type Course, type Lecture, type SlotDelivery, type SlotKind, type StudyStatus, type TimetableEntry,
 } from '../courses/api';
 import {
-  activeCourse, conflictsWith, courseProgress, deliveryPlan, lectureDraft, lecturesFor, linksFor, linkValue, mergeShifts, removableOnDelete, shiftPlan, upcomingOf, usesMeeting, validateEntry, validateLecture, wallInstant,
+  activeCourse, conflictsWith, courseProgress, deliveryPlan, lectureDraft, lectureNumbers, lecturesFor, linksFor, linkValue, mergeShifts, removableOnDelete, shiftPlan, upcomingOf, usesMeeting, validateEntry, validateLecture, wallInstant,
   type EntryDraft, type Errors, type LectureDraft,
 } from './model';
 import { DeliveryBadge, DeliveryFields, LectureLinks } from './online';
-import { CourseStages, SeenBadge, WatchSelect, WeekBadge, W } from '../weekly/parts';
+import { AbsenceView, CourseStages, SeenBadge, WatchSelect, WeekBadge, W } from '../weekly/parts';
 import './schedule.css';
 
 export const S = 'product.student.schedule';
@@ -61,7 +61,7 @@ export function StudyBadge({ s }: { s: StudyStatus }) {
 export function AttendanceBadge({ a }: { a: Attendance }) {
   const { t } = useApp();
   if (a === 'unrecorded') return null;
-  return <Badge tone={a === 'attended' ? 'brand' : 'warning'}>{t(`${S}.attendance.${a}`)}</Badge>;
+  return <Badge tone={a === 'attended' || a === 'late' ? 'brand' : a === 'excused' ? 'neutral' : 'warning'}>{t(`${S}.attendance.${a}`)}</Badge>;
 }
 
 export function CourseDot({ c }: { c: Course | undefined }) {
@@ -106,6 +106,7 @@ export function CourseProgressView({ data, courseId, now, compact = false }: { d
       <Progress value={p.ratio * 100} label={t(`${S}.progress.label`)} valueText={formatPercent(p.ratio, fmt)} />
       <p className="st-small" data-testid="progress-text">{text}</p>
       <CourseStages data={data} courseId={courseId} />
+      <AbsenceView data={data} courseId={courseId} />
       {p.ahead > 0 && <p className="st-small st-muted">{t(`${S}.progress.ahead`, { n: n(p.ahead) })}</p>}
       {p.cancelled > 0 && <p className="st-small st-muted">{t(`${S}.progress.cancelled`, { n: n(p.cancelled) })}</p>}
       <HowComputed text={t(`${S}.progress.how`)} />
@@ -139,7 +140,7 @@ export function EntryForm({ open, onClose, data, semesterId, entry, now }: {
   const v = useV(`${S}.v`);
   const formId = useId();
   const courses = data.courses.filter((c) => c.semesterId === semesterId && activeCourse(c));
-  const blank = (): EntryDraft => ({ courseId: courses.length === 1 ? courses[0].id : '', weekday: '', startTime: '', endTime: '', kind: 'lecture', room: '', section: '', notes: '', delivery: 'in_person', meetingUrl: '' });
+  const blank = (): EntryDraft => ({ courseId: courses.length === 1 ? courses[0].id : '', weekday: '', startTime: '', endTime: '', kind: 'lecture', room: '', section: '', notes: '', delivery: 'in_person', meetingUrl: '', building: '', validFrom: '', validTo: '' });
   const [draft, setDraft] = useState<EntryDraft>(blank);
   const [errors, setErrors] = useState<ReturnType<typeof validateEntry>>({});
   const [gen, setGen] = useState<GenMode>('semester');
@@ -151,7 +152,7 @@ export function EntryForm({ open, onClose, data, semesterId, entry, now }: {
   useEffect(() => {
     if (!open) return;
     setDraft(entry ? { courseId: entry.courseId, weekday: String(entry.weekday), startTime: entry.startTime, endTime: entry.endTime, kind: entry.kind, room: entry.room, section: entry.section, notes: entry.notes,
-      delivery: entry.delivery, meetingUrl: entry.meetingUrl } : blank());
+      delivery: entry.delivery, meetingUrl: entry.meetingUrl, building: entry.building ?? '', validFrom: entry.validFrom ?? '', validTo: entry.validTo ?? '' } : blank());
     setErrors({}); setGen('semester'); setApplyUpcoming(true); setAccept(false); setAcceptError(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, entry]);
@@ -162,7 +163,8 @@ export function EntryForm({ open, onClose, data, semesterId, entry, now }: {
   const valid = Object.keys(validateEntry(draft)).length === 0;
   const delivery: SlotDelivery = draft.delivery ?? 'in_person';
   const meetingUrl = usesMeeting(delivery) ? linkValue(draft.meetingUrl) : '';
-  const probe = { id: entry?.id ?? '__new__', courseId: draft.courseId, weekday: Number(draft.weekday), startTime: draft.startTime, endTime: draft.endTime, timeZone: zone, room: draft.room.trim(), delivery, meetingUrl };
+  const probe = { id: entry?.id ?? '__new__', courseId: draft.courseId, weekday: Number(draft.weekday), startTime: draft.startTime, endTime: draft.endTime, timeZone: zone, room: draft.room.trim(), delivery, meetingUrl,
+    building: (draft.building ?? '').trim(), validFrom: draft.validFrom || null, validTo: draft.validTo || null };
   const clashes = valid ? conflictsWith(probe, data.timetable, data.courses, entry?.id) : [];
   const courseName = (id: string) => data.courses.find((c) => c.id === id)?.name ?? '';
   const count = (from?: string) => (valid && semester && !entry ? lecturesFor(probe, semester, [], from).length : 0);
@@ -179,7 +181,8 @@ export function EntryForm({ open, onClose, data, semesterId, entry, now }: {
     setErrors(errs);
     if (Object.keys(errs).length) return;
     if (clashes.length && !accept) { setAcceptError(true); return; }
-    const input = { weekday: Number(draft.weekday), startTime: draft.startTime, endTime: draft.endTime, timeZone: zone, kind: draft.kind, room: draft.room.trim(), section: draft.section.trim(), notes: draft.notes, delivery, meetingUrl };
+    const input = { weekday: Number(draft.weekday), startTime: draft.startTime, endTime: draft.endTime, timeZone: zone, kind: draft.kind, room: draft.room.trim(), section: draft.section.trim(), notes: draft.notes, delivery, meetingUrl,
+      building: (draft.building ?? '').trim(), validFrom: draft.validFrom || null, validTo: draft.validTo || null };
     setBusy(true);
     const code = await act(async () => {
       if (entry) {
@@ -234,7 +237,16 @@ export function EntryForm({ open, onClose, data, semesterId, entry, now }: {
             onChange={(ev: ChangeEvent<HTMLInputElement>) => set('room', ev.target.value)} />
           <TextField name="entry-section" label={t(`${T}.form.section`)} maxLength={20} value={draft.section} error={v(errors.section)}
             onChange={(ev: ChangeEvent<HTMLInputElement>) => set('section', ev.target.value)} />
+          <TextField name="entry-building" label={t(`${W}.inperson.building`)} maxLength={40} value={draft.building ?? ''} error={v(errors.building)}
+            onChange={(ev: ChangeEvent<HTMLInputElement>) => set('building', ev.target.value)} />
         </div>
+        <div className="pc-row">
+          <TextField name="entry-valid-from" type="date" dir="ltr" label={t(`${W}.inperson.validFrom`)} value={draft.validFrom ?? ''} error={v(errors.validFrom)}
+            onChange={(ev: ChangeEvent<HTMLInputElement>) => set('validFrom', ev.target.value)} />
+          <TextField name="entry-valid-to" type="date" dir="ltr" label={t(`${W}.inperson.validTo`)} value={draft.validTo ?? ''} error={v(errors.validTo)}
+            onChange={(ev: ChangeEvent<HTMLInputElement>) => set('validTo', ev.target.value)} />
+        </div>
+        <p className="ui-field__hint">{t(`${W}.inperson.validHint`)}</p>
         <DeliveryFields prefix="entry" recorded={false} delivery={delivery} meetingUrl={draft.meetingUrl ?? ''} errors={errors} hint={t(`${S}.online.slotHint`)}
           onChange={(p) => setDraft((d) => ({ ...d, ...(p.delivery ? { delivery: p.delivery as SlotDelivery } : {}), ...(p.meetingUrl !== undefined ? { meetingUrl: p.meetingUrl } : {}) }))} />
         <TextArea name="entry-notes" label={t(`${T}.form.notes`)} rows={2} maxLength={LIMITS.slotNotes} value={draft.notes} error={v(errors.notes)}
@@ -326,7 +338,7 @@ export function DeleteEntry({ open, onClose, data, entry, now, onDone }: { open:
  * generated lecture marks it as rescheduled, so later slot changes leave it where it is.
  */
 export function LectureForm({ open, onClose, data, lecture, courseId }: { open: boolean; onClose: () => void; data: AcademicData; lecture?: Lecture; courseId?: string }) {
-  const { t, settings } = useApp();
+  const { t, fmt, settings } = useApp();
   const { act, writeReason, today } = useAcademic();
   const v = useV(`${S}.v`);
   const formId = useId();
@@ -336,7 +348,7 @@ export function LectureForm({ open, onClose, data, lecture, courseId }: { open: 
     const cid = courseId ?? (courses.length === 1 ? courses[0].id : '');
     // L-2A: a new lecture starts with how its course is usually taught
     return { courseId: cid, date: today, time: cid && courses.find((c) => c.id === cid)?.delivery === 'recorded' ? '00:00' : '', duration: '60', title: '', number: '', topic: '', room: '',
-      delivery: courses.find((c) => c.id === cid)?.delivery ?? 'in_person', meetingUrl: '', recordingUrl: '' };
+      delivery: courses.find((c) => c.id === cid)?.delivery ?? 'in_person', meetingUrl: '', recordingUrl: '', building: '', makeupOf: '' };
   };
   const [draft, setDraft] = useState<LectureDraft>(blank);
   const [errors, setErrors] = useState<ReturnType<typeof validateLecture>>({});
@@ -348,6 +360,9 @@ export function LectureForm({ open, onClose, data, lecture, courseId }: { open: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, lecture]);
   const set = <K extends keyof LectureDraft>(k: K, val: LectureDraft[K]) => setDraft((d) => ({ ...d, [k]: val }));
+  const lectureName = useLectureName();
+  const numbers = lectureNumbers(data.lectures);
+  const cancelledOf = (cid: string) => data.lectures.filter((x) => x.courseId === cid && x.cancelledAt && !data.lectures.some((m) => m.makeupOf === x.id));
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -360,14 +375,16 @@ export function LectureForm({ open, onClose, data, lecture, courseId }: { open: 
     const base = { number: draft.number.trim() ? Number(draft.number) : null, title: draft.title.trim(), topic: draft.topic, startsAt, durationMinutes: Number(draft.duration), room: draft.room.trim(),
       delivery, ...linksFor(delivery, draft.meetingUrl, draft.recordingUrl),
       // L-2A: a recorded lecture's day is its publish day (its academic week follows it)
-      publishedOn: delivery === 'recorded' ? draft.date : null };
+      publishedOn: delivery === 'recorded' ? draft.date : null,
+      // L-2D: building; a new lecture can replace a cancelled one (make-up)
+      building: (draft.building ?? '').trim() };
     setBusy(true);
     let createdId = '';
     const code = await act(async () => {
       if (lecture) {
         const moved = new Date(startsAt).getTime() !== new Date(lecture.startsAt).getTime();
         await updateLecture(lecture.id, { ...base, ...(moved && lecture.entryId ? { rescheduled: true } : {}) });
-      } else createdId = (await createLecture({ ...base, courseId: draft.courseId })).id;
+      } else createdId = (await createLecture({ ...base, courseId: draft.courseId, makeupOf: draft.makeupOf || null })).id;
     }, t(lecture ? `${L}.toast.saved` : `${L}.toast.created`));
     setBusy(false);
     if (code === 'duplicateLecture') setErrors({ time: 'duplicateLecture' });
@@ -406,7 +423,14 @@ export function LectureForm({ open, onClose, data, lecture, courseId }: { open: 
             onChange={(ev: ChangeEvent<HTMLInputElement>) => set('number', ev.target.value)} />
           <TextField name="lecture-room" label={t(`${L}.form.room`)} maxLength={LIMITS.room} value={draft.room} error={v(errors.room)}
             onChange={(ev: ChangeEvent<HTMLInputElement>) => set('room', ev.target.value)} />
+          <TextField name="lecture-building" label={t(`${W}.inperson.building`)} maxLength={40} value={draft.building ?? ''} error={v(errors.building)}
+            onChange={(ev: ChangeEvent<HTMLInputElement>) => set('building', ev.target.value)} />
         </div>
+        {!lecture && cancelledOf(draft.courseId).length > 0 && (
+          <Select name="lecture-makeup" label={t(`${W}.inperson.makeupOf`)} hint={t(`${W}.inperson.makeupHint`)} value={draft.makeupOf ?? ''}
+            options={[{ value: '', label: t(`${W}.inperson.notMakeup`) }, ...cancelledOf(draft.courseId).map((x) => ({ value: x.id, label: `${lectureName(x, numbers.get(x.id))} · ${formatWhen(x.startsAt, fmt)}` }))]}
+            onChange={(ev: ChangeEvent<HTMLSelectElement>) => set('makeupOf', ev.target.value)} />
+        )}
         <TextField name="lecture-title" label={t(`${L}.form.title`)} hint={t(`${L}.form.titleHint`)} maxLength={LIMITS.lectureTitle} value={draft.title} error={v(errors.title)}
           onChange={(ev: ChangeEvent<HTMLInputElement>) => set('title', ev.target.value)} />
         <TextArea name="lecture-topic" label={t(`${L}.form.topic`)} rows={2} maxLength={LIMITS.lectureTopic} value={draft.topic} error={v(errors.topic)}
@@ -436,7 +460,7 @@ export function LectureStatusControls({ l, n, compact = false }: { l: Lecture; n
         onChange={(ev: ChangeEvent<HTMLSelectElement>) => save({ studyStatus: ev.target.value as StudyStatus })} />
       <Select name={`attendance-${l.id}`} label={compact ? t(`${L}.attendanceOf`, { n: label }) : t(`${L}.attendance`)} className={compact ? 'ps-sr-label' : undefined}
         value={l.attendance} disabled={Boolean(writeReason)} disabledReason={compact ? undefined : writeReason} data-testid="lecture-attendance"
-        options={(['unrecorded', 'attended', 'absent'] as const).map((s) => ({ value: s, label: t(`${S}.attendance.${s}`) }))}
+        options={ATTENDANCE.map((s) => ({ value: s, label: t(`${S}.attendance.${s}`) }))}
         onChange={(ev: ChangeEvent<HTMLSelectElement>) => save({ attendance: ev.target.value as Attendance })} />
       <WatchSelect l={l} compact={compact} label={compact ? t(`${W}.watchOf`, { n: label }) : t(`${W}.watchLabel`)} />
     </div>
