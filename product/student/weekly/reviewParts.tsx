@@ -59,7 +59,7 @@ export function LectureReviewCard({ l, data }: { l: Lecture; data: AcademicData 
           </div>
         </>
       )}
-      <p className="st-small st-muted">{t(`${W}.review.how`, { ladder: ladder.map(n).join('، ') })}</p>
+      <p className="st-small st-muted">{t(`${W}.review.how`, { ladder: ladder.map(n).join(t('student.common.listSep')) })}</p>
       {log && log.length > 0 && (
         <ul className="st-list" data-testid="review-log" aria-label={t(`${W}.review.log`)}>
           {log.map((r) => (

@@ -4523,6 +4523,72 @@ await test('Weekly planner (L-2B): the weekly rhythm — minutes per day and eac
   }
 });
 
+await test('Lecture reviews (L-2C): a studied lecture enters her ladder; on its page the next review, "due"/"overdue", three answers with the date each gives (W-2: up / same / down); an answer is logged and moves it in one step; the reviews due today on the lectures page; her ladder (validation) saved; a due review in the week draft; axe', async () => {
+  sql(`update public.student_preferences set language = 'ar', week_starts_on = 6, time_zone = 'Asia/Hebron' where user_id = '${studentId}'`);
+  const sem = sql(`select semester_id from public.courses where id = '${courseA}'`);
+  const courseR = sql(`insert into public.courses (owner, semester_id, name, code, color) values ('${studentId}', '${sem}', 'مراجعات المحاضرات', 'EE440', 'brand') returning id`).split('\n')[0];
+  const today = sql(`select (now() at time zone 'Asia/Hebron')::date`);
+  const ids = sql(`insert into public.lectures (owner, course_id, number, starts_at, duration_minutes, study_status) values ('${studentId}', '${courseR}', 1, now() - interval '3 days', 60, 'done'), ('${studentId}', '${courseR}', 2, now() - interval '2 days', 80, 'done') returning id`).split('\n').filter(Boolean);
+  const [lecR, lecD] = ids;
+  sql(`update public.lectures set review_due = '${today}'::date - 1 where id = '${lecR}'; update public.lectures set review_step = 1, review_due = '${today}' where id = '${lecD}'`);
+  const settingsBefore = sql(`select coalesce(array_to_string(lecture_ladder, ','), '') from public.review_settings where owner = '${studentId}'`);
+  sql(`delete from public.study_rhythm where owner = '${studentId}'; insert into public.study_rhythm (owner, day_minutes) values ('${studentId}', '{960,960,960,960,960,960,960}')`);
+  const { page, ctx, logs } = await newPage();
+  const found = [];
+  const W = (sel, o) => page.waitForSelector(sel, { timeout: 15000, ...o });
+  try {
+    await login(page, STUDENT);
+    await page.waitForFunction(() => location.hash === '#account');
+    await go(page, `#app/lectures/${lecR}`);
+    await W(`[data-testid=lecture-review][data-state=scheduled][data-step="0"] [data-testid=review-due-badge]`);
+    const plus = (n) => sql(`select ('${today}'::date + ${n})::text`);
+    // the answers say the date they give: good → step 2 (3 days), so-so → same step (1 day), not well → stays on the first step (1 day)
+    assert(await page.locator('[data-testid=review-good]').count() === 1 && await page.locator('[data-testid=review-again]').count() === 1, 'answers missing');
+    await axeScan(page, 'lecture-review', found);
+    await page.click('[data-testid=review-good]');
+    await waitSql(`select review_step || '|' || review_due from public.lectures where id = '${lecR}'`, `1|${plus(3)}`, 'the review did not move the lecture up one step');
+    assert(sql(`select string_agg(rating || ':' || step_before || '>' || step_after || ':' || coalesce(due_after::text, ''), ' ') from public.lecture_reviews where lecture_id = '${lecR}'`) === `good:0>1:${plus(3)}`, 'review log');
+    await W(`[data-testid=lecture-review][data-step="1"][data-due="${plus(3)}"]`);
+    await W('[data-testid=review-log] li[data-rating=good]');
+    // the reviews due today on the lectures page
+    await go(page, '#app/lectures');
+    await page.reload();
+    await W(`[data-testid=weekly-summary] [data-testid=due-reviews] [data-lecture="${lecD}"]`);
+    assert(await page.locator(`[data-testid=due-reviews] [data-lecture="${lecR}"]`).count() === 0, 'a reviewed lecture is still listed as due');
+    // the week draft puts the due review on today
+    await go(page, '#app/planner/week');
+    await W('[data-testid=week-suggest]');
+    await page.click('[data-testid=week-suggest]');
+    await W('[data-testid=week-draft] [data-testid=draft-list]');
+    const v = page.locator(`[data-testid=draft-list] li[data-key="v:${lecD}"]`);
+    await v.waitFor({ timeout: 15000 });
+    assert(await v.getAttribute('data-reason') === 'due' && await v.getAttribute('data-day') === today && await v.getAttribute('data-minutes') === '20', 'due review in the draft');
+    await page.keyboard.press('Escape');
+    await waitClosed(page, 'week-draft');
+    // her ladder
+    await go(page, '#app/planner/rhythm');
+    await W('input[name=rhythm-ladder]');
+    await page.fill('input[name=rhythm-ladder]', '0, 3');
+    await page.click('[data-testid=rhythm-save]');
+    await W('input[name=rhythm-ladder][aria-invalid=true]');
+    await page.fill('input[name=rhythm-ladder]', '٢، ٤، 8');
+    await page.click('[data-testid=rhythm-save]');
+    await waitSql(`select array_to_string(lecture_ladder, ',') from public.review_settings where owner = '${studentId}'`, '2,4,8', 'ladder not saved');
+    fs.writeFileSync('reports/product/axe-reviews-l2c.json', JSON.stringify(found, null, 2));
+    for (const f of found) console.log(`      [${f.impact}] ${f.screen}: ${f.id} ×${f.n} (${f.sample})`);
+    const bad = found.filter((f) => f.impact === 'serious' || f.impact === 'critical');
+    assert(!bad.length, `axe: ${bad.length} serious/critical: ${[...new Set(bad.map((f) => `${f.screen}:${f.id}`))].join(', ')}`);
+    assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+    await page.screenshot({ path: `${SHOTS}/92-lecture-review.png` });
+    return 'reviewed up one step, due list, draft, ladder 2,4,8';
+  } finally {
+    await ctx.close();
+    sql(`delete from public.plan_items where course_id = '${courseR}'; delete from public.lectures where course_id = '${courseR}'; delete from public.courses where id = '${courseR}'; delete from public.study_rhythm where owner = '${studentId}'`);
+    if (settingsBefore) sql(`update public.review_settings set lecture_ladder = '{${settingsBefore}}' where owner = '${studentId}'`);
+    else sql(`update public.review_settings set lecture_ladder = '{1,3,7,14,30}' where owner = '${studentId}'`);
+  }
+});
+
 await test('Student: expiry → read-only for 72 h, then locked (server clock), nothing deleted', async () => {
   sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`); // Phase 3A: no cascade from an earlier failure
   sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);

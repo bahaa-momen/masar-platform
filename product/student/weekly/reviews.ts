@@ -46,10 +46,10 @@ export function dueReviews(lectures: Lecture[], ladder: number[], day: string, t
 /** Review time of one lecture: a quarter of its length, 10–45 minutes, rounded to 5. */
 export const reviewMinutes = (durationMinutes: number): number => Math.max(10, Math.min(45, Math.round(durationMinutes / 4 / 5) * 5));
 
-/** "1، 3، 7" / "1, 3, 7" / "1 3 7" (Arabic-Indic digits too) → [1, 3, 7], or an error key. */
+/** "1, 3, 7" with Latin, Arabic comma (U+060C) or spaces, Arabic-Indic or Persian digits too → [1, 3, 7], or an error key. */
 export function parseLadder(raw: string): { ladder: number[] } | { error: 'ladder' } {
-  const western = raw.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
-  const parts = western.split(/[\s,،;؛]+/).filter(Boolean);
+  const western = raw.replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06F0));
+  const parts = western.split(/[\s,;\u060C\u061B]+/).filter(Boolean);
   if (!parts.length || parts.length > LADDER_MAX_STEPS || parts.some((p) => !/^\d{1,3}$/.test(p))) return { error: 'ladder' };
   const ladder = parts.map(Number);
   if (ladder.some((n) => n < 1 || n > 365)) return { error: 'ladder' };
