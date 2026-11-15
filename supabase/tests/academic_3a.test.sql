@@ -24,11 +24,11 @@ set role authenticated;
 insert into public.specializations (name) values ('Electrical Engineering');
 insert into public.semesters (name, starts_on, ends_on, is_current) values ('Fall 2026', '2026-09-01', '2027-01-20', true);
 insert into public.courses (semester_id, specialization_id, name, code, section, instructors, credits, color, icon)
-  select s.id, p.id, 'Circuits 1', 'EE201', '2', array['  Dr. Hazem  ', '', 'Eng. Sara'], 3, 'gold', 'layers'
+  select s.id, p.id, 'Circuits 1', 'EE201', '2', array['  Dr. Sami  ', '', 'Eng. Sara'], 3, 'gold', 'layers'
     from public.semesters s, public.specializations p;
 select tests.ok(tests.count('select * from public.semesters') = 1 and tests.count('select * from public.courses') = 1, '3A: Dana creates and reads her semester and course');
 select tests.ok((select owner from public.courses limit 1) = auth.uid(), '3A: owner is set from the session (not from the client)');
-select tests.ok((select instructors from public.courses limit 1) = array['Dr. Hazem', 'Eng. Sara'], 'D-21: instructor names trimmed, empty ones dropped');
+select tests.ok((select instructors from public.courses limit 1) = array['Dr. Sami', 'Eng. Sara'], 'D-21: instructor names trimmed, empty ones dropped');
 reset role;
 insert into tests.ids select 'dana_sem', id from public.semesters where owner = tests.id('dana');
 insert into tests.ids select 'dana_course', id from public.courses where owner = tests.id('dana');
