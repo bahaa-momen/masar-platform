@@ -4858,11 +4858,11 @@ await test('Support (10C): the student opens a ticket with an image (Q-81 a) →
     await login(s.page, STUDENT);
     await s.page.waitForFunction(() => location.hash !== '#login', null, { timeout: 20000 });
     await go(s.page, '#support');
-    await s.page.waitForSelector('#main .ui-state', { timeout: 20000 });
+    await waitNamed(s.page, '#main .ui-state', { timeout: 20000 });
     await go(s.page, '#support/new');
-    await s.page.waitForSelector('select[name=category] option:nth-child(2)', { state: 'attached', timeout: 20000 });
+    await waitNamed(s.page, 'select[name=category] option:nth-child(2)', { state: 'attached', timeout: 20000 });
     await s.page.click('[data-testid=open-ticket]');
-    await s.page.waitForSelector('select[name=category][aria-invalid=true]');
+    await waitNamed(s.page, 'select[name=category][aria-invalid=true]');
     const cat = sql(`select id from public.ticket_categories where position = 2`);
     await s.page.selectOption('select[name=category]', cat);
     await s.page.fill('input[name=subject]', SUBJ);
@@ -4876,7 +4876,8 @@ await test('Support (10C): the student opens a ticket with an image (Q-81 a) →
     assert(sql(`select subject || '|' || status || '|' || category_id from public.support_tickets where id = '${tid}'`) === `${SUBJ}|open|${cat}`, 'ticket row');
     // the owner
     await go(o.page, `#admin/support/${tid}`);
-    await o.page.waitForSelector('[data-testid=ticket-file]', { timeout: 20000 });
+    await o.page.reload(); // the dashboard loaded before the ticket existed
+    await waitNamed(o.page, '[data-testid=ticket-file]', { timeout: 20000 });
     assert((await o.page.locator('[data-testid=ticket-category]').innerText()).length > 0, 'no ticket type shown');
     await o.page.fill('textarea[name=body]', REPLY);
     await o.page.click('[data-testid=send-reply]');
@@ -4888,9 +4889,9 @@ await test('Support (10C): the student opens a ticket with an image (Q-81 a) →
     assert(sql(`select count(*) from public.audit_log where target_id = '${tid}' and action in ('ticket.reply', 'ticket.note')`) === '2', 'not audited');
     // the student: new reply, the reply, never the note
     await go(s.page, '#support');
-    await s.page.waitForSelector(`[data-ticket="${tid}"][data-unread]`, { timeout: 20000 });
+    await waitNamed(s.page, `[data-ticket="${tid}"][data-unread]`, { timeout: 20000 });
     await s.page.click(`[data-ticket="${tid}"] a`);
-    await s.page.waitForSelector('[data-testid=student-thread] .sp-msg.is-staff', { timeout: 20000 });
+    await waitNamed(s.page, '[data-testid=student-thread] .sp-msg.is-staff', { timeout: 20000 });
     const thread = await s.page.locator('[data-testid=student-thread]').innerText();
     assert(thread.includes(REPLY), 'the reply is missing');
     assert(!thread.includes(NOTE) && !(await s.page.content()).includes(NOTE), 'the internal note reached the student');
@@ -4900,16 +4901,17 @@ await test('Support (10C): the student opens a ticket with an image (Q-81 a) →
     await waitSql(`select status from public.support_tickets where id = '${tid}'`, 'closed', 'not closed');
     // feedback
     await go(s.page, '#support/feedback');
-    await s.page.waitForSelector('[data-testid=send-feedback]');
+    await waitNamed(s.page, '[data-testid=send-feedback]');
     await s.page.fill('textarea[name=fb-body]', 'وضع ليلي أغمق 10C');
     await s.page.click('[data-testid=send-feedback]');
     await waitSql(`select count(*) from public.feedback where student_id = '${studentId}' and body = 'وضع ليلي أغمق 10C'`, '1', 'feedback not saved');
-    await s.page.waitForSelector('[data-testid=my-feedback]');
+    await waitNamed(s.page, '[data-testid=my-feedback]');
     await go(o.page, '#admin/feedback');
+    await o.page.reload();
     await o.page.waitForFunction(() => document.querySelector('#main')?.textContent?.includes('وضع ليلي أغمق 10C'), null, { timeout: 20000 });
     // the owner adds a type (Q-82)
     await go(o.page, '#admin/support');
-    await o.page.waitForSelector('[data-testid=category-new] input[name=cat-ar]', { timeout: 20000 });
+    await waitNamed(o.page, '[data-testid=category-new] input[name=cat-ar]', { timeout: 20000 });
     await o.page.fill('[data-testid=category-new] input[name=cat-ar]', 'اقتراح 10C');
     await o.page.fill('[data-testid=category-new] input[name=cat-en]', 'Suggestion 10C');
     await o.page.click('[data-testid=category-new] [data-testid=save-category]');
@@ -4921,9 +4923,9 @@ await test('Support (10C): the student opens a ticket with an image (Q-81 a) →
     s = await newPage();
     await login(s.page, STUDENT);
     await s.page.waitForFunction(() => location.hash === '#account', null, { timeout: 20000 });
-    await s.page.waitForSelector('[data-testid=contact-support]', { timeout: 20000 });
+    await waitNamed(s.page, '[data-testid=contact-support]', { timeout: 20000 });
     await s.page.click('[data-testid=contact-support]');
-    await s.page.waitForSelector(`[data-ticket="${tid}"]`, { timeout: 20000 });
+    await waitNamed(s.page, `[data-ticket="${tid}"]`, { timeout: 20000 });
     const found = [];
     await axeScan(s.page, 'support-list', found);
     fs.writeFileSync('reports/product/axe-support-10c.json', JSON.stringify(found, null, 2));
