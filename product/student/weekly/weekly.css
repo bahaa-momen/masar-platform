@@ -1,0 +1,9 @@
+/* Section L-2A — weekly study (product only). Tokens only (P-1), logical properties only (P-2). */
+.pw-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.pw-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding-block: var(--space-2); border-block-end: 1px solid var(--color-line); }
+.pw-row:last-child { border-block-end: 0; }
+.pw-preview { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.pw-prev { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding-block: var(--space-2); border-block-end: 1px solid var(--color-line); }
+.pw-prev:last-child { border-block-end: 0; }
+.pw-prev__num { font-weight: var(--weight-semibold); min-inline-size: 5rem; }
+.pw-prev__main { display: flex; flex-direction: column; gap: var(--space-1); flex: 1 1 14rem; min-inline-size: 0; }

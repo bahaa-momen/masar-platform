@@ -4342,6 +4342,102 @@ await test('Chat (9D): a quick prompt sends her warnings (and no file); the answ
   }
 });
 
+await test('Weekly study (L-2A): course taught "recorded" (new lectures start recorded); the week inbox — links numbered after the last lecture, the title on the line kept, a duplicate (another form of a saved link), a repeat and a line without link shown and not added, added in one step with the publish day and its academic week; watching saved apart (study status untouched, W-3); "my study week" counts watched and studied apart; English; axe', async () => {
+  sql(`update public.student_preferences set language = 'ar', week_starts_on = 6, time_zone = 'Asia/Hebron' where user_id = '${studentId}'`);
+  const sem = sql(`select semester_id from public.courses where id = '${courseA}'`);
+  const courseW = sql(`insert into public.courses (owner, semester_id, name, code, color) values ('${studentId}', '${sem}', 'دراسة أسبوعية', 'EE420', 'brand') returning id`).split('\n')[0];
+  const today = sql(`select (now() at time zone 'Asia/Hebron')::date`);
+  const oldId = sql(`insert into public.lectures (owner, course_id, number, starts_at, delivery, recording_url, published_on) values ('${studentId}', '${courseW}', 1, now() - interval '1 hour', 'recorded', 'https://youtu.be/l2old', '${today}') returning id`).split('\n')[0];
+  const { page, ctx, logs } = await newPage();
+  const found = [];
+  const W = (sel, o) => page.waitForSelector(sel, { timeout: 15000, ...o });
+  try {
+    await login(page, STUDENT);
+    await page.waitForFunction(() => location.hash === '#account');
+    // the course is usually recorded: saved, and a new lecture of it starts recorded
+    await go(page, `#app/courses/${courseW}`);
+    await W('[data-testid=edit-course]');
+    await page.click('[data-testid=edit-course]');
+    await W('[data-testid=course-form] select[name=course-delivery]');
+    await page.selectOption('select[name=course-delivery]', 'recorded');
+    await page.click('[data-testid=course-submit]');
+    await waitClosed(page, 'course-form');
+    await waitSql(`select delivery from public.courses where id = '${courseW}'`, 'recorded', 'course delivery not saved');
+    await go(page, `#app/courses/${courseW}/lectures`);
+    await W('[data-testid=add-lecture]');
+    await page.click('[data-testid=add-lecture]');
+    await W('[data-testid=lecture-form]');
+    assert(await page.locator('select[name=lecture-delivery]').inputValue() === 'recorded', 'a new lecture of a recorded course does not start recorded');
+    await page.keyboard.press('Escape');
+    await waitClosed(page, 'lecture-form');
+    // the week inbox
+    await go(page, '#app/lectures');
+    await W('[data-testid=open-inbox]');
+    await page.click('[data-testid=open-inbox]');
+    await W('[data-testid=week-inbox] select[name=inbox-course]');
+    await page.selectOption('select[name=inbox-course]', courseW);
+    assert(await page.locator('input[name=inbox-start]').getAttribute('placeholder') === '2', 'the next number is not 2');
+    // nothing pasted → refused, nothing saved
+    await page.click('[data-testid=inbox-submit]');
+    await W('textarea[name=inbox-lines][aria-invalid=true]');
+    await page.fill('textarea[name=inbox-lines]', ['المحاضرة الثانية - youtu.be/l2a', 'https://www.youtube.com/watch?v=l2old', 'youtu.be/l2a', 'بلا رابط', 'youtu.be/l2b'].join('\n'));
+    await W('[data-testid=inbox-preview] [data-line="5"]');
+    const statuses = await page.locator('[data-testid=inbox-preview] li').evaluateAll((els) => els.map((e) => e.getAttribute('data-status')).join(','));
+    assert(statuses === 'new,duplicate,repeated,noLink,new', `preview statuses: ${statuses}`);
+    await axeScan(page, 'week-inbox', found);
+    await page.click('[data-testid=inbox-submit]');
+    await page.waitForFunction((id) => location.hash === `#app/courses/${id}/lectures`, courseW, { timeout: 15000 });
+    await waitSql(`select string_agg(number || ':' || recording_url || ':' || title || ':' || published_on || ':' || delivery, ' ' order by number) from public.lectures where course_id = '${courseW}' and id <> '${oldId}'`,
+      `2:https://youtu.be/l2a:المحاضرة الثانية:${today}:recorded 3:https://youtu.be/l2b::${today}:recorded`, 'inbox lectures not saved as expected');
+    const newId = sql(`select id from public.lectures where course_id = '${courseW}' and number = 2`);
+    const wk = sql(`select (date_trunc('week', d + 2) - date_trunc('week', s + 2))::text from (select '${today}'::date as d, starts_on as s from public.semesters where id = '${sem}') x`);
+    await W(`[data-lecture="${newId}"] [data-testid=week-badge]`);
+    const shown = Number(await page.locator(`[data-lecture="${newId}"] [data-testid=week-badge]`).getAttribute('data-week'));
+    const days = Number((wk.match(/(\d+) days/) || [0, 0])[1]);
+    assert(shown === Math.floor(days / 7) + 1, `week badge ${shown}, expected ${Math.floor(days / 7) + 1} (${wk})`);
+    // watching is its own stage (W-3): the study status stays as it was
+    await go(page, `#app/lectures/${newId}`);
+    await W('[data-testid=lecture-status] select[name^=watch-]');
+    await page.selectOption(`select[name="watch-${newId}"]`, 'watched');
+    await waitSql(`select (watched_at is not null) || '|' || study_status from public.lectures where id = '${newId}'`, 'true|not_started', 'watching not saved (or the study status changed)');
+    await W('[data-testid=lecture-watched]');
+    // a duplicate pasted again later is still not added
+    await go(page, '#app/lectures/inbox');
+    await W('[data-testid=week-inbox] select[name=inbox-course]');
+    await page.selectOption('select[name=inbox-course]', courseW);
+    await page.fill('textarea[name=inbox-lines]', 'youtu.be/l2b?si=share');
+    await W('[data-testid=inbox-preview] [data-status=duplicate]');
+    await page.click('[data-testid=inbox-submit]');
+    await W('textarea[name=inbox-lines][aria-invalid=true]');
+    assert(sql(`select count(*) from public.lectures where course_id = '${courseW}'`) === '3', 'a duplicate was added');
+    // my study week: the course row counts watched and studied apart
+    sql(`update public.lectures set study_status = 'done' where id = '${oldId}'`);
+    await go(page, '#app/lectures');
+    const row = `[data-testid=weekly-summary] [data-course="${courseW}"]`;
+    await W(row);
+    const got = await page.locator(row).evaluate((e) => ['added', 'available', 'seen', 'studied'].map((k) => e.getAttribute(`data-${k}`)).join('|'));
+    assert(got === '3|3|1|1', `weekly row ${got}`);
+    await axeScan(page, 'weekly-summary', found);
+    // English
+    sql(`update public.student_preferences set language = 'en' where user_id = '${studentId}'`);
+    await go(page, '#app/lectures/inbox');
+    await page.reload(); // a hash-only navigation keeps the page: reload so the saved preferences are read again
+    await W('[data-testid=week-inbox]');
+    await page.waitForFunction(() => document.documentElement.lang === 'en', null, { timeout: 15000 });
+    assert((await title(page)) === trEn('product.student.weekly.inbox.title'), 'English inbox title');
+    fs.writeFileSync('reports/product/axe-weekly.json', JSON.stringify(found, null, 2));
+    for (const v of found) console.log(`      [${v.impact}] ${v.screen}: ${v.id} ×${v.n} (${v.sample})`);
+    const bad = found.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    assert(!bad.length, `axe: ${bad.length} serious/critical: ${[...new Set(bad.map((v) => `${v.screen}:${v.id}`))].join(', ')}`);
+    assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+    await page.screenshot({ path: `${SHOTS}/90-weekly-inbox.png` });
+    return `2 added, duplicate and repeat kept out, week ${shown}`;
+  } finally {
+    await ctx.close();
+    sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'; delete from public.lectures where course_id = '${courseW}'; delete from public.courses where id = '${courseW}'`);
+  }
+});
+
 await test('Student: expiry → read-only for 72 h, then locked (server clock), nothing deleted', async () => {
   sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`); // Phase 3A: no cascade from an earlier failure
   sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);

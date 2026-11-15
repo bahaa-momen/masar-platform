@@ -17,6 +17,7 @@ import {
   type EntryDraft, type Errors, type LectureDraft,
 } from './model';
 import { DeliveryBadge, DeliveryFields, LectureLinks } from './online';
+import { CourseStages, SeenBadge, WatchSelect, WeekBadge, W } from '../weekly/parts';
 import './schedule.css';
 
 export const S = 'product.student.schedule';
@@ -104,6 +105,7 @@ export function CourseProgressView({ data, courseId, now, compact = false }: { d
     <div className="st-stack" data-testid="course-progress" data-ratio={p.ratio.toFixed(4)}>
       <Progress value={p.ratio * 100} label={t(`${S}.progress.label`)} valueText={formatPercent(p.ratio, fmt)} />
       <p className="st-small" data-testid="progress-text">{text}</p>
+      <CourseStages data={data} courseId={courseId} />
       {p.ahead > 0 && <p className="st-small st-muted">{t(`${S}.progress.ahead`, { n: n(p.ahead) })}</p>}
       {p.cancelled > 0 && <p className="st-small st-muted">{t(`${S}.progress.cancelled`, { n: n(p.cancelled) })}</p>}
       <HowComputed text={t(`${S}.progress.how`)} />
@@ -330,7 +332,12 @@ export function LectureForm({ open, onClose, data, lecture, courseId }: { open: 
   const formId = useId();
   const tz = settings.timeZone;
   const courses = data.courses.filter((c) => (lecture ? c.id === lecture.courseId : !c.archivedAt));
-  const blank = (): LectureDraft => ({ courseId: courseId ?? (courses.length === 1 ? courses[0].id : ''), date: today, time: '', duration: '60', title: '', number: '', topic: '', room: '', delivery: 'in_person', meetingUrl: '', recordingUrl: '' });
+  const blank = (): LectureDraft => {
+    const cid = courseId ?? (courses.length === 1 ? courses[0].id : '');
+    // L-2A: a new lecture starts with how its course is usually taught
+    return { courseId: cid, date: today, time: cid && courses.find((c) => c.id === cid)?.delivery === 'recorded' ? '00:00' : '', duration: '60', title: '', number: '', topic: '', room: '',
+      delivery: courses.find((c) => c.id === cid)?.delivery ?? 'in_person', meetingUrl: '', recordingUrl: '' };
+  };
   const [draft, setDraft] = useState<LectureDraft>(blank);
   const [errors, setErrors] = useState<ReturnType<typeof validateLecture>>({});
   const [busy, setBusy] = useState(false);
@@ -351,7 +358,9 @@ export function LectureForm({ open, onClose, data, lecture, courseId }: { open: 
     const startsAt = wallInstant(draft.date, draft.time, tz).toISOString();
     const delivery = draft.delivery ?? 'in_person';
     const base = { number: draft.number.trim() ? Number(draft.number) : null, title: draft.title.trim(), topic: draft.topic, startsAt, durationMinutes: Number(draft.duration), room: draft.room.trim(),
-      delivery, ...linksFor(delivery, draft.meetingUrl, draft.recordingUrl) };
+      delivery, ...linksFor(delivery, draft.meetingUrl, draft.recordingUrl),
+      // L-2A: a recorded lecture's day is its publish day (its academic week follows it)
+      publishedOn: delivery === 'recorded' ? draft.date : null };
     setBusy(true);
     let createdId = '';
     const code = await act(async () => {
@@ -380,10 +389,11 @@ export function LectureForm({ open, onClose, data, lecture, courseId }: { open: 
           <p className="st-small"><strong>{t(`${L}.form.course`)}:</strong> {data.courses.find((c) => c.id === lecture.courseId)?.name}</p>
         ) : (
           <Select name="lecture-course" label={t(`${L}.form.course`)} required value={draft.courseId} error={v(errors.courseId)} placeholder={t(`${T}.form.pickCourse`)}
-            options={courses.map((c) => ({ value: c.id, label: c.name }))} onChange={(ev: ChangeEvent<HTMLSelectElement>) => set('courseId', ev.target.value)} />
+            options={courses.map((c) => ({ value: c.id, label: c.name }))}
+            onChange={(ev: ChangeEvent<HTMLSelectElement>) => { const id = ev.target.value; setDraft((d) => ({ ...d, courseId: id, delivery: courses.find((c) => c.id === id)?.delivery ?? d.delivery })); }} />
         )}
         <div className="pc-row">
-          <TextField name="lecture-date" type="date" dir="ltr" label={t(`${L}.form.date`)} required value={draft.date} error={v(errors.date)}
+          <TextField name="lecture-date" type="date" dir="ltr" label={t(draft.delivery === 'recorded' ? `${W}.publishedOn` : `${L}.form.date`)} required value={draft.date} error={v(errors.date)}
             onChange={(ev: ChangeEvent<HTMLInputElement>) => set('date', ev.target.value)} />
           <TextField name="lecture-time" type="time" dir="ltr" step={60} label={t(`${L}.form.time`)} required value={draft.time} error={v(errors.time)}
             onChange={(ev: ChangeEvent<HTMLInputElement>) => set('time', ev.target.value)} />
@@ -428,6 +438,7 @@ export function LectureStatusControls({ l, n, compact = false }: { l: Lecture; n
         value={l.attendance} disabled={Boolean(writeReason)} disabledReason={compact ? undefined : writeReason} data-testid="lecture-attendance"
         options={(['unrecorded', 'attended', 'absent'] as const).map((s) => ({ value: s, label: t(`${S}.attendance.${s}`) }))}
         onChange={(ev: ChangeEvent<HTMLSelectElement>) => save({ attendance: ev.target.value as Attendance })} />
+      <WatchSelect l={l} compact={compact} label={compact ? t(`${W}.watchOf`, { n: label }) : t(`${W}.watchLabel`)} />
     </div>
   );
 }
@@ -452,6 +463,8 @@ export function LectureRow({ l, n, data, showCourse = true, now }: { l: Lecture;
           {l.source === 'manual' && <Badge tone="neutral">{t(`${L}.manual`)}</Badge>}
           {l.rescheduled && <Badge tone="neutral">{t(`${L}.rescheduled`)}</Badge>}
           <DeliveryBadge d={l.delivery} />
+          <WeekBadge l={l} data={data} />
+          <SeenBadge l={l} />
         </span>
         {now && <span className="ps-lec__links"><LectureLinks l={l} now={now} /></span>}
       </div>

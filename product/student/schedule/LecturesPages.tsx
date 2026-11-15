@@ -18,6 +18,7 @@ import { StartFocusLink } from '../focus/parts';
 import { DeliveryBadge, LectureDelivery, LectureLinks } from './online';
 import { LinkedFiles } from '../library/parts';
 import { LectureCards } from '../review/parts';
+import { LectureWeekFacts, WeekBadge, WeeklySummary, WeekInbox, W } from '../weekly/parts';
 
 const WHEN: LectureWhen[] = ['all', 'upcoming', 'past', 'backlog', 'cancelled'];
 
@@ -53,7 +54,9 @@ export function LectureList({ data, courseId, initialWhen = 'all' }: { data: Aca
       <div className="pc-actions">
         <Button icon="plus" variant={courseId ? 'secondary' : 'primary'} disabledReason={addReason} onClick={() => setAdding(true)} data-testid="add-lecture">{t(`${L}.add`)}</Button>
         {!courseId && <a className="ui-btn ui-btn--secondary ui-btn-link" href={appHref('timetable')}><Icon name="grid" size={18} /><span className="ui-btn__label">{t(`${L}.toTimetable`)}</span></a>}
+        <a className="ui-btn ui-btn--secondary ui-btn-link" href={appHref('lectures', 'inbox')} data-testid="open-inbox"><Icon name="upload" size={18} /><span className="ui-btn__label">{t(`${W}.inbox.open`)}</span></a>
       </div>
+      {!courseId && <WeeklySummary data={data} />}
       {backlog > 0 && (
         <div className="pc-banner" data-testid="backlog-banner" data-count={backlog}>
           <span><Icon name="alert" size={16} /> {t(`${L}.backlog`, { n: n(backlog) })}</span>
@@ -147,7 +150,7 @@ function LectureDetail({ id, data }: { id: string; data: AcademicData }) {
     <div data-lecture-page={l.id}>
       <Crumbs here={title} />
       <PageHeader title={title}
-        badge={<span className="pc-badges">{l.cancelledAt ? <Badge tone="danger">{t(`${L}.cancelled`)}</Badge> : <StudyBadge s={l.studyStatus} />}<AttendanceBadge a={l.attendance} /><DeliveryBadge d={l.delivery} /></span>}
+        badge={<span className="pc-badges">{l.cancelledAt ? <Badge tone="danger">{t(`${L}.cancelled`)}</Badge> : <StudyBadge s={l.studyStatus} />}<AttendanceBadge a={l.attendance} /><DeliveryBadge d={l.delivery} /><WeekBadge l={l} data={data} /></span>}
         description={<>{formatWhen(l.startsAt, fmt)} · <CourseDot c={c} /></>}
         actions={<div className="pc-actions">
           <LectureLinks l={l} now={now} />
@@ -166,6 +169,7 @@ function LectureDetail({ id, data }: { id: string; data: AcademicData }) {
             <dt>{t(`${L}.detail.course`)}</dt><dd>{c ? <a href={appHref('courses', c.id, 'lectures')}>{c.name}</a> : t(`${S}.unknownCourse`)}</dd>
             <dt>{t(`${L}.detail.when`)}</dt><dd>{formatWhen(l.startsAt, fmt)}</dd>
             <dt>{t(`${L}.detail.duration`)}</dt><dd>{minutesText(l.durationMinutes, fmt)}</dd>
+            <LectureWeekFacts l={l} data={data} />
             <dt>{t(`${L}.form.room`)}</dt><dd>{l.room ? <bdi dir="ltr">{l.room}</bdi> : t('product.student.courses.detail.none')}</dd>
             <dt>{t(`${L}.detail.source`)}</dt><dd data-testid="lecture-source">{l.source === 'manual' ? t(`${L}.detail.sourceManual`) : entry
               ? t(`${L}.detail.sourceSlot`, { day: t(`student.weekdays.long.${entry.weekday}`) }) : t(`${L}.detail.sourceSlotGone`)}</dd>
@@ -208,6 +212,7 @@ function LectureDetail({ id, data }: { id: string; data: AcademicData }) {
 /** #app/lectures · #app/lectures/:id */
 export function LecturesPages({ rest, data }: { rest: string[]; data: AcademicData }) {
   const { t } = useApp();
+  if (rest[0] === 'inbox') return <WeekInbox data={data} />;
   if (rest[0]) return <LectureDetail id={rest[0]} data={data} />;
   return (
     <>

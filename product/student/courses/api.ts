@@ -52,6 +52,8 @@ export interface Course {
   name: string; code: string; section: string; instructors: string[]; description: string;
   credits: number; color: CourseColor; icon: CourseIcon; status: CourseStatus;
   archivedAt: string | null; notes: string; updatedAt: string;
+  /** Section L-2A: how the course is usually taught; its new lectures start with it. */
+  delivery?: Delivery;
 }
 /** Phase 3B-1: a weekly slot — wall-clock times ('HH:MM') in `timeZone` (D-24). */
 export const SLOT_KINDS = ['lecture', 'lab', 'tutorial'] as const;
@@ -84,8 +86,12 @@ export interface Lecture {
   studyStatus: StudyStatus; attendance: Attendance; cancelledAt: string | null; rescheduled: boolean; notes: string;
   /** Section L-1: this lecture's own delivery and links (a one-week exception is just these values). */
   delivery: Delivery; meetingUrl: string; recordingUrl: string;
+  /** Section L-2A: publish day of a recorded lecture ('YYYY-MM-DD'), when it was watched, when it was last marked studied (set by the database). */
+  publishedOn?: string | null; watchedAt?: string | null; studiedAt?: string | null;
 }
-export type LectureInput = Pick<Lecture, 'courseId' | 'number' | 'title' | 'topic' | 'startsAt' | 'durationMinutes' | 'room' | 'delivery' | 'meetingUrl' | 'recordingUrl'>;
+export type LectureInput = Pick<Lecture, 'courseId' | 'number' | 'title' | 'topic' | 'startsAt' | 'durationMinutes' | 'room' | 'delivery' | 'meetingUrl' | 'recordingUrl'> & Partial<Pick<Lecture, 'publishedOn'>>;
+/** Section L-2A: one recorded lecture from the week inbox. */
+export interface RecordedLecture { courseId: string; number: number; title: string; recordingUrl: string; publishedOn: string; startsAt: string; durationMinutes: number }
 export type NewLecture = Pick<Lecture, 'courseId' | 'entryId' | 'startsAt' | 'durationMinutes' | 'room'> & Partial<Pick<Lecture, 'delivery' | 'meetingUrl'>>;
 /** Q-7 + L-1: what changes on one upcoming lecture after a slot change (an absent field stays as is). */
 export interface LectureShift { id: string; startsAt?: string; durationMinutes?: number; room?: string; delivery?: Delivery; meetingUrl?: string }
@@ -378,6 +384,7 @@ const toCourse = (r: Row): Course => ({
   description: String(r.description ?? ''), credits: Number(r.credits), color: r.color as CourseColor, icon: r.icon as CourseIcon,
   status: r.status as CourseStatus, archivedAt: r.archived_at ? String(r.archived_at) : null, notes: String(r.notes ?? ''),
   updatedAt: String(r.updated_at),
+  delivery: ((LECTURE_DELIVERIES as readonly string[]).includes(String(r.delivery)) ? r.delivery : 'in_person') as Delivery,
 });
 const hm = (v: unknown): string => String(v ?? '').slice(0, 5);
 const toEntry = (r: Row): TimetableEntry => ({
@@ -393,11 +400,14 @@ const toLecture = (r: Row): Lecture => ({
   cancelledAt: r.cancelled_at ? String(r.cancelled_at) : null, rescheduled: Boolean(r.rescheduled), notes: String(r.notes ?? ''),
   delivery: ((LECTURE_DELIVERIES as readonly string[]).includes(String(r.delivery)) ? r.delivery : 'in_person') as Delivery,
   meetingUrl: String(r.meeting_url ?? ''), recordingUrl: String(r.recording_url ?? ''),
+  publishedOn: r.published_on ? String(r.published_on).slice(0, 10) : null,
+  watchedAt: r.watched_at ? new Date(String(r.watched_at)).toISOString() : null,
+  studiedAt: r.studied_at ? new Date(String(r.studied_at)).toISOString() : null,
 });
 const ENTRY_COLS = 'id,course_id,weekday,start_time,end_time,time_zone,kind,room,section,notes,delivery,meeting_url';
-const LECTURE_COLS = 'id,course_id,timetable_entry_id,source,number,title,topic,starts_at,duration_minutes,room,study_status,attendance,cancelled_at,rescheduled,notes,delivery,meeting_url,recording_url';
+const LECTURE_COLS = 'id,course_id,timetable_entry_id,source,number,title,topic,starts_at,duration_minutes,room,study_status,attendance,cancelled_at,rescheduled,notes,delivery,meeting_url,recording_url,published_on,watched_at,studied_at';
 const SEM_COLS = 'id,name,starts_on,ends_on,is_current,notes,grading_system_id';
-const COURSE_COLS = 'id,semester_id,specialization_id,name,code,section,instructors,description,credits,color,icon,status,archived_at,notes,updated_at';
+const COURSE_COLS = 'id,semester_id,specialization_id,name,code,section,instructors,description,credits,color,icon,status,archived_at,notes,updated_at,delivery';
 
 async function run<T>(p: PromiseLike<{ data: T | null; error: PostgrestError | null }>): Promise<T> {
   let res: { data: T | null; error: PostgrestError | null };
@@ -510,6 +520,7 @@ const courseRow = (c: Partial<Course>): Row => {
   if (c.status !== undefined) r.status = c.status;
   if (c.archivedAt !== undefined) r.archived_at = c.archivedAt;
   if (c.notes !== undefined) r.notes = c.notes;
+  if (c.delivery !== undefined) r.delivery = c.delivery;
   return r;
 };
 
@@ -617,11 +628,11 @@ export async function deleteLectures(ids: string[]): Promise<number> {
 
 export async function createLecture(l: LectureInput): Promise<Lecture> {
   const row = { course_id: l.courseId, source: 'manual', number: l.number, title: l.title.trim(), topic: l.topic, starts_at: l.startsAt, duration_minutes: l.durationMinutes, room: l.room.trim(),
-    delivery: l.delivery, meeting_url: l.meetingUrl.trim(), recording_url: l.recordingUrl.trim() };
+    delivery: l.delivery, meeting_url: l.meetingUrl.trim(), recording_url: l.recordingUrl.trim(), ...(l.publishedOn !== undefined ? { published_on: l.publishedOn } : {}) };
   return toLecture(await run(browserClient().from('lectures').insert(row).select(LECTURE_COLS).single()) as Row);
 }
 
-export type LecturePatch = Partial<Pick<Lecture, 'number' | 'title' | 'topic' | 'startsAt' | 'durationMinutes' | 'room' | 'studyStatus' | 'attendance' | 'cancelledAt' | 'rescheduled' | 'notes' | 'delivery' | 'meetingUrl' | 'recordingUrl'>>;
+export type LecturePatch = Partial<Pick<Lecture, 'number' | 'title' | 'topic' | 'startsAt' | 'durationMinutes' | 'room' | 'studyStatus' | 'attendance' | 'cancelledAt' | 'rescheduled' | 'notes' | 'delivery' | 'meetingUrl' | 'recordingUrl' | 'publishedOn' | 'watchedAt'>>;
 export async function updateLecture(id: string, p: LecturePatch): Promise<Lecture> {
   const r: Row = {};
   if (p.number !== undefined) r.number = p.number;
@@ -638,7 +649,18 @@ export async function updateLecture(id: string, p: LecturePatch): Promise<Lectur
   if (p.delivery !== undefined) r.delivery = p.delivery;
   if (p.meetingUrl !== undefined) r.meeting_url = p.meetingUrl.trim();
   if (p.recordingUrl !== undefined) r.recording_url = p.recordingUrl.trim();
+  if (p.publishedOn !== undefined) r.published_on = p.publishedOn;
+  if (p.watchedAt !== undefined) r.watched_at = p.watchedAt;
   return toLecture(one(await run(browserClient().from('lectures').update(r).eq('id', id).select(LECTURE_COLS)) as Row[]));
+}
+/** Section L-2A: the week inbox — several recorded lectures in one request (all or nothing). */
+export async function createRecordedLectures(list: RecordedLecture[]): Promise<number> {
+  if (!list.length) return 0;
+  const rows = list.map((l) => ({
+    course_id: l.courseId, source: 'manual', number: l.number, title: l.title.trim(), starts_at: l.startsAt, duration_minutes: l.durationMinutes,
+    delivery: 'recorded', recording_url: l.recordingUrl.trim(), published_on: l.publishedOn,
+  }));
+  return (await run(browserClient().from('lectures').insert(rows).select('id')) as Row[]).length;
 }
 export async function deleteLecture(id: string): Promise<void> {
   one(await run(browserClient().from('lectures').delete().eq('id', id).select('id')) as Row[]);

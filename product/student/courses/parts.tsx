@@ -6,8 +6,8 @@ import { ErrorState, Skeleton } from '../../../src/components/states';
 import { Icon } from '../../../src/components/icons/Icon';
 import { localeTag, formatNumber, type FormatOptions } from '../../../src/lib/format';
 import {
-  COURSE_COLORS, COURSE_ICONS, COURSE_STATUSES, LIMITS, createCourse, createSemester, updateCourse, updateSemester,
-  type AcademicData, type Course, type CourseColor, type CourseIcon, type CourseInput, type CourseStatus, type Semester, type SemesterInput,
+  COURSE_COLORS, COURSE_ICONS, COURSE_STATUSES, LECTURE_DELIVERIES, LIMITS, createCourse, createSemester, updateCourse, updateSemester,
+  type AcademicData, type Course, type CourseColor, type CourseIcon, type CourseInput, type CourseStatus, type Delivery, type Semester, type SemesterInput,
 } from './api';
 import { parseCredits, semesterPhase, suggestedCurrent, validateCourse, validateSemester, type CourseDraft, type Errors } from './model';
 import { useAcademic } from './AcademicProvider';
@@ -141,8 +141,9 @@ export function CourseForm({ open, onClose, course, semesterId }: { open: boolea
   const formId = useId();
   const data = state.status === 'ready' ? state.data : { semesters: [], courses: [], specializations: [] };
   const fallbackSemester = semesterId ?? data.semesters.find((s) => s.isCurrent)?.id ?? suggestedCurrent(data.semesters, today)?.id ?? data.semesters[0]?.id ?? '';
-  const blank = (): CourseDraft & { color: CourseColor; icon: CourseIcon } => ({
+  const blank = (): CourseDraft & { color: CourseColor; icon: CourseIcon; delivery: Delivery } => ({
     name: '', code: '', section: '', semesterId: fallbackSemester, specializationId: '', credits: '3', instructors: [''], description: '', status: 'in_progress', color: 'brand', icon: 'book',
+    delivery: 'in_person',
   });
   const [draft, setDraft] = useState(blank);
   const [errors, setErrors] = useState<ReturnType<typeof validateCourse>>({});
@@ -153,7 +154,7 @@ export function CourseForm({ open, onClose, course, semesterId }: { open: boolea
     setDraft(course ? {
       name: course.name, code: course.code, section: course.section, semesterId: course.semesterId, specializationId: course.specializationId ?? '',
       credits: String(course.credits), instructors: course.instructors.length ? [...course.instructors] : [''], description: course.description,
-      status: course.status, color: course.color, icon: course.icon,
+      status: course.status, color: course.color, icon: course.icon, delivery: course.delivery ?? 'in_person',
     } : blank());
     setErrors({});
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -171,7 +172,7 @@ export function CourseForm({ open, onClose, course, semesterId }: { open: boolea
     const input: CourseInput = {
       semesterId: draft.semesterId, specializationId: draft.specializationId || null, name: draft.name.trim(), code: draft.code.trim(), section: draft.section.trim(),
       instructors: draft.instructors.map((x) => x.trim()).filter(Boolean), description: draft.description, credits: parseCredits(draft.credits) ?? 0,
-      color: draft.color, icon: draft.icon, status: draft.status,
+      color: draft.color, icon: draft.icon, status: draft.status, delivery: draft.delivery,
     };
     setBusy(true);
     let createdId = '';
@@ -236,6 +237,9 @@ export function CourseForm({ open, onClose, course, semesterId }: { open: boolea
         <Select name="course-status" label={t(`${P}.form.status`)} value={draft.status}
           options={COURSE_STATUSES.map((s) => ({ value: s, label: t(`${P}.status.${s}`) }))}
           onChange={(e: ChangeEvent<HTMLSelectElement>) => set('status', e.target.value as CourseStatus)} />
+        <Select name="course-delivery" label={t('product.student.weekly.course.delivery')} hint={t('product.student.weekly.course.deliveryHint')} value={draft.delivery}
+          options={LECTURE_DELIVERIES.map((d) => ({ value: d, label: t(`product.student.schedule.online.delivery.${d}`) }))}
+          onChange={(e: ChangeEvent<HTMLSelectElement>) => set('delivery', e.target.value as Delivery)} />
         <Swatches legend={t(`${P}.form.color`)} name="course-color" value={draft.color} options={COURSE_COLORS} onChange={(c) => set('color', c)}
           render={(c) => ({ label: t(`${P}.colors.${c}`), node: <span className={`pc-dot st-tone--${c}`} aria-hidden="true" /> })} />
         <Swatches legend={t(`${P}.form.icon`)} name="course-icon" value={draft.icon} options={COURSE_ICONS} onChange={(c) => set('icon', c)}

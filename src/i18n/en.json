@@ -5243,6 +5243,67 @@
             "other": "Could not send the question."
           }
         }
+      },
+      "weekly": {
+        "weekN": "Week {n}",
+        "week": "Academic week",
+        "noWeek": "Before the semester starts (or no semester)",
+        "publishedOn": "Published on",
+        "watched": "Watched",
+        "watchLabel": "Watching",
+        "watchOf": "Watching {n}",
+        "watchedOn": "Watched on {day}",
+        "watch": {
+          "not_watched": "Not watched",
+          "watched": "Watched"
+        },
+        "toast": {
+          "watchSaved": "Watching status saved."
+        },
+        "stages": "Watched or attended: {seen} of {n} available lectures (watching is separate from studying).",
+        "course": {
+          "delivery": "Usual teaching mode",
+          "deliveryHint": "New lectures of this course start with it; you can change it per lecture."
+        },
+        "summary": {
+          "title": "My study week — week {n}",
+          "titleNoWeek": "My study week",
+          "range": "{from} to {to} · {semester}",
+          "empty": "No lectures this week yet. Add this week's recordings from the week inbox.",
+          "added": "Lectures this week: {n}",
+          "seen": "Watched: {n} of {of}",
+          "studied": "Studied: {n} of {of}",
+          "how": "The week is counted from the semester start and the first day of the week in your settings. \"Of\" means the lectures available now (published, or their time has come); cancelled ones are not counted. Watching and studying are two separate numbers."
+        },
+        "inbox": {
+          "open": "Week inbox",
+          "title": "Week inbox",
+          "desc": "Paste this week's recording links at once, one per line; we number them and save them to your course.",
+          "formTitle": "Recorded lectures",
+          "start": "Number from",
+          "startHint": "Next for this course: {n}",
+          "duration": "Duration in minutes (optional)",
+          "durationHint": "If left empty we save 60 minutes.",
+          "lines": "Links",
+          "linesHint": "One link per line (up to {max}); you may write the lecture title on the same line before or after the link.",
+          "add": "Add {n} lectures",
+          "toast": "{n} recorded lectures added.",
+          "preview": "What will be added",
+          "previewEmpty": "Paste the links to see here what will be added before saving.",
+          "dupeOf": "Already in {course}",
+          "status": {
+            "new": "Will be added",
+            "duplicate": "Already there — not added",
+            "repeated": "Repeated in the paste — not added",
+            "badLink": "Not a valid link — not added",
+            "noLink": "No link on this line"
+          },
+          "v": {
+            "required": "Paste at least one link.",
+            "nothingNew": "Nothing new to add: every link is already there or not valid.",
+            "tooMany": "Up to {max} lines at a time."
+          }
+        }
       }
     },
     "settings": {

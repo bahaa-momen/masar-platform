@@ -292,7 +292,7 @@ export function linksFor(delivery: Delivery, meetingUrl: string | undefined, rec
 /** Draft values of an existing lecture, in `timeZone`. */
 export function lectureDraft(l: Lecture, timeZone: string): LectureDraft {
   return {
-    courseId: l.courseId, date: dayKey(new Date(l.startsAt), timeZone), time: hmIn(l.startsAt, timeZone), duration: String(l.durationMinutes),
+    courseId: l.courseId, date: (l.delivery === 'recorded' && l.publishedOn) || dayKey(new Date(l.startsAt), timeZone), time: hmIn(l.startsAt, timeZone), duration: String(l.durationMinutes),
     title: l.title, number: l.number === null ? '' : String(l.number), topic: l.topic, room: l.room,
     delivery: l.delivery, meetingUrl: l.meetingUrl, recordingUrl: l.recordingUrl,
   };
