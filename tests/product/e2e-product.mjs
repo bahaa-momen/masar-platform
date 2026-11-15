@@ -4952,37 +4952,38 @@ await test('Operations and D-05 (10D): a student opening a section counts once i
     await login(s.page, STUDENT);
     await s.page.waitForFunction(() => location.hash !== '#login', null, { timeout: 20000 });
     await go(s.page, '#app/courses');
-    await s.page.waitForSelector('[data-testid=product-courses]', { timeout: 20000 });
+    await waitNamed(s.page, '[data-testid=product-courses]', { timeout: 20000 });
     await waitSql(`select (count(*) > 0)::text from public.feature_usage_daily where feature = 'courses'`, 'true', 'the section was not counted');
     assert(sql(`select count(*) from information_schema.columns where table_name = 'feature_usage_daily'`) === '3', 'the counter holds more than day, feature, opens');
     await go(o.page, '#admin/overview');
-    await o.page.waitForSelector('[data-testid=ops-usage]', { timeout: 20000 });
+    await o.page.reload();
+    await waitNamed(o.page, '[data-testid=ops-usage]', { timeout: 20000 });
     assert((await o.page.locator('[data-testid=ops-numbers]').innerText()).includes(tr('product.admin.ops.features.courses')), 'courses not in the usage');
     assert(!(await o.page.content()).includes(SPEC), 'academic content on the overview');
     // D-05
     await go(o.page, `#admin/students/${studentId}`);
-    await o.page.waitForSelector('[data-testid=exceptional-access] [data-testid=open-access]', { timeout: 20000 });
+    await waitNamed(o.page, '[data-testid=exceptional-access] [data-testid=open-access]', { timeout: 20000 });
     assert(!(await o.page.content()).includes(SPEC), 'content visible before opening');
     await o.page.click('[data-testid=open-access]');
-    await o.page.waitForSelector('textarea[name=access-reason][aria-invalid=true]');
+    await waitNamed(o.page, 'textarea[name=access-reason][aria-invalid=true]');
     assert(sql(`select count(*) from public.exceptional_access`) === '0', 'opened without a reason');
     await o.page.fill('textarea[name=access-reason]', 'اختبار 10D: اشتباه بمشاركة الحساب');
     await o.page.check('input[name=access-ack]');
     await o.page.click('[data-testid=open-access]');
-    await o.page.waitForSelector('[data-testid=read-access]', { timeout: 20000 });
+    await waitNamed(o.page, '[data-testid=read-access]', { timeout: 20000 });
     await o.page.selectOption('select[name=access-table]', 'specializations');
     await o.page.click('[data-testid=read-access]');
-    await o.page.waitForSelector('[data-testid=access-rows]', { timeout: 20000 });
+    await waitNamed(o.page, '[data-testid=access-rows]', { timeout: 20000 });
     assert((await o.page.locator('[data-testid=access-rows]').innerText()).includes(SPEC), 'the content was not shown');
     assert(sql(`select count(*) from public.audit_log where action = 'access.open' and target_id = '${studentId}' and after ->> 'reason' = 'اختبار 10D: اشتباه بمشاركة الحساب'`) === '1', 'opening not audited with its reason');
     assert(sql(`select count(*) from public.audit_log where action = 'access.read' and after ->> 'table' = 'specializations'`) === '1', 'reading not audited');
     await o.page.click('[data-testid=close-access]');
     await waitSql(`select count(*) from public.audit_log where action = 'access.close'`, '1', 'closing not audited');
-    await o.page.waitForSelector('[data-testid=open-access]');
+    await waitNamed(o.page, '[data-testid=open-access]');
     assert(!(await o.page.locator('[data-testid=exceptional-access]').innerText()).includes(SPEC), 'content still shown after closing');
     await go(o.page, '#admin/audit');
     await o.page.reload(); // the dashboard loads the log once; reload to see the new lines
-    await o.page.waitForSelector('[data-audit="access.read"]', { timeout: 20000 });
+    await waitNamed(o.page, '[data-audit="access.read"]', { timeout: 20000 });
     await o.page.selectOption('select[name=action]', 'access.open');
     assert(await o.page.locator('[data-audit]').count() === 1, 'the action filter');
     // the privacy policy says it in general
