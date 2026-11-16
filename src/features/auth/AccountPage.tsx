@@ -50,7 +50,7 @@ function SignOut() {
   const toast = useToast();
   const product = useProductMode(); // Phase 11D: "my data" (what is kept, export, the deletion request) in every account state
   return (
-    <div className={product ? 'acct-end' : undefined}>{product && <a className="ui-btn ui-btn--secondary ui-btn-link" href="#my-data" data-testid="to-my-data"><span className="ui-btn__label">{t('product.myData.open')}</span></a>}<Button icon="arrowBack" onClick={async () => { await service.signOut(); toast.show(t('auth.account.signedOut'), 'info'); navigate('login'); }}>{t('auth.account.signOut')}</Button></div>
+    <div className={product ? 'acct-end' : undefined}>{product && <a className="ui-btn ui-btn--secondary ui-btn-link" href="#my-data" data-testid="to-my-data"><span className="ui-btn__label">{t('product.account.myDataOpen')}</span></a>}<Button icon="arrowBack" onClick={async () => { await service.signOut(); toast.show(t('auth.account.signedOut'), 'info'); navigate('login'); }}>{t('auth.account.signOut')}</Button></div>
   );
 }
 
@@ -170,7 +170,7 @@ function LockedScreen({ access }: { access: Access }) {
       <DisplayCard />
       <Card title={t('auth.account.locked.deleteTitle')} headingLevel={2} className="acct-delete">
         <p>{t('auth.account.locked.deleteDesc')}</p>
-        {product ? <div><a className="ui-btn ui-btn--secondary ui-btn-link" href="#my-data"><span className="ui-btn__label">{t('product.myData.open')}</span></a></div> : <>
+        {product ? <div><a className="ui-btn ui-btn--secondary ui-btn-link" href="#my-data"><span className="ui-btn__label">{t('product.account.myDataOpen')}</span></a></div> : <>
           {requested && <p className="acct-delete__done" role="status">{t('auth.account.locked.deleteRequested')}</p>}
           <div><Button variant="danger" icon="trash" onClick={() => setOpen(true)}>{t('auth.account.locked.deleteBtn')}</Button></div>
         </>}

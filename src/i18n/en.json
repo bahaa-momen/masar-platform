@@ -2001,7 +2001,8 @@
     "account": {
       "openApp": "Open the app",
       "deleteLaterTitle": "Deletion requests are not available yet",
-      "deleteLater": "Account deletion and its waiting periods are decided later (decision D-08). Until then nothing is deleted; contact a supervisor if you want deletion."
+      "deleteLater": "Account deletion and its waiting periods are decided later (decision D-08). Until then nothing is deleted; contact a supervisor if you want deletion.",
+      "myDataOpen": "My data and privacy"
     },
     "student": {
       "planned": {
