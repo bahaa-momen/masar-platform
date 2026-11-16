@@ -1,0 +1,109 @@
+name: backup
+# Phase 11F (Q-101 a, Q-105): an encrypted backup of the REAL database and files, with a restore check.
+#
+# What it does, in one job:
+#   1. reads the database (never writes) and, when the storage secrets are set, downloads every file;
+#   2. packs everything into ONE file encrypted with BACKUP_PASSPHRASE (AES-256);
+#   3. opens that file again and restores it into a throw-away database inside this job, and fails
+#      unless every table has exactly the rows it had (so "the backup works" is tested every time);
+#   4. keeps the encrypted file as a workflow artifact for 90 days. The owner downloads one a month.
+#
+# When it runs:
+#   * every Saturday night and by hand (Actions → backup → Run workflow) — both only once this file is
+#     on the default branch (`main`);
+#   * until then: by pushing to the branch `run-backup`.
+#
+# Secrets (GitHub → Settings → Secrets and variables → Actions), added by the owner:
+#   SUPABASE_DB_URL       already there (db-apply uses it)
+#   BACKUP_PASSPHRASE     at least 20 characters; WITHOUT IT NO BACKUP CAN EVER BE OPENED — keep a copy offline
+#   SUPABASE_URL, SUPABASE_SECRET_KEY   optional; without them the backup holds the database only, and says so
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 1 * * 6'
+  push:
+    branches: [run-backup]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Check the secrets and the target
+        run: |
+          test -n "$SUPABASE_DB_URL" || { echo "Secret SUPABASE_DB_URL is missing"; exit 1; }
+          case "$SUPABASE_DB_URL" in *ekoinshudojsqghchgqb*) ;; *) echo "The connection string is not for project ekoinshudojsqghchgqb — refusing."; exit 1 ;; esac
+          test -n "$BACKUP_PASSPHRASE" || { echo "Secret BACKUP_PASSPHRASE is missing — add it first (at least 20 characters)."; exit 1; }
+          test "${#BACKUP_PASSPHRASE}" -ge 20 || { echo "BACKUP_PASSPHRASE must be at least 20 characters."; exit 1; }
+      - name: PostgreSQL tools of the server's own version
+        run: |
+          MAJOR=$(psql "$SUPABASE_DB_URL" -X -q -t -A -c "select current_setting('server_version_num')::int / 10000")
+          echo "server major version: $MAJOR"
+          case "$MAJOR" in 15|16|17|18) ;; *) echo "unexpected server version"; exit 1 ;; esac
+          if [ ! -x "/usr/lib/postgresql/$MAJOR/bin/pg_dump" ]; then
+            sudo install -d /usr/share/postgresql-common/pgdg
+            sudo curl -fsS -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+            echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(. /etc/os-release && echo "$VERSION_CODENAME")-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq "postgresql-client-$MAJOR"
+          fi
+          echo "/usr/lib/postgresql/$MAJOR/bin" >> "$GITHUB_PATH"
+          echo "PG_MAJOR=$MAJOR" >> "$GITHUB_ENV"
+      - name: Back up the database (read only)
+        run: |
+          STAMP=$(date -u +%Y-%m-%d-%H%M)
+          echo "STAMP=$STAMP" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/backup"
+          sh scripts/backup/backup.sh "$SUPABASE_DB_URL" "$RUNNER_TEMP/backup"
+      - name: Back up the files
+        run: |
+          if [ -n "$SUPABASE_URL" ] && [ -n "$SUPABASE_SECRET_KEY" ]; then
+            node scripts/backup/files.mjs download "$RUNNER_TEMP/backup"
+            echo "FILES=included" >> "$GITHUB_ENV"
+          else
+            echo "::warning::SUPABASE_URL / SUPABASE_SECRET_KEY are not set: this backup holds the DATABASE ONLY, not the files."
+            echo "FILES=NOT included (database only)" >> "$GITHUB_ENV"
+          fi
+      - name: Pack and encrypt
+        run: |
+          mkdir -p out
+          sh scripts/backup/pack.sh "$RUNNER_TEMP/backup" "out/backup-$STAMP.tar.gpg"
+          rm -rf "$RUNNER_TEMP/backup"
+      - name: Restore check (opens the encrypted file and restores it into a throw-away database)
+        run: |
+          docker run -d --name restore-check -e POSTGRES_HOST_AUTH_METHOD=trust -p 127.0.0.1:55432:5432 "postgres:$PG_MAJOR" >/dev/null
+          for i in $(seq 1 30); do pg_isready -h 127.0.0.1 -p 55432 -q && break; sleep 1; done
+          sh scripts/backup/pack.sh --open "out/backup-$STAMP.tar.gpg" "$RUNNER_TEMP/opened"
+          sh scripts/backup/verify.sh "$RUNNER_TEMP/opened" "postgresql://postgres@127.0.0.1:55432/postgres" | tee "$RUNNER_TEMP/check.txt"
+          {
+            echo "### Backup $STAMP"
+            echo ""
+            echo "- $(tail -1 "$RUNNER_TEMP/check.txt")"
+            echo "- Files: $FILES"
+            echo "- $(grep -E '^(tables|rows|files|files_bytes)=' "$RUNNER_TEMP/opened/info.txt" | tr '\n' ' ')"
+            echo "- Encrypted file: backup-$STAMP.tar.gpg, sha256 $(cat "out/backup-$STAMP.tar.gpg.sha256")"
+          } >> "$GITHUB_STEP_SUMMARY"
+          rm -rf "$RUNNER_TEMP/opened"
+          docker rm -f restore-check >/dev/null
+      - uses: actions/upload-artifact@v4
+        with:
+          name: backup-${{ env.STAMP }}
+          path: out/
+          retention-days: 90
+          if-no-files-found: error
+          compression-level: 0

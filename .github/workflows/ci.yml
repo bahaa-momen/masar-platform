@@ -46,6 +46,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: PGBIN=/usr/lib/postgresql/16/bin sh scripts/db/test-local.sh
+      - name: Backup scripts (11F) — backup, encrypt, open, restore check, full restore, on a throw-away database
+        run: PGBIN=/usr/lib/postgresql/16/bin sh scripts/backup/test-local.sh
 
   db-supabase:
     name: Database tests (real Supabase stack)
@@ -127,6 +129,8 @@ jobs:
         run: node tests/product/unit-export.mjs
       - name: Unit tests (11D deletion requests)
         run: node tests/product/unit-privacy.mjs
+      - name: Unit tests (11F backup file step and workflow rules)
+        run: node tests/product/unit-backup.mjs
       - uses: denoland/setup-deno@v2
         with: { deno-version: v2.x }
       - name: Type-check the AI Edge Function (Deno, 9B)

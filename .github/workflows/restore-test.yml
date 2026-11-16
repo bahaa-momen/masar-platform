@@ -1,0 +1,68 @@
+name: restore-test
+# Phase 11F (Q-105): the FULL restore of the latest backup into a NEW, separate Supabase project.
+# Never the live project: the scripts refuse its address. By hand (once this file is on `main`) or by
+# pushing to the branch `run-restore-test`. Follow docs/restore-guide.md, section 5.
+# Secrets: BACKUP_PASSPHRASE, RESTORE_DB_URL, RESTORE_SUPABASE_URL, RESTORE_SECRET_KEY (the NEW project's).
+on:
+  workflow_dispatch:
+  push:
+    branches: [run-restore-test]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  restore:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      RESTORE_DB_URL: ${{ secrets.RESTORE_DB_URL }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Check the secrets and the target
+        run: |
+          test -n "$BACKUP_PASSPHRASE" || { echo "Secret BACKUP_PASSPHRASE is missing"; exit 1; }
+          test -n "$RESTORE_DB_URL" || { echo "Secret RESTORE_DB_URL is missing (the NEW project's connection string)"; exit 1; }
+          case "$RESTORE_DB_URL" in *ekoinshudojsqghchgqb*) echo "RESTORE_DB_URL points at the LIVE project — refusing."; exit 1 ;; esac
+      - name: PostgreSQL tools of the target's version
+        run: |
+          MAJOR=$(psql "$RESTORE_DB_URL" -X -q -t -A -c "select current_setting('server_version_num')::int / 10000")
+          if [ ! -x "/usr/lib/postgresql/$MAJOR/bin/pg_restore" ]; then
+            sudo install -d /usr/share/postgresql-common/pgdg
+            sudo curl -fsS -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+            echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(. /etc/os-release && echo "$VERSION_CODENAME")-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+            sudo apt-get update -qq && sudo apt-get install -y -qq "postgresql-client-$MAJOR"
+          fi
+          echo "/usr/lib/postgresql/$MAJOR/bin" >> "$GITHUB_PATH"
+      - id: sbcli
+        uses: supabase/setup-cli@v1
+        continue-on-error: true
+        with: { version: latest }
+      - if: steps.sbcli.outcome == 'failure'
+        uses: supabase/setup-cli@v1
+        with: { version: latest }
+      - name: Structure (the repository's migrations) on the new project
+        run: |
+          test -f supabase/config.toml || (cd /tmp && rm -rf supabase && supabase init --force >/dev/null && cp /tmp/supabase/config.toml "$GITHUB_WORKSPACE/supabase/config.toml")
+          supabase db push --db-url "$RESTORE_DB_URL" --yes
+      - name: Latest backup
+        run: |
+          RUN=$(gh run list --workflow backup.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          test -n "$RUN" || { echo "No successful backup run found"; exit 1; }
+          gh run download "$RUN" --dir "$RUNNER_TEMP/dl"
+          FILE=$(find "$RUNNER_TEMP/dl" -name 'backup-*.tar.gpg' | head -1)
+          sh scripts/backup/pack.sh --open "$FILE" "$RUNNER_TEMP/opened"
+      - name: Restore the database
+        run: sh scripts/backup/restore.sh "$RUNNER_TEMP/opened" "$RESTORE_DB_URL" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Restore the files
+        env:
+          SUPABASE_URL: ${{ secrets.RESTORE_SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.RESTORE_SECRET_KEY }}
+        run: |
+          if [ -d "$RUNNER_TEMP/opened/files" ]; then node scripts/backup/files.mjs upload "$RUNNER_TEMP/opened" | tee -a "$GITHUB_STEP_SUMMARY"; else echo "This backup has no files (database only)." | tee -a "$GITHUB_STEP_SUMMARY"; fi
+          rm -rf "$RUNNER_TEMP/opened" "$RUNNER_TEMP/dl"
