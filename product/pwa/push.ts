@@ -15,7 +15,12 @@ const supported = (): boolean => typeof window !== 'undefined' && 'serviceWorker
 
 async function registration(): Promise<ServiceWorkerRegistration | null> {
   if (!supported()) return null;
-  try { return (await navigator.serviceWorker.getRegistration('/')) ?? null; } catch { return null; }
+  try {
+    const now = await navigator.serviceWorker.getRegistration('/');
+    if (now) return now;
+    // the app registers its worker just after it starts: wait for it a little before saying "not supported"
+    return await Promise.race([navigator.serviceWorker.ready, new Promise<null>((r) => { setTimeout(() => r(null), 5000); })]);
+  } catch { return null; }
 }
 
 const keyBytes = (b64: string): Uint8Array => {
@@ -32,12 +37,13 @@ async function publicKey(): Promise<string | null> {
 }
 
 export async function pushState(): Promise<PushState> {
+  // not switched on for the platform yet: true for every device, so it is said first
+  if (!(await publicKey())) return 'notReady';
   const reg = await registration();
   if (!reg) return 'unsupported';
   if (Notification.permission === 'denied') return 'denied';
   const sub = await reg.pushManager.getSubscription();
-  if (sub) return 'on';
-  return (await publicKey()) ? 'off' : 'notReady';
+  return sub ? 'on' : 'off';
 }
 
 /** Asks the browser for permission, makes the push address and gives it to the database. */
