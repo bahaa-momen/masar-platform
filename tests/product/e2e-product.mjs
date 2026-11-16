@@ -5210,6 +5210,171 @@ await test('Export my data (11C): from the settings; "prepare" loads every kind;
   } finally { await ctx.close(); }
 });
 
+await test('Working offline (11B): nothing is kept on a device until the student turns it on; then a copy of the data, the account and a chosen image are kept; with no connection the app starts from the device, shows the copy, and takes two task changes and a new task that wait (marked) and survive a restart; when the connection returns the new task is sent, the two edits that would overwrite a newer version are NOT applied but shown for a decision ("mine" applies on top of the newer version, "theirs" drops it); the copy is deleted after 14 days without a connection and on sign-out; axe', async () => {
+  const stamp = Date.now();
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  sql(`insert into public.tasks (owner, title) values ('${studentId}', 'أ ${stamp}'), ('${studentId}', 'ب ${stamp}')`);
+  const idA = sql(`select id from public.tasks where owner = '${studentId}' and title = 'أ ${stamp}'`);
+  const idB = sql(`select id from public.tasks where owner = '${studentId}' and title = 'ب ${stamp}'`);
+  const { page, ctx } = await newPage();
+  const found = [];
+  const W = (sel, o) => waitNamed(page, sel, { timeout: 20000, ...o });
+  const dbs = () => page.evaluate(async () => (await indexedDB.databases()).map((d) => d.name));
+  /** Reads one key of the device store. Only called while the store exists (opening a missing one would create it). */
+  const kv = (key) => page.evaluate((k) => new Promise((res) => {
+    const r = indexedDB.open('offline-device');
+    r.onerror = () => res(null);
+    r.onsuccess = () => {
+      const d = r.result;
+      if (!d.objectStoreNames.contains('kv')) { d.close(); res(null); return; }
+      const g = d.transaction('kv').objectStore('kv').get(k);
+      g.onsuccess = () => { d.close(); res(g.result ?? null); };
+      g.onerror = () => { d.close(); res(null); };
+    };
+  }), key);
+  const until = async (what, fn, ms = 20000) => { for (let i = 0; i < ms / 250; i += 1) { if (await fn()) return; await sleep(250); } throw new Error(`timeout: ${what}`); };
+  try {
+    await login(page, STUDENT);
+    await page.waitForFunction(() => location.hash !== '#login', null, { timeout: 20000 });
+    // 1. off by default: using the app keeps nothing on the device
+    await go(page, `#app/tasks/${idA}`);
+    await W(`[data-task-page="${idA}"]`);
+    await go(page, '#app/settings');
+    await W('[data-testid=offline-card][data-enabled=no] [data-testid=offline-on]');
+    assert(!(await dbs()).includes('offline-device'), 'a device store exists before the student turned offline work on');
+    await axeScan(page, 'offline-card-off', found);
+    // 2. turned on: a copy is kept from the next load
+    await page.click('[data-testid=offline-on]');
+    await W('[data-testid=offline-card][data-enabled=yes] [data-testid=offline-off]');
+    assert((await dbs()).includes('offline-device'), 'no device store after turning offline work on');
+    assert(await kv('owner') === studentId, 'the device store is not tied to this account');
+    await axeScan(page, 'offline-card-on', found);
+    await page.screenshot({ path: `${SHOTS}/99-offline-card-11b.png`, fullPage: true });
+    await page.reload();
+    await W('[data-testid=offline-card][data-enabled=yes]', { timeout: 30000 });
+    await go(page, `#app/tasks/${idA}`);
+    await W(`[data-task-page="${idA}"]`);
+    await until('a copy of the data on the device', async () => ((await kv('academic'))?.data?.tasks ?? []).some((t) => t.id === idA));
+    await until('the account on the device', async () => (await kv('account'))?.account?.id === studentId);
+    assert(await page.locator('[data-testid=offline-strip]').count() === 0, 'the strip is shown with a connection and nothing waiting');
+    // a chosen image is kept on the device (Q-96 a)
+    await go(page, '#app/library');
+    await W('[data-testid=upload-input]', { state: 'attached' });
+    await page.setInputFiles('[data-testid=upload-input]', [{ name: `صورة ${stamp}.png`, mimeType: 'image/png', buffer: png }]);
+    await waitSql(`select count(*) from public.files where owner = '${studentId}' and name = 'صورة ${stamp}.png' and status = 'ready'`, '1', 'the image is ready');
+    const pngId = sql(`select id from public.files where owner = '${studentId}' and name = 'صورة ${stamp}.png'`);
+    await W(`[data-file="${pngId}"] [data-testid=file-open]`);
+    await page.click(`[data-file="${pngId}"] [data-testid=file-open]`);
+    await W('[data-testid=preview-image]');
+    await W('[data-testid=keep-file][data-kept=no]');
+    await page.click('[data-testid=keep-file]');
+    await W('[data-testid=keep-file][data-kept=yes]');
+    await page.keyboard.press('Escape');
+    await page.reload(); // one more load so the copy knows the new file
+    await W(`[data-file="${pngId}"]`, { timeout: 30000 });
+    await until('the copy includes the image', async () => ((await kv('academic'))?.data?.files ?? []).some((f) => f.id === pngId));
+
+    // 3. no connection: the app starts from the device and shows the copy
+    await ctx.setOffline(true);
+    await go(page, `#app/tasks/${idA}`);
+    await page.reload();
+    await W('[data-testid=offline-strip][data-state=offline]', { timeout: 30000 });
+    await W(`[data-task-page="${idA}"]`);
+    assert(await page.locator('[data-testid=offline-page], [data-testid=app-gate]').count() === 0, 'the "no connection" page or the gate is shown on a device that opted in');
+    await axeScan(page, 'offline-tasks', found);
+    // two changes and a new task, with no connection
+    const outboxOf = () => page.evaluate(() => new Promise((res) => {
+      const r = indexedDB.open('offline-device');
+      r.onsuccess = () => { const d = r.result; const g = d.transaction('outbox').objectStore('outbox').getAll(); g.onsuccess = () => { d.close(); res(g.result); }; };
+      r.onerror = () => res([]);
+    }));
+    await page.click(`[data-task-page="${idA}"] .st-page-head [data-testid=task-done]`);
+    await W(`[data-task-page="${idA}"] [data-testid=waiting-mark]`);
+    await go(page, `#app/tasks/${idB}`);
+    await W(`[data-task-page="${idB}"] .st-page-head [data-testid=task-done]`);
+    await page.click(`[data-task-page="${idB}"] .st-page-head [data-testid=task-done]`);
+    await W(`[data-task-page="${idB}"] [data-testid=waiting-mark]`);
+    await go(page, '#app/tasks');
+    await W('[data-testid=add-task]');
+    await page.click('[data-testid=add-task]');
+    await W('[data-testid=task-form]');
+    await page.fill('input[name=task-title]', `دون اتصال ${stamp}`);
+    await page.click('[data-testid=task-submit]');
+    await until('the new task waits on the device', async () => (await outboxOf()).some((o) => o.kind === 'task.create' && o.input.title === `دون اتصال ${stamp}`));
+    const localId = (await outboxOf()).find((o) => o.kind === 'task.create').tempId;
+    assert(/^local-/.test(localId) && (await outboxOf()).length === 3, `the outbox: ${JSON.stringify((await outboxOf()).map((o) => o.kind))}`);
+    await go(page, `#app/tasks/${localId}`);
+    await W(`[data-task-page="${localId}"] [data-testid=waiting-mark]`);
+    assert((await page.locator('[data-testid=offline-waiting]').innerText()).includes('3'), 'the strip does not count the three waiting changes');
+    assert(sql(`select string_agg(status, ',' order by title) from public.tasks where id in ('${idA}', '${idB}')`) === 'todo,todo' && sql(`select count(*) from public.tasks where title = 'دون اتصال ${stamp}'`) === '0', 'something reached the server with no connection');
+    await page.screenshot({ path: `${SHOTS}/99-offline-tasks-11b.png`, fullPage: true });
+    // they survive closing and opening the app with no connection
+    await page.reload();
+    await W('[data-testid=offline-strip][data-state=offline]', { timeout: 30000 });
+    await W(`[data-task-page="${localId}"] [data-testid=waiting-mark]`);
+    await go(page, `#app/tasks/${idA}`);
+    await W(`[data-task-page="${idA}"] [data-testid=waiting-mark]`);
+    assert((await page.locator(`[data-task-page="${idA}"] .st-page-head`).innerText()).includes(tr('product.student.tasks.status.done')), 'the task does not show as done after the restart');
+    // the kept image opens from the device
+    await go(page, '#app/library');
+    await W(`[data-file="${pngId}"] [data-testid=file-open]`);
+    await page.click(`[data-file="${pngId}"] [data-testid=file-open]`);
+    await W('[data-testid=preview-image]');
+    assert((await page.getAttribute('[data-testid=preview-image]', 'src')).startsWith('blob:'), 'the kept image did not open from the device');
+    await page.keyboard.press('Escape');
+
+    // 4. meanwhile both tasks change "on another device"; then the connection returns
+    sql(`update public.tasks set title = title || ' (جهاز آخر)' where id in ('${idA}', '${idB}')`);
+    await ctx.setOffline(false);
+    await waitSql(`select count(*) from public.tasks where owner = '${studentId}' and title = 'دون اتصال ${stamp}'`, '1', 'the task written offline was not sent', 60000);
+    await sleep(1500);
+    assert(sql(`select string_agg(status, ',' order by title) from public.tasks where id in ('${idA}', '${idB}')`) === 'todo,todo', 'Q-97: an offline edit was written over a newer version without asking');
+    await go(page, '#app/tasks');
+    await W('[data-testid=offline-review]', { timeout: 30000 });
+    assert(!(await outboxOf()).some((o) => o.kind === 'task.create'), 'the sent task is still in the outbox');
+    await page.click('[data-testid=offline-review]');
+    await W('[data-testid=offline-problem][data-problem=conflict]');
+    assert(await page.locator('[data-testid=offline-problem][data-problem=conflict]').count() === 2, 'the two conflicts are not both shown');
+    assert((await page.locator('[data-testid=offline-problem]').first().locator('[data-testid=offline-mine]').first().innerText()).includes('done')
+      && (await page.locator('[data-testid=offline-problem]').first().locator('[data-testid=offline-theirs]').first().innerText()).includes('todo'), 'the two versions are not shown side by side');
+    await axeScan(page, 'offline-problems', found);
+    await page.screenshot({ path: `${SHOTS}/99-offline-conflict-11b.png` });
+    // "mine": applied on top of the newer version (the other device's title stays)
+    await page.locator('[data-testid=offline-problem]').first().locator('[data-testid=offline-use-mine]').click();
+    await waitSql(`select status || '|' || title from public.tasks where id = '${idA}'`, `done|أ ${stamp} (جهاز آخر)`, '"mine" was not applied on top of the newer version', 20000);
+    // "theirs": my change is dropped, the server's version stays
+    await page.waitForFunction(() => document.querySelectorAll('[data-testid=offline-problem]').length === 1, null, { timeout: 20000 });
+    await page.locator('[data-testid=offline-problem]').first().locator('[data-testid=offline-use-theirs]').click();
+    await page.waitForFunction(() => document.querySelectorAll('[data-testid=offline-problem]').length === 0, null, { timeout: 20000 });
+    assert(sql(`select status || '|' || title from public.tasks where id = '${idB}'`) === `todo|ب ${stamp} (جهاز آخر)`, '"theirs" changed the server version');
+    await page.keyboard.press('Escape');
+
+    // 5. 14 days without a connection: the copy is deleted when the app opens (Q-94 a)
+    await page.evaluate(() => new Promise((res) => {
+      const r = indexedDB.open('offline-device');
+      r.onsuccess = () => { const d = r.result; const tx = d.transaction('kv', 'readwrite'); tx.objectStore('kv').put(Date.now() - 15 * 86400000, 'lastOnlineAt'); tx.oncomplete = () => { d.close(); res(true); }; };
+    }));
+    await go(page, '#app/settings');
+    await page.reload();
+    await W('[data-testid=offline-card][data-enabled=no]', { timeout: 30000 });
+    assert(!(await dbs()).includes('offline-device'), 'the copy survived 15 days without a connection');
+    // 6. sign-out deletes the copy
+    await page.click('[data-testid=offline-on]');
+    await W('[data-testid=offline-card][data-enabled=yes]');
+    assert((await dbs()).includes('offline-device'), 'not turned on again');
+    await go(page, '#account');
+    await W('[data-action=sign-out]');
+    await page.click('[data-action=sign-out]');
+    await page.waitForFunction(() => location.hash !== '#account' || !document.querySelector('[data-action=sign-out]'), null, { timeout: 20000 });
+    await until('the device store is gone after sign-out', async () => !(await dbs()).includes('offline-device'));
+
+    sql(`delete from public.tasks where owner = '${studentId}' and title like '%${stamp}%'`);
+    const bad = found.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    assert(!bad.length, `axe: ${JSON.stringify(bad)}`);
+    return 'opt-in per device, copy + account + image kept, cold start offline, 3 waiting changes survive a restart, new task sent, 2 conflicts decided (mine / theirs), wiped after 14 days and on sign-out, axe';
+  } finally { await ctx.close(); }
+});
+
 await test('Student: expiry → read-only for 72 h, then locked (server clock), nothing deleted', async () => {
   sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`); // Phase 3A: no cascade from an earlier failure
   sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);

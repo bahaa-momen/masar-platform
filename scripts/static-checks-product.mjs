@@ -41,8 +41,24 @@ check('P-5 Every literal i18n key (and alias) exists in ar.json and en.json', [.
 // Phase 11 (Q-94 a, approved 2026-11-16): the exception has two parts, each in ONE place — (1) public/sw.js keeps the
 // site's own public interface files (rules in P-20); (2) the student's opt-in offline store (Phase 11B). Nothing else.
 const storageRe = /localStorage|sessionStorage|indexedDB|document\.cookie/;
-check('P-6 No browser storage in app/, product/, src/ (session cookie only via product/supabase/client.ts)',
-  lines(code([...product, ...src])).filter(([, , l]) => !isComment(l) && storageRe.test(l)).map(fmt));
+// Phase 11B: `indexedDB` may appear in product/offline/store.ts (the device store) and, as a feature test only
+// (`typeof indexedDB`), in product/offline/OfflineUi.tsx. localStorage, sessionStorage and cookies stay forbidden everywhere.
+{
+  const fails = lines(code([...product, ...src])).filter(([f, , l]) => {
+    if (isComment(l) || !storageRe.test(l)) return false;
+    if (f === 'product/offline/store.ts') return /localStorage|sessionStorage|document\.cookie/.test(l);
+    if (f === 'product/offline/OfflineUi.tsx') return l.replace(/typeof indexedDB/g, '').match(storageRe) !== null;
+    return true;
+  }).map(fmt);
+  // the device store is reached only through product/offline/offline.ts, so every read and write obeys the opt-in
+  fails.push(...lines(code([...product, ...src])).filter(([f, , l]) => /from\s+['"][^'"]*offline\/store['"]/.test(l) && f !== 'product/offline/offline.ts').map(fmt));
+  const offline = fs.existsSync('product/offline/offline.ts') ? fs.readFileSync('product/offline/offline.ts', 'utf8') : '';
+  for (const fn of ['keep', 'kept', 'keepAccount', 'queue', 'keepFile', 'keptFile']) {
+    const body = offline.split(new RegExp(`export async function ${fn}\\b`))[1]?.split('\nexport ')[0] ?? '';
+    if (!/state\.enabled/.test(body)) fails.push(`product/offline/offline.ts: ${fn}() must check that offline work is on for this device`);
+  }
+  check('P-6 No browser storage in app/, product/, src/ — except the session cookie (product/supabase/client.ts) and the opt-in device store (product/offline/store.ts, reached only through offline.ts)', fails);
+}
 
 // P-7. Network: Supabase SDK value imports only in product/supabase/; fetch() only in product/admin/api.ts
 // and (Phase 6A, uploads with progress + text preview) product/supabase/storage.ts.

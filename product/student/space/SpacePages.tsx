@@ -1,3 +1,4 @@
+import { WaitingMark } from '../../offline/OfflineUi';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { useApp } from '../../../src/i18n/I18nProvider';
@@ -95,7 +96,7 @@ function IdeasBox() {
             {load.notes.map((n) => (
               <li key={n.id} className="sp-idea" data-idea={n.id} data-task={n.taskId ?? ''}>
                 <div className="sp-idea__main">
-                  <p className="sp-idea__body"><bdi>{n.body}</bdi></p>
+                  <p className="sp-idea__body"><bdi>{n.body}</bdi> <WaitingMark id={n.id} /></p>
                   <p className="st-small st-muted"><time dateTime={n.createdAt}>{when(n.createdAt)}</time>
                     {n.taskId && <> · <a href={appHref('tasks', n.taskId)} data-testid="idea-task">{t(`${SP}.ideas.openTask`)}</a></>}</p>
                 </div>

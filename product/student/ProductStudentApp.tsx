@@ -19,6 +19,7 @@ import { GROUPS, appHref, parseAppHash, sectionById, type AppPath, type SectionI
 import { ProductPlanned, PRODUCT_LIVE } from './ProductPlanned';
 import { ProductAssistant } from './assistant/AssistantPage';
 import { ExportPage } from '../export/ExportPage';
+import { OfflineRuntime, OfflineStrip } from '../offline/OfflineUi';
 import { ProductSettingsPage } from './ProductSettingsPage';
 import { ProductCourses } from './courses/CoursesPages';
 import { ProductCalendar, ProductLectures, ProductTimetable } from './schedule/SchedulePages';
@@ -237,6 +238,8 @@ export function ProductStudentApp() {
     <AccessProvider value={access}>
       {/* Phase 4A: the running study session lives above the pages, so it keeps counting between them. */}
       {/* Phase 8A: the notifications too (the bell in the top bar, the reminders on the item pages). */}
+      {/* Phase 11B: sends what waited when a connection is there, and says where things stand (the four states of §30). */}
+      <OfflineRuntime /><OfflineStrip />
       <FocusProvider><NotifyProvider><SpaceProvider><Shell current={page.id}>{page.node}</Shell></SpaceProvider></NotifyProvider></FocusProvider>
     </AccessProvider>
   );

@@ -1,3 +1,4 @@
+import { KeepFileButton } from '../../offline/OfflineUi';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { useApp } from '../../../src/i18n/I18nProvider';
@@ -50,6 +51,7 @@ export function FilePreviewDialog({ file, onClose, page }: { file: LibFile | nul
     <Modal open={!!file} onClose={onClose} title={file?.name ?? ''}
       footer={<>
         <Button onClick={onClose}>{t(`${LB}.close`)}</Button>
+        {file && <KeepFileButton file={{ id: file.id, name: file.name, mime: file.mimeType, size: file.sizeBytes, storagePath: file.storagePath }} />}
         {file && <Button variant="primary" icon="download" onClick={() => { void download(file); }} data-testid="preview-download">{t(`${LB}.download`)}</Button>}
       </>}>
       <div className="lb-preview" data-testid="preview" data-kind={kind ?? 'none'}>

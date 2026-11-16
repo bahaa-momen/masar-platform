@@ -20,7 +20,7 @@
     "failures": []
   },
   {
-    "name": "P-6 No browser storage in app/, product/, src/ (session cookie only via product/supabase/client.ts)",
+    "name": "P-6 No browser storage in app/, product/, src/ — except the session cookie (product/supabase/client.ts) and the opt-in device store (product/offline/store.ts, reached only through offline.ts)",
     "failures": []
   },
   {

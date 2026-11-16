@@ -1,3 +1,4 @@
+import { WaitingMark } from '../../offline/OfflineUi';
 import { useEffect, useId, useLayoutEffect, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { useApp } from '../../../src/i18n/I18nProvider';
@@ -315,7 +316,7 @@ export function TaskRow({ task, data, now, showCourse = true }: { task: Task; da
     <li className={`st-list__row pp-task ${task.status === 'done' ? 'is-done' : ''}`} data-task={task.id}>
       <TaskDoneButton task={task} />
       <div className="st-list__main">
-        <a href={appHref('tasks', task.id)} className={`st-list__title ${task.status === 'done' ? 'is-done' : ''}`}>{task.title}</a>
+        <a href={appHref('tasks', task.id)} className={`st-list__title ${task.status === 'done' ? 'is-done' : ''}`}>{task.title}</a> <WaitingMark id={task.id} />
         <p className="st-small st-muted">
           <span className={late ? 'st-due is-late' : 'st-due'}>{late && <><Icon name="alert" size={14} /> {t(`${PT}.late`)} · </>}{due(task)}</span>
           {showCourse && <> · {c ? <CourseDot c={c} /> : t(`${PP}.noCourse`)}</>}

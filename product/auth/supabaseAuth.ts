@@ -1,3 +1,4 @@
+import { initOffline, keepAccount, keptAccount, offlineAccountIs, wipeOffline } from '../offline/offline';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AuthError, type AuthService, type Session, type SignUpInput } from '../../src/services/auth/types';
 
@@ -78,20 +79,37 @@ export function createSupabaseAuth(client: SupabaseClient, opts: { origin: () =>
   let latest: Promise<void> = Promise.resolve();
   async function load(mine: number): Promise<void> {
     const { data } = await client.auth.getSession();
-    if (!data.session) { if (mine === seq) set(null, null); return; }
+    // Phase 11B: with no connection, a device where the student turned offline work on shows the
+    // account as it was last seen (the sign-in cookie is still there; it is renewed when the connection returns).
+    const fromDevice = async (): Promise<boolean> => {
+      const k = await keptAccount();
+      if (!k) return false;
+      const a = k.account as MyAccount;
+      if (mine === seq) set(toSession(a, k.reason), { userId: a.id, access: a.access, staffRole: a.staff_role, aal2: Boolean(a.aal2), permissions: a.permissions ?? [] });
+      return true;
+    };
+    const unreachable = (message?: string) => (typeof navigator !== 'undefined' && navigator.onLine === false) || /fetch|network|load failed/i.test(message ?? '');
+    if (!data.session) {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false && await fromDevice()) return;
+      if (mine === seq) set(null, null);
+      return;
+    }
     const uid = data.session.user.id;
+    await offlineAccountIs(uid); // a copy kept for another account is deleted before anything is shown
     const [acc, prof] = await Promise.all([
       client.rpc('my_account'),
       client.from('profiles').select('suspension_reason').eq('id', uid).maybeSingle(),
     ]);
     if (mine !== seq) return; // a newer refresh will write
     if (acc.error || !acc.data) {
+      if (unreachable(acc.error?.message) && await fromDevice()) return;
       // Signed in but the account row is unreadable: treat as signed out rather than guess a state.
       set(null, null);
       return;
     }
     const a = acc.data as MyAccount;
     const reason = (prof.data as { suspension_reason: string | null } | null)?.suspension_reason ?? null;
+    void keepAccount(uid, { account: a, reason });
     set(toSession(a, reason), {
       userId: a.id, access: a.access, staffRole: a.staff_role, aal2: Boolean(a.aal2), permissions: a.permissions ?? [],
     });
@@ -110,7 +128,7 @@ export function createSupabaseAuth(client: SupabaseClient, opts: { origin: () =>
     setTimeout(() => { void refresh(); }, 0);
   });
 
-  const ready = refresh().catch(() => set(null, null));
+  const ready = initOffline().then(() => refresh()).catch(() => set(null, null));
 
   // An admin may activate or suspend the account at any time: re-check now and then.
   if (typeof window !== 'undefined') {
@@ -158,7 +176,11 @@ export function createSupabaseAuth(client: SupabaseClient, opts: { origin: () =>
     },
 
     async signOut() {
-      await client.auth.signOut();
+      // Phase 11B (Q-94 a): everything kept on this device goes first, whatever happens next.
+      await wipeOffline();
+      const { error } = await client.auth.signOut();
+      // with no connection the server cannot be told; the device still forgets the session
+      if (error) await client.auth.signOut({ scope: 'local' });
       set(null, null);
     },
 

@@ -131,6 +131,8 @@ jobs:
         run: node tests/product/unit-privacy.mjs
       - name: Unit tests (11F backup file step and workflow rules)
         run: node tests/product/unit-backup.mjs
+      - name: Unit tests (11B offline rules)
+        run: node tests/product/unit-offline.mjs
       - uses: denoland/setup-deno@v2
         with: { deno-version: v2.x }
       - name: Type-check the AI Edge Function (Deno, 9B)

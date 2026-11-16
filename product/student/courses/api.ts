@@ -1,5 +1,7 @@
 import type { PostgrestError } from '@supabase/supabase-js';
 import { browserClient } from '../../supabase/client';
+import { dropTemp, isTemp, keep, kept, keptFile, newTempId, offlineOn, outbox, queue, reachedServer } from '../../offline/offline';
+import { overlayNotes, overlayTasks, type NoteFields, type TaskFields } from '../../offline/rules';
 import { getText, putObject } from '../../supabase/storage';
 import type { PublicItem, PublicSave } from '../../library/shared';
 import { addDaysKey } from '../../../src/lib/tz';
@@ -443,7 +445,30 @@ function one<T>(rows: T[]): T {
   return rows[0];
 }
 
+/**
+ * Phase 11B — everything the student app shows, with the offline rules around the real load:
+ *  * the server answered → a copy is left on the device (only if the student turned offline work on there);
+ *  * the server cannot be reached → the device copy, when there is one;
+ *  * either way, tasks changed with no connection appear as the student left them until they are sent.
+ * A device that did not opt in behaves exactly as before.
+ */
 export async function loadAcademic(): Promise<AcademicData> {
+  if (!offlineOn()) return loadAcademicOnline();
+  let data: AcademicData;
+  try {
+    data = await loadAcademicOnline();
+    await reachedServer();
+    await keep('academic', data);
+  } catch (e) {
+    if (toAcademicError(e).code !== 'network') throw e;
+    const copy = await kept<AcademicData>('academic');
+    if (!copy) throw e;
+    data = copy.data;
+  }
+  return { ...data, tasks: overlayTasks(data.tasks, outbox()) };
+}
+
+async function loadAcademicOnline(): Promise<AcademicData> {
   const db = browserClient();
   const [semesters, courses, specializations, timetable, lectures, tasks, exams, events, series, sessions, focus, goals, plans, items,
     systems, results, components, targets, scenarios, insightSettings, responses, folders, files, fileLinks, storageQuota,
@@ -501,7 +526,7 @@ export async function loadAcademic(): Promise<AcademicData> {
     specializations: (specializations as Row[]).map((r) => ({ id: String(r.id), name: String(r.name) })),
     timetable: (timetable as Row[]).map(toEntry),
     lectures: lectures.map(toLecture),
-    tasks: tasks.map(toTask), exams: exams.map(toExam), events: events.map(toEvent), series: series.map(toSeries),
+    tasks: seen(taskVersions, tasks.map(toTask)), exams: exams.map(toExam), events: events.map(toEvent), series: series.map(toSeries),
     sessions: sessions.map(toSession), focus,
     goals: goals.map(toGoal), plans: plans.map(toPlan), items: items.map(toItem),
     systems: systems.map(toSystem), results: results.map(toResult), components: components.map(toComponent),
@@ -758,14 +783,69 @@ const taskRow = (p: TaskPatch & { status?: TaskStatus }): Row => {
   if (p.archivedAt !== undefined) r.archived_at = p.archivedAt;
   return r;
 };
+/** Phase 11B: may this failed write wait on the device? Only a connection failure, only where offline work is on. */
+const mayWait = (e: unknown): boolean => offlineOn() && toAcademicError(e).code === 'network';
+const nowIso = (): string => new Date().toISOString();
+/** The version of a task as last loaded (what a later conflict check compares with). */
+const taskVersions = new Map<string, string>();
+const noteVersions = new Map<string, string>();
+const seen = <T extends { id: string; updatedAt: string }>(m: Map<string, string>, rows: T[]): T[] => { for (const r of rows) if (!isTemp(r.id)) m.set(r.id, r.updatedAt); return rows; };
+
+export async function sendTaskCreate(t: TaskFields): Promise<Task> {
+  return toTask(await run(browserClient().from('tasks').insert(taskRow(t as TaskInput)).select(TASK_COLS).single()) as Row);
+}
+export type SendResult<T> = { done: T } | { conflict: T } | { gone: true };
+/**
+ * Sends a waiting edit ONLY if the record is still the version the student saw (Q-97 a): the update
+ * matches on `updated_at`. No match → the record changed elsewhere (conflict, with the server's
+ * version) or no longer exists (gone). Nothing is overwritten here.
+ */
+export async function sendTaskUpdate(id: string, p: TaskFields, base: string | null): Promise<SendResult<Task>> {
+  let q = browserClient().from('tasks').update(taskRow(p as TaskPatch)).eq('id', id);
+  if (base !== null) q = q.eq('updated_at', base);
+  const rows = await run(q.select(TASK_COLS)) as Row[];
+  if (rows.length) return { done: toTask(rows[0]) };
+  const cur = await run(browserClient().from('tasks').select(TASK_COLS).eq('id', id)) as Row[];
+  return cur.length ? { conflict: toTask(cur[0]) } : { gone: true };
+}
 export async function createTask(t: TaskInput): Promise<Task> {
-  return toTask(await run(browserClient().from('tasks').insert(taskRow(t)).select(TASK_COLS).single()) as Row);
+  try {
+    return await sendTaskCreate(t);
+  } catch (e) {
+    if (!mayWait(e)) throw e;
+    const tempId = newTempId();
+    await queue({ kind: 'task.create', tempId, input: taskFields(t), at: nowIso() });
+    return overlayTasks<Task>([], outbox()).find((x) => x.id === tempId) as Task;
+  }
 }
 export async function updateTask(id: string, p: TaskPatch): Promise<Task> {
-  return toTask(one(await run(browserClient().from('tasks').update(taskRow(p)).eq('id', id).select(TASK_COLS)) as Row[]));
+  const wait = async (): Promise<Task> => {
+    await queue({ kind: 'task.update', id, patch: taskFields(p), base: taskVersions.get(id) ?? '', at: nowIso() });
+    const copy = await kept<AcademicData>('academic');
+    const shown = overlayTasks<Task>(copy?.data.tasks ?? [], outbox()).find((x) => x.id === id);
+    if (!shown) throw new AcademicError('notFound');
+    return shown;
+  };
+  // a task that exists only on this device, or already has a change waiting: the new change joins it
+  if (offlineOn() && (isTemp(id) || outbox().some((o) => !o.problem && o.kind === 'task.update' && o.id === id))) return wait();
+  try {
+    return toTask(one(await run(browserClient().from('tasks').update(taskRow(p)).eq('id', id).select(TASK_COLS)) as Row[]));
+  } catch (e) {
+    if (!mayWait(e)) throw e;
+    return wait();
+  }
 }
 export async function deleteTask(id: string): Promise<void> {
+  if (isTemp(id)) { if (!(await dropTemp(id))) throw new AcademicError('notFound'); return; }
   one(await run(browserClient().from('tasks').delete().eq('id', id).select('id')) as Row[]);
+}
+/** Only the fields a task write may carry, as plain data for the outbox. */
+function taskFields(p: TaskPatch & { status?: TaskStatus }): TaskFields {
+  const out: TaskFields = {};
+  for (const k of ['courseId', 'examId', 'detached', 'title', 'description', 'dueAt', 'allDay', 'timeZone', 'priority', 'status', 'archivedAt'] as const) {
+    if (p[k] !== undefined) (out as Record<string, unknown>)[k] = k === 'title' ? String(p[k]).trim() : p[k];
+  }
+  return out;
 }
 
 const examRow = (e: Partial<ExamInput>): Row => {
@@ -1268,7 +1348,12 @@ export async function deleteFiles(list: Array<Pick<LibFile, 'id' | 'storagePath'
   }
 }
 /** A short-lived signed link (5 minutes) to view, or to download under the file's own name. */
-export async function signedLink(f: Pick<LibFile, 'storagePath' | 'name'>, download: boolean): Promise<string> {
+export async function signedLink(f: Pick<LibFile, 'storagePath' | 'name'> & { id?: string }, download: boolean): Promise<string> {
+  // Phase 11B (Q-96 a): a file the student kept on this device opens from the device, with or without a connection.
+  if (f.id && !download) {
+    const blob = await keptFile(f.id);
+    if (blob) return URL.createObjectURL(blob);
+  }
   const { data, error } = await browserClient().storage.from(BUCKET).createSignedUrl(f.storagePath, 300, download ? { download: f.name } : undefined);
   if (error || !data?.signedUrl) throw toAcademicError(error ?? new Error('notFound'));
   return data.signedUrl;
@@ -1828,19 +1913,67 @@ const toTemplate = (r: Row): UserTemplate => ({
   items: (Array.isArray(r.items) ? (r.items as unknown[]) : []).map(toTemplateItem).filter((x): x is TemplateItem => x !== null),
 });
 
+/** Phase 11B: the quick notes with the same offline rules as loadAcademic (copy, device copy, waiting changes). */
 export async function loadQuickNotes(): Promise<QuickNote[]> {
-  return (await loadAll('quick_notes', NOTE_COLS, 2100)).map(toNote).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const online = async () => seen(noteVersions, (await loadAll('quick_notes', NOTE_COLS, 2100)).map(toNote)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  if (!offlineOn()) return online();
+  let notes: QuickNote[];
+  try {
+    notes = await online();
+    await reachedServer();
+    await keep('notes', notes);
+  } catch (e) {
+    if (toAcademicError(e).code !== 'network') throw e;
+    const copy = await kept<QuickNote[]>('notes');
+    if (!copy) throw e;
+    notes = copy.data;
+  }
+  return overlayNotes(notes, outbox());
 }
-export async function createQuickNote(body: string): Promise<QuickNote> {
-  return toNote(await run(browserClient().from('quick_notes').insert({ body: body.trim() }).select(NOTE_COLS).single()) as unknown as Row);
-}
-export async function updateQuickNote(id: string, p: { body?: string; taskId?: string | null }): Promise<void> {
+const noteRow = (p: NoteFields): Row => {
   const r: Row = {};
   if (p.body !== undefined) r.body = p.body.trim();
   if (p.taskId !== undefined) r.task_id = p.taskId;
-  one(await run(browserClient().from('quick_notes').update(r).eq('id', id).select('id')) as Row[]);
+  return r;
+};
+export async function sendNoteCreate(p: NoteFields): Promise<QuickNote> {
+  return toNote(await run(browserClient().from('quick_notes').insert(noteRow(p)).select(NOTE_COLS).single()) as unknown as Row);
+}
+/** Like sendTaskUpdate: only over the version the student saw (Q-97 a). */
+export async function sendNoteUpdate(id: string, p: NoteFields, base: string | null): Promise<SendResult<QuickNote>> {
+  let q = browserClient().from('quick_notes').update(noteRow(p)).eq('id', id);
+  if (base !== null) q = q.eq('updated_at', base);
+  const rows = await run(q.select(NOTE_COLS)) as unknown as Row[];
+  if (rows.length) return { done: toNote(rows[0]) };
+  const cur = await run(browserClient().from('quick_notes').select(NOTE_COLS).eq('id', id)) as unknown as Row[];
+  return cur.length ? { conflict: toNote(cur[0]) } : { gone: true };
+}
+export async function createQuickNote(body: string): Promise<QuickNote> {
+  try {
+    return await sendNoteCreate({ body });
+  } catch (e) {
+    if (!mayWait(e)) throw e;
+    const tempId = newTempId();
+    const at = nowIso();
+    await queue({ kind: 'note.create', tempId, input: { body: body.trim() }, at });
+    return { id: tempId, body: body.trim(), taskId: null, createdAt: at, updatedAt: at };
+  }
+}
+export async function updateQuickNote(id: string, p: { body?: string; taskId?: string | null }): Promise<void> {
+  const patch: NoteFields = {};
+  if (p.body !== undefined) patch.body = p.body.trim();
+  if (p.taskId !== undefined) patch.taskId = p.taskId;
+  const wait = () => queue({ kind: 'note.update', id, patch, base: noteVersions.get(id) ?? '', at: nowIso() });
+  if (offlineOn() && (isTemp(id) || outbox().some((o) => !o.problem && o.kind === 'note.update' && o.id === id))) return wait();
+  try {
+    one(await run(browserClient().from('quick_notes').update(noteRow(patch)).eq('id', id).select('id')) as Row[]);
+  } catch (e) {
+    if (!mayWait(e)) throw e;
+    await wait();
+  }
 }
 export async function deleteQuickNote(id: string): Promise<void> {
+  if (isTemp(id)) { if (!(await dropTemp(id))) throw new AcademicError('notFound'); return; }
   one(await run(browserClient().from('quick_notes').delete().eq('id', id).select('id')) as Row[]);
 }
 export async function loadTemplates(): Promise<UserTemplate[]> {

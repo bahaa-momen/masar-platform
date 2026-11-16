@@ -6258,7 +6258,7 @@
         "title": "No internet connection",
         "desc": "You opened {name} without a connection. The interface is kept on your device, but your data stays in your account on the server and is not kept on this device.",
         "saved": "Nothing is lost: everything you saved before is still in your account.",
-        "needs": "Showing and changing your data needs a connection. Try again when the internet is back.",
+        "needs": "Showing your data needs a connection on this device, because “Working offline” is not turned on here. Try again when the internet is back.",
         "retry": "Try again"
       },
       "bar": {
@@ -6279,7 +6279,7 @@
         },
         "iosOther": "On iPhone and iPad, installing works from Safari only. Open this site in Safari, then choose Share, then “Add to Home Screen”.",
         "manual": "Your browser did not offer to install just now. If it supports it, you will find “Install app” or “Add to Home screen” in the browser menu. Chrome and Edge support it on computers and Android.",
-        "note": "Installing does not keep your data on the device: opening your account and saving changes need an internet connection."
+        "note": "Installing alone does not keep your data on the device. To see it without internet, turn on “Working offline” in the next card."
       }
     },
     "export": {
@@ -6388,6 +6388,97 @@
         "limit": "You sent several requests today. Try tomorrow, or write to support.",
         "already": "You already have an open deletion request.",
         "failed": "The request could not be carried out. Check the connection and try again."
+      }
+    },
+    "offline": {
+      "mark": "Waiting to sync",
+      "strip": {
+        "offline": "You are working offline.",
+        "offlineDesc": "What you see is the copy kept on this device. Adding and editing tasks and ideas is saved here and sent when the connection returns; everything else needs a connection.",
+        "waiting": "{n} changes waiting to sync.",
+        "sending": "Sending {n} changes…",
+        "problems": "{n} changes need your decision.",
+        "synced": "Synced: all your changes are saved in your account.",
+        "review": "Review ({n})"
+      },
+      "toast": {
+        "synced": "{n} changes were synced."
+      },
+      "problems": {
+        "title": "Changes that need your decision",
+        "desc": "These are changes you made offline that were not applied automatically, so that nothing is written over a newer version. None of them was deleted: choose what you want for each.",
+        "close": "Close",
+        "kind": {
+          "task": "Task",
+          "note": "Idea"
+        },
+        "reason": {
+          "conflict": "Changed elsewhere",
+          "gone": "No longer exists",
+          "refused": "Refused by the server"
+        },
+        "explain": {
+          "conflict": "This record was edited on another device after you saw it. Compare, then choose.",
+          "gone": "This record was deleted on another device. Your edit is shown below so you can copy it if you want.",
+          "refused": "The server did not accept this change (for example: the subscription ended or the account became read-only). Your change is shown below so you can copy it if you want."
+        },
+        "field": "Field",
+        "mine": "My edit",
+        "theirs": "In my account",
+        "fields": {
+          "title": "Title",
+          "description": "Description",
+          "due": "Due",
+          "priority": "Priority",
+          "status": "Status",
+          "body": "Text",
+          "course": "Course",
+          "archived": "Archiving",
+          "other": "Another field"
+        },
+        "empty": "(empty)",
+        "useMine": "Use my edit",
+        "useTheirs": "Keep what is in my account",
+        "dismiss": "Understood, remove this change",
+        "appliedMine": "Your edit was applied.",
+        "keptTheirs": "What is in your account was kept.",
+        "changedAgain": "The record changed again just now. Look at the newer version, then choose.",
+        "goneNow": "This record no longer exists.",
+        "failed": "It could not be done. Check the connection and try again."
+      },
+      "card": {
+        "title": "Working offline",
+        "desc": "Optional, and for this device only. When on, a copy of your data is kept on this device so you can see it without internet.",
+        "read": "You read offline: home, timetable, courses, lectures, tasks, exams and ideas, as they were at the last connection.",
+        "write": "You write offline: tasks and the idea box only. They are sent when the connection returns, and never written over a newer version without your choice.",
+        "needs": "Needs a connection: everything else (the assistant, uploading files, grades, sessions, settings…).",
+        "device": "The copy is not encrypted on the device, so do not turn it on on a shared device. It is deleted on sign-out, when another account signs in, and after {days} days without a connection.",
+        "wipedForAge": "The copy kept on this device was deleted because it went {days} days without a connection. Your data in your account is as it was.",
+        "unsupported": "Your browser does not support keeping data on the device.",
+        "on": "Turn on working offline on this device",
+        "turnedOn": "Turned on. A copy of your data will be kept on this device.",
+        "failed": "It could not be turned on in this browser.",
+        "isOn": "On for this device.",
+        "savedAt": "The copy is good for {days} days without a connection",
+        "notYet": "No copy kept yet: open Home once while connected",
+        "files": "Kept files: {n} ({used} of {max})",
+        "waiting": "Changes not sent: {n}",
+        "off": "Turn it off and delete what is on this device",
+        "offTitle": "Turn off working offline",
+        "offBody": "Everything kept on this device (the copy and the files) will be deleted from it. Your data in your account is not affected.",
+        "offWaiting": "Warning: you have {n} changes not sent yet, and they will be lost if you turn it off now. Connect to the internet first so they are sent.",
+        "keep": "Go back",
+        "offConfirm": "Turn off and delete",
+        "turnedOff": "Turned off, and everything kept on this device was deleted."
+      },
+      "file": {
+        "keep": "Keep for use offline",
+        "remove": "Remove from this device",
+        "kept": "The file was kept on this device.",
+        "removed": "The file was removed from this device (it is still in your library).",
+        "failed": "The file could not be kept on the device.",
+        "kind": "Keeping offline is for PDF files and images only",
+        "limit": "You passed 200 MB on this device: remove a kept file first"
       }
     }
   }

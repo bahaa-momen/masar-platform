@@ -1,3 +1,4 @@
+import { WaitingMark } from '../../offline/OfflineUi';
 import { LinkedFiles } from '../library/parts';
 import { useState } from 'react';
 import type { ChangeEvent } from 'react';
@@ -123,7 +124,7 @@ function TaskDetail({ id, data }: { id: string; data: AcademicData }) {
     <div data-task-page={x.id}>
       <Crumbs here={x.title} />
       <PageHeader title={x.title}
-        badge={<span className="pc-badges"><TaskStatusBadge s={x.status} />{late && <Badge tone="danger">{t(`${PT}.late`)}</Badge>}{x.archivedAt && <Badge tone="neutral">{t(`${PT}.archived`)}</Badge>}</span>}
+        badge={<span className="pc-badges"><TaskStatusBadge s={x.status} /><WaitingMark id={x.id} />{late && <Badge tone="danger">{t(`${PT}.late`)}</Badge>}{x.archivedAt && <Badge tone="neutral">{t(`${PT}.archived`)}</Badge>}</span>}
         description={<>{due(x)}{c && <> · <CourseDot c={c} /></>}</>}
         actions={<div className="pc-actions">
           <TaskDoneButton task={x} />

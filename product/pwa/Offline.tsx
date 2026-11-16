@@ -1,9 +1,11 @@
+import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useApp } from '../../src/i18n/I18nProvider';
 import { Button } from '../../src/components/ui';
 import { Icon } from '../../src/components/icons/Icon';
 import { LogoMark } from '../../src/components/brand/Logo';
 import { useOnline } from './pwa';
+import { initOffline, useOffline } from '../offline/offline';
 import './pwa.css';
 
 /**
@@ -38,9 +40,18 @@ export function OfflineBar() {
   );
 }
 
-/** `startedOffline` is decided once, when the product starts (ProductRoot). */
+/**
+ * `startedOffline` is decided once, when the product starts (ProductRoot).
+ * Phase 11B: a device where the student turned offline work on is let through even when it starts
+ * with no connection — the pages then show the copy kept on that device, and the student app's own
+ * strip says so (so the general bar is not shown twice).
+ */
 export function OfflineGate({ startedOffline, children }: { startedOffline: boolean; children: ReactNode }) {
   const online = useOnline();
-  if (startedOffline) return <OfflinePage />;
-  return <>{!online && <OfflineBar />}{children}</>;
+  const [device, setDevice] = useState<boolean | null>(null);
+  const { state: live } = useOffline();
+  useEffect(() => { let on = true; void initOffline().then((v) => { if (on) setDevice(v); }); return () => { on = false; }; }, []);
+  if (device === null) return startedOffline ? null : <>{children}</>;
+  if (startedOffline && !device) return <OfflinePage />;
+  return <>{!online && !live.enabled && <OfflineBar />}{children}</>;
 }
