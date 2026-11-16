@@ -51,7 +51,7 @@ export function OfflineGate({ startedOffline, children }: { startedOffline: bool
   const [device, setDevice] = useState<boolean | null>(null);
   const { state: live } = useOffline();
   useEffect(() => { let on = true; void initOffline().then((v) => { if (on) setDevice(v); }); return () => { on = false; }; }, []);
-  if (device === null) return startedOffline ? null : <>{children}</>;
-  if (startedOffline && !device) return <OfflinePage />;
+  if (startedOffline && device !== true) return device === null ? null : <OfflinePage />;
+  // the same two slots on every render, so the app is never remounted when the device check answers
   return <>{!online && !live.enabled && <OfflineBar />}{children}</>;
 }

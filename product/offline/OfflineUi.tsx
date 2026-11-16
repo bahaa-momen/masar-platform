@@ -180,7 +180,8 @@ export function WaitingMark({ id }: { id: string }) {
   const { t } = useApp();
   const { waiting } = useOffline();
   if (!waiting.has(id)) return null;
-  return <Badge tone="warning" data-testid="waiting-mark">{t(`${P}.mark`)}</Badge>;
+  // Badge does not pass attributes through, so the test hook sits on a wrapper
+  return <span data-testid="waiting-mark"><Badge tone="warning">{t(`${P}.mark`)}</Badge></span>;
 }
 
 /**
