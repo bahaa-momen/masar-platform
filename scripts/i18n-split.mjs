@@ -9,6 +9,8 @@ import path from 'node:path';
 /** Top-level key → area; `product.<sub>` follows the same rule. `admin.roles` stays in core (staff account page). */
 const AREA_OF = { student: 'student', admin: 'admin' };
 const CORE_EXCEPTIONS = { admin: ['roles'] };
+/** `product.<sub>` groups used only inside the student app (Phase 11: kept out of the first load). */
+const PRODUCT_AREA = { export: 'student' };
 export const AREAS = ['core', 'student', 'admin'];
 export const LANGS = ['ar', 'en'];
 const OUT = 'product/i18n/gen';
@@ -23,7 +25,7 @@ function split(dict) {
   };
   for (const [top, value] of Object.entries(dict)) {
     if (top === 'product') {
-      for (const [sub, v] of Object.entries(value)) put(AREA_OF[sub] ?? 'core', 'product', sub, v);
+      for (const [sub, v] of Object.entries(value)) put(AREA_OF[sub] ?? PRODUCT_AREA[sub] ?? 'core', 'product', sub, v);
     } else if (AREA_OF[top]) {
       const keep = CORE_EXCEPTIONS[top] ?? [];
       for (const [sub, v] of Object.entries(value)) put(keep.includes(sub) ? 'core' : AREA_OF[top], top, sub, v);

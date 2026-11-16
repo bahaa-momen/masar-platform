@@ -5103,6 +5103,113 @@ await test('Install and no connection (11A): the manifest (name from the brand, 
   }
 });
 
+/** Phase 11C: the entries of a stored (uncompressed) ZIP, read from its central directory. */
+function readZip(buf) {
+  const end = buf.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  assert(end >= 0, 'not a ZIP (no end record)');
+  const count = buf.readUInt16LE(end + 10);
+  let at = buf.readUInt32LE(end + 16);
+  const out = new Map();
+  for (let i = 0; i < count; i += 1) {
+    assert(buf.readUInt32LE(at) === 0x02014b50, 'bad central entry');
+    const method = buf.readUInt16LE(at + 10); const size = buf.readUInt32LE(at + 24); const nameLen = buf.readUInt16LE(at + 28);
+    const extra = buf.readUInt16LE(at + 30); const comment = buf.readUInt16LE(at + 32); const local = buf.readUInt32LE(at + 42);
+    const name = buf.toString('utf8', at + 46, at + 46 + nameLen);
+    assert(method === 0, `${name} is compressed`);
+    const dataAt = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
+    out.set(name, buf.subarray(dataAt, dataAt + size));
+    at += 46 + nameLen + extra + comment;
+  }
+  return out;
+}
+
+await test('Export my data (11C): from the settings; "prepare" loads every kind; the ZIP holds README, data.json and one CSV per kind with rows; every row is the student\'s own, the account part has no staff-only field; the JSON alone is the same data; a library file comes back byte for byte in its folder inside the files part; staff have no export; axe', async () => {
+  const marker = `ملف تصدير ${Date.now()}`;
+  const body = Buffer.from(`${marker}: المحتوى كما رُفع\n`, 'utf8');
+  const { page, ctx, logs } = await newPage();
+  const found = [];
+  try {
+    await login(page, STUDENT);
+    await page.waitForFunction(() => location.hash !== '#login', null, { timeout: 20000 });
+    // a known file in the library, so the "files themselves" part is checked exactly
+    await go(page, '#app/library');
+    await waitNamed(page, '[data-testid=upload-input]', { state: 'attached', timeout: 20000 });
+    await page.setInputFiles('[data-testid=upload-input]', [{ name: 'تصدير 11C.txt', mimeType: 'text/plain', buffer: body }]);
+    await waitSql(`select count(*) from public.files where owner = '${studentId}' and name = 'تصدير 11C.txt' and status = 'ready'`, '1', 'the file to export is ready');
+    sql(`insert into public.quick_notes (owner, body) values ('${studentId}', '=SUM(1;2) ${marker}')`);
+
+    await go(page, '#app/settings');
+    await page.click('[data-testid=open-export]');
+    await waitNamed(page, '[data-testid=export-page] [data-testid=export-prepare]', { timeout: 20000 });
+    assert(await page.evaluate(() => location.hash) === '#app/settings/export', 'the export address');
+    assert((await title(page)) === tr('product.export.title'), `title: ${await title(page)}`);
+    await axeScan(page, 'export-start', found);
+    await page.click('[data-testid=export-prepare]');
+    await waitNamed(page, '[data-testid=export-ready]', { timeout: 60000 });
+    await waitNamed(page, '[data-testid=export-part]');
+    await axeScan(page, 'export-ready', found);
+    await page.screenshot({ path: `${SHOTS}/99-export-11c.png`, fullPage: true });
+
+    const save = async (testid) => {
+      const [d] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.click(`[data-testid=${testid}]`)]);
+      return { name: d.suggestedFilename(), buf: fs.readFileSync(await d.path()) };
+    };
+    // 1. the data
+    const z = await save('export-zip');
+    assert(/^my-data-\d{4}-\d\d-\d\d\.zip$/.test(z.name), `zip name ${z.name}`);
+    const zip = readZip(z.buf);
+    assert(zip.has('README.txt') && zip.has('data.json'), `the data ZIP lacks README or data.json: ${[...zip.keys()].slice(0, 5)}`);
+    const data = JSON.parse(zip.get('data.json').toString('utf8'));
+    const tables = Object.keys(data.tables);
+    assert(tables.length === Number(sql(`select cardinality(private.academic_tables())`)), `kinds in the export: ${tables.length}`);
+    const rows = tables.flatMap((k) => data.tables[k]);
+    assert(rows.length > 0 && rows.every((r) => r.owner === studentId), 'a row in the export is not the student\'s own');
+    for (const k of ['quick_notes', 'files']) assert(data.tables[k].length === Number(sql(`select count(*) from public.${k} where owner = '${studentId}'`)), `${k}: not every row exported`);
+    assert(data.account.profile.email === STUDENT && !JSON.stringify(data.account).includes('admin_notes') && !JSON.stringify(data.account).includes('managed_by'), 'the account part');
+    const otherMails = sql(`select string_agg(email, ',') from public.profiles where id <> '${studentId}'`).split(',').filter(Boolean);
+    assert(otherMails.length > 0 && otherMails.every((m) => !zip.get('data.json').includes(m)), 'another account\'s e-mail is in the export');
+    for (const k of tables) assert(zip.has(`csv/${k}.csv`) === (data.tables[k].length > 0), `csv/${k}.csv presence`);
+    const notes = zip.get('csv/quick_notes.csv');
+    assert(notes[0] === 0xef && notes[1] === 0xbb && notes[2] === 0xbf, 'the CSV has no byte-order mark (Arabic breaks in Excel)');
+    assert(notes.toString('utf8').includes(`'=SUM(1;2) ${marker}`), 'a formula-like text is not neutralised in the CSV');
+    assert(zip.get('csv/files.csv').toString('utf8').includes('تصدير 11C.txt') && zip.has('csv/account_profile.csv'), 'file details or the account CSV missing');
+    assert(zip.get('README.txt').toString('utf8').includes('data.json') && ![...zip.keys()].some((k) => k.endsWith('تصدير 11C.txt')), 'the data ZIP must hold file details only, not files');
+    // the JSON alone
+    const j = await save('export-json');
+    assert(/^my-data-.*\.json$/.test(j.name) && JSON.parse(j.buf.toString('utf8')).exported_at === data.exported_at, 'the JSON file differs from the one in the ZIP');
+    // 2. the files themselves
+    const partsN = await page.locator('[data-testid=export-part]').count();
+    let got = null;
+    for (let i = 0; i < partsN && !got; i += 1) {
+      const [d] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), page.locator('[data-testid=export-part-save]').nth(i).click()]);
+      const part = readZip(fs.readFileSync(await d.path()));
+      assert(/^my-files-\d{4}-\d\d-\d\d(-part-\d+-of-\d+)?\.zip$/.test(d.suggestedFilename()), `part name ${d.suggestedFilename()}`);
+      const key = [...part.keys()].find((k) => k.endsWith('تصدير 11C.txt'));
+      if (key) got = { key, bytes: part.get(key), n: part.size, missing: part.has('_missing.txt') };
+    }
+    assert(got && Buffer.compare(got.bytes, body) === 0, 'the exported file is not byte for byte what was uploaded');
+    assert(!got.missing, 'a file could not be fetched');
+    const ready = Number(sql(`select count(*) from public.files where owner = '${studentId}' and status = 'ready'`));
+    assert(partsN === 1 ? got.n === ready : got.n <= ready, `files in the part: ${got.n} of ${ready}`);
+
+    // staff have no student export: the page offers nothing, and the server refuses a direct call
+    const o = await ownerPage();
+    try {
+      await go(o.page, '#app/settings/export');
+      await o.page.waitForTimeout(2000);
+      assert(await o.page.locator('[data-testid=export-prepare], [data-testid=export-ready]').count() === 0, 'a staff account is offered an export');
+    } finally { await o.ctx.close(); }
+    assert(sql(`select has_function_privilege('anon', 'public.export_rows(text, integer)', 'execute')`) === 'f', 'a visitor can call the export');
+
+    sql(`delete from public.quick_notes where owner = '${studentId}' and body like '%${marker}%'`);
+    const bad = found.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    assert(!bad.length, `axe: ${JSON.stringify(bad)}`);
+    const errs = logs.filter((l) => !/Failed to load resource/.test(l));
+    assert(errs.length === 0, `page errors: ${errs.slice(0, 3).join(' | ')}`);
+    return `${tables.length} kinds, ${rows.length} rows (all own), ${[...zip.keys()].filter((k) => k.startsWith('csv/')).length} CSV files, JSON, ${partsN} file part(s) with the uploaded file byte for byte, axe`;
+  } finally { await ctx.close(); }
+});
+
 await test('Student: expiry → read-only for 72 h, then locked (server clock), nothing deleted', async () => {
   sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`); // Phase 3A: no cascade from an earlier failure
   sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);
@@ -5113,11 +5220,24 @@ await test('Student: expiry → read-only for 72 h, then locked (server clock), 
   assert((await title(page)) === tr('auth.account.readOnly.title'), `title: ${await title(page)}`);
   assert(await page.locator('.acct-demo').count() === 0, 'sample items shown');
   assert(sql(`select private.access_state('${studentId}')`) === 'read_only', 'server state not read_only');
+  // Phase 11C (Q-92 a): the export still works in the read-only hours …
+  await go(page, '#app/settings/export');
+  await waitNamed(page, '[data-testid=export-prepare]', { timeout: 20000 });
+  await page.click('[data-testid=export-prepare]');
+  await waitNamed(page, '[data-testid=export-ready]', { timeout: 60000 });
+  await go(page, '#account');
+  await page.waitForSelector('#page-title');
   sql(`update public.subscriptions set expires_at = now() - interval '73 hours' where student_id = '${studentId}' and status = 'active'`);
   await page.reload();
   await page.waitForSelector('#page-title');
   assert((await title(page)) === tr('auth.account.locked.title'), `title: ${await title(page)}`);
   assert(sql(`select private.access_state('${studentId}')`) === 'locked', 'server state not locked');
+  // … and not after them: the app is closed, and the server refuses the export itself
+  await go(page, '#app/settings/export');
+  await page.waitForTimeout(1500);
+  assert(await page.locator('[data-testid=export-prepare], [data-testid=export-ready], [data-testid=export-page]').count() === 0, 'export offered to a locked account');
+  await go(page, '#account');
+  await page.waitForSelector('#page-title');
   assert(sql(`select count(*) from public.student_preferences where user_id = '${studentId}'`) === '1', 'data deleted');
   await page.screenshot({ path: `${SHOTS}/10-locked.png` });
   await ctx.close();

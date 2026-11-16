@@ -1,0 +1,9 @@
+/* Phase 11C — "export my data". Tokens only (P-1), logical properties (P-2). */
+.exp-row { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.exp-row--apart { justify-content: space-between; }
+.exp-list { margin: 0; padding-inline-start: var(--space-5); display: flex; flex-direction: column; gap: var(--space-2); }
+.exp-parts { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--space-3); }
+.exp-parts > li { padding-block-end: var(--space-3); border-block-end: 1px solid var(--color-line); }
+.exp-parts > li:last-child { border-block-end: 0; padding-block-end: 0; }
+.exp-ok { display: flex; align-items: center; gap: var(--space-2); }
+.exp-ok > .ui-icon { color: var(--color-success); flex: none; }

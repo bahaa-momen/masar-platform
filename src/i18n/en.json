@@ -5569,7 +5569,7 @@
         "p2": "The admin team sees only your account card: name, e-mail, WhatsApp number if you added one and subscription state. Every time the card is opened it is logged.",
         "p3": "An expired subscription deletes nothing."
       },
-      "dataDesc": "Your subscription state and contact options are on the account page. Export is built in Phase 11; account deletion waits for decision D-08."
+      "dataDesc": "Export a copy of all your data and files whenever you like during your subscription. Your subscription status and contact options are on the account page. Account deletion is built in the next section (11D)."
     },
     "admin": {
       "loadError": "The dashboard data could not be loaded. Reload the page.",
@@ -6106,7 +6106,7 @@
       "signedOut": "You are logged out.",
       "reasonGeneric": "No detailed reason was recorded. Contact a supervisor for the reason and reactivation.",
       "appDesc": "Your account is active.",
-      "exportNote": "Real export is built in Phase 11 and will be available during this period only.",
+      "exportNote": "Export is available during this period only, from Settings, then “Export my data”.",
       "readOnlyAppNote": "The student app opens in this mode: read only.",
       "deleteDesc": "Deleting your account permanently is different from subscription expiry, which deletes nothing.",
       "realClock": "Calculated with your device's clock; the server applies the same rule with its own clock.",
@@ -6154,7 +6154,7 @@
         },
         "s8": {
           "h": "Your rights",
-          "p": "You can see and correct your data, ask for a copy (export is built in a later phase), and ask for your account to be deleted."
+          "p": "You can see and correct your data, ask for a copy (from Settings, then “Export my data”), and ask for your account to be deleted."
         },
         "s9": {
           "h": "Contact and changes",
@@ -6239,6 +6239,51 @@
         "manual": "Your browser did not offer to install just now. If it supports it, you will find “Install app” or “Add to Home screen” in the browser menu. Chrome and Edge support it on computers and Android.",
         "note": "Installing does not keep your data on the device: opening your account and saving changes need an internet connection."
       }
+    },
+    "export": {
+      "title": "Export my data",
+      "desc": "A copy of everything the platform holds about you, downloaded to your device. Exporting deletes nothing and changes nothing in your account.",
+      "back": "Back to settings",
+      "loading": "Checking what can be exported…",
+      "closedTitle": "Export is not available now",
+      "closed": "Export is available while your content is readable: during the subscription and for 72 hours after it ends. Your data is kept and nothing was deleted; export returns with renewal.",
+      "dataTitle": "1. Your data",
+      "dataDesc": "Courses, lectures, tasks, exams, calendar, plans, study sessions, grades, flashcards, notes and assistant conversations, with your account, subscription and support tickets. Files appear here by their details only (name, size, type, folder), not their content.",
+      "summary": "You now have {rows} records in {kinds} kinds of data.",
+      "needsOnline": "Needs a connection: there is no internet connection now.",
+      "prepare": "Prepare my data",
+      "preparing": "Preparing your data",
+      "step": "{done} of {total}",
+      "ready": "Your data is ready to download.",
+      "saveZip": "Download JSON and CSV (ZIP file)",
+      "saveJson": "Download the JSON file only",
+      "formats": "The ZIP holds data.json (everything in one file), a csv folder with one table per kind that opens in Excel and Google Sheets, and a README that explains the content.",
+      "filesTitle": "2. The files themselves",
+      "filesDesc": "Your library files as you uploaded them (PDF, images, audio, video…) in their folders. These are not the “file details” in your data above.",
+      "filesFirst": "Prepare your data first to see the file parts here.",
+      "noFiles": "There are no files in your library.",
+      "part": "Part {i} of {of}: {files} files, {size}",
+      "savePart": "Download this part",
+      "fetching": "Fetching the files",
+      "partDone": "This part was downloaded.",
+      "partMissing": "The part was downloaded, but {n} files could not be fetched. Their names are in _missing.txt inside the part. Try downloading the part again.",
+      "filesNote": "Each part is at most 300 MB and is put together in your browser before it is saved; on a weak phone, download the parts one by one and keep the page open until each part finishes.",
+      "missingTitle": "Files that could not be fetched during export (they are still in your library):",
+      "readme": "This is an export of your data from the platform.\r\n\r\ndata.json: all your data in one file (the account part, then one table per kind).\r\ncsv folder: one table per kind of data; opens in Excel and Google Sheets. Files starting with account_ are your account, subscription and support tickets.\r\n\r\nThe table \"files\" holds the details of your library files only (name, size, type, folder). The files themselves are downloaded from the export page in separate parts.\r\n\r\nTimes are in UTC. A text starting with =, +, - or @ is preceded by ' so that a spreadsheet does not treat it as a formula.",
+      "aboutTitle": "What to know before exporting",
+      "about": {
+        "own": "The export holds your own data only and is prepared with your own account; the administration team does not see it.",
+        "when": "Available during the subscription and for 72 hours after it ends. After that it is locked until renewal, with nothing deleted.",
+        "notIn": "Not included: the support team's internal notes and the administration's records about your account. Texts extracted automatically for search appear as they are in your data.",
+        "keep": "The downloaded file becomes your responsibility: keep it somewhere safe, especially on a shared device."
+      },
+      "error": {
+        "title": "Export failed",
+        "locked": "Export is not available now: your content is not readable in your account's current state. Nothing was deleted.",
+        "forbidden": "Export is for student accounts only.",
+        "network": "Could not reach the server. Check the internet and try again."
+      },
+      "open": "Export my data"
     }
   }
 }

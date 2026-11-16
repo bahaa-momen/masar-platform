@@ -18,6 +18,7 @@ import { pingUsage } from '../usage';
 import { GROUPS, appHref, parseAppHash, sectionById, type AppPath, type SectionId } from '../../src/features/app/nav';
 import { ProductPlanned, PRODUCT_LIVE } from './ProductPlanned';
 import { ProductAssistant } from './assistant/AssistantPage';
+import { ExportPage } from '../export/ExportPage';
 import { ProductSettingsPage } from './ProductSettingsPage';
 import { ProductCourses } from './courses/CoursesPages';
 import { ProductCalendar, ProductLectures, ProductTimetable } from './schedule/SchedulePages';
@@ -183,7 +184,8 @@ function Shell({ current, children }: { current: string; children: ReactNode }) 
 function pageFor(path: AppPath): { id: string; node: ReactNode } {
   const s = sectionById(path.section);
   if (!s) return { id: 'notFound', node: <AppNotFound /> };
-  if (s.id === 'settings') return { id: s.id, node: <ProductSettingsPage /> };
+  // Phase 11C: "export my data" lives under the settings (#app/settings/export).
+  if (s.id === 'settings') return { id: s.id, node: path.rest[0] === 'export' ? <ExportPage /> : <ProductSettingsPage /> };
   if (s.id === 'subscription') return { id: s.id, node: <ProductSubscriptionPage /> };
   if (s.id === 'courses') return { id: s.id, node: <ProductCourses rest={path.rest} /> };
   if (s.id === 'timetable') return { id: s.id, node: <ProductTimetable /> };
