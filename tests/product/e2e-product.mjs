@@ -5314,7 +5314,7 @@ await test('Working offline (11B): nothing is kept on a device until the student
     await W(`[data-task-page="${localId}"] [data-testid=waiting-mark]`);
     await go(page, `#app/tasks/${idA}`);
     await W(`[data-task-page="${idA}"] [data-testid=waiting-mark]`);
-    assert((await page.locator(`[data-task-page="${idA}"] .st-page-head`).innerText()).includes(tr('product.student.tasks.status.done')), 'the task does not show as done after the restart');
+    assert((await page.locator(`[data-task-page="${idA}"] .st-page-head`).innerText()).includes(tr('product.student.planning.status.done')), 'the task does not show as done after the restart');
     // the kept image opens from the device
     await go(page, '#app/library');
     await W(`[data-file="${pngId}"] [data-testid=file-open]`);
