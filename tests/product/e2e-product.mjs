@@ -5363,9 +5363,11 @@ await test('Working offline (11B): nothing is kept on a device until the student
     await W('[data-testid=offline-card][data-enabled=yes]');
     assert((await dbs()).includes('offline-device'), 'not turned on again');
     await go(page, '#account');
-    await W('[data-action=sign-out]');
-    await page.click('[data-action=sign-out]');
-    await page.waitForFunction(() => location.hash !== '#account' || !document.querySelector('[data-action=sign-out]'), null, { timeout: 20000 });
+    // the student's own sign-out button on the account page (the data-action one is the admin sidebar's)
+    const out = page.getByRole('button', { name: tr('auth.account.signOut') });
+    await out.waitFor({ timeout: 20000 });
+    await out.click();
+    await page.waitForFunction(() => location.hash === '#login', null, { timeout: 20000 });
     await until('the device store is gone after sign-out', async () => !(await dbs()).includes('offline-device'));
 
     sql(`delete from public.tasks where owner = '${studentId}' and title like '%${stamp}%'`);
