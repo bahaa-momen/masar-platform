@@ -38,6 +38,8 @@ const aliasFile = fs.readFileSync('product/textAliases.ts', 'utf8');
 check('P-5 Every literal i18n key (and alias) exists in ar.json and en.json', [...used].filter((k) => !ar.has(k) || !en.has(k)).map((k) => `unknown key: ${k}`));
 
 // P-6. Browser storage: none, except the Supabase session cookie inside product/supabase/client.ts.
+// Phase 11 (Q-94 a, approved 2026-11-16): the exception has two parts, each in ONE place — (1) public/sw.js keeps the
+// site's own public interface files (rules in P-20); (2) the student's opt-in offline store (Phase 11B). Nothing else.
 const storageRe = /localStorage|sessionStorage|indexedDB|document\.cookie/;
 check('P-6 No browser storage in app/, product/, src/ (session cookie only via product/supabase/client.ts)',
   lines(code([...product, ...src])).filter(([, , l]) => !isComment(l) && storageRe.test(l)).map(fmt));
@@ -83,7 +85,7 @@ const adminFns = [...sql.matchAll(/create\s+or\s+replace\s+function\s+public\.(a
 check('P-13 Every public.admin_* function calls private.require (staff + AAL2 + key)', adminFns.filter((m) => !/private\.require\(/.test(m[2])).map((m) => m[1]));
 
 // P-14. Only approved routes exist under app/ (no stray pages or API routes).
-const allowed = new Set(['app/layout.tsx', 'app/page.tsx', 'app/auth/callback/page.tsx', 'app/api/admin/students/route.ts', 'app/api/admin/staff/route.ts', 'app/api/admin/staff/[id]/mfa-reset/route.ts']);
+const allowed = new Set(['app/layout.tsx', 'app/page.tsx', 'app/manifest.ts', /* 11A: the app manifest, built on the server */ 'app/auth/callback/page.tsx', 'app/api/admin/students/route.ts', 'app/api/admin/staff/route.ts', 'app/api/admin/staff/[id]/mfa-reset/route.ts']);
 check('P-14 Only the approved Next.js routes exist', walk('app').map((f) => f.split(path.sep).join('/')).filter((f) => !allowed.has(f)));
 
 // P-15. P2-2: the product never loads the preview's sample data, simulation panels or local-file viewers.
@@ -139,7 +141,24 @@ check('P-16 Audit actions and kinds have labels (ar + en)', [
 // (app/layout.tsx is server-only: it reads two strings for <head> and ships nothing to the browser).
 check('P-19 Product client code never imports the full dictionaries or the preview store', lines(code([...product, ...src]))
   .filter(([f, , l]) => /from\s+['"][^'"]*(i18n\/(ar|en)\.json|i18n\/bundled)['"]|import\(\s*['"][^'"]*i18n\/(ar|en)\.json/.test(l)
-    && f !== 'app/layout.tsx' && !f.startsWith('src/preview/') && f !== 'src/i18n/bundled.ts').map(fmt));
+    && f !== 'app/layout.tsx' && f !== 'app/manifest.ts' && !f.startsWith('src/preview/') && f !== 'src/i18n/bundled.ts').map(fmt));
+
+// P-20. Phase 11A (Q-94 a, part 1): the service worker keeps public interface files only.
+{
+  const fails = [];
+  const sw = fs.existsSync('public/sw.js') ? fs.readFileSync('public/sw.js', 'utf8') : '';
+  if (!sw) fails.push('public/sw.js is missing');
+  const swCode = sw.split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
+  if (/supabase|indexedDB|localStorage|sessionStorage|document\.cookie|importScripts|credentials/i.test(swCode)) fails.push('public/sw.js mentions Supabase, another store, credentials or importScripts');
+  if (!/method !== 'GET' \|\| url\.origin !== origin\) return null/.test(swCode)) fails.push('public/sw.js must refuse non-GET and other origins first');
+  for (const p of ["'/api/'", "'/auth/'", "'/preview/'"]) if (!swCode.includes(`p.startsWith(${p})`)) fails.push(`public/sw.js must leave ${p} to the network`);
+  if ((swCode.match(/respondWith\(/g) || []).length !== 2) fails.push('public/sw.js answers exactly two kinds of request (the page and build files)');
+  // only product/pwa/pwa.ts registers a worker or reads the Cache Storage API
+  fails.push(...lines(code([...product, ...src])).filter(([f, , l]) => !isComment(l) && /serviceWorker\.register|\bcaches\.(open|match|keys|delete)/.test(l) && f !== 'product/pwa/pwa.ts').map(fmt));
+  const { execFileSync } = await import('node:child_process');
+  try { execFileSync(process.execPath, ['scripts/pwa-build.mjs', '--check'], { encoding: 'utf8' }); } catch (e) { fails.push(String(e.stdout || e.message).trim()); }
+  check('P-20 The service worker keeps public interface files only; one place registers it; icons and colours are up to date', fails);
+}
 
 let failed = 0;
 for (const r of results) {

@@ -6210,6 +6210,35 @@
       "lead": "You are signed in as {role}.",
       "mfa": "The dashboard asks for a two-step verification code from your authenticator app.",
       "open": "Open the dashboard"
+    },
+    "pwa": {
+      "offline": {
+        "title": "No internet connection",
+        "desc": "You opened {name} without a connection. The interface is kept on your device, but your data stays in your account on the server and is not kept on this device.",
+        "saved": "Nothing is lost: everything you saved before is still in your account.",
+        "needs": "Showing and changing your data needs a connection. Try again when the internet is back.",
+        "retry": "Try again"
+      },
+      "bar": {
+        "title": "The connection dropped.",
+        "desc": "What you see is the last thing loaded, and any save or refresh needs a connection. Do not close the page if you are typing something."
+      },
+      "install": {
+        "title": "Install the app",
+        "desc": "Install {name} on your device so it opens from the home screen in its own window, like any app.",
+        "button": "Install the app",
+        "installed": "The app is installed on this device, and you are using it now.",
+        "declined": "The app was not installed. You can install it later from the browser menu.",
+        "iosIntro": "On iPhone and iPad, installing is done by hand from Safari:",
+        "ios": {
+          "s1": "Tap the Share button (the square with an arrow coming out of it) in the Safari bar.",
+          "s2": "Scroll the list and choose “Add to Home Screen”.",
+          "s3": "Tap “Add”. The icon will be on your home screen."
+        },
+        "iosOther": "On iPhone and iPad, installing works from Safari only. Open this site in Safari, then choose Share, then “Add to Home Screen”.",
+        "manual": "Your browser did not offer to install just now. If it supports it, you will find “Install app” or “Add to Home screen” in the browser menu. Chrome and Edge support it on computers and Android.",
+        "note": "Installing does not keep your data on the device: opening your account and saving changes need an internet connection."
+      }
     }
   }
 }

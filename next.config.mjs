@@ -15,7 +15,11 @@ const nextConfig = {
   poweredByHeader: false,
   typescript: { tsconfigPath: 'tsconfig.next.json' },
   async headers() {
-    return [{ source: '/:path*', headers: securityHeaders }];
+    return [
+      { source: '/:path*', headers: securityHeaders },
+      // Phase 11A: the browser must always ask for the newest service worker; it may control the whole site.
+      { source: '/sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' }, { key: 'Service-Worker-Allowed', value: '/' }] },
+    ];
   },
 };
 

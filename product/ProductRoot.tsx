@@ -12,6 +12,8 @@ import { ProductApp } from './ProductApp';
 import { PRODUCT_TEXT_ALIASES } from './textAliases';
 import { ProductModeContext } from '../src/lib/productMode';
 import { productStore } from './i18n/store';
+import { OfflineGate } from './pwa/Offline';
+import { usePwaStart } from './pwa/pwa';
 
 /** Language at the moment of sign-up (stored with the new account). */
 let currentLanguage: 'ar' | 'en' = 'ar';
@@ -61,10 +63,14 @@ function Inner() {
 
 /** The real product (Phase 2): Supabase Auth + database, no simulation anywhere. */
 export function ProductRoot() {
+  // Phase 11A: the installable app. Opened with no connection → the honest "no connection" page
+  // (decided once, at start); a connection lost later only adds a bar above the page.
+  usePwaStart();
+  const [startedOffline] = useState(() => typeof navigator !== 'undefined' && navigator.onLine === false);
   return (
     <ProductModeContext.Provider value>
       <AppProvider store={productStore} aliases={PRODUCT_TEXT_ALIASES}>
-        <Inner />
+        <OfflineGate startedOffline={startedOffline}><Inner /></OfflineGate>
       </AppProvider>
     </ProductModeContext.Provider>
   );

@@ -85,7 +85,7 @@ jobs:
         with: { version: latest }
       - run: npm install --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
-      - name: Product static checks (P-1 … P-19)
+      - name: Product static checks (P-1 … P-20)
         run: node scripts/static-checks-product.mjs
       - name: Course rules unit tests (Phase 3A)
         run: node tests/product/unit-courses.mjs
@@ -121,6 +121,8 @@ jobs:
         run: node tests/product/unit-weekly.mjs
       - name: Unit tests (10C support rules)
         run: node tests/product/unit-support.mjs
+      - name: Unit tests (11A install rules and service worker)
+        run: node tests/product/unit-pwa.mjs
       - uses: denoland/setup-deno@v2
         with: { deno-version: v2.x }
       - name: Type-check the AI Edge Function (Deno, 9B)

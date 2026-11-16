@@ -4998,6 +4998,111 @@ await test('Operations and D-05 (10D): a student opening a section counts once i
   }
 });
 
+await test('Install and no connection (11A): the manifest (name from the brand, standalone, 192/512/maskable icons that are real PNGs) and the worker file (never cached); the worker takes control and keeps the page and build files only — nothing from Supabase; the install card says what this browser can do, the browser dialog when offered, and the Share-menu steps on an iPhone; a dropped connection shows the bar and keeps the page; opened with no connection → the honest "no connection" page, and "try again" returns to the same page; axe', async () => {
+  const brandAr = fs.readFileSync('src/config/brand.ts', 'utf8').match(/ar:\s*'([^']+)'/)[1];
+  const m = await (await fetch(`${BASE}/manifest.webmanifest`)).json();
+  assert(m.name === brandAr && m.short_name === brandAr, 'the manifest name is not the brand name');
+  assert(m.display === 'standalone' && m.start_url === '/#app' && m.scope === '/' && m.dir === 'rtl' && m.lang === 'ar', 'manifest basics');
+  assert(/^#[0-9a-f]{6}$/i.test(m.theme_color) && /^#[0-9a-f]{6}$/i.test(m.background_color), 'manifest colours');
+  for (const [size, purpose] of [['192x192', 'any'], ['512x512', 'any'], ['512x512', 'maskable']]) {
+    const icon = m.icons.find((i) => i.sizes === size && i.purpose === purpose);
+    assert(icon, `no ${size} ${purpose} icon`);
+    const r = await fetch(`${BASE}${icon.src}`);
+    const buf = Buffer.from(await r.arrayBuffer());
+    assert(r.ok && buf.toString('latin1', 1, 4) === 'PNG' && `${buf.readUInt32BE(16)}x${buf.readUInt32BE(20)}` === size, `${icon.src} is not a ${size} PNG`);
+  }
+  const swr = await fetch(`${BASE}/sw.js`);
+  assert(swr.ok && /no-cache/.test(swr.headers.get('cache-control') || ''), 'the worker file may be cached by the browser');
+  const html = await (await fetch(`${BASE}/`)).text();
+  assert(html.includes('rel="manifest"') && html.includes('apple-touch-icon') && html.includes('name="theme-color"'), 'the page does not link the manifest, the iOS icon or the theme colour');
+
+  const { page, ctx, logs } = await newPage();
+  const found = [];
+  let phone;
+  try {
+    await login(page, STUDENT);
+    await page.waitForFunction(() => location.hash !== '#login', null, { timeout: 20000 });
+    await go(page, '#app/settings');
+    await waitNamed(page, '[data-testid=install-card]', { timeout: 20000 });
+    // the worker controls the page and has kept the interface files
+    await page.waitForFunction(() => Boolean(navigator.serviceWorker && navigator.serviceWorker.controller), null, { timeout: 30000 });
+    await page.waitForFunction(async () => {
+      const shell = await (await caches.open('shell-v1')).match('/');
+      const files = await (await caches.open('static-v1')).keys();
+      return Boolean(shell) && files.length >= 5;
+    }, null, { timeout: 30000 });
+    const kept = await page.evaluate(async () => {
+      const out = [];
+      for (const name of await caches.keys()) for (const k of await (await caches.open(name)).keys()) out.push(k.url);
+      return out;
+    });
+    assert(kept.every((u) => u.startsWith(BASE) && (new URL(u).pathname === '/' || /^\/(_next\/static|icons)\/|^\/manifest\.webmanifest$/.test(new URL(u).pathname))), `the worker kept something else: ${kept.find((u) => !/\/(_next\/static|icons)\//.test(u) && new URL(u).pathname !== '/')}`);
+    const stores = await page.evaluate(async () => ({ idb: (await indexedDB.databases()).length, ls: Object.keys(localStorage).length, ss: Object.keys(sessionStorage).length }));
+    assert(stores.idb === 0 && stores.ls === 0 && stores.ss === 0, `another browser store is in use: ${JSON.stringify(stores)}`);
+
+    // the install card: what this browser can really do
+    const way0 = await page.getAttribute('[data-testid=install-card]', 'data-way');
+    assert(way0 === 'manual' || way0 === 'prompt', `unexpected install way ${way0}`);
+    if (way0 === 'manual') assert((await page.locator('[data-testid=install-manual]').innerText()).includes('Chrome'), 'the manual note');
+    await page.evaluate(() => {
+      const e = new Event('beforeinstallprompt', { cancelable: true });
+      e.prompt = async () => { window.__asked = (window.__asked || 0) + 1; };
+      e.userChoice = Promise.resolve({ outcome: 'dismissed' });
+      window.dispatchEvent(e);
+    });
+    await waitNamed(page, '[data-testid=install-card][data-way=prompt] [data-testid=install-button]');
+    await axeScan(page, 'settings-install', found);
+    await page.screenshot({ path: `${SHOTS}/98-install-11a.png`, fullPage: true });
+    await page.click('[data-testid=install-button]');
+    await page.waitForFunction(() => window.__asked === 1);
+    await page.waitForFunction((txt) => document.querySelector('[data-testid=install-card]')?.textContent?.includes(txt), tr('product.pwa.install.declined'));
+    assert(await page.locator('[data-testid=install-button]').count() === 0, 'a used install offer is still shown');
+    await page.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
+    await waitNamed(page, '[data-testid=install-card][data-way=installed]');
+
+    // an iPhone in Safari: the Share-menu steps, no button that cannot work
+    const state = await ctx.storageState();
+    phone = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce', storageState: state,
+      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1' });
+    const ph = await phone.newPage();
+    await go(ph, '#app/settings');
+    await waitNamed(ph, '[data-testid=install-card][data-way=ios] [data-testid=install-ios-steps]', { timeout: 20000 });
+    assert(await ph.locator('[data-testid=install-ios-steps] li').count() === 3, 'the three iPhone steps');
+    assert(await ph.locator('[data-testid=install-button]').count() === 0, 'an install button on an iPhone');
+    assert(await ph.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'sideways scrolling on the phone');
+    await ph.screenshot({ path: `${SHOTS}/98-install-11a-iphone.png`, fullPage: true });
+
+    // the connection drops while working: a bar, and the page stays
+    const cleanLogs = logs.slice(); // failed requests after this point are the test's own doing
+    await ctx.setOffline(true);
+    await waitNamed(page, '[data-testid=offline-bar]');
+    assert(await page.locator('[data-testid=install-card]').count() === 1, 'the page was replaced when the connection dropped');
+    await axeScan(page, 'offline-bar', found);
+    // opened with no connection: the interface comes from the device, and says so honestly
+    await page.reload();
+    await waitNamed(page, '[data-testid=offline-page]', { timeout: 30000 });
+    assert((await page.locator('#page-title').innerText()) === tr('product.pwa.offline.title'), 'the offline title');
+    assert((await page.locator('[data-testid=offline-page]').innerText()).includes(brandAr), 'the offline page does not name the app');
+    assert(await page.locator('[data-testid=install-card], .st-topbar').count() === 0, 'the app is shown with no connection');
+    await axeScan(page, 'offline-page', found);
+    await page.screenshot({ path: `${SHOTS}/98-offline-11a.png` });
+    await ctx.setOffline(false);
+    await page.click('[data-testid=offline-retry]');
+    await waitNamed(page, '[data-testid=install-card]', { timeout: 30000 });
+    assert(await page.evaluate(() => location.hash) === '#app/settings', 'not back on the same page');
+    assert(await page.locator('[data-testid=offline-bar], [data-testid=offline-page]').count() === 0, '"no connection" still shown with a connection');
+
+    const bad = found.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    assert(bad.length === 0, `axe: ${JSON.stringify(bad)}`);
+    const errs = cleanLogs.filter((l) => !/Failed to load resource/.test(l));
+    assert(errs.length === 0, `page errors: ${errs.slice(0, 3).join(' | ')}`);
+    return `manifest + ${m.icons.length} icons, worker kept ${kept.length} interface files, install (${way0} → dialog → installed; iPhone steps), offline bar and page, axe`;
+  } finally {
+    await ctx.close();
+    if (phone) await phone.close();
+  }
+});
+
 await test('Student: expiry → read-only for 72 h, then locked (server clock), nothing deleted', async () => {
   sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`); // Phase 3A: no cascade from an earlier failure
   sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);

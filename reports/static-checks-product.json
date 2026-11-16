@@ -86,5 +86,9 @@
   {
     "name": "P-19 Product client code never imports the full dictionaries or the preview store",
     "failures": []
+  },
+  {
+    "name": "P-20 The service worker keeps public interface files only; one place registers it; icons and colours are up to date",
+    "failures": []
   }
 ]

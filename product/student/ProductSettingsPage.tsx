@@ -7,6 +7,7 @@ import { DisplaySettings } from '../../src/components/settings/DisplaySettings';
 import { formatNumber } from '../../src/lib/format';
 import { PageHeader } from '../../src/features/app/common';
 import { usePrefsSync, type WeekStart } from './PrefsSync';
+import { InstallCard } from '../pwa/InstallCard';
 
 /** Same list as the database check on student_preferences.time_zone. */
 const TIME_ZONES = ['Asia/Hebron', 'Asia/Gaza', 'Asia/Amman'] as const;
@@ -41,6 +42,7 @@ export function ProductSettingsPage() {
               options={[6, 0, 1].map((d) => ({ value: String(d), label: t(`student.weekdays.long.${d}`) }))} />
           </div>
         </Card>
+        <InstallCard />
         <Card title={t('product.settings.privacyTitle')} headingLevel={2}>
           <ul className="st-checks">
             {['p1', 'p2', 'p3'].map((k) => <li key={k}><Icon name="shield" size={16} /> {t(`product.settings.privacy.${k}`)}</li>)}
