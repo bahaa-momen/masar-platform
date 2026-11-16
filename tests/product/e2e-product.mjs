@@ -5421,6 +5421,7 @@ await test('Account deletion (11D): a locked student still reaches "my data" and
     assert(sql(`select count(*) from public.subscriptions where student_id = '${studentId}'`) === before.subs, 'the subscription record was deleted');
     assert(sql(`select string_agg(action, ',' order by id) from public.audit_log where target_id = '${studentId}' and action like 'student.delete_%'`) === 'student.delete_request,student.delete_cancel,student.delete_request,student.delete_approve,student.delete_done', 'the audit trail of the deletion');
     assert(Number(sql(`select count(*) from public.audit_log where target_id = '${studentId}'`)) > 5, 'earlier audit entries were removed');
+    assert(sql(`select count(*) from public.audit_log where (target_id = '${studentId}' or actor_id = '${studentId}') and (coalesce(before::text, '') || coalesce(after::text, '')) ilike '%${STUDENT}%'`) === '0', 'Q-108 a: the e-mail is still in the audit log');
     // … and nobody else lost anything
     assert(Number(sql(`select count(*) from storage.objects where name not like '${studentId}/%'`)) === before.otherObjects, 'another account lost files');
     assert(Number(sql(`select count(*) from public.profiles where id <> '${studentId}' and deleted_at is null`)) === before.others, 'another account was touched');

@@ -76,6 +76,44 @@ create policy deletion_requests_select_staff on public.deletion_requests for sel
   using (private.has_perm('users.delete'));
 -- no insert / update / delete policy: every change is one of the functions below
 
+-- ---------------------------------------------------------------- Q-108 a (the owner, 2026-11-16 11:21)
+-- The audit log stays append-only for everyone, with ONE narrow exception: when a deletion approved by
+-- staff is being finished, the name, e-mail and WhatsApp number of THAT student are replaced by
+-- «محذوف» inside the before/after values of the lines about them. Who did what, when, to which id,
+-- stays exactly as it was. Deleting or emptying the log stays impossible.
+create or replace function private.audit_scrub_guard() returns trigger
+language plpgsql as $$
+begin
+  if current_setting('private.audit_scrub', true) is not null
+     and current_setting('private.audit_scrub', true) <> ''
+     and (old.target_id = current_setting('private.audit_scrub', true) or old.actor_id::text = current_setting('private.audit_scrub', true))
+     and exists (select 1 from public.deletion_requests d where d.student_id::text = current_setting('private.audit_scrub', true) and d.status = 'executing')
+     and new.id = old.id and new.at = old.at and new.actor_id is not distinct from old.actor_id and new.action = old.action
+     and new.target_kind = old.target_kind and new.target_id = old.target_id then
+    return new;
+  end if;
+  raise exception 'audit_log is append-only' using errcode = '42501';
+end $$;
+drop trigger if exists audit_log_no_update on public.audit_log;
+create trigger audit_log_no_delete before delete or truncate on public.audit_log
+  for each statement execute function private.audit_is_append_only();
+create trigger audit_log_scrub_only before update on public.audit_log
+  for each row execute function private.audit_scrub_guard();
+
+/** The JSON value with every occurrence of the given texts replaced by «محذوف» (texts of 3+ letters only). */
+create or replace function private.scrub_json(p jsonb, p_texts text[]) returns jsonb
+language plpgsql immutable as $$
+declare v text := p::text; x text; esc text;
+begin
+  if p is null then return null; end if;
+  foreach x in array p_texts loop
+    if x is null or char_length(btrim(x)) < 3 then continue; end if;
+    esc := substr(to_jsonb(x)::text, 2, char_length(to_jsonb(x)::text) - 2); -- as it is written inside JSON
+    v := replace(v, esc, 'محذوف');
+  end loop;
+  return v::jsonb;
+end $$;
+
 -- ---------------------------------------------------------------- the student
 -- The caller, who must be a student account (any state) that still names someone.
 create or replace function private.require_student() returns uuid
@@ -160,6 +198,8 @@ declare
   v_rows bigint := 0;
   v_left integer;
   v_pass integer;
+  v_texts text[];
+  v_scrubbed bigint := 0;
 begin
   select * into r from public.deletion_requests where id = p_id for update;
   if not found then raise exception 'not_found' using errcode = 'P0002'; end if;
@@ -194,14 +234,22 @@ begin
   delete from public.ai_consents where user_id = r.student_id;
   delete from public.ai_usage where user_id = r.student_id;
 
-  -- what stays is no longer about a named person
+  -- what stays is no longer about a named person (Q-108 a: the audit lines about the student too)
+  select array[p.display_name, p.email, p.whatsapp] || coalesce((select array_agg(u.email) from auth.users u where u.id = r.student_id), array[]::text[])
+    into v_texts from public.profiles p where p.id = r.student_id;
+  perform set_config('private.audit_scrub', r.student_id::text, true);
+  update public.audit_log set before = private.scrub_json(before, v_texts), after = private.scrub_json(after, v_texts)
+   where (target_id = r.student_id::text or actor_id = r.student_id)
+     and (before is not null or after is not null);
+  get diagnostics v_scrubbed = row_count;
+  perform set_config('private.audit_scrub', '', true);
   update public.subscriptions set admin_notes = '' where student_id = r.student_id;
   update public.profiles
      set display_name = 'حساب محذوف', email = 'deleted-' || id::text || '@deleted.invalid', whatsapp = null,
          status = 'suspended', suspension_reason = 'deleted', responsible = null, deleted_at = now()
    where id = r.student_id;
   update public.deletion_requests set status = 'done', done_at = now(), note = '' where id = p_id;
-  perform private.audit(r.approved_by, 'student.delete_done', 'student', r.student_id::text, null, jsonb_build_object('request', p_id, 'rows', v_rows));
+  perform private.audit(r.approved_by, 'student.delete_done', 'student', r.student_id::text, null, jsonb_build_object('request', p_id, 'rows', v_rows, 'audit_lines_scrubbed', v_scrubbed));
   return jsonb_build_object('student', r.student_id, 'rows', v_rows, 'email', 'deleted-' || r.student_id::text || '@deleted.invalid');
 end $$;
 

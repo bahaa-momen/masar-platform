@@ -137,6 +137,16 @@ select tests.ok((select count(*) from public.subscriptions where student_id = te
 select tests.ok((select count(*) from public.audit_log where target_id = tests.id('gil11d')::text and action like 'student.delete_%') = 5
   and (select count(*) from public.audit_log where action = 'student.delete_done' and actor_id = tests.id('sup')) = 1, 'Q-90 a: the audit log stays, with the whole story of the deletion');
 select tests.ok((select status = 'done' and done_at is not null and note = '' from public.deletion_requests where id = (select u from t11d where k = 'req')), '11D: the request is closed and its note cleared');
+select tests.ok((select count(*) from public.audit_log where (target_id = tests.id('gil11d')::text or actor_id = tests.id('gil11d'))
+                   and (coalesce(before::text, '') || coalesce(after::text, '')) ~ 'gil11d@test\.local|\+970599000111') = 0,
+  'Q-108 a: the audit lines about the student no longer hold their e-mail or WhatsApp number');
+select tests.ok((select count(*) from public.audit_log where target_id = tests.id('gil11d')::text and action = 'student.delete_request' and actor_id = tests.id('gil11d')) = 2,
+  'Q-108 a: who did what, and when, is kept');
+select tests.ok((select (after ->> 'audit_lines_scrubbed')::int >= 1 from public.audit_log where action = 'student.delete_done' and target_id = tests.id('gil11d')::text), 'Q-108 a: the scrub is counted in the audit log');
+select tests.throws($$update public.audit_log set after = '{}'::jsonb where target_id = (select tests.id('eli')::text)$$, 'append-only', 'Q-108 a: outside a deletion the log still cannot be changed');
+select tests.throws(format($q$select set_config('private.audit_scrub', %L, false); update public.audit_log set after = '{}'::jsonb where target_id = %L$q$, tests.id('gil11d')::text, tests.id('gil11d')::text), 'append-only', 'Q-108 a: the flag alone does not open the log (the deletion must be in progress)');
+select set_config('private.audit_scrub', '', false);
+select tests.throws($$delete from public.audit_log where id = (select max(id) from public.audit_log)$$, 'append-only', 'Q-108 a: lines can still never be deleted');
 select tests.ok((select count(*) from public.specializations where owner = tests.id('eli')) = (select n from t11d where k = 'eli_rows'), '11D: no other student lost a row');
 select tests.ok(private.access_state(tests.id('gil11d')) = 'suspended', '11D: a deleted account has no access');
 set role service_role;
