@@ -10,7 +10,7 @@ import path from 'node:path';
 const AREA_OF = { student: 'student', admin: 'admin' };
 const CORE_EXCEPTIONS = { admin: ['roles'] };
 /** `product.<sub>` groups used only inside the student app (Phase 11: kept out of the first load). */
-const PRODUCT_AREA = { export: 'student', myData: 'student', offline: 'student' };
+const PRODUCT_AREA = { export: 'student', myData: 'student', offline: 'student', push: 'student' };
 export const AREAS = ['core', 'student', 'admin'];
 export const LANGS = ['ar', 'en'];
 const OUT = 'product/i18n/gen';
@@ -49,6 +49,13 @@ if (process.argv.includes('--check')) {
   if (stale.length) { console.log(`out of date: ${stale.join(', ')} — run node scripts/i18n-split.mjs`); process.exit(1); }
   console.log('i18n parts up to date');
 } else {
+  // Phase 11E: the phone notification texts, flattened, for the push function (it cannot read src/i18n)
+  const pushTexts = {};
+  for (const lang of ['ar', 'en']) {
+    const all = JSON.parse(fs.readFileSync(`src/i18n/${lang}.json`, 'utf8'));
+    pushTexts[lang] = Object.fromEntries(Object.entries(all.product.push).flatMap(([kind, v]) => Object.entries(v).map(([k, txt]) => [`${kind}.${k}`, txt])));
+  }
+  files['supabase/functions/push/texts.json'] = `${JSON.stringify(pushTexts, null, 2)}\n`;
   fs.mkdirSync(OUT, { recursive: true });
   for (const [f, c] of Object.entries(files)) fs.writeFileSync(f, c);
   console.log(`i18n parts written: ${Object.keys(files).map((f) => `${path.basename(f)} ${(Buffer.byteLength(files[f]) / 1000).toFixed(1)} kB`).join(', ')}`);

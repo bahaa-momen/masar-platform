@@ -1,4 +1,5 @@
 import { initOffline, keepAccount, keptAccount, offlineAccountIs, wipeOffline } from '../offline/offline';
+import { forgetPushOnDevice } from '../pwa/push';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AuthError, type AuthService, type Session, type SignUpInput } from '../../src/services/auth/types';
 
@@ -178,6 +179,7 @@ export function createSupabaseAuth(client: SupabaseClient, opts: { origin: () =>
     async signOut() {
       // Phase 11B (Q-94 a): everything kept on this device goes first, whatever happens next.
       await wipeOffline();
+      await forgetPushOnDevice(); // Phase 11E: this device stops receiving this account's notifications
       const { error } = await client.auth.signOut();
       // with no connection the server cannot be told; the device still forgets the session
       if (error) await client.auth.signOut({ scope: 'local' });

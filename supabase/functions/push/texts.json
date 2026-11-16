@@ -1,0 +1,38 @@
+{
+  "ar": {
+    "generic.title": "تنبيه من المنصة",
+    "generic.body": "افتح التطبيق لمعرفة التفاصيل.",
+    "reminder.title": "تذكير: {title}",
+    "reminder.body": "حان موعد تذكيرك.",
+    "task_due.title": "مهمة قريبة: {title}",
+    "task_due.body": "موعدها بعد {n} ساعة.",
+    "lecture_soon.title": "محاضرة بعد {n} دقيقة",
+    "lecture_soon.body": "{title}",
+    "exam_soon.title": "امتحان قريب: {title}",
+    "exam_soon.body": "بعد {n} يوم.",
+    "ticket_reply.title": "رد جديد على تذكرتك",
+    "ticket_reply.body": "{title}",
+    "sub_expiring.title": "اشتراكك ينتهي قريبًا",
+    "sub_expiring.body": "بعد {n} يوم. جدّد من صفحة الحساب.",
+    "test.title": "تجربة الإشعارات",
+    "test.body": "وصلت! الإشعارات تعمل على هذا الجهاز."
+  },
+  "en": {
+    "generic.title": "A notice from the platform",
+    "generic.body": "Open the app for the details.",
+    "reminder.title": "Reminder: {title}",
+    "reminder.body": "Your reminder is due.",
+    "task_due.title": "Task due soon: {title}",
+    "task_due.body": "Due in {n} hours.",
+    "lecture_soon.title": "Lecture in {n} minutes",
+    "lecture_soon.body": "{title}",
+    "exam_soon.title": "Exam soon: {title}",
+    "exam_soon.body": "In {n} days.",
+    "ticket_reply.title": "New reply to your ticket",
+    "ticket_reply.body": "{title}",
+    "sub_expiring.title": "Your subscription ends soon",
+    "sub_expiring.body": "In {n} days. Renew from the account page.",
+    "test.title": "Notifications test",
+    "test.body": "It arrived! Notifications work on this device."
+  }
+}

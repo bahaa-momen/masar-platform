@@ -5377,6 +5377,50 @@ await test('Working offline (11B): nothing is kept on a device until the student
   } finally { await ctx.close(); }
 });
 
+await test('Notifications from the server (11E): a support reply appears in the bell and opens the ticket (Q-107 a); quiet hours 23:00–07:00 by default, saved when changed (Q-100 a); the device card says honestly that phone notifications are not switched on yet, and offers to turn them on once the platform has its key; axe', async () => {
+  const stamp = Date.now();
+  const cat = sql(`select id from public.ticket_categories order by position limit 1`);
+  const ticket = sql(`insert into public.support_tickets (student_id, category_id, subject, last_staff_at, student_seen_at) values ('${studentId}', '${cat}', 'تذكرة 11E ${stamp}', now(), now() - interval '1 hour') returning id`);
+  const { page, ctx } = await newPage();
+  const found = [];
+  const W = (sel, o) => waitNamed(page, sel, { timeout: 20000, ...o });
+  try {
+    await login(page, STUDENT);
+    await page.waitForFunction(() => location.hash !== '#login', null, { timeout: 20000 });
+    await go(page, '#app/notifications');
+    const item = `[data-kind=ticket_reply][data-notice^="ticket:${ticket}:reply:"]`;
+    await W(item);
+    assert((await page.locator(item).innerText()).includes(`تذكرة 11E ${stamp}`), 'the reply notice does not name the ticket');
+    assert(await page.locator(`${item} a[href="#support/${ticket}"]`).count() >= 1, 'the reply notice does not open the ticket');
+    await axeScan(page, 'notify-ticket', found);
+    // settings: quiet hours and the device card
+    await go(page, '#app/notifications/settings');
+    await W('[data-testid=notify-quiet] input[name=notify-quiet-from]');
+    assert(await page.inputValue('input[name=notify-quiet-from]') === '23:00' && await page.inputValue('input[name=notify-quiet-to]') === '07:00', 'the default quiet hours');
+    await W('[data-testid=push-card][data-state=notReady]');
+    assert(await page.locator('[data-testid=push-on]').count() === 0, 'a button that cannot work is offered');
+    await page.fill('input[name=notify-quiet-from]', '22:30');
+    await page.fill('input[name=notify-quiet-to]', '06:15');
+    await clickNamed(page, '[data-testid=notify-save]');
+    await waitSql(`select quiet_on::text || ':' || quiet_from || ':' || quiet_to from public.notification_settings where owner = '${studentId}'`, 'true:1350:375', 'the quiet hours were not saved');
+    await axeScan(page, 'notify-settings-11e', found);
+    await page.screenshot({ path: `${SHOTS}/99-push-11e.png`, fullPage: true });
+    // once the platform has its key (made by the push function on its first run), the card offers to turn it on
+    sql(`insert into private.push_keys (public_key, private_jwk) values ('BPUBLIC11E', '{"kty":"EC"}') on conflict (id) do nothing`);
+    await page.reload();
+    await W('[data-testid=push-card]', { timeout: 30000 });
+    const st = await page.getAttribute('[data-testid=push-card]', 'data-state');
+    assert(st === 'off' || st === 'denied' || st === 'unsupported', `the device card state: ${st}`);
+    if (st === 'off') await W('[data-testid=push-on]');
+    sql(`delete from private.push_keys`);
+    sql(`update public.notification_settings set quiet_from = 1380, quiet_to = 420 where owner = '${studentId}'`);
+    sql(`delete from public.support_tickets where id = '${ticket}'`);
+    const bad = found.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    assert(!bad.length, `axe: ${JSON.stringify(bad)}`);
+    return `support reply in the bell, quiet hours 22:30–06:15 saved, device card: not ready → ${st}, axe`;
+  } finally { await ctx.close(); }
+});
+
 await test('Student: expiry → read-only for 72 h, then locked (server clock), nothing deleted', async () => {
   sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`); // Phase 3A: no cascade from an earlier failure
   sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);

@@ -16,18 +16,20 @@ import { sessionsIn, weekRange } from '../focus/model';
 
 export const CATEGORIES: readonly NoticeCategory[] = ['tasks', 'lectures', 'exams', 'review', 'reminders', 'planning', 'achievements'];
 /** Shown always (the student cannot turn them off). */
-export const ALWAYS = ['subscription', 'announcements'] as const;
+export const ALWAYS = ['subscription', 'announcements', 'support'] as const;
 export type Category = NoticeCategory | (typeof ALWAYS)[number];
 
 export const KINDS = [
   'task_due', 'task_late', 'lecture_soon', 'exam_soon', 'review_due', 'reminder',
   'plan_missing', 'semester_end', 'goal_done', 'study_goal', 'sub_expiring', 'sub_readonly', 'announcement',
+  'ticket_reply', // Phase 11E (Q-107 a)
 ] as const;
 export type NoticeKind = (typeof KINDS)[number];
 export const CATEGORY_OF: Record<NoticeKind, Category> = {
   task_due: 'tasks', task_late: 'tasks', lecture_soon: 'lectures', exam_soon: 'exams', review_due: 'review', reminder: 'reminders',
   plan_missing: 'planning', semester_end: 'planning', goal_done: 'achievements', study_goal: 'achievements',
   sub_expiring: 'subscription', sub_readonly: 'subscription', announcement: 'announcements',
+  ticket_reply: 'support',
 };
 export type Tone = 'info' | 'warning' | 'danger' | 'success';
 
@@ -174,6 +176,11 @@ export function buildNotices(i: BuildInput): Notice[] {
     }
   }
 
+  // Phase 11E (Q-107 a): a reply from the support team the student has not opened yet (always on)
+  for (const r of s.ticketReplies ?? []) {
+    push({ key: `ticket:${r.id}:reply:${r.at}`, kind: 'ticket_reply', at: r.at, title: r.subject, courseName: '', n: 0, when: r.at, href: `#support/${r.id}`, tone: 'info' });
+  }
+
   // announcements (always on; the database returns only those running now)
   for (const a of s.announcements) {
     push({ key: `ann:${a.id}`, kind: 'announcement', at: a.startsAt, title: a.title, courseName: '', n: 0, when: a.startsAt, href: appHref('notifications'), tone: 'info', announcement: a });
@@ -223,10 +230,14 @@ export function popCandidates(list: Notice[], now: Date, seen: ReadonlySet<strin
 // ------------------------------------------------------------------ the settings form
 
 export type Errors<K extends string> = Partial<Record<K, string>>;
-export interface SettingsDraft { disabled: NoticeCategory[]; lectureMinutes: string; taskHours: string; examDays: string; browser: boolean }
+export interface SettingsDraft { disabled: NoticeCategory[]; lectureMinutes: string; taskHours: string; examDays: string; browser: boolean; quietOn: boolean; quietFrom: string; quietTo: string }
 export const draftOfSettings = (s: NotifySettings): SettingsDraft => ({
   disabled: [...s.disabled], lectureMinutes: String(s.lectureMinutes), taskHours: String(s.taskHours), examDays: [...s.examDays].sort((a, b) => b - a).join(', '), browser: s.browser,
+  quietOn: s.quietOn, quietFrom: hmOf(s.quietFrom), quietTo: hmOf(s.quietTo),
 });
+/** Phase 11E: minutes of the day ↔ "HH:MM" (the time inputs). */
+export const hmOf = (m: number): string => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+export const minutesOf = (hm: string): number | null => (/^([01]\d|2[0-3]):[0-5]\d$/.test(hm) ? Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3)) : null);
 /** Western digits for Arabic-Indic (U+0660…) and Persian (U+06F0…) ones. */
 export const westernDigits = (v: string): string => v.replace(/[\u0660-\u0669]/g, (c) => String(c.charCodeAt(0) - 0x0660)).replace(/[\u06f0-\u06f9]/g, (c) => String(c.charCodeAt(0) - 0x06f0));
 const wholeIn = (v: string, lo: number, hi: number): number | null => {
@@ -247,8 +258,10 @@ export function parseDays(v: string): number[] | null {
   }
   return out.sort((a, b) => b - a);
 }
-export function settingsErrors(d: SettingsDraft): Errors<'lectureMinutes' | 'taskHours' | 'examDays'> {
-  const e: Errors<'lectureMinutes' | 'taskHours' | 'examDays'> = {};
+export function settingsErrors(d: SettingsDraft): Errors<'lectureMinutes' | 'taskHours' | 'examDays' | 'quietFrom' | 'quietTo'> {
+  const e: Errors<'lectureMinutes' | 'taskHours' | 'examDays' | 'quietFrom' | 'quietTo'> = {};
+  if (d.quietOn && minutesOf(d.quietFrom) === null) e.quietFrom = 'quietTime';
+  if (d.quietOn && minutesOf(d.quietTo) === null) e.quietTo = 'quietTime';
   if (wholeIn(d.lectureMinutes, 5, 120) === null) e.lectureMinutes = 'lectureMinutes';
   if (wholeIn(d.taskHours, 1, 168) === null) e.taskHours = 'taskHours';
   if (!parseDays(d.examDays)) e.examDays = 'examDays';
@@ -257,6 +270,7 @@ export function settingsErrors(d: SettingsDraft): Errors<'lectureMinutes' | 'tas
 export const settingsOf = (d: SettingsDraft): Omit<NotifySettings, 'id'> => ({
   disabled: CATEGORIES.filter((c) => d.disabled.includes(c)), lectureMinutes: wholeIn(d.lectureMinutes, 5, 120) ?? 15,
   taskHours: wholeIn(d.taskHours, 1, 168) ?? 24, examDays: parseDays(d.examDays) ?? [7, 3, 1], browser: d.browser,
+  quietOn: d.quietOn, quietFrom: minutesOf(d.quietFrom) ?? 1380, quietTo: minutesOf(d.quietTo) ?? 420,
 });
 
 // ------------------------------------------------------------------ the reminder form

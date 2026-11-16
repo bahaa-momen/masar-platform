@@ -93,3 +93,34 @@ self.addEventListener('message', (event) => {
     }
   })());
 });
+
+/*
+ * Phase 11E — a notification from the server (Q-98 a). The message arrives encrypted for this device;
+ * the browser has already decrypted it. It holds only { title, body, link, tag } — fixed words and the
+ * student's own title — and is shown as it is. A click opens the page it names, on this site only.
+ */
+self.addEventListener('push', (event) => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch { d = {}; }
+  const title = typeof d.title === 'string' && d.title ? d.title.slice(0, 140) : '…';
+  const link = typeof d.link === 'string' && /^\/#[A-Za-z0-9/_-]{1,120}$/.test(d.link) ? d.link : '/#app/notifications';
+  event.waitUntil(self.registration.showNotification(title, {
+    body: typeof d.body === 'string' ? d.body.slice(0, 300) : '',
+    tag: typeof d.tag === 'string' ? d.tag.slice(0, 40) : undefined,
+    icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', dir: 'auto',
+    data: { link },
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const link = event.notification.data && event.notification.data.link ? event.notification.data.link : '/#app/notifications';
+  const target = new URL(link, self.location.origin);
+  if (target.origin !== self.location.origin) return;
+  event.waitUntil((async () => {
+    const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const same = open.find((c) => new URL(c.url).origin === self.location.origin);
+    if (same) { await same.focus(); if ('navigate' in same) await same.navigate(target.href); return; }
+    await self.clients.openWindow(target.href);
+  })());
+});

@@ -29,7 +29,7 @@ const H = 3600e3;
 const D = 24 * H;
 const iso = (ms) => new Date(ms).toISOString();
 const ahead = (ms) => iso(NOW.getTime() + ms);
-const settings = (o = {}) => ({ id: null, disabled: [], lectureMinutes: 15, taskHours: 24, examDays: [7, 3, 1], browser: false, ...o });
+const settings = (o = {}) => ({ id: null, disabled: [], lectureMinutes: 15, taskHours: 24, examDays: [7, 3, 1], browser: false, quietOn: true, quietFrom: 1380, quietTo: 420, ...o });
 const src = (o = {}) => ({
   semesters: [], courses: [{ id: 'C', name: 'Circuits' }], tasks: [], exams: [], lectures: [], dueCards: 0, planWeeks: [], goals: [],
   sessions: [], weeklyGoalMinutes: null, reminders: [], reminderItems: { tasks: [], exams: [], lectures: [], events: [] },
@@ -177,7 +177,22 @@ test('the settings form: numbers in range, exam days "7، 3، 1" (Arabic digits 
   assert.deepEqual(m.parseDays('1 14'), [14, 1]);
   assert.equal(m.parseDays('3, 3'), null); assert.equal(m.parseDays(''), null); assert.equal(m.parseDays('1,2,3,4,5,6'), null); assert.equal(m.parseDays('31'), null); assert.equal(m.parseDays('2.5'), null);
   assert.deepEqual(m.settingsErrors({ ...d, lectureMinutes: '4', taskHours: '169', examDays: 'x' }), { lectureMinutes: 'lectureMinutes', taskHours: 'taskHours', examDays: 'examDays' });
-  assert.deepEqual(m.settingsOf({ ...d, lectureMinutes: '٣٠', disabled: ['review', 'tasks'] }), { disabled: ['tasks', 'review'], lectureMinutes: 30, taskHours: 24, examDays: [7, 3, 1], browser: false });
+  assert.deepEqual(m.settingsOf({ ...d, lectureMinutes: '٣٠', disabled: ['review', 'tasks'] }), { disabled: ['tasks', 'review'], lectureMinutes: 30, taskHours: 24, examDays: [7, 3, 1], browser: false, quietOn: true, quietFrom: 1380, quietTo: 420 });
+  // Phase 11E (Q-100 a): quiet hours 23:00–07:00 by default, as times of day
+  assert.deepEqual([d.quietOn, d.quietFrom, d.quietTo], [true, '23:00', '07:00']);
+  assert.deepEqual(m.settingsErrors({ ...d, quietFrom: '25:00', quietTo: '7' }), { quietFrom: 'quietTime', quietTo: 'quietTime' });
+  assert.deepEqual(m.settingsErrors({ ...d, quietOn: false, quietFrom: 'x' }), {});
+  assert.deepEqual([m.minutesOf('00:00'), m.minutesOf('22:30'), m.minutesOf('24:00')], [0, 1350, null]);
+  assert.equal(m.settingsOf({ ...d, quietFrom: '22:30', quietTo: '06:15' }).quietFrom, 1350);
+});
+
+test('Q-107 a: an unread support reply is in the bell, always on, opening the ticket', () => {
+  const list = build({ ticketReplies: [{ id: 'T1', subject: 'لا يظهر الملف', at: ahead(-60e3) }], settings: settings({ disabled: ['tasks', 'lectures', 'exams', 'review', 'reminders', 'planning', 'achievements'] }) });
+  const n = list.find((x) => x.kind === 'ticket_reply');
+  assert.ok(n, 'no ticket reply');
+  assert.equal(n.category, 'support');
+  assert.equal(n.href, '#support/T1');
+  assert.equal(n.title, 'لا يظهر الملف');
 });
 
 test('the reminder form: a date and time in the future (two years at most), a free reminder needs its note, the student\'s zone', () => {

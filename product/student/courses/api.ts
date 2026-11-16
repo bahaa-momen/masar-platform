@@ -1741,8 +1741,10 @@ export interface NotifySettings {
   id: string | null; disabled: NoticeCategory[]; lectureMinutes: number; taskHours: number; examDays: number[];
   /** Q-58 (a): an alert of the browser, only while the site is open in a tab */
   browser: boolean;
+  /** Phase 11E (Q-100 a): no phone notifications between these minutes of the day (her time zone) */
+  quietOn: boolean; quietFrom: number; quietTo: number;
 }
-export const DEFAULT_NOTIFY_SETTINGS: NotifySettings = { id: null, disabled: [], lectureMinutes: 15, taskHours: 24, examDays: [7, 3, 1], browser: false };
+export const DEFAULT_NOTIFY_SETTINGS: NotifySettings = { id: null, disabled: [], lectureMinutes: 15, taskHours: 24, examDays: [7, 3, 1], browser: false, quietOn: true, quietFrom: 1380, quietTo: 420 };
 export type NotifySettingsInput = Omit<NotifySettings, 'id'>;
 export interface NoticeState { key: string; readAt: string | null; hiddenAt: string | null }
 export type NoticeMark = 'read' | 'unread' | 'hidden';
@@ -1776,9 +1778,11 @@ export interface NotifySources {
   settings: NotifySettings;
   /** the owner's subscription reminder days (platform_settings.reminder_days) */
   noticeDays: number[];
+  /** Phase 11E (Q-107 a): her tickets with a team reply she has not opened yet */
+  ticketReplies?: { id: string; subject: string; at: string }[];
 }
 
-const NOTIFY_SETTINGS_COLS = 'id,disabled,lecture_minutes,task_hours,exam_days,browser';
+const NOTIFY_SETTINGS_COLS = 'id,disabled,lecture_minutes,task_hours,exam_days,browser,quiet_on,quiet_from,quiet_to';
 const STATE_COLS = 'key,read_at,hidden_at';
 const REMINDER_COLS = 'id,task_id,exam_id,lecture_id,event_id,remind_at,note,created_at';
 const ANNOUNCEMENT_COLS = 'id,title,body,link_url,starts_at,ends_at';
@@ -1788,6 +1792,8 @@ const toNotifySettings = (r: Row): NotifySettings => ({
   disabled: (Array.isArray(r.disabled) ? (r.disabled as unknown[]).map(String) : []).filter((c): c is NoticeCategory => (NOTICE_CATEGORIES as readonly string[]).includes(c)),
   lectureMinutes: Number(r.lecture_minutes ?? 15), taskHours: Number(r.task_hours ?? 24),
   examDays: Array.isArray(r.exam_days) ? (r.exam_days as unknown[]).map(Number) : [7, 3, 1], browser: Boolean(r.browser),
+  quietOn: r.quiet_on === undefined || r.quiet_on === null ? true : Boolean(r.quiet_on),
+  quietFrom: Number(r.quiet_from ?? 1380), quietTo: Number(r.quiet_to ?? 420),
 });
 const toState = (r: Row): NoticeState => ({ key: String(r.key), readAt: isoOrNull(r.read_at), hiddenAt: isoOrNull(r.hidden_at) });
 export const toReminder = (r: Row): Reminder => ({
@@ -1834,6 +1840,9 @@ export async function loadNotifySources(today: string): Promise<NotifySources> {
     run(db.from('notification_settings').select(NOTIFY_SETTINGS_COLS).limit(1)),
     run(db.rpc('my_notice_days')),
   ]);
+  // Phase 11E: support replies (a separate read: a failure here never empties the rest of the bell)
+  const tickets = await run(db.from('support_tickets').select('id,subject,last_staff_at,student_seen_at').not('last_staff_at', 'is', null)
+    .neq('status', 'closed').order('last_staff_at', { ascending: false }).limit(50)).catch(() => []) as Row[];
   const archived = new Set((decks as Row[]).filter((d) => d.archived_at).map((d) => String(d.id)));
   const rem = (reminders as Row[]).map(toReminder);
   const [rTasks, rExams, rLectures, rEvents] = await Promise.all([
@@ -1855,6 +1864,8 @@ export async function loadNotifySources(today: string): Promise<NotifySources> {
     states: states.map(toState),
     settings: (settings as Row[]).length ? toNotifySettings((settings as Row[])[0]) : DEFAULT_NOTIFY_SETTINGS,
     noticeDays: days.length ? days : [7, 3, 1],
+    ticketReplies: tickets.filter((r) => String(r.last_staff_at) > String(r.student_seen_at))
+      .map((r) => ({ id: String(r.id), subject: String(r.subject ?? ''), at: new Date(String(r.last_staff_at)).toISOString() })),
   };
 }
 
@@ -1870,7 +1881,8 @@ async function loadStates(): Promise<Row[]> {
 }
 
 export async function saveNotifySettings(current: NotifySettings, v: NotifySettingsInput): Promise<void> {
-  const row: Row = { disabled: v.disabled, lecture_minutes: v.lectureMinutes, task_hours: v.taskHours, exam_days: v.examDays, browser: v.browser };
+  const row: Row = { disabled: v.disabled, lecture_minutes: v.lectureMinutes, task_hours: v.taskHours, exam_days: v.examDays, browser: v.browser,
+    quiet_on: v.quietOn, quiet_from: v.quietFrom, quiet_to: v.quietTo };
   if (current.id) one(await run(browserClient().from('notification_settings').update(row).eq('id', current.id).select('id')) as Row[]);
   else await run(browserClient().from('notification_settings').insert(row).select('id'));
 }

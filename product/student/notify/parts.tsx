@@ -21,7 +21,7 @@ export { N };
 
 export const CATEGORY_ICON: Record<Category, IconName> = {
   tasks: 'tasks', lectures: 'layers', exams: 'flag', review: 'cards', reminders: 'clock', planning: 'map', achievements: 'star',
-  subscription: 'ticket', announcements: 'chat',
+  subscription: 'ticket', announcements: 'chat', support: 'help',
 };
 
 /** The bell of the top bar: a link to the notification page, with the number of unread ones. */

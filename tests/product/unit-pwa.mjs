@@ -163,4 +163,28 @@ t('texts: every install and offline text exists in both languages, and none name
   assert.deepEqual(ar.map(([k]) => k), en.map(([k]) => k));
   for (const [k, v] of [...ar, ...en]) assert.ok(!/مسار|Masar/.test(v), k);
 });
+await tAsync('worker (11E): a push shows its title and body; a link outside our pages is replaced; a click opens our page only', async () => {
+  const handlers = {};
+  const shown = [];
+  const opened = [];
+  const sandbox = {
+    URL, console, caches: { open: async () => ({}), keys: async () => [], delete: async () => true },
+    fetch: async () => { throw new Error('no network'); },
+    self: {
+      location: { origin: 'https://app.example' }, addEventListener: (type, fn) => { handlers[type] = fn; },
+      skipWaiting: async () => {}, registration: { showNotification: async (title, o) => { shown.push({ title, ...o }); } },
+      clients: { claim: async () => {}, matchAll: async () => [], openWindow: async (u) => { opened.push(u); } },
+    },
+  };
+  vm.runInNewContext(fs.readFileSync('public/sw.js', 'utf8'), sandbox);
+  const fire = async (type, ev) => { const waits = []; handlers[type]({ ...ev, waitUntil: (p) => waits.push(p) }); await Promise.all(waits); };
+  await fire('push', { data: { json: () => ({ title: 'تذكير: مراجعة', body: 'حان موعد تذكيرك.', link: '/#app/tasks/1', tag: 'reminder' }) } });
+  await fire('push', { data: { json: () => ({ title: 'x', link: 'https://evil.example/' }) } });
+  await fire('push', { data: { json: () => { throw new Error('bad'); } } });
+  assert.deepEqual(shown.map((s) => [s.title, s.data.link]), [['تذكير: مراجعة', '/#app/tasks/1'], ['x', '/#app/notifications'], ['…', '/#app/notifications']]);
+  assert.equal(shown[0].body, 'حان موعد تذكيرك.');
+  await fire('notificationclick', { notification: { close() {}, data: { link: '/#app/tasks/1' } } });
+  await fire('notificationclick', { notification: { close() {}, data: { link: '//evil.example/x' } } });
+  assert.deepEqual(opened, ['https://app.example/#app/tasks/1']);
+});
 console.log(`${n}/${n} PWA unit tests passed`);

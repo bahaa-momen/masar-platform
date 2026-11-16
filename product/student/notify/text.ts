@@ -32,6 +32,7 @@ export function useNoticeText(): (n: Notice) => { title: string; detail: string 
       case 'sub_expiring': return { title: t(`${K}.title`), detail: t(`${K}.detail`, { n: num(n.n) }) };
       case 'sub_readonly': return { title: t(`${K}.title`), detail: t(`${K}.detail`) };
       case 'announcement': return { title: n.title, detail: n.announcement?.body ?? '' };
+      case 'ticket_reply': return { title: t(`${K}.title`, { title: n.title }), detail: t(`${K}.detail`) };
       default: return { title: '', detail: '' };
     }
   }, [t, fmt]);

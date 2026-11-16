@@ -4629,7 +4629,8 @@
           "planning": "Planning",
           "achievements": "Achievements",
           "subscription": "Subscription",
-          "announcements": "Platform announcements"
+          "announcements": "Platform announcements",
+          "support": "Support"
         },
         "kinds": {
           "task_due": {
@@ -4683,6 +4684,10 @@
           "sub_readonly": {
             "title": "Your subscription ended: read-only",
             "detail": "Renew to write again. Nothing of yours is deleted."
+          },
+          "ticket_reply": {
+            "title": "New reply to your ticket: {title}",
+            "detail": "Open the ticket to read the support team's reply."
           }
         },
         "bell": {
@@ -4768,9 +4773,36 @@
           "v": {
             "lectureMinutes": "Enter a number from 5 to 120.",
             "taskHours": "Enter a number from 1 to 168.",
-            "examDays": "Enter up to 5 different numbers from 1 to 30, like: 7, 3, 1."
+            "examDays": "Enter up to 5 different numbers from 1 to 30, like: 7, 3, 1.",
+            "quietTime": "Enter a valid time such as 23:00"
           },
-          "listSep": ", "
+          "listSep": ", ",
+          "quietTitle": "Quiet hours",
+          "quietOn": "Send no phone notifications during quiet hours",
+          "quietFrom": "From",
+          "quietTo": "To",
+          "quietHint": "In your time zone. What falls due during quiet hours stays in the site's bell, and reminders reach the phone after they end.",
+          "pushAbove": "from the card above"
+        },
+        "push": {
+          "title": "Notifications on this device",
+          "desc": "They reach your phone or computer even with the site closed: reminders, tasks due soon, lectures, exams, support replies and the end of the subscription, as you choose below.",
+          "loading": "Checking…",
+          "unsupported": "Your browser does not support site notifications. Try Chrome, Edge or Firefox.",
+          "iosInstall": "On iPhone and iPad notifications work only after installing the app: install it from Settings → Install the app, open it from its icon, and come back here.",
+          "notReady": "Phone notifications are not switched on for the platform yet. They will appear here when they are.",
+          "denied": "You blocked notifications for this site in your browser. Allow them in the browser settings (the lock icon beside the address), then open the page again.",
+          "on": "Turn on notifications on this device",
+          "isOn": "On for this device.",
+          "off": "Turn them off on this device",
+          "testButton": "Send a test notification",
+          "failed": "It could not be done. Check the connection and try again.",
+          "test": {
+            "ok": "The test was requested and arrives within 15 minutes.",
+            "limit": "You asked for 3 tests this hour. Try later.",
+            "noDevice": "Turn on notifications on this device first.",
+            "network": "The request failed. Check the connection."
+          }
         }
       },
       "search": {
@@ -6479,6 +6511,40 @@
         "failed": "The file could not be kept on the device.",
         "kind": "Keeping offline is for PDF files and images only",
         "limit": "You passed 200 MB on this device: remove a kept file first"
+      }
+    },
+    "push": {
+      "generic": {
+        "title": "A notice from the platform",
+        "body": "Open the app for the details."
+      },
+      "reminder": {
+        "title": "Reminder: {title}",
+        "body": "Your reminder is due."
+      },
+      "task_due": {
+        "title": "Task due soon: {title}",
+        "body": "Due in {n} hours."
+      },
+      "lecture_soon": {
+        "title": "Lecture in {n} minutes",
+        "body": "{title}"
+      },
+      "exam_soon": {
+        "title": "Exam soon: {title}",
+        "body": "In {n} days."
+      },
+      "ticket_reply": {
+        "title": "New reply to your ticket",
+        "body": "{title}"
+      },
+      "sub_expiring": {
+        "title": "Your subscription ends soon",
+        "body": "In {n} days. Renew from the account page."
+      },
+      "test": {
+        "title": "Notifications test",
+        "body": "It arrived! Notifications work on this device."
       }
     }
   }
