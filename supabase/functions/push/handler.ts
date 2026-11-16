@@ -47,7 +47,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       const r = await deps.fetch(d.endpoint, {
         method: 'POST',
         headers: { Authorization: await vapidHeader(d.endpoint, signing, SUBJECT), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: '43200', Urgency: d.kind === 'lecture_soon' ? 'high' : 'normal' },
-        body,
+        body: body as BodyInit, // a plain byte array; Deno's types want the ArrayBuffer-backed kind
       });
       result = outcome(r.status);
     } catch { result = 'failed'; }
