@@ -72,7 +72,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const { rows, email } = done.data as { rows: number; email: string };
 
   // 4. the sign-in
-  const secret = `${crypto.randomUUID()}${crypto.randomUUID()}Aa1!`;
+  // at most 72 characters: the sign-in service refuses longer passwords
+  const secret = `${crypto.randomUUID()}Aa1!${crypto.randomUUID().slice(0, 20)}`;
   const auth = await g.service.auth.admin.updateUserById(student, { email, password: secret, email_confirm: true, user_metadata: {}, ban_duration: '876000h' });
   if (auth.error) return json({ error: 'auth', step: 'signin', rows, files }, 502);
   return json({ ok: true, rows, files });
