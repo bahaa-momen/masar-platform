@@ -129,6 +129,8 @@ jobs:
         run: node tests/product/unit-export.mjs
       - name: Unit tests (11D deletion requests)
         run: node tests/product/unit-privacy.mjs
+      - name: Unit tests (11G exceptional access, readable view)
+        run: node tests/product/unit-access.mjs
       - name: Unit tests (11F backup file step and workflow rules)
         run: node tests/product/unit-backup.mjs
       - name: Unit tests (11B offline rules)

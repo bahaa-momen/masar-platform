@@ -14,7 +14,7 @@ import { ADMIN_SECTIONS, adminHref, adminSection, parseAdminHash, type AdminPath
 import { ADMIN_PAGES } from './pages';
 import { AdminNotFound, LaterSection, PendingSection } from './pages/Misc';
 import './admin.css';
-import { AdminModeContext as ModeContext, hasProductPage, type AdminMode } from './mode';
+import { AdminModeContext as ModeContext, hasProductPage, isPending, ownerSection, type AdminMode } from './mode';
 
 function useAdminPath(): AdminPath | null {
   const [path, setPath] = useState(() => parseAdminHash(window.location.hash));
@@ -28,13 +28,14 @@ function useAdminPath(): AdminPath | null {
 
 function SideNav({ current, onNavigate }: { current: string; onNavigate?: () => void }) {
   const { t } = useApp();
-  const { can } = useAdmin();
+  const { can, me } = useAdmin();
   const mode = useContext(ModeContext);
   const { later } = mode;
   return (
     <ul className="ad-nav__list">
       {ADMIN_SECTIONS.filter((s) => !s.productOnly || hasProductPage(mode, s.id)).map((s) => {
-        const locked = Boolean(s.pending) || Boolean(later[s.id]) || !can(s.perm);
+        const pending = isPending(mode, s);
+        const locked = pending || Boolean(later[s.id]) || (ownerSection(mode, s) ? me?.role !== 'owner' : !can(s.perm));
         return (
           <li key={s.id}>
             <a href={adminHref(s.id)} className={cx('ad-nav__link', current === s.id && 'is-current', locked && 'is-locked')}
@@ -43,7 +44,7 @@ function SideNav({ current, onNavigate }: { current: string; onNavigate?: () => 
               <Icon name={s.icon} size={20} />
               <span className="ad-nav__label">{t(`admin.nav.${s.id}`)}</span>
               {locked && <Icon name="lock" size={16} />}
-              {locked && <span id={`lock-${s.id}`} className="visually-hidden">{s.pending ? t('admin.nav.pending', { id: s.pending }) : later[s.id] ? t('admin.nav.later', { n: later[s.id] ?? '' }) : t('admin.nav.locked')}</span>}
+              {locked && <span id={`lock-${s.id}`} className="visually-hidden">{pending ? t('admin.nav.pending', { id: s.pending ?? '' }) : later[s.id] ? t('admin.nav.later', { n: later[s.id] ?? '' }) : t('admin.nav.locked')}</span>}
             </a>
           </li>
         );
@@ -164,7 +165,9 @@ function Inner() {
       <ForbiddenState title={t('admin.forbidden.inactiveTitle')} description={t('admin.forbidden.inactiveDesc')} /></div>;
   } else if (!section) {
     node = <AdminNotFound />;
-  } else if (section.pending) {
+  } else if (ownerSection(mode, section) && me?.role === 'owner' && mode.AccessPage) {
+    node = <mode.AccessPage />; // 11G: D-05 is approved; the owner's own section, in the product only
+  } else if (isPending(mode, section)) {
     node = <PendingSection section={section} />;
   } else if (later[section.id]) {
     node = <LaterSection section={section} phase={later[section.id] ?? ''} />;
@@ -182,16 +185,16 @@ function Inner() {
  * Phase 1E admin dashboard (#admin/...). With no props: the labelled in-memory simulation (preview).
  * Phase 2 passes the live store (real tables and RPCs) and `live`.
  */
-export function AdminApp({ Provider = AdminStoreProvider, live = false, later = {}, StaffActions, StudentStorage, StorageQuotaSetting, PublicLibrary, Announcements, StudentAvatar, AiSettings, StudentAi, TicketExtras, TicketCategories, StudentExceptional, OpsNumbers, DeletionRequests }: {
+export function AdminApp({ Provider = AdminStoreProvider, live = false, later = {}, StaffActions, StudentStorage, StorageQuotaSetting, PublicLibrary, Announcements, StudentAvatar, AiSettings, StudentAi, TicketExtras, TicketCategories, StudentExceptional, OpsNumbers, DeletionRequests, AccessPage }: {
   Provider?: ComponentType<{ children: ReactNode }>; live?: boolean; later?: AdminMode['later']; StaffActions?: AdminMode['StaffActions'];
   StudentStorage?: AdminMode['StudentStorage']; StorageQuotaSetting?: AdminMode['StorageQuotaSetting'];
   PublicLibrary?: AdminMode['PublicLibrary']; Announcements?: AdminMode['Announcements']; StudentAvatar?: AdminMode['StudentAvatar'];
   AiSettings?: AdminMode['AiSettings']; StudentAi?: AdminMode['StudentAi'];
   TicketExtras?: AdminMode['TicketExtras']; TicketCategories?: AdminMode['TicketCategories'];
-  StudentExceptional?: AdminMode['StudentExceptional']; OpsNumbers?: AdminMode['OpsNumbers']; DeletionRequests?: AdminMode['DeletionRequests'];
+  StudentExceptional?: AdminMode['StudentExceptional']; OpsNumbers?: AdminMode['OpsNumbers']; DeletionRequests?: AdminMode['DeletionRequests']; AccessPage?: AdminMode['AccessPage'];
 } = {}) {
   return (
-    <ModeContext.Provider value={{ live, later, StaffActions, StudentStorage, StorageQuotaSetting, PublicLibrary, Announcements, StudentAvatar, AiSettings, StudentAi, TicketExtras, TicketCategories, StudentExceptional, OpsNumbers, DeletionRequests }}>
+    <ModeContext.Provider value={{ live, later, StaffActions, StudentStorage, StorageQuotaSetting, PublicLibrary, Announcements, StudentAvatar, AiSettings, StudentAi, TicketExtras, TicketCategories, StudentExceptional, OpsNumbers, DeletionRequests, AccessPage }}>
       <Provider>
         <Inner />
       </Provider>

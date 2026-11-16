@@ -4975,12 +4975,24 @@ await test('Operations and D-05 (10D): a student opening a section counts once i
     await o.page.click('[data-testid=read-access]');
     await waitNamed(o.page, '[data-testid=access-rows]', { timeout: 20000 });
     assert((await o.page.locator('[data-testid=access-rows]').innerText()).includes(SPEC), 'the content was not shown');
+    // 11G: readable — the record is a card headed by its name, fields are named, the table has a name, the student id is not repeated
+    assert(await o.page.locator('[data-testid=access-card] .xa-card__title', { hasText: SPEC }).count() === 1, 'the record is not a card headed by its name');
+    assert((await o.page.locator('[data-testid=access-rows]').innerText()).includes(tr('product.admin.exceptional.cols.created_at')), 'the fields are not named');
+    assert(await o.page.locator('[data-testid=access-rows] [data-col=owner]').count() === 0, 'the student id is repeated on the card');
+    assert((await o.page.locator('select[name=access-table] option:checked').innerText()).trim() === tr('product.admin.exceptional.tables.specializations'), 'the table has no readable name');
     assert(sql(`select count(*) from public.audit_log where action = 'access.open' and target_id = '${studentId}' and after ->> 'reason' = 'اختبار 10D: اشتباه بمشاركة الحساب'`) === '1', 'opening not audited with its reason');
     assert(sql(`select count(*) from public.audit_log where action = 'access.read' and after ->> 'table' = 'specializations'`) === '1', 'reading not audited');
     await o.page.click('[data-testid=close-access]');
     await waitSql(`select count(*) from public.audit_log where action = 'access.close'`, '1', 'closing not audited');
     await waitNamed(o.page, '[data-testid=open-access]');
     assert(!(await o.page.locator('[data-testid=exceptional-access]').innerText()).includes(SPEC), 'content still shown after closing');
+    // 11G: the dashboard's own section is a real page for the owner (the "waiting for D-05" notice is gone): the rule and the latest openings, no content
+    await go(o.page, '#admin/access');
+    await waitNamed(o.page, '[data-testid=access-page] [data-access-state=closed]', { timeout: 20000 });
+    assert(await o.page.locator('[data-testid=pending-section]').count() === 0, 'the access section still waits for D-05');
+    assert((await o.page.locator('[data-testid=access-windows]').innerText()).includes('اختبار 10D: اشتباه بمشاركة الحساب'), 'the opening is not listed with its reason');
+    assert(!(await o.page.content()).includes(SPEC), 'academic content on the access page');
+    assert(!o.logs.filter((l) => /missing key/.test(l)).length, o.logs.join(' | '));
     await go(o.page, '#admin/audit');
     await o.page.reload(); // the dashboard loads the log once; reload to see the new lines
     await waitNamed(o.page, '[data-audit="access.read"]', { timeout: 20000 });

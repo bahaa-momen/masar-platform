@@ -37,11 +37,18 @@ export interface AdminMode {
   StudentExceptional?: ComponentType<{ studentId: string }>;
   /** Phase 10D (Q-85 b), product only: the operations numbers on the overview (aggregates only). */
   OpsNumbers?: ComponentType;
+  /** Phase 11G (D-05), product only: the owner's "Exceptional access" section. Without it the section keeps its "waiting for D-05" notice (preview). */
+  AccessPage?: ComponentType;
   /** Phase 11D (D-08), product only: the account deletion requests, for staff holding users.delete. */
   DeletionRequests?: ComponentType;
 }
 /** A product-only section exists only where the running mode provides its page. */
 export const hasProductPage = (m: Pick<AdminMode, 'PublicLibrary' | 'Announcements'>, id: AdminSectionId): boolean =>
   id === 'library' ? Boolean(m.PublicLibrary) : id === 'announcements' ? Boolean(m.Announcements) : false;
+/** D-05 was approved (2026-11-15): where the product provides its page, the section no longer waits for the decision. */
+export const isPending = (m: Pick<AdminMode, 'AccessPage'>, s: { id: AdminSectionId; pending?: string }): boolean =>
+  Boolean(s.pending) && !(s.id === 'access' && m.AccessPage);
+/** The owner's own section (D-05: never granted to anyone else). */
+export const ownerSection = (m: Pick<AdminMode, 'AccessPage'>, s: { id: AdminSectionId }): boolean => s.id === 'access' && Boolean(m.AccessPage);
 export const AdminModeContext = createContext<AdminMode>({ live: false, later: {} });
 export const useAdminMode = (): AdminMode => useContext(AdminModeContext);

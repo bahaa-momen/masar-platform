@@ -54,6 +54,7 @@ export function StaffPage() {
 
 function PermissionMatrix({ st }: { st: Staff }) {
   const { t } = useAdminText();
+  const { AccessPage } = useAdminMode(); // 11G: in the product D-05 is approved — exceptional access is the owner's alone, not "pending"
   const run = useRun();
   const role = st.role === 'owner' ? null : st.role;
   const effective = permissionsOf({ ...st, active: true });
@@ -79,7 +80,7 @@ function PermissionMatrix({ st }: { st: Staff }) {
         {fixed.map((k) => (
           <li key={k} className="is-fixed" data-perm={k}>
             <span>{t(`admin.perms.${k}`)}</span>
-            <Badge>{PENDING_DECISION[k] ? t('admin.nav.pending', { id: PENDING_DECISION[k]! }) : t('admin.staff.ownerOnly')}</Badge>
+            <Badge>{PENDING_DECISION[k] && !AccessPage ? t('admin.nav.pending', { id: PENDING_DECISION[k]! }) : t('admin.staff.ownerOnly')}</Badge>
           </li>
         ))}
       </ul>
