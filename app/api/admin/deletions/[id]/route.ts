@@ -48,7 +48,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
 
   // 2. the files
   let files = 0;
-  for (const bucket of ['library', 'avatars'] as const) {
+  // tickets too: an attachment uploaded but never linked to a message lives only in the bucket
+  for (const bucket of ['library', 'avatars', 'tickets'] as const) {
     const paths = await listAll(g.service, bucket, student);
     if (paths === null) return json({ error: 'storage', step: bucket }, 502);
     for (let i = 0; i < paths.length; i += 100) {
@@ -57,7 +58,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     }
     files += paths.length;
   }
-  const tickets = (Array.isArray(ticketFiles) ? ticketFiles : []).filter((p) => typeof p === 'string' && p.length > 0);
+  // linked attachments outside the student's folder (none expected; kept as a safety net)
+  const tickets = (Array.isArray(ticketFiles) ? ticketFiles : []).filter((p) => typeof p === 'string' && p.length > 0 && !p.startsWith(`${student}/`));
   for (let i = 0; i < tickets.length; i += 100) {
     const { error } = await g.service.storage.from('tickets').remove(tickets.slice(i, i + 100));
     if (error) return json({ error: 'storage', step: 'tickets' }, 502);
