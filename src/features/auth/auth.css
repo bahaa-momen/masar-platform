@@ -27,3 +27,5 @@
 @media (max-width: 480px) {
   .auth-form { padding: var(--space-4); }
 }
+/* Phase 11D (product only): the "my data" link beside the sign-out button. */
+.acct-end { display: flex; gap: var(--space-3); flex-wrap: wrap; }

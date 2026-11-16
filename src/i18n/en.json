@@ -1219,7 +1219,11 @@
           "responsible": "Responsible staff changed",
           "invite_resent": "Invitation re-sent",
           "storage_quota": "Changed a student's storage limit",
-          "ai_cap": "A student’s AI assistant limit changed"
+          "ai_cap": "A student’s AI assistant limit changed",
+          "delete_request": "Account deletion requested (by the student)",
+          "delete_cancel": "Student cancelled the deletion request",
+          "delete_approve": "Account deletion approved",
+          "delete_done": "Account deleted for good"
         },
         "sub": {
           "create": "Subscription created",
@@ -5569,11 +5573,11 @@
         "p2": "The admin team sees only your account card: name, e-mail, WhatsApp number if you added one and subscription state. Every time the card is opened it is logged.",
         "p3": "An expired subscription deletes nothing."
       },
-      "dataDesc": "Export a copy of all your data and files whenever you like during your subscription. Your subscription status and contact options are on the account page. Account deletion is built in the next section (11D)."
+      "dataDesc": "Export a copy of all your data and files whenever you like during your subscription. “My data and privacy” shows what we keep, who sees it, and the account deletion request."
     },
     "admin": {
       "loadError": "The dashboard data could not be loaded. Reload the page.",
-      "deleteLater": "Account deletion waits for decision D-08 (retention and deletion).",
+      "deleteLater": "Deletion is done from “Account deletion requests” above the student list, after the student's own request and a 14-day wait.",
       "storage": {
         "title": "Storage",
         "used": "Space used",
@@ -6062,6 +6066,43 @@
         "from": "From",
         "to": "To",
         "limit": "This page shows the latest 1000 lines of the log."
+      },
+      "deletions": {
+        "title": "Account deletion requests",
+        "desc": "No account is deleted without an approval from here. The student asks, then 14 days pass in which they can change their mind, then you approve. Nothing happens automatically.",
+        "loadError": "Could not load the requests.",
+        "none": "There are no open deletion requests.",
+        "unknown": "Account not in the list",
+        "status": {
+          "pending": "Waiting",
+          "executing": "Deleting",
+          "done": "Deleted",
+          "cancelled": "Cancelled by the student"
+        },
+        "asked": "Asked on {at}",
+        "waits": "{days} days left to change their mind (until {at})",
+        "ready": "The wait is over: waiting for your approval",
+        "note": "The student's reason:",
+        "notYet": "Not possible before the wait ends ({days} days left)",
+        "approve": "Approve and delete for good",
+        "resume": "Finish the deletion",
+        "history": "Earlier requests ({n})",
+        "doneAt": "carried out on {at}",
+        "modalTitle": "Final deletion of a student account",
+        "modalBody": "Your approval deletes this account for good now. It cannot be undone afterwards.",
+        "w1": "All of the student's study content, files, assistant conversations, tickets and feedback are deleted.",
+        "w2": "The account card stays without a name or e-mail, and the subscription record and audit log stay.",
+        "w3": "Your approval is recorded under your name in the audit log.",
+        "typeLabel": "To confirm, type the student's e-mail: {email}",
+        "typeFirst": "Type the student's e-mail exactly first",
+        "back": "Go back",
+        "confirm": "Delete the account for good",
+        "done": "The account was deleted for good and recorded in the audit log.",
+        "errGrace": "The time to change their mind has not passed yet.",
+        "errMfa": "Two-step verification is required. Sign in again.",
+        "errForbidden": "You do not have the permission to delete accounts.",
+        "errClosed": "This request is closed (cancelled by the student, or carried out).",
+        "errOther": "The deletion did not finish. Nothing unintended was lost: press “Finish the deletion” to try again."
       }
     },
     "mfa": {
@@ -6284,6 +6325,69 @@
         "network": "Could not reach the server. Check the internet and try again."
       },
       "open": "Export my data"
+    },
+    "myData": {
+      "open": "My data and privacy",
+      "title": "My data and privacy",
+      "pageTitle": "My data and privacy — {name}",
+      "lead": "What {name} keeps about you, who can see it, and how to take a copy or ask for your account to be deleted.",
+      "signedOut": "Sign in to see your data.",
+      "login": "Sign in",
+      "staffOnly": "This page is for student accounts.",
+      "toAccount": "Back to the account page",
+      "kept": {
+        "title": "What we keep",
+        "account": "Account details: name, e-mail, WhatsApp number if you added one, and your picture if you uploaded one.",
+        "content": "The study content you enter yourself: courses, lectures, timetable, tasks, exams, plans, study sessions, grades, flashcards and notes.",
+        "files": "The library files you upload, and the text extracted from them for searching inside them.",
+        "assistant": "Your conversations with the AI assistant (the last 200), and how much you used it, as a number.",
+        "support": "The support tickets you open and their attachments, and your feedback about the platform.",
+        "usage": "Your subscription record and its renewals, and your settings (language, appearance, notifications).",
+        "not": "We do not keep your password in readable form, we do not collect your location, and we do not sell your data or share it for advertising."
+      },
+      "who": {
+        "title": "Who sees what",
+        "you": "You: everything.",
+        "team": "The administration team and supervisors: your account card only (name, e-mail, WhatsApp, picture, subscription status and assistant usage percentage), and what you write in support tickets. They do not see your study content or your files.",
+        "owner": "The platform owner alone can, as an exception, open your study content read-only, with a written reason and for one hour, and every opening is recorded in a log that cannot be deleted or changed.",
+        "ai": "The AI assistant: only what you ask it to process (your question and the file you choose) is sent to the service provider, after your consent.",
+        "device": "Your device: the platform does not keep your data on the device, unless you yourself turn on “work offline” on it.",
+        "policy": "The full privacy policy"
+      },
+      "export": {
+        "title": "A copy of my data",
+        "desc": "Download all your data and files whenever you like during your subscription and for 72 hours after it ends.",
+        "open": "Export my data"
+      },
+      "delete": {
+        "title": "Delete my account",
+        "s1": "You ask for the deletion here. Nothing is deleted when you ask.",
+        "s2": "You wait {days} days, and can change your mind with one click during them.",
+        "s3": "Then a platform administrator approves the deletion, and all your content, files, conversations and tickets are deleted for good and cannot be brought back.",
+        "stays": "What stays after deletion, without your name or e-mail: the subscription record and the record of administrative actions. The end of a subscription alone never deletes anything.",
+        "loading": "Checking your requests…",
+        "loadError": "Could not check your requests.",
+        "ask": "Ask to delete my account",
+        "modalTitle": "Account deletion request",
+        "modalBody": "Your request will be recorded now and nothing will be deleted before {days} days and an administrator's approval. You can change your mind at any time before the approval. We advise exporting your data first.",
+        "noteLabel": "Reason for deleting (optional)",
+        "noteHint": "Read only by the administrator who approves the deletion, and erased with the deletion.",
+        "word": "delete",
+        "typeLabel": "To confirm, type the word “{word}”",
+        "typeFirst": "Type the word “{word}” first",
+        "keep": "Go back",
+        "confirm": "Send the deletion request",
+        "asked": "The deletion request was recorded. Nothing was deleted, and you can change your mind.",
+        "pendingTitle": "You asked for your account to be deleted.",
+        "pendingGrace": "Nothing will be deleted before {date} ({days} days left) and before an administrator approves. Your account works as usual.",
+        "pendingApproval": "The time to change your mind has passed, and the request is waiting for an administrator's approval. You can still cancel until they approve.",
+        "cancel": "I changed my mind, keep my account",
+        "cancelled": "The deletion request was cancelled. Your account and data are as they were.",
+        "executing": "An administrator approved your request, and the deletion is in progress now.",
+        "limit": "You sent several requests today. Try tomorrow, or write to support.",
+        "already": "You already have an open deletion request.",
+        "failed": "The request could not be carried out. Check the connection and try again."
+      }
     }
   }
 }

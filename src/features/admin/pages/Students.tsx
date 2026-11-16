@@ -70,10 +70,12 @@ export function StudentsPage() {
     .filter((s) => status === 'all' || s.status === status)
     .filter((s) => !q.trim() || `${tx(s.name)} ${s.email} ${s.phone ?? ''}`.toLowerCase().includes(q.trim().toLowerCase())), [state.students, q, status, tx]);
   const subOf = (id: string) => state.subscriptions.find((s) => s.studentId === id && s.status !== 'deactivated') ?? state.subscriptions.find((s) => s.studentId === id);
+  const { DeletionRequests } = useAdminMode(); // Phase 11D, product only
 
   return (
     <AdminPage title={t('admin.nav.students')} description={t('admin.students.desc')} badge={<SimTag />}
       actions={<PermButton perm="users.create" variant="primary" icon="plus" onClick={() => setAdding(true)} data-testid="add-student">{t('admin.students.add')}</PermButton>}>
+      {DeletionRequests && <DeletionRequests />}
       <div className="ad-filters">
         <TextField label={t('admin.common.search')} hint={t('admin.students.searchHint')} type="search" value={q} name="q" onChange={(e: Change) => setQ(e.currentTarget.value)} />
         <Select label={t('admin.common.status')} value={status} name="status" onChange={(e: Change) => setStatus(e.currentTarget.value as 'all' | StudentStatus)}

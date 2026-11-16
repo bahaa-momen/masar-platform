@@ -37,6 +37,8 @@ export interface AdminMode {
   StudentExceptional?: ComponentType<{ studentId: string }>;
   /** Phase 10D (Q-85 b), product only: the operations numbers on the overview (aggregates only). */
   OpsNumbers?: ComponentType;
+  /** Phase 11D (D-08), product only: the account deletion requests, for staff holding users.delete. */
+  DeletionRequests?: ComponentType;
 }
 /** A product-only section exists only where the running mode provides its page. */
 export const hasProductPage = (m: Pick<AdminMode, 'PublicLibrary' | 'Announcements'>, id: AdminSectionId): boolean =>

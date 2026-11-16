@@ -182,16 +182,16 @@ function Inner() {
  * Phase 1E admin dashboard (#admin/...). With no props: the labelled in-memory simulation (preview).
  * Phase 2 passes the live store (real tables and RPCs) and `live`.
  */
-export function AdminApp({ Provider = AdminStoreProvider, live = false, later = {}, StaffActions, StudentStorage, StorageQuotaSetting, PublicLibrary, Announcements, StudentAvatar, AiSettings, StudentAi, TicketExtras, TicketCategories, StudentExceptional, OpsNumbers }: {
+export function AdminApp({ Provider = AdminStoreProvider, live = false, later = {}, StaffActions, StudentStorage, StorageQuotaSetting, PublicLibrary, Announcements, StudentAvatar, AiSettings, StudentAi, TicketExtras, TicketCategories, StudentExceptional, OpsNumbers, DeletionRequests }: {
   Provider?: ComponentType<{ children: ReactNode }>; live?: boolean; later?: AdminMode['later']; StaffActions?: AdminMode['StaffActions'];
   StudentStorage?: AdminMode['StudentStorage']; StorageQuotaSetting?: AdminMode['StorageQuotaSetting'];
   PublicLibrary?: AdminMode['PublicLibrary']; Announcements?: AdminMode['Announcements']; StudentAvatar?: AdminMode['StudentAvatar'];
   AiSettings?: AdminMode['AiSettings']; StudentAi?: AdminMode['StudentAi'];
   TicketExtras?: AdminMode['TicketExtras']; TicketCategories?: AdminMode['TicketCategories'];
-  StudentExceptional?: AdminMode['StudentExceptional']; OpsNumbers?: AdminMode['OpsNumbers'];
+  StudentExceptional?: AdminMode['StudentExceptional']; OpsNumbers?: AdminMode['OpsNumbers']; DeletionRequests?: AdminMode['DeletionRequests'];
 } = {}) {
   return (
-    <ModeContext.Provider value={{ live, later, StaffActions, StudentStorage, StorageQuotaSetting, PublicLibrary, Announcements, StudentAvatar, AiSettings, StudentAi, TicketExtras, TicketCategories, StudentExceptional, OpsNumbers }}>
+    <ModeContext.Provider value={{ live, later, StaffActions, StudentStorage, StorageQuotaSetting, PublicLibrary, Announcements, StudentAvatar, AiSettings, StudentAi, TicketExtras, TicketCategories, StudentExceptional, OpsNumbers, DeletionRequests }}>
       <Provider>
         <Inner />
       </Provider>

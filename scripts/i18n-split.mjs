@@ -10,7 +10,7 @@ import path from 'node:path';
 const AREA_OF = { student: 'student', admin: 'admin' };
 const CORE_EXCEPTIONS = { admin: ['roles'] };
 /** `product.<sub>` groups used only inside the student app (Phase 11: kept out of the first load). */
-const PRODUCT_AREA = { export: 'student' };
+const PRODUCT_AREA = { export: 'student', myData: 'student' };
 export const AREAS = ['core', 'student', 'admin'];
 export const LANGS = ['ar', 'en'];
 const OUT = 'product/i18n/gen';

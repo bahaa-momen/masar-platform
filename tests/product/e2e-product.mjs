@@ -5333,6 +5333,113 @@ await test('D-27: first load of the home page (JS+CSS, gzip) within the limits',
   return `${gz.toFixed(1)} kB gzip${gz > 250 ? ' (above the 250 kB target)' : gz > 225 ? ' (above the 225 kB warning)' : ''}`;
 });
 
+// ------------------------------------------------------------------ Phase 11D — runs last: it deletes the main test student for good
+await test('Account deletion (11D): a locked student still reaches "my data" and asks — nothing is deleted; cancels, asks again; the owner sees the request but cannot approve inside the 14 days; after them the owner approves by typing the e-mail → every academic row, ticket and file of the student is gone, the account card names nobody, sign-in is refused, the subscription and the audit trail stay, and no other account lost anything; axe', async () => {
+  const NEW_PASS = 'New-pass-2026'; // set by the password-reset test
+  const rowsOf = (id) => Number(sql(`select coalesce(sum((xpath('/row/c/text()', query_to_xml(format('select count(*) as c from public.%I where owner = %L', t, '${id}'), false, true, '')))[1]::text::bigint), 0) from unnest(private.academic_tables()) t`));
+  const objectsOf = (id) => Number(sql(`select count(*) from storage.objects where bucket_id in ('library', 'avatars', 'tickets') and name like '${id}/%'`));
+  const before = { rows: rowsOf(studentId), objects: objectsOf(studentId), otherObjects: Number(sql(`select count(*) from storage.objects where name not like '${studentId}/%'`)),
+    others: Number(sql(`select count(*) from public.profiles where id <> '${studentId}'`)), subs: sql(`select count(*) from public.subscriptions where student_id = '${studentId}'`) };
+  assert(before.rows > 20, `the student has too little content to make this test meaningful (${before.rows} rows)`);
+  assert(sql(`select private.access_state('${studentId}')`) === 'locked', 'expected the student to be locked at this point');
+  const s = await newPage();
+  const found = [];
+  let o;
+  try {
+    // the student, in the locked state: the account page leads to "my data"
+    await login(s.page, STUDENT, NEW_PASS);
+    await s.page.waitForFunction(() => location.hash === '#account');
+    await waitNamed(s.page, '[data-testid=to-my-data]', { timeout: 20000 });
+    await s.page.click('[data-testid=to-my-data]');
+    await waitNamed(s.page, '[data-testid=deletion-card][data-state=none] [data-testid=deletion-ask]', { timeout: 20000 });
+    assert((await title(s.page)) === tr('product.myData.title'), `title: ${await title(s.page)}`);
+    await axeScan(s.page, 'my-data', found);
+    await s.page.click('[data-testid=deletion-ask]');
+    await waitNamed(s.page, '[data-testid=deletion-word]');
+    assert(await disabled(s.page, '[data-testid=deletion-confirm]'), 'the request can be sent without typing the word');
+    await axeScan(s.page, 'my-data-modal', found);
+    await s.page.fill('[data-testid=deletion-word]', tr('product.myData.delete.word'));
+    await s.page.fill('textarea[name=note]', 'اختبار الحذف');
+    await s.page.click('[data-testid=deletion-confirm]');
+    await waitNamed(s.page, '[data-testid=deletion-pending]', { timeout: 20000 });
+    assert(sql(`select status || ':' || (grace_until > now() + interval '13 days')::text from public.deletion_requests where student_id = '${studentId}'`) === 'pending:true', 'the request is not pending for 14 days');
+    assert(rowsOf(studentId) === before.rows && objectsOf(studentId) === before.objects, 'asking deleted something');
+    await s.page.screenshot({ path: `${SHOTS}/99-my-data-11d.png`, fullPage: true });
+    // change of mind, then ask again
+    await s.page.click('[data-testid=deletion-cancel]');
+    await waitNamed(s.page, '[data-testid=deletion-card][data-state=none]', { timeout: 20000 });
+    assert(sql(`select status from public.deletion_requests where student_id = '${studentId}'`) === 'cancelled', 'not cancelled');
+    await s.page.click('[data-testid=deletion-ask]');
+    await s.page.fill('[data-testid=deletion-word]', tr('product.myData.delete.word'));
+    await s.page.click('[data-testid=deletion-confirm]');
+    await waitNamed(s.page, '[data-testid=deletion-pending]', { timeout: 20000 });
+    const reqId = sql(`select id from public.deletion_requests where student_id = '${studentId}' and status = 'pending'`);
+
+    // the owner: sees it, cannot approve inside the 14 days (the button says why; the server refuses too)
+    o = await ownerPage();
+    let ownerToken = '';
+    o.page.on('request', (r) => { const a = r.headers().authorization ?? ''; if (/\/rest\/v1\//.test(r.url()) && a.startsWith('Bearer ')) ownerToken = a.slice(7); });
+    await go(o.page, '#admin/students');
+    await waitNamed(o.page, `[data-testid=deletion-row][data-student="${studentId}"]`, { timeout: 20000 });
+    assert(ownerToken.length > 40, 'no owner session token seen');
+    const anon = await fetch(`${BASE}/api/admin/deletions/${reqId}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    assert(anon.status === 401, `the deletion route answered a visitor with ${anon.status}`);
+    assert(await disabled(o.page, `[data-testid=deletion-row][data-student="${studentId}"] [data-testid=deletion-approve]`), 'approval offered inside the 14 days');
+    const call = await fetch(`${BASE}/api/admin/deletions/${reqId}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ownerToken}` }, body: '{}' });
+    const early = { status: call.status, body: await call.json().catch(() => ({})) };
+    assert(early.status === 400 && early.body.error === 'state:grace', `a direct call inside the 14 days: ${JSON.stringify(early)}`);
+    assert(rowsOf(studentId) === before.rows, 'the refused call deleted rows');
+    await axeScan(o.page, 'admin-deletions', found);
+    await o.page.screenshot({ path: `${SHOTS}/99-deletions-11d.png`, fullPage: true });
+
+    // the 14 days pass (server clock moved by the test); still nothing by itself
+    sql(`update public.deletion_requests set grace_until = now() - interval '1 minute' where id = '${reqId}'`);
+    await sleep(1500);
+    assert(rowsOf(studentId) === before.rows && sql(`select deleted_at is null from public.profiles where id = '${studentId}'`) === 't', 'the end of the wait deleted something by itself');
+    await go(o.page, '#admin/overview');
+    await go(o.page, '#admin/students');
+    const row = `[data-testid=deletion-row][data-student="${studentId}"]`;
+    await waitNamed(o.page, `${row} [data-testid=deletion-approve]`, { timeout: 20000 });
+    await o.page.waitForFunction((sel) => document.querySelector(sel)?.getAttribute('aria-disabled') !== 'true', `${row} [data-testid=deletion-approve]`, { timeout: 20000 });
+    await o.page.click(`${row} [data-testid=deletion-approve]`);
+    await waitNamed(o.page, '[data-testid=deletion-email]');
+    assert(await disabled(o.page, '[data-testid=deletion-approve-confirm]'), 'the final deletion can be confirmed without typing the e-mail');
+    await axeScan(o.page, 'admin-deletion-modal', found);
+    await o.page.fill('[data-testid=deletion-email]', STUDENT);
+    await o.page.click('[data-testid=deletion-approve-confirm]');
+    await waitSql(`select status from public.deletion_requests where id = '${reqId}'`, 'done', 'the deletion did not finish', 90000);
+    await waitNamed(o.page, '[data-testid=deletion-none]', { timeout: 30000 });
+
+    // everything of the student is gone …
+    assert(rowsOf(studentId) === 0, `${rowsOf(studentId)} academic rows are left`);
+    assert(objectsOf(studentId) === 0, `${objectsOf(studentId)} files are left in storage`);
+    assert(sql(`select (select count(*) from public.support_tickets where student_id = '${studentId}') + (select count(*) from public.feedback where student_id = '${studentId}') + (select count(*) from public.student_preferences where user_id = '${studentId}') + (select count(*) from public.ai_consents where user_id = '${studentId}')`) === '0', 'tickets, feedback, settings or consent are left');
+    assert(sql(`select display_name || '|' || email || '|' || coalesce(whatsapp, '') || '|' || (deleted_at is not null)::text from public.profiles where id = '${studentId}'`) === `حساب محذوف|deleted-${studentId}@deleted.invalid||true`, 'the account card still names someone');
+    assert(sql(`select email || '|' || (banned_until > now() + interval '10 years')::text from auth.users where id = '${studentId}'`) === `deleted-${studentId}@deleted.invalid|true`, 'the sign-in still has the e-mail, or is not banned');
+    assert(sql(`select count(*) from public.profiles where lower(email) = '${STUDENT}'`) === '0' && sql(`select count(*) from auth.users where lower(email) = '${STUDENT}'`) === '0', 'the e-mail is still on record');
+    // … what must stay, stays …
+    assert(sql(`select count(*) from public.subscriptions where student_id = '${studentId}'`) === before.subs, 'the subscription record was deleted');
+    assert(sql(`select string_agg(action, ',' order by id) from public.audit_log where target_id = '${studentId}' and action like 'student.delete_%'`) === 'student.delete_request,student.delete_cancel,student.delete_request,student.delete_approve,student.delete_done', 'the audit trail of the deletion');
+    assert(Number(sql(`select count(*) from public.audit_log where target_id = '${studentId}'`)) > 5, 'earlier audit entries were removed');
+    // … and nobody else lost anything
+    assert(Number(sql(`select count(*) from storage.objects where name not like '${studentId}/%'`)) === before.otherObjects, 'another account lost files');
+    assert(Number(sql(`select count(*) from public.profiles where id <> '${studentId}' and deleted_at is null`)) === before.others, 'another account was touched');
+    // sign-in is refused, with the old address and with the new one
+    const again = await newPage();
+    try {
+      await login(again.page, STUDENT, NEW_PASS);
+      await again.page.waitForSelector('.ui-state--error', { timeout: 20000 });
+    } finally { await again.ctx.close(); }
+
+    const bad = found.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    assert(!bad.length, `axe: ${JSON.stringify(bad)}`);
+    return `${before.rows} rows and ${before.objects} files removed, card anonymised, sign-in refused, subscription + audit kept, others untouched, axe`;
+  } finally {
+    await s.ctx.close();
+    if (o) await o.ctx.close();
+  }
+});
+
 await browser.close();
 const passed = results.filter((r) => r.ok).length;
 fs.writeFileSync('reports/product/e2e-product.json', JSON.stringify(results, null, 2));

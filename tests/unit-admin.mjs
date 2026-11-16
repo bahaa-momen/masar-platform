@@ -183,7 +183,7 @@ const SAMPLE = {
   ok('SUP-4: tickets go only to active staff who can reply', throwsCode(() => m.reduce(s, o, { type: 'ticket.assign', id: 'tk-1', staffId: SUP_NEW }, NOW)) === 'invalid');
   const fs2 = m.reduce(s, o, { type: 'feedback.status', id: 'fb-1', status: 'planned' }, NOW);
   ok('FB-1: feedback status changes and stays private', fs2.feedback.find((x) => x.id === 'fb-1').status === 'planned' && fs2.feedback.every((f) => f.allowPublic === false));
-  eq('STF-1: owner-only and D-05 keys cannot be granted', ['audit.view', 'staff.manage', 'access.exceptional', 'users.delete'].map((k) => throwsCode(() => m.reduce(s, o, { type: 'staff.permissions', id: SUP_NEW, grants: [k], denies: [] }, NOW))), ['invalid', 'invalid', 'invalid', 'invalid']);
+  eq('STF-1: owner-only and D-05 keys cannot be granted', ['audit.view', 'staff.manage', 'access.exceptional'].map((k) => throwsCode(() => m.reduce(s, o, { type: 'staff.permissions', id: SUP_NEW, grants: [k], denies: [] }, NOW))), ['invalid', 'invalid', 'invalid']);
   ok('STF-2: grant and deny of the same key is refused', throwsCode(() => m.reduce(s, o, { type: 'staff.permissions', id: SUP_NEW, grants: ['tickets.view'], denies: ['tickets.view'] }, NOW)) === 'invalid');
   ok('STF-3: the owner cannot be restricted or deactivated', [throwsCode(() => m.reduce(s, o, { type: 'staff.permissions', id: OWNER, grants: [], denies: [] }, NOW)), throwsCode(() => m.reduce(s, o, { type: 'staff.active', id: OWNER, active: false }, NOW))].every((c) => c === 'state'));
   const dz = m.reduce(s, o, { type: 'staff.active', id: SUP_SUPPORT, active: false }, NOW);

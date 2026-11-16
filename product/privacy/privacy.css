@@ -1,0 +1,10 @@
+/* Phase 11D — "my data" and the deletion requests. Tokens only (P-1), logical properties (P-2). */
+.md-stack { display: flex; flex-direction: column; gap: var(--space-4); }
+.md-list { margin: 0; padding-inline-start: var(--space-5); display: flex; flex-direction: column; gap: var(--space-2); }
+.md-muted { color: var(--color-muted); font-size: var(--text-sm); }
+.md-pending { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-warning-soft); }
+.md-type { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--text-sm); }
+.md-req { display: flex; flex-direction: column; gap: var(--space-2); padding-block: var(--space-3); border-block-end: 1px solid var(--color-line); }
+.md-req:last-child { border-block-end: 0; }
+.md-req__row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
+.md-reqs { margin: 0; padding: 0; list-style: none; }

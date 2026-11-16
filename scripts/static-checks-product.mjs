@@ -85,7 +85,7 @@ const adminFns = [...sql.matchAll(/create\s+or\s+replace\s+function\s+public\.(a
 check('P-13 Every public.admin_* function calls private.require (staff + AAL2 + key)', adminFns.filter((m) => !/private\.require\(/.test(m[2])).map((m) => m[1]));
 
 // P-14. Only approved routes exist under app/ (no stray pages or API routes).
-const allowed = new Set(['app/layout.tsx', 'app/page.tsx', 'app/manifest.ts', /* 11A: the app manifest, built on the server */ 'app/auth/callback/page.tsx', 'app/api/admin/students/route.ts', 'app/api/admin/staff/route.ts', 'app/api/admin/staff/[id]/mfa-reset/route.ts']);
+const allowed = new Set(['app/layout.tsx', 'app/page.tsx', 'app/manifest.ts', /* 11A: the app manifest, built on the server */ 'app/auth/callback/page.tsx', 'app/api/admin/students/route.ts', 'app/api/admin/staff/route.ts', 'app/api/admin/staff/[id]/mfa-reset/route.ts', 'app/api/admin/deletions/[id]/route.ts' /* 11D: the approved final deletion */]);
 check('P-14 Only the approved Next.js routes exist', walk('app').map((f) => f.split(path.sep).join('/')).filter((f) => !allowed.has(f)));
 
 // P-15. P2-2: the product never loads the preview's sample data, simulation panels or local-file viewers.
