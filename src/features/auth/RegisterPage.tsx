@@ -9,6 +9,8 @@ import { normalisePhone, rules } from '../../lib/validation';
 import { formatNumber } from '../../lib/format';
 import { useAuth } from '../../services/auth';
 import { AuthShell } from './AuthShell';
+import { PasswordHints } from './AuthStage';
+import { useProductMode } from '../../lib/productMode';
 import { bindField } from './fieldBinding';
 
 const MIN_PASSWORD = 8;
@@ -16,6 +18,7 @@ const MIN_PASSWORD = 8;
 /** P1-12 — self sign-up (D-03, fields per D-18). Always ends at "pending activation", never inside the app. */
 export function RegisterPage() {
   const { t, fmt } = useApp();
+  const product = useProductMode(); // owner's authentication brief: live password guidance in the product
   const { service } = useAuth();
   const [failed, setFailed] = useState(false);
   const [checkEmail, setCheckEmail] = useState(false); // Phase 2: confirmation e-mail sent
@@ -45,7 +48,7 @@ export function RegisterPage() {
 
   if (checkEmail) {
     return (
-      <AuthShell title={t('auth.register.checkTitle')}
+      <AuthShell stage title={t('auth.register.checkTitle')}
         footer={<p><AppLink to="login">{t('auth.register.login')}</AppLink></p>}>
         <div className="auth-form" data-testid="register-check-email">
           <SuccessState title={t('auth.register.checkTitle')} description={t('auth.register.checkDesc')} />
@@ -55,7 +58,7 @@ export function RegisterPage() {
   }
 
   return (
-    <AuthShell title={t('auth.register.title')} lead={t('auth.register.lead')}
+    <AuthShell stage title={t('auth.register.title')} lead={t('auth.register.lead')}
       footer={<p>{t('auth.register.haveAccount')} <AppLink to="login">{t('auth.register.login')}</AppLink></p>}>
       <form className="auth-form" noValidate onSubmit={onSubmit} aria-labelledby="page-title">
         {errorCount > 0 && Object.values(f.touched).some(Boolean) && (
@@ -66,7 +69,8 @@ export function RegisterPage() {
         <TextField label={t('auth.register.fullName')} autoComplete="name" {...bindField(f, t, 'fullName')} />
         <TextField label={t('auth.register.email')} type="email" dir="ltr" autoComplete="email" inputMode="email" {...bindField(f, t, 'email')} />
         <TextField label={t('auth.register.phone')} type="tel" dir="ltr" autoComplete="tel" inputMode="tel" hint={t('auth.register.phoneHint')} {...bindField(f, t, 'phone', false)} />
-        <PasswordField label={t('auth.register.password')} autoComplete="new-password" hint={t('auth.register.passwordRules', { n: formatNumber(MIN_PASSWORD, fmt) })} {...bindField(f, t, 'password')} />
+        <PasswordField label={t('auth.register.password')} autoComplete="new-password" hint={product ? undefined : t('auth.register.passwordRules', { n: formatNumber(MIN_PASSWORD, fmt) })} {...bindField(f, t, 'password')} />
+          {product && <PasswordHints value={f.values.password} min={MIN_PASSWORD} />}
         <PasswordField label={t('auth.register.confirm')} autoComplete="new-password" {...bindField(f, t, 'confirm')} />
         <div className="auth-form__terms">
           <Checkbox name="terms" label={t('auth.register.terms')} checked={f.values.terms === 'true'} error={termsError}

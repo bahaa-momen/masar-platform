@@ -24,7 +24,7 @@ export function ForgotPasswordPage() {
   });
 
   return (
-    <AuthShell title={t('auth.forgot.title')} lead={state === 'sent' ? undefined : t('auth.forgot.lead')}
+    <AuthShell stage title={t('auth.forgot.title')} lead={state === 'sent' ? undefined : t('auth.forgot.lead')}
       footer={<p><AppLink to="login">{t('auth.forgot.back')}</AppLink></p>}>
       {state === 'sent' ? (
         <div className="auth-form">

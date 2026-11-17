@@ -10,6 +10,7 @@ import { ForgotPasswordPage } from '../src/features/auth/ForgotPasswordPage';
 import { ResetPasswordPage } from '../src/features/auth/ResetPasswordPage';
 import { ProductAccountPage } from './account/ProductAccountPage';
 import './account/shell.css';
+import './auth/auth-stage.css';
 import { useHashRoute } from '../src/preview/router';
 import { useAuth } from '../src/services/auth';
 import { accountScreenFor } from '../src/lib/access';

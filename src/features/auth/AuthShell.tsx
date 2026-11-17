@@ -5,16 +5,20 @@ import { SimulatedNotice } from '../../components/states';
 import { cx } from '../../lib/cx';
 import { useProductMode } from '../../lib/productMode';
 import { SimulationPanel } from './SimulationPanel';
+import { AuthStage } from './AuthStage';
 
 /**
  * Inner frame for every account screen (inside PublicLayout): page title,
  * permanent "simulated" badge + note, content, and the review-only simulation panel.
  */
-export function AuthShell({ title, lead, wide = false, children, footer, applyToSession = false }: {
+export function AuthShell({ title, lead, wide = false, children, footer, applyToSession = false, stage = false }: {
   title: string; lead?: string; wide?: boolean; children: ReactNode; footer?: ReactNode; applyToSession?: boolean;
+  /** 2026-11-17 (owner's authentication brief): the sign-in / sign-up / password pages get the product's two-panel layout. Product only. */
+  stage?: boolean;
 }) {
   const { t } = useApp();
   const product = useProductMode(); // Phase 2: no simulation badge or note on real accounts
+  if (product && stage) return <AuthStage title={title} lead={lead} footer={footer}>{children}</AuthStage>;
   return (
     <div className="pub-page auth-page">
       <div className={cx('pub-container auth-wrap', wide && 'auth-wrap--wide')}>

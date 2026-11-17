@@ -1,0 +1,126 @@
+/*
+ * Owner's authentication brief (2026-11-17): the product's sign-in, sign-up and password pages
+ * (AuthStage, rendered only in the product). Same identity as the redesigned account page:
+ * emerald, ivory-like page, white cards, very little gold. Tokens only (P-1), logical properties
+ * only (P-2); light and dark come from the same tokens. The preview never renders .auth-stage (G-1).
+ */
+.pub[data-mode="product"] .auth-stage { padding-block: var(--space-8) var(--space-10); }
+.pub[data-mode="product"] .auth-stage__wrap {
+  max-inline-size: 1040px;
+  display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  gap: var(--space-7); align-items: stretch;
+}
+
+/* ---------- Brand panel ---------- */
+.pub[data-mode="product"] .auth-stage__brand {
+  position: relative; overflow: hidden;
+  display: flex; flex-direction: column; gap: var(--space-4);
+  padding: var(--space-9) var(--space-8);
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(circle at 88% -10%, var(--color-hero-ring) 0 200px, transparent 201px),
+    radial-gradient(circle at 0% 110%, var(--color-hero-ring) 0 160px, transparent 161px),
+    var(--color-hero);
+  color: var(--color-hero-ink);
+  box-shadow: var(--shadow-1);
+}
+.pub[data-mode="product"] .auth-stage__mark { display: inline-flex; inline-size: fit-content; border-radius: var(--radius-md); box-shadow: 0 0 0 2px var(--color-hero-ring); }
+.pub[data-mode="product"] .auth-stage__mark:focus-visible { outline: 2px solid var(--color-hero-gold); outline-offset: 3px; }
+.pub[data-mode="product"] .auth-stage__name { margin: var(--space-2) 0 0; font-family: var(--font-display); font-size: var(--text-3xl); font-weight: var(--weight-bold); line-height: 1.1; letter-spacing: -0.01em; }
+.pub[data-mode="product"] .auth-stage__tagline { margin: 0; color: var(--color-hero-muted); font-size: var(--text-lg); line-height: 1.7; max-inline-size: 32ch; }
+.pub[data-mode="product"] .auth-stage__tagline::before {
+  content: ""; display: block; inline-size: 40px; block-size: 2px; margin-block-end: var(--space-4);
+  border-radius: var(--radius-pill); background: var(--color-hero-gold);
+}
+.pub[data-mode="product"] .auth-stage__points { list-style: none; margin: auto 0 0; padding: var(--space-6) 0 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.pub[data-mode="product"] .auth-stage__points li { display: flex; align-items: center; gap: var(--space-3); color: var(--color-hero-muted); font-size: var(--text-sm); line-height: 1.6; }
+.pub[data-mode="product"] .auth-stage__icon {
+  flex: none; inline-size: 34px; block-size: 34px; border-radius: var(--radius-sm);
+  display: grid; place-items: center; background: var(--color-hero-hover); color: var(--color-hero-ink);
+}
+
+/* ---------- Form card ---------- */
+.pub[data-mode="product"] .auth-stage__main { display: flex; flex-direction: column; justify-content: center; gap: var(--space-4); min-inline-size: 0; }
+.pub[data-mode="product"] .auth-stage__card {
+  background: var(--color-surface); border: 1px solid var(--color-line); border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1); padding: var(--space-8);
+  display: flex; flex-direction: column; gap: var(--space-6);
+}
+.pub[data-mode="product"] .auth-stage .auth-head h1 { margin: 0; font-family: var(--font-display); font-size: var(--text-2xl); line-height: 1.25; color: var(--color-ink); }
+.pub[data-mode="product"] .auth-stage .auth-head .pub-lead { margin: 0; color: var(--color-muted); font-size: var(--text-md); }
+/* the form sits in the card: no second box */
+.pub[data-mode="product"] .auth-stage .auth-form { padding: 0; border: 0; background: transparent; gap: var(--space-5); }
+.pub[data-mode="product"] .auth-stage .ui-input { min-block-size: 48px; border-radius: var(--radius-md); transition: border-color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard); }
+.pub[data-mode="product"] .auth-stage .ui-input:hover { border-color: var(--color-line-strong); }
+.pub[data-mode="product"] .auth-stage .ui-input:focus-visible { outline: none; border-color: var(--color-brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 22%, transparent); }
+.pub[data-mode="product"] .auth-stage .ui-input[aria-invalid="true"]:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-danger) 22%, transparent); }
+.pub[data-mode="product"] .auth-stage .auth-form .ui-btn--primary { min-block-size: 50px; border-radius: var(--radius-md); font-size: var(--text-md); transition: transform var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard); }
+.pub[data-mode="product"] .auth-stage .auth-form .ui-btn--primary:hover { transform: translateY(-1px); }
+.pub[data-mode="product"] .auth-stage .auth-form .ui-btn--primary:active { transform: translateY(0); }
+.pub[data-mode="product"] .auth-stage .auth-form__aside { margin: calc(var(--space-2) * -1) 0 0; display: flex; justify-content: flex-end; }
+.pub[data-mode="product"] .auth-stage .auth-form__aside a, .pub[data-mode="product"] .auth-stage__foot a { color: var(--color-brand); font-weight: var(--weight-semibold); text-decoration: none; }
+.pub[data-mode="product"] .auth-stage .auth-form__aside a:hover, .pub[data-mode="product"] .auth-stage__foot a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.pub[data-mode="product"] .auth-stage .auth-form__terms { padding: var(--space-4); border-radius: var(--radius-md); background: var(--color-surface-2); border: 1px solid var(--color-line); }
+.pub[data-mode="product"] .auth-stage .auth-form__terms .auth-form__aside { margin: 0; justify-content: flex-start; flex-wrap: wrap; gap: var(--space-1); }
+.pub[data-mode="product"] .auth-stage .auth-form__summary { margin: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-danger-soft); }
+.pub[data-mode="product"] .auth-stage .ui-state { border-radius: var(--radius-md); }
+.pub[data-mode="product"] .auth-stage__foot { text-align: center; color: var(--color-muted); font-size: var(--text-sm); }
+.pub[data-mode="product"] .auth-stage__foot p { margin: 0; }
+
+/* ---------- Live password guidance ---------- */
+.pub[data-mode="product"] .auth-hints { list-style: none; margin: calc(var(--space-2) * -1) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
+.pub[data-mode="product"] .auth-hints li { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--text-xs); color: var(--color-muted); transition: color var(--duration-base) var(--ease-standard); }
+.pub[data-mode="product"] .auth-hints li.is-ok { color: var(--color-success); font-weight: var(--weight-medium); }
+
+/* ---------- Motion ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .pub[data-mode="product"] .auth-stage__card { animation: auth-in 320ms var(--ease-standard) both; }
+  .pub[data-mode="product"] .auth-stage__brand { animation: auth-in 320ms var(--ease-standard) both; animation-delay: 40ms; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pub[data-mode="product"] .auth-stage .auth-form .ui-btn--primary, .pub[data-mode="product"] .auth-stage .auth-form .ui-btn--primary:hover { transform: none; transition: none; }
+}
+@keyframes auth-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* ---------- Tablet and phone: one column, a slim brand strip above the card ---------- */
+@media (max-width: 880px) {
+  .pub[data-mode="product"] .auth-stage { padding-block: var(--space-5) var(--space-8); }
+  .pub[data-mode="product"] .auth-stage__wrap { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); max-inline-size: 560px; }
+  .pub[data-mode="product"] .auth-stage__brand {
+    flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4);
+    padding: var(--space-5);
+  }
+  .pub[data-mode="product"] .auth-stage__name { margin: 0; font-size: var(--text-xl); }
+  .pub[data-mode="product"] .auth-stage__tagline { flex-basis: 100%; font-size: var(--text-sm); max-inline-size: none; }
+  .pub[data-mode="product"] .auth-stage__tagline::before { display: none; }
+  .pub[data-mode="product"] .auth-stage__points { display: none; }
+}
+@media (max-width: 480px) {
+  .pub[data-mode="product"] .auth-stage__card { padding: var(--space-5); gap: var(--space-5); border-radius: var(--radius-md); }
+  .pub[data-mode="product"] .auth-stage .auth-head h1 { font-size: var(--text-xl); }
+}
+
+/* Found while redesigning (2026-11-17): a password field is dir="ltr" while its show/hide button sits on
+   the page's inline end; on an Arabic (RTL) page the dots ran under the button. Fixed here for the
+   product's public pages; the same field elsewhere is reported, not changed. */
+:root[dir="rtl"] .pub[data-mode="product"] .has-trailing .ui-input[dir="ltr"] {
+  padding-inline-start: calc(var(--control-height) + var(--space-1));
+  padding-inline-end: var(--space-3);
+}
+/* a long form: the brand panel stays in view instead of stretching */
+@media (min-width: 881px) {
+  .pub[data-mode="product"] .auth-stage__wrap { align-items: start; }
+  .pub[data-mode="product"] .auth-stage__brand { position: sticky; inset-block-start: calc(68px + var(--space-6)); min-block-size: 480px; }
+}
+
+/* ---------- The e-mail link landing (confirm, reset, invitation): same card, outside the site frame ---------- */
+.auth-callback { min-block-size: 100vh; display: grid; place-items: center; padding: var(--space-6) var(--space-4); background: var(--color-bg); }
+.auth-callback__card {
+  inline-size: min(100%, 460px); display: flex; flex-direction: column; align-items: center; gap: var(--space-5);
+  padding: var(--space-8) var(--space-6); text-align: center;
+  background: var(--color-surface); border: 1px solid var(--color-line); border-radius: var(--radius-lg); box-shadow: var(--shadow-1);
+  border-block-start: 3px solid var(--color-brand);
+}
+.auth-callback__card .auth-form { padding: 0; border: 0; background: transparent; inline-size: 100%; }
+.auth-callback__links { margin: 0; }
+.auth-callback__links a { color: var(--color-brand); font-weight: var(--weight-semibold); }

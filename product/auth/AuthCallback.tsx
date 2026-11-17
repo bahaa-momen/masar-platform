@@ -4,6 +4,8 @@ import { productStore } from '../i18n/store';
 import { ErrorState, Spinner } from '../../src/components/states';
 import { browserClient } from '../supabase/client';
 import { isConfigured } from '../supabase/config';
+import { LogoMark } from '../../src/components/brand/Logo';
+import './auth-stage.css';
 
 /**
  * Landing point of every e-mail link (confirm sign-up, reset password, invitation).
@@ -47,16 +49,20 @@ function Inner() {
     })();
   }, []);
 
+  // Owner's authentication brief (2026-11-17): the e-mail link landing in the same card style
   return (
-    <main id="main" className="pub-container" style={{ paddingBlock: 'var(--space-9)' }}>
-      {failed
-        ? (
-          <div className="auth-form">
-            <ErrorState title={t('product.callback.failedTitle')} description={t('product.callback.failed')} />
-            <p><a href="/#login">{t('auth.account.toLogin')}</a> · <a href="/#forgot-password">{t('auth.login.forgot')}</a></p>
-          </div>
-        )
-        : <Spinner label={t('product.callback.working')} />}
+    <main id="main" className="auth-callback" data-testid="auth-callback" data-state={failed ? 'failed' : 'working'}>
+      <div className="auth-callback__card">
+        <span className="auth-callback__mark"><LogoMark size={44} /></span>
+        {failed
+          ? (
+            <div className="auth-form">
+              <ErrorState title={t('product.callback.failedTitle')} description={t('product.callback.failed')} />
+              <p className="auth-callback__links"><a href="/#login">{t('auth.account.toLogin')}</a> · <a href="/#forgot-password">{t('auth.login.forgot')}</a></p>
+            </div>
+          )
+          : <Spinner label={t('product.callback.working')} />}
+      </div>
     </main>
   );
 }

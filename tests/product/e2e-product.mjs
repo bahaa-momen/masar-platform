@@ -124,7 +124,11 @@ async function register(page, name, email) {
   await go(page, '#register');
   await page.fill('input[name=fullName]', name);
   await page.fill('input[name=email]', email);
+  // Owner's authentication brief (2026-11-17): the two-panel stage and the live password guidance
+  if (await page.locator('.auth-stage__brand').count() !== 1) throw new Error('register: the brand panel is missing');
   await page.fill('input[name=password]', PASS);
+  const unmet = await page.locator('[data-testid=password-hints] [data-ok=false]').count();
+  if (unmet !== 0) throw new Error(`register: ${unmet} password hint(s) not met for a valid password`);
   await page.fill('input[name=confirm]', PASS);
   await page.check('input[name=terms]', { force: true });
   await page.click('form.auth-form button[type=submit]');

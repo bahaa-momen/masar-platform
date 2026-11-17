@@ -1980,6 +1980,19 @@
       "password": "New password",
       "confirm": "Confirm the new password",
       "submit": "Save password"
+    },
+    "stage": {
+      "tagline": "Everything your academic journey needs, in one integrated system.",
+      "p1": "Your timetable, lectures, tasks and exams in one place.",
+      "p2": "Your study data is yours alone; the administration does not see it.",
+      "p3": "On phone and computer, in Arabic and English.",
+      "hint": {
+        "length": "At least {n} characters",
+        "letter": "At least one letter",
+        "digit": "At least one number",
+        "met": "(met)",
+        "notMet": "(not met yet)"
+      }
     }
   },
   "product": {

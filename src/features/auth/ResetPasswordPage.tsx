@@ -8,6 +8,8 @@ import { rules } from '../../lib/validation';
 import { formatNumber } from '../../lib/format';
 import { useAuth } from '../../services/auth';
 import { AuthShell } from './AuthShell';
+import { PasswordHints } from './AuthStage';
+import { useProductMode } from '../../lib/productMode';
 import { bindField } from './fieldBinding';
 
 const MIN_PASSWORD = 8;
@@ -18,6 +20,7 @@ const MIN_PASSWORD = 8;
  */
 export function ResetPasswordPage() {
   const { t, fmt } = useApp();
+  const product = useProductMode(); // owner's authentication brief: live password guidance in the product
   const { service, session } = useAuth();
   const [state, setState] = useState<'form' | 'done' | 'failed'>('form');
   const schema = useMemo(() => ({
@@ -39,7 +42,7 @@ export function ResetPasswordPage() {
 
   if (!session) {
     return (
-      <AuthShell title={t('auth.reset.title')} lead={t('auth.reset.noSession')}
+      <AuthShell stage title={t('auth.reset.title')} lead={t('auth.reset.noSession')}
         footer={<p><AppLink to="forgot-password">{t('auth.reset.again')}</AppLink></p>}>
         <div><ButtonLink to="login" variant="primary" icon="user">{t('auth.account.toLogin')}</ButtonLink></div>
       </AuthShell>
@@ -47,7 +50,7 @@ export function ResetPasswordPage() {
   }
 
   return (
-    <AuthShell title={t('auth.reset.title')} lead={state === 'done' ? undefined : t('auth.reset.lead')}
+    <AuthShell stage title={t('auth.reset.title')} lead={state === 'done' ? undefined : t('auth.reset.lead')}
       footer={<p><AppLink to="account">{t('auth.reset.toAccount')}</AppLink></p>}>
       {state === 'done' ? (
         <div className="auth-form" data-testid="reset-done">
@@ -57,7 +60,8 @@ export function ResetPasswordPage() {
       ) : (
         <form className="auth-form" noValidate onSubmit={onSubmit} aria-labelledby="page-title">
           {state === 'failed' && <ErrorState title={t('auth.reset.failedTitle')} description={t('auth.reset.failed')} />}
-          <PasswordField label={t('auth.reset.password')} autoComplete="new-password" hint={t('auth.register.passwordRules', { n: formatNumber(MIN_PASSWORD, fmt) })} {...bindField(f, t, 'password')} />
+          <PasswordField label={t('auth.reset.password')} autoComplete="new-password" hint={product ? undefined : t('auth.register.passwordRules', { n: formatNumber(MIN_PASSWORD, fmt) })} {...bindField(f, t, 'password')} />
+          {product && <PasswordHints value={f.values.password} min={MIN_PASSWORD} />}
           <PasswordField label={t('auth.reset.confirm')} autoComplete="new-password" {...bindField(f, t, 'confirm')} />
           <Button type="submit" variant="primary" fullWidth loading={f.submitting}>{t('auth.reset.submit')}</Button>
         </form>
