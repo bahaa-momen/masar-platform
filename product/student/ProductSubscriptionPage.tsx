@@ -5,6 +5,7 @@ import { formatDate, formatDuration, formatNumber, formatTime } from '../../src/
 import { useNow } from '../../src/lib/useNow';
 import { PageHeader, useAccess } from '../../src/features/app/common';
 import { PlansCard } from './PlansCard';
+import { LiveContactProvider } from '../LiveContact';
 
 /**
  * Same as the approved 1D subscription page (src/features/app/pages/Mine.tsx → SubscriptionPage), copied so the
@@ -34,7 +35,8 @@ export function ProductSubscriptionPage() {
           <p className="st-small st-muted st-mt">{t('student.sub.realClock')}</p>
         </Card>
         {/* Pricing A: the plans, her plan, and subscribing on WhatsApp */}
-        <PlansCard />
+        {/* the student app is outside the public pages' contact provider: load the owner's numbers here */}
+        <LiveContactProvider><PlansCard /></LiveContactProvider>
         <Card title={t('student.sub.actions')} headingLevel={2}>
           <div className="st-stack">
             <p>{t('student.sub.actionsDesc')}</p>
