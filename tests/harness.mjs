@@ -49,4 +49,10 @@ export async function startHarness() {
 }
 
 export const assert = (c, msg) => { if (!c) throw new Error(msg); };
-export const setRadio = (page, name, value) => page.check(`input[name="${name}"][value="${value}"]`, { force: true });
+/** A radio of the simulation panel. Retried briefly: right after a language switch the panel re-renders under the click (seen in CI, 2026-11-17). */
+export const setRadio = async (page, name, value) => {
+  const sel = `input[name="${name}"][value="${value}"]`;
+  for (let i = 0; ; i++) {
+    try { await page.check(sel, { force: true }); return; } catch (e) { if (i >= 2) throw e; await page.waitForTimeout(250); }
+  }
+};
