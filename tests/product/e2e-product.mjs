@@ -361,6 +361,9 @@ await test('Student (active): real structure, no sample data; settings saved to 
   await go(page, '#app/settings');
   await page.waitForSelector('[data-testid=prefs-status][data-state=idle]', { timeout: 15000 });
   await page.locator('input[name=prod-lang][value=en]').check({ force: true });
+  // the whole app re-renders in English right after this click: wait for it before the next radio (flaky in CI otherwise)
+  await page.waitForFunction(() => document.documentElement.lang === 'en', null, { timeout: 15000 });
+  await page.waitForTimeout(300);
   await page.locator('input[name=prod-week][value="1"]').check({ force: true });
   await page.waitForSelector('[data-testid=prefs-status][data-state=saved]', { timeout: 15000 });
   const row = sql(`select language || '|' || week_starts_on from public.student_preferences where user_id = '${studentId}'`);
