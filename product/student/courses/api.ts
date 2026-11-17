@@ -1780,6 +1780,8 @@ export interface NotifySources {
   noticeDays: number[];
   /** Phase 11E (Q-107 a): her tickets with a team reply she has not opened yet */
   ticketReplies?: { id: string; subject: string; at: string }[];
+  /** Phase 11H: a pending deletion request started by the administration, or a recent rejection (30 days) */
+  deletions?: { id: string; kind: 'staff' | 'rejected'; reason: string; at: string }[];
 }
 
 const NOTIFY_SETTINGS_COLS = 'id,disabled,lecture_minutes,task_hours,exam_days,browser,quiet_on,quiet_from,quiet_to';
@@ -1843,6 +1845,9 @@ export async function loadNotifySources(today: string): Promise<NotifySources> {
   // Phase 11E: support replies (a separate read: a failure here never empties the rest of the bell)
   const tickets = await run(db.from('support_tickets').select('id,subject,last_staff_at,student_seen_at').not('last_staff_at', 'is', null)
     .neq('status', 'closed').order('last_staff_at', { ascending: false }).limit(50)).catch(() => []) as Row[];
+  // Phase 11H: deletion requests started by staff (pending) or rejected in the last 30 days (a separate read too)
+  const deletions = await run(db.from('deletion_requests').select('id,status,requested_by,staff_reason,requested_at,reject_reason,rejected_at')
+    .or(`and(status.eq.pending,requested_by.not.is.null),and(status.eq.rejected,rejected_at.gte."${at(now - 30 * day)}")`).limit(5)).catch(() => []) as Row[];
   const archived = new Set((decks as Row[]).filter((d) => d.archived_at).map((d) => String(d.id)));
   const rem = (reminders as Row[]).map(toReminder);
   const [rTasks, rExams, rLectures, rEvents] = await Promise.all([
@@ -1866,6 +1871,9 @@ export async function loadNotifySources(today: string): Promise<NotifySources> {
     noticeDays: days.length ? days : [7, 3, 1],
     ticketReplies: tickets.filter((r) => String(r.last_staff_at) > String(r.student_seen_at))
       .map((r) => ({ id: String(r.id), subject: String(r.subject ?? ''), at: new Date(String(r.last_staff_at)).toISOString() })),
+    deletions: deletions.map((r) => r.status === 'rejected'
+      ? { id: String(r.id), kind: 'rejected' as const, reason: String(r.reject_reason ?? ''), at: new Date(String(r.rejected_at)).toISOString() }
+      : { id: String(r.id), kind: 'staff' as const, reason: String(r.staff_reason ?? ''), at: new Date(String(r.requested_at)).toISOString() }),
   };
 }
 

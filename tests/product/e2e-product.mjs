@@ -305,11 +305,18 @@ await test('Owner: activate the student for 30 days from the dashboard → datab
   await ctx.close();
 });
 
-await test('Owner: student deletion is explained, not offered (D-08)', async () => {
+await test('Owner: a student page offers "start a deletion request" (11H) — a written reason is required, nothing starts by opening it (D-08)', async () => {
   const { page, ctx } = await ownerPage();
   await go(page, `#admin/students/${studentId}`);
-  await page.waitForSelector('[data-action=delete]');
-  assert(await page.locator('[data-action=delete]').isDisabled() || (await page.locator('[data-action=delete]').getAttribute('aria-disabled')) === 'true', 'delete button is active');
+  await page.waitForSelector('[data-testid=deletion-start]');
+  assert((await page.locator('[data-testid=deletion-start]').getAttribute('aria-disabled')) !== 'true', 'the owner cannot start a deletion request');
+  await page.click('[data-testid=deletion-start]');
+  await page.waitForSelector('[data-testid=deletion-start-reason]');
+  assert((await page.locator('[data-testid=deletion-start-confirm]').getAttribute('aria-disabled')) === 'true', 'a request can start without a reason');
+  await page.fill('[data-testid=deletion-start-reason]', 'قصير');
+  assert((await page.locator('[data-testid=deletion-start-confirm]').getAttribute('aria-disabled')) === 'true', 'a request can start with a too short reason');
+  await page.keyboard.press('Escape');
+  assert(sql(`select count(*) from public.deletion_requests where student_id = '${studentId}'`) === '0', 'opening the dialog started a request');
   await ctx.close();
 });
 
@@ -3491,6 +3498,26 @@ await test('Search, quick add, ideas and templates (8B): Ctrl+K finds a task (Ar
     await C('[data-testid=quick-save]');
     await waitClosed(page, 'quick-form');
     await waitSql(`select count(*) from public.exams where owner = '${studentId}' and course_id = '${courseA}' and to_char(starts_at at time zone 'Asia/Hebron', 'YYYY-MM-DD HH24:MI') = '${isoIn(12)} 09:00'`, '1', 'quick exam not stored');
+    // 11H (decision A): one lecture from quick add — course required, an online lecture's link checked, stored as given
+    await menu('lecture');
+    await W('[data-testid=quick-form][data-kind=lecture]');
+    await C('[data-testid=quick-save]');
+    await W('select[name=quick-course][aria-invalid=true]');
+    await page.selectOption('select[name=quick-course]', courseA);
+    await page.fill('input[name=quick-title]', 'محاضرة-سريعة');
+    await page.fill('input[name=quick-date]', isoIn(41));
+    await page.fill('input[name=quick-time]', '10:30');
+    await page.selectOption('select[name=quick-delivery]', 'online');
+    await page.fill('input[name=quick-meeting-url]', 'not a link');
+    await C('[data-testid=quick-save]');
+    await W('input[name=quick-meeting-url][aria-invalid=true]');
+    await page.fill('input[name=quick-meeting-url]', 'meet.google.com/abc-defg-hij');
+    await axeScan(page, 'quick-add-lecture', found);
+    await C('[data-testid=quick-save]');
+    await waitClosed(page, 'quick-form');
+    await waitSql(`select delivery || '|' || meeting_url || '|' || duration_minutes || '|' || to_char(starts_at at time zone 'Asia/Hebron', 'YYYY-MM-DD HH24:MI') from public.lectures where owner = '${studentId}' and title = 'محاضرة-سريعة' and course_id = '${courseA}'`,
+      `online|https://meet.google.com/abc-defg-hij|60|${isoIn(41)} 10:30`, 'quick lecture not stored');
+    sql(`delete from public.lectures where owner = '${studentId}' and title = 'محاضرة-سريعة'`); // keeps later counts as they were
     await menu('event');
     await W('[data-testid=quick-form][data-kind=event]');
     await page.fill('input[name=quick-title]', 'موعد-سريع');
@@ -4040,18 +4067,23 @@ await test('Assistant (9B): off by default (no input, no AI button, what works w
   try {
     await login(page, STUDENT);
     await page.waitForFunction(() => location.hash === '#account');
+    // 11H (decision «ب»): switched off by the owner = no trace in the student's app
     await go(page, '#app/assistant');
-    await waitNamed(page, '[data-testid=product-assistant][data-state=off]', { timeout: 20000 });
-    assert(await page.locator('[data-testid=product-planned]').count() === 0, 'the assistant is still the planned page');
-    assert(await page.locator('.st-nav__link[data-section=assistant] .st-nav__soon').count() === 0, 'assistant still "soon" in the menu');
-    assert(await page.locator('[data-testid=product-assistant] textarea, [data-testid=ai-agree]').count() === 0, 'an input or a button while the assistant is off');
-    assert(await page.locator('[data-testid=ai-now] a').count() === 3, 'what works without AI');
-    await axeScan(page, 'assistant-off', found);
-    // the owner turned it on, but the key is not set on the server
+    await waitNamed(page, '[data-page=not-found]', { timeout: 20000 });
+    assert(await page.locator('[data-testid=product-assistant]').count() === 0, '11H: the assistant page shows while it is off');
+    assert(await page.locator('.st-nav__link[data-section=assistant]').count() === 0, '11H: the assistant is in the menu while it is off');
+    assert(await page.locator('.st-nav__link[data-section=home]').count() > 0, '11H: the rest of the menu is there');
+    // the owner turned it on, but the key is not set on the server: the page exists and says it is not ready
     sql(`update public.platform_settings set ai_enabled = true where id = 1`);
     await stubAi(page, false);
     await page.reload();
     await waitNamed(page, '[data-testid=product-assistant][data-state=off]', { timeout: 20000 });
+    assert(await page.locator('[data-testid=product-planned]').count() === 0, 'the assistant is still the planned page');
+    assert(await page.locator('.st-nav__link[data-section=assistant]').count() > 0, '11H: on = in the menu again');
+    assert(await page.locator('.st-nav__link[data-section=assistant] .st-nav__soon').count() === 0, 'assistant still "soon" in the menu');
+    assert(await page.locator('[data-testid=product-assistant] textarea, [data-testid=ai-agree]').count() === 0, 'an input or a button while the assistant is off');
+    assert(await page.locator('[data-testid=ai-now] a').count() === 3, 'what works without AI');
+    await axeScan(page, 'assistant-off', found);
     // with the key: consent first
     await page.unroute('**/functions/v1/ai');
     await stubAi(page, true);
@@ -5557,6 +5589,57 @@ await test('D-27: first load of the home page (JS+CSS, gzip) within the limits',
 });
 
 // ------------------------------------------------------------------ Phase 11D — runs last: it deletes the main test student for good
+await test('Account deletion by the administration (11H): the owner starts a request for the student with a reason → the student sees it (bell + my data) and nothing is deleted; the owner rejects it with a reason → the student sees the rejection and may ask again; all in the audit log; axe', async () => {
+  const NEW_PASS = 'New-pass-2026';
+  const rows0 = sql(`select count(*) from public.tasks where owner = '${studentId}'`);
+  const found = [];
+  const o = await ownerPage();
+  let s;
+  try {
+    await go(o.page, `#admin/students/${studentId}`);
+    await waitNamed(o.page, '[data-testid=deletion-start]', { timeout: 20000 });
+    await o.page.click('[data-testid=deletion-start]');
+    await o.page.fill('[data-testid=deletion-start-reason]', 'طلبت الحذف عبر واتساب');
+    await axeScan(o.page, 'admin-deletion-start', found);
+    await o.page.click('[data-testid=deletion-start-confirm]');
+    await waitSql(`select status || '|' || staff_reason || '|' || (requested_by is not null)::text from public.deletion_requests where student_id = '${studentId}' and status = 'pending'`, 'pending|طلبت الحذف عبر واتساب|true', 'the staff request did not start');
+    assert(sql(`select count(*) from public.tasks where owner = '${studentId}'`) === rows0, 'starting deleted something');
+    // the student sees it, with the reason
+    s = await newPage();
+    await login(s.page, STUDENT, NEW_PASS);
+    await s.page.waitForFunction(() => location.hash === '#account');
+    await go(s.page, '#my-data');
+    await waitNamed(s.page, '[data-testid=deletion-pending] [data-testid=deletion-staff-reason]', { timeout: 20000 });
+    assert((await s.page.locator('[data-testid=deletion-pending]').innerText()).includes('طلبت الحذف عبر واتساب'), 'the student does not see the reason');
+    await axeScan(s.page, 'my-data-staff-request', found);
+    // the owner rejects it (the list shows who started it)
+    await go(o.page, '#admin/students');
+    const row = `[data-testid=deletion-row][data-student="${studentId}"]`;
+    await waitNamed(o.page, `${row} [data-testid=deletion-by-staff]`, { timeout: 20000 });
+    await o.page.click(`${row} [data-testid=deletion-reject]`);
+    await waitNamed(o.page, '[data-testid=deletion-reject-reason]');
+    assert((await o.page.locator('[data-testid=deletion-reject-confirm]').getAttribute('aria-disabled')) === 'true', 'a rejection without a reason');
+    await o.page.fill('[data-testid=deletion-reject-reason]', 'راجعنا الطلب: اشتراكك فعّال، راسلنا أولًا');
+    await axeScan(o.page, 'admin-deletion-reject', found);
+    await o.page.click('[data-testid=deletion-reject-confirm]');
+    await waitSql(`select status from public.deletion_requests where student_id = '${studentId}' order by requested_at desc limit 1`, 'rejected', 'not rejected');
+    await waitNamed(o.page, '[data-testid=deletion-none]', { timeout: 20000 });
+    // the student sees the rejection and can ask again
+    await s.page.reload();
+    await waitNamed(s.page, '[data-testid=deletion-card][data-state=none] [data-testid=deletion-rejected]', { timeout: 20000 });
+    assert((await s.page.locator('[data-testid=deletion-rejected]').innerText()).includes('اشتراكك فعّال'), 'the student does not see the rejection reason');
+    assert(await s.page.locator('[data-testid=deletion-ask]').count() === 1, 'the student cannot ask again');
+    assert(sql(`select string_agg(action, ',' order by id) from public.audit_log where target_id = '${studentId}' and action like 'student.delete_%'`) === 'student.delete_request_staff,student.delete_reject', 'the audit trail of 11H');
+    assert(sql(`select count(*) from public.tasks where owner = '${studentId}'`) === rows0, 'rejecting deleted something');
+    const bad = found.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    assert(!bad.length, `axe: ${JSON.stringify(bad)}`);
+    return 'started with a reason, seen by the student, rejected with a reason, seen, nothing deleted, audited, axe';
+  } finally {
+    if (s) await s.ctx.close();
+    await o.ctx.close();
+  }
+});
+
 await test('Account deletion (11D): a locked student still reaches "my data" and asks — nothing is deleted; cancels, asks again; the owner sees the request but cannot approve inside the 14 days; after them the owner approves by typing the e-mail → every academic row, ticket and file of the student is gone, the account card names nobody, sign-in is refused, the subscription and the audit trail stay, and no other account lost anything; axe', async () => {
   const NEW_PASS = 'New-pass-2026'; // set by the password-reset test
   const rowsOf = (id) => Number(sql(`select coalesce(sum((xpath('/row/c/text()', query_to_xml(format('select count(*) as c from public.%I where owner = %L', t, '${id}'), false, true, '')))[1]::text::bigint), 0) from unnest(private.academic_tables()) t`));
@@ -5585,13 +5668,13 @@ await test('Account deletion (11D): a locked student still reaches "my data" and
     await s.page.fill('textarea[name=note]', 'اختبار الحذف');
     await s.page.click('[data-testid=deletion-confirm]');
     await waitNamed(s.page, '[data-testid=deletion-pending]', { timeout: 20000 });
-    assert(sql(`select status || ':' || (grace_until > now() + interval '13 days')::text from public.deletion_requests where student_id = '${studentId}'`) === 'pending:true', 'the request is not pending for 14 days');
+    assert(sql(`select status || ':' || (grace_until > now() + interval '13 days')::text from public.deletion_requests where student_id = '${studentId}' and status = 'pending'`) === 'pending:true', 'the request is not pending for 14 days');
     assert(rowsOf(studentId) === before.rows && objectsOf(studentId) === before.objects, 'asking deleted something');
     await s.page.screenshot({ path: `${SHOTS}/99-my-data-11d.png`, fullPage: true });
     // change of mind, then ask again
     await s.page.click('[data-testid=deletion-cancel]');
     await waitNamed(s.page, '[data-testid=deletion-card][data-state=none]', { timeout: 20000 });
-    assert(sql(`select status from public.deletion_requests where student_id = '${studentId}'`) === 'cancelled', 'not cancelled');
+    assert(sql(`select status from public.deletion_requests where student_id = '${studentId}' order by requested_at desc limit 1`) === 'cancelled', 'not cancelled');
     await s.page.click('[data-testid=deletion-ask]');
     await s.page.fill('[data-testid=deletion-word]', tr('product.myData.delete.word'));
     await s.page.click('[data-testid=deletion-confirm]');
@@ -5642,7 +5725,7 @@ await test('Account deletion (11D): a locked student still reaches "my data" and
     assert(sql(`select count(*) from public.profiles where lower(email) = '${STUDENT}'`) === '0' && sql(`select count(*) from auth.users where lower(email) = '${STUDENT}'`) === '0', 'the e-mail is still on record');
     // … what must stay, stays …
     assert(sql(`select count(*) from public.subscriptions where student_id = '${studentId}'`) === before.subs, 'the subscription record was deleted');
-    assert(sql(`select string_agg(action, ',' order by id) from public.audit_log where target_id = '${studentId}' and action like 'student.delete_%'`) === 'student.delete_request,student.delete_cancel,student.delete_request,student.delete_approve,student.delete_done', 'the audit trail of the deletion');
+    assert(sql(`select string_agg(action, ',' order by id) from public.audit_log where target_id = '${studentId}' and action like 'student.delete_%'`) === 'student.delete_request_staff,student.delete_reject,student.delete_request,student.delete_cancel,student.delete_request,student.delete_approve,student.delete_done', 'the audit trail of the deletion');
     assert(Number(sql(`select count(*) from public.audit_log where target_id = '${studentId}'`)) > 5, 'earlier audit entries were removed');
     assert(sql(`select count(*) from public.audit_log where (target_id = '${studentId}' or actor_id = '${studentId}') and (coalesce(before::text, '') || coalesce(after::text, '')) ilike '%${STUDENT}%'`) === '0', 'Q-108 a: the e-mail is still in the audit log');
     // … and nobody else lost anything

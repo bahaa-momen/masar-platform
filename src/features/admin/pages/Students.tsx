@@ -151,7 +151,7 @@ function DeleteDialog({ st, onClose }: { st: Student; onClose: () => void }) {
  * shown here. Opening the page records an "admin access" entry in the audit log.
  */
 export function StudentDetail({ id }: { id: string }) {
-  const { StudentStorage, StudentAvatar, StudentAi, StudentExceptional } = useAdminMode();
+  const { StudentStorage, StudentAvatar, StudentAi, StudentExceptional, StudentDeletionStart } = useAdminMode();
   const { t, tx, when, day, staffName, fmt } = useAdminText();
   const { state, now, dispatch, actorId, can } = useAdmin();
   const product = useProductMode(); // Phase 2: deletion waits for D-08
@@ -205,8 +205,10 @@ export function StudentDetail({ id }: { id: string }) {
               {st.status === 'suspended'
                 ? <PermButton perm="users.suspend" variant="primary" onClick={() => run({ type: 'student.reactivate', id: st.id }, 'admin.students.reactivated', { name: tx(st.name) })} data-action="reactivate">{t('admin.students.reactivate')}</PermButton>
                 : <PermButton perm="users.suspend" variant="secondary" onClick={() => setDialog('suspend')} data-action="suspend">{t('admin.students.suspend')}</PermButton>}
-              <PermButton perm="users.delete" variant="danger" icon="trash" onClick={() => setDialog('delete')} data-action="delete"
-                reason={product ? t('product.admin.deleteLater') : st.linked ? t('admin.students.linkedNoDelete') : null}>{t('admin.students.delete')}</PermButton>
+              {StudentDeletionStart ? <StudentDeletionStart studentId={st.id} /> : (
+                <PermButton perm="users.delete" variant="danger" icon="trash" onClick={() => setDialog('delete')} data-action="delete"
+                  reason={product ? t('product.admin.deleteLater') : st.linked ? t('admin.students.linkedNoDelete') : null}>{t('admin.students.delete')}</PermButton>
+              )}
             </div>
             <Select label={t('admin.students.responsible')} value={st.responsible ?? ''} placeholder={t('admin.common.unassigned')} options={staffOpts} name="responsible"
               disabled={!can('users.create')} disabledReason={!can('users.create') ? t('admin.perm.missing', { perm: t('admin.perms.users.create') }) : undefined}

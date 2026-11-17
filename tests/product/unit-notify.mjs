@@ -195,6 +195,17 @@ test('Q-107 a: an unread support reply is in the bell, always on, opening the ti
   assert.equal(n.title, 'لا يظهر الملف');
 });
 
+test('11H: a deletion started by staff (danger) or a rejection is in the bell, always on, opening my data', () => {
+  const list = build({ deletions: [{ id: 'D1', kind: 'staff', reason: 'طلب عبر واتساب', at: ahead(-60e3) }, { id: 'D0', kind: 'rejected', reason: 'اشتراك فعّال', at: ahead(-120e3) }],
+    settings: settings({ disabled: ['tasks', 'lectures', 'exams', 'review', 'reminders', 'planning', 'achievements'] }) });
+  const s = list.find((x) => x.kind === 'deletion_staff');
+  const r = list.find((x) => x.kind === 'deletion_rejected');
+  assert.ok(s && r, 'missing deletion notices');
+  assert.deepEqual([s.category, s.href, s.tone, s.title], ['support', '#my-data', 'danger', 'طلب عبر واتساب']);
+  assert.deepEqual([r.category, r.href, r.tone, r.title], ['support', '#my-data', 'info', 'اشتراك فعّال']);
+  assert.notEqual(s.key, r.key);
+});
+
 test('the reminder form: a date and time in the future (two years at most), a free reminder needs its note, the student\'s zone', () => {
   const d = m.defaultReminderDraft(NOW, ZONE);
   assert.deepEqual(d, { date: '2026-11-18', time: '11:00', note: '' });

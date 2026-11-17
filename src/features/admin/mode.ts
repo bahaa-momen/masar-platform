@@ -41,6 +41,8 @@ export interface AdminMode {
   AccessPage?: ComponentType;
   /** Phase 11D (D-08), product only: the account deletion requests, for staff holding users.delete. */
   DeletionRequests?: ComponentType;
+  /** Phase 11H (decision D), product only: start a deletion request for the student (replaces the old disabled button). */
+  StudentDeletionStart?: ComponentType<{ studentId: string }>;
 }
 /** A product-only section exists only where the running mode provides its page. */
 export const hasProductPage = (m: Pick<AdminMode, 'PublicLibrary' | 'Announcements'>, id: AdminSectionId): boolean =>

@@ -12,6 +12,7 @@ import { StudentExceptional } from './ExceptionalAccess';
 import { OpsNumbers } from './OpsNumbers';
 import { DeletionRequests } from './DeletionRequests';
 import { AccessPage } from './AccessPage';
+import { StudentDeletionStart } from './StudentDeletionStart';
 
 /** Sections built in a later phase on real data (Phase 0 roadmap). */
 const LATER = {} as const;
@@ -22,7 +23,7 @@ export function AdminArea() {
     <MfaGate>
       <AdminApp Provider={LiveAdminStoreProvider} live later={LATER} StaffActions={StaffMfaReset}
         StudentStorage={StudentStorage} StorageQuotaSetting={StorageQuotaSetting} PublicLibrary={PublicLibrary} Announcements={Announcements} StudentAvatar={StudentAvatar} AiSettings={AiSettings} StudentAi={StudentAi}
-        TicketExtras={TicketExtras} TicketCategories={TicketCategories} StudentExceptional={StudentExceptional} OpsNumbers={OpsNumbers} DeletionRequests={DeletionRequests} AccessPage={AccessPage} />
+        TicketExtras={TicketExtras} TicketCategories={TicketCategories} StudentExceptional={StudentExceptional} OpsNumbers={OpsNumbers} DeletionRequests={DeletionRequests} AccessPage={AccessPage} StudentDeletionStart={StudentDeletionStart} />
     </MfaGate>
   );
 }

@@ -23,13 +23,14 @@ export const KINDS = [
   'task_due', 'task_late', 'lecture_soon', 'exam_soon', 'review_due', 'reminder',
   'plan_missing', 'semester_end', 'goal_done', 'study_goal', 'sub_expiring', 'sub_readonly', 'announcement',
   'ticket_reply', // Phase 11E (Q-107 a)
+  'deletion_staff', 'deletion_rejected', // Phase 11H (decision D)
 ] as const;
 export type NoticeKind = (typeof KINDS)[number];
 export const CATEGORY_OF: Record<NoticeKind, Category> = {
   task_due: 'tasks', task_late: 'tasks', lecture_soon: 'lectures', exam_soon: 'exams', review_due: 'review', reminder: 'reminders',
   plan_missing: 'planning', semester_end: 'planning', goal_done: 'achievements', study_goal: 'achievements',
   sub_expiring: 'subscription', sub_readonly: 'subscription', announcement: 'announcements',
-  ticket_reply: 'support',
+  ticket_reply: 'support', deletion_staff: 'support', deletion_rejected: 'support',
 };
 export type Tone = 'info' | 'warning' | 'danger' | 'success';
 
@@ -179,6 +180,11 @@ export function buildNotices(i: BuildInput): Notice[] {
   // Phase 11E (Q-107 a): a reply from the support team the student has not opened yet (always on)
   for (const r of s.ticketReplies ?? []) {
     push({ key: `ticket:${r.id}:reply:${r.at}`, kind: 'ticket_reply', at: r.at, title: r.subject, courseName: '', n: 0, when: r.at, href: `#support/${r.id}`, tone: 'info' });
+  }
+
+  // Phase 11H: the administration started a deletion request for her, or rejected hers (always on)
+  for (const d of s.deletions ?? []) {
+    push({ key: `deletion:${d.id}:${d.kind}`, kind: d.kind === 'staff' ? 'deletion_staff' : 'deletion_rejected', at: d.at, title: d.reason, courseName: '', n: 0, when: d.at, href: '#my-data', tone: d.kind === 'staff' ? 'danger' : 'info' });
   }
 
   // announcements (always on; the database returns only those running now)

@@ -18,6 +18,7 @@ import { pingUsage } from '../usage';
 import { GROUPS, appHref, parseAppHash, sectionById, type AppPath, type SectionId } from '../../src/features/app/nav';
 import { ProductPlanned, PRODUCT_LIVE } from './ProductPlanned';
 import { ProductAssistant } from './assistant/AssistantPage';
+import { AssistantVisibilityProvider, sectionShown, useAssistantVisible } from './assistant/visibility';
 import { ExportPage } from '../export/ExportPage';
 import { OfflineRuntime, OfflineStrip } from '../offline/OfflineUi';
 import { ProductSettingsPage } from './ProductSettingsPage';
@@ -77,13 +78,14 @@ function NavLink({ id, current, onNavigate }: { id: SectionId; current: boolean;
 function NavGroups({ current, onNavigate, idPrefix }: { current: string; onNavigate?: () => void; idPrefix: string }) {
   const { t } = useApp();
   const { space } = useSpace();
+  const assistantOn = useAssistantVisible(); // 11H: off = no menu entry
   return (
     <>
       {GROUPS.map((g) => (
         <div key={g.id} className="st-nav__group" role="group" aria-labelledby={`${idPrefix}-${g.id}`}>
           <p id={`${idPrefix}-${g.id}`} className="st-nav__group-title">{t(`student.groups.${g.id}`)}</p>
           <ul className="st-nav__list">
-            {sortGroup(g.sections.map((s) => s.id), space.navOrder).map((id) => <li key={id}><NavLink id={id} current={current === id} onNavigate={onNavigate} /></li>)}
+            {sortGroup(g.sections.map((s) => s.id), space.navOrder).filter((id) => sectionShown(id, assistantOn)).map((id) => <li key={id}><NavLink id={id} current={current === id} onNavigate={onNavigate} /></li>)}
           </ul>
         </div>
       ))}
@@ -203,8 +205,15 @@ function pageFor(path: AppPath): { id: string; node: ReactNode } {
   if (s.id === 'review') return { id: s.id, node: <ProductReview rest={path.rest} /> };
   if (s.id === 'notifications') return { id: s.id, node: <ProductNotifications rest={path.rest} /> };
   if (s.id === 'space') return { id: s.id, node: <ProductSpace rest={path.rest} /> };
-  if (s.id === 'assistant') return { id: s.id, node: <ProductAssistant /> };
+  if (s.id === 'assistant') return { id: s.id, node: <AssistantGate /> };
   return { id: s.id, node: <ProductPlanned section={s} /> };
+}
+
+/** 11H (decision B): the assistant's page exists only while the owner keeps it on. */
+function AssistantGate() {
+  const on = useAssistantVisible();
+  if (on === null) return null;
+  return on ? <ProductAssistant /> : <AppNotFound />;
 }
 
 export function ProductStudentApp() {
@@ -240,7 +249,7 @@ export function ProductStudentApp() {
       {/* Phase 8A: the notifications too (the bell in the top bar, the reminders on the item pages). */}
       {/* Phase 11B: sends what waited when a connection is there, and says where things stand (the four states of §30). */}
       <OfflineRuntime /><OfflineStrip />
-      <FocusProvider><NotifyProvider><SpaceProvider><Shell current={page.id}>{page.node}</Shell></SpaceProvider></NotifyProvider></FocusProvider>
+      <FocusProvider><NotifyProvider><SpaceProvider><AssistantVisibilityProvider><Shell current={page.id}>{page.node}</Shell></AssistantVisibilityProvider></SpaceProvider></NotifyProvider></FocusProvider>
     </AccessProvider>
   );
 }

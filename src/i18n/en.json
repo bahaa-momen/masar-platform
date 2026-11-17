@@ -1223,7 +1223,9 @@
           "delete_request": "Account deletion requested (by the student)",
           "delete_cancel": "Student cancelled the deletion request",
           "delete_approve": "Account deletion approved",
-          "delete_done": "Account deleted for good"
+          "delete_done": "Account deleted for good",
+          "delete_request_staff": "Account deletion started (by staff)",
+          "delete_reject": "Account deletion request rejected"
         },
         "sub": {
           "create": "Subscription created",
@@ -4688,6 +4690,14 @@
           "ticket_reply": {
             "title": "New reply to your ticket: {title}",
             "detail": "Open the ticket to read the support team's reply."
+          },
+          "deletion_staff": {
+            "title": "The administration started a request to delete your account",
+            "detail": "Reason: {reason}. You can cancel it from “My data and privacy”."
+          },
+          "deletion_rejected": {
+            "title": "Your account deletion request was rejected",
+            "detail": "Reason: {reason}"
           }
         },
         "bell": {
@@ -4838,6 +4848,7 @@
         "add": "Quick add",
         "kinds": {
           "task": "Task",
+          "lecture": "Lecture",
           "exam": "Exam date",
           "reminder": "Study reminder",
           "event": "Personal appointment",
@@ -4845,6 +4856,7 @@
         },
         "titles": {
           "task": "Quick task",
+          "lecture": "Quick lecture",
           "exam": "Exam date",
           "event": "Personal appointment",
           "idea": "Idea or note"
@@ -4867,11 +4879,14 @@
         "later": "Complete the other details later on its page.",
         "done": {
           "task": "Task added. Complete it from «Tasks».",
+          "lecture": "The lecture was added. Complete its details in “Lectures”.",
           "exam": "Exam date added. Complete it from «Exams».",
           "event": "Appointment added to the calendar.",
           "idea": "Saved in the ideas box."
         },
-        "title": "Title"
+        "title": "Title",
+        "lectureTitle": "Title (optional)",
+        "lectureLater": "It lasts one hour. Add the room, number, topic and length later on the lecture’s page."
       },
       "space": {
         "desc": "Your own space: your picture and name, the platform arranged your way, and your ideas box.",
@@ -6366,7 +6381,8 @@
           "pending": "Waiting",
           "executing": "Deleting",
           "done": "Deleted",
-          "cancelled": "Cancelled by the student"
+          "cancelled": "Cancelled by the student",
+          "rejected": "Rejected"
         },
         "asked": "Asked on {at}",
         "waits": "{days} days left to change their mind (until {at})",
@@ -6391,7 +6407,26 @@
         "errMfa": "Two-step verification is required. Sign in again.",
         "errForbidden": "You do not have the permission to delete accounts.",
         "errClosed": "This request is closed (cancelled by the student, or carried out).",
-        "errOther": "The deletion did not finish. Nothing unintended was lost: press “Finish the deletion” to try again."
+        "errOther": "The deletion did not finish. Nothing unintended was lost: press “Finish the deletion” to try again.",
+        "byStaff": "Started by staff:",
+        "reject": "Reject the request",
+        "rejectTitle": "Reject the deletion request",
+        "rejectBody": "Nothing is deleted. The request is closed, the student sees the reason you write, and may ask again later.",
+        "rejectConfirm": "Reject the request",
+        "rejected": "The request was rejected and recorded in the audit log.",
+        "reasonLabel": "Reason (the student sees it)",
+        "reasonHint": "10 to 500 letters.",
+        "reasonShort": "Write a reason of at least 10 letters",
+        "errReject": "Could not reject the request. Try again.",
+        "start": "Start an account deletion request",
+        "startTitle": "Start a deletion request for the student",
+        "startBody": "Nothing is deleted now. A deletion request starts as if the student asked: {days} days pass in which the student can cancel it from “My data and privacy”, then an approval from “Account deletion requests” is needed. The student sees the reason in the notifications.",
+        "startHint": "For example: the student asked on WhatsApp on this date. 10 to 500 letters.",
+        "startConfirm": "Start the request",
+        "started": "The deletion request started. It waits {days} days, and the student can cancel it.",
+        "errOpen": "This student already has an open deletion request.",
+        "errStaff": "Staff accounts are not deleted from here.",
+        "errStart": "Could not start the request. Try again."
       }
     },
     "mfa": {
@@ -6675,7 +6710,11 @@
         "executing": "An administrator approved your request, and the deletion is in progress now.",
         "limit": "You sent several requests today. Try tomorrow, or write to support.",
         "already": "You already have an open deletion request.",
-        "failed": "The request could not be carried out. Check the connection and try again."
+        "failed": "The request could not be carried out. Check the connection and try again.",
+        "pendingStaffTitle": "The administration started a request to delete your account",
+        "reasonLabel": "Reason:",
+        "rejectedTitle": "Your account deletion request was rejected ({date})",
+        "rejectedAgain": "Nothing was deleted. You can ask for deletion again, or write to support."
       }
     },
     "offline": {

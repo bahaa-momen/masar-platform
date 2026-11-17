@@ -23,7 +23,7 @@ t('days left: whole days, rounded up; zero once the wait is over', () => {
   assert.equal(p.daysLeft(at(-5 * DAY), now), 0);
 });
 t('database codes are kept; anything else is a connection problem (never shown raw)', () => {
-  for (const c of ['state:open', 'state:none', 'state:grace', 'state:closed', 'limit:requests', 'invalid:note', 'forbidden', 'mfa_required', 'not_found']) assert.equal(p.errorOf(c), c);
+  for (const c of ['state:open', 'state:none', 'state:grace', 'state:closed', 'limit:requests', 'invalid:note', 'invalid:reason', 'forbidden', 'forbidden:staff', 'mfa_required', 'not_found']) assert.equal(p.errorOf(c), c);
   assert.equal(p.errorOf('state:grace (some detail)'), 'state:grace');
   assert.equal(p.errorOf('duplicate key value violates unique constraint "x"'), 'network');
   assert.equal(p.errorOf(undefined), 'network');
@@ -42,5 +42,21 @@ t('texts: both languages have the same keys for "my data" and the deletion reque
   const en = JSON.parse(fs.readFileSync('src/i18n/en.json', 'utf8')).product;
   assert.deepEqual(flat(ar.myData), flat(en.myData));
   assert.deepEqual(flat(ar.admin.deletions), flat(en.admin.deletions));
+});
+t('11H: a staff reason has 10 to 500 letters (trimmed), like the database', () => {
+  assert.equal(p.reasonOk('  قصير  '), false);
+  assert.equal(p.reasonOk('طلب عبر واتساب'), true);
+  assert.equal(p.reasonOk('x'.repeat(500)), true);
+  assert.equal(p.reasonOk('x'.repeat(501)), false);
+  const sql = fs.readFileSync('supabase/migrations/20261212000100_deletion_admin_11h.sql', 'utf8');
+  assert.ok(sql.includes('char_length(v_reason) < 10 or char_length(v_reason) > 500'));
+  assert.equal(p.REJECTION_DAYS, 30);
+});
+const v = await import('../../product/student/assistant/visible.ts');
+t('11H: the assistant is hidden unless it is known to be on', () => {
+  assert.equal(v.sectionShown('home', false), true);
+  assert.equal(v.sectionShown('assistant', null), false);
+  assert.equal(v.sectionShown('assistant', false), false);
+  assert.equal(v.sectionShown('assistant', true), true);
 });
 console.log(`${n}/${n} privacy unit tests passed`);

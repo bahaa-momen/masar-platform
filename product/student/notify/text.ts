@@ -33,6 +33,7 @@ export function useNoticeText(): (n: Notice) => { title: string; detail: string 
       case 'sub_readonly': return { title: t(`${K}.title`), detail: t(`${K}.detail`) };
       case 'announcement': return { title: n.title, detail: n.announcement?.body ?? '' };
       case 'ticket_reply': return { title: t(`${K}.title`, { title: n.title }), detail: t(`${K}.detail`) };
+      case 'deletion_staff': case 'deletion_rejected': return { title: t(`${K}.title`), detail: t(`${K}.detail`, { reason: n.title }) };
       default: return { title: '', detail: '' };
     }
   }, [t, fmt]);

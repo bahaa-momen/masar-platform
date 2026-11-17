@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { ChangeEvent } from 'react';
-import { Badge, Button, Card, Modal, TextField, useToast } from '../../src/components/ui';
+import { Badge, Button, Card, Modal, TextArea, TextField, useToast } from '../../src/components/ui';
 import { useAdmin } from '../../src/features/admin/store';
 import { useAdminText } from '../../src/features/admin/ui';
 import { formatNumber } from '../../src/lib/format';
 import { useApp } from '../../src/i18n/I18nProvider';
 import { useProductAuth } from '../auth/ProductAuth';
 import { adminApi } from './api';
-import { daysLeft, loadRequests, type StaffRequest } from '../privacy/api';
+import { daysLeft, loadRequests, reasonOk, rejectDeletion, type StaffRequest } from '../privacy/api';
 import '../privacy/privacy.css';
 
 /**
@@ -18,7 +18,7 @@ import '../privacy/privacy.css';
  * server does the rest (files, rows, identity, sign-in) and writes the audit entries.
  */
 const D = 'product.admin.deletions';
-const TONE = { pending: 'warning', executing: 'brand', done: 'neutral', cancelled: 'neutral' } as const;
+const TONE = { pending: 'warning', executing: 'brand', done: 'neutral', cancelled: 'neutral', rejected: 'neutral' } as const;
 
 export function DeletionRequests() {
   const { t, tx, when } = useAdminText();
@@ -31,6 +31,8 @@ export function DeletionRequests() {
   const [target, setTarget] = useState<StaffRequest | null>(null);
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
+  const [rejecting, setRejecting] = useState<StaffRequest | null>(null); // 11H
+  const [reason, setReason] = useState('');
   const allowed = can('users.delete');
 
   const load = useCallback(() => {
@@ -59,8 +61,22 @@ export function DeletionRequests() {
     load();
   };
 
+  const reject = async () => {
+    if (!rejecting) return;
+    setBusy(true);
+    try {
+      await rejectDeletion(client, rejecting.id, reason);
+      toast.show(t(`${D}.rejected`), 'success');
+      setRejecting(null); setReason('');
+    } catch (e) {
+      const m = e instanceof Error ? e.message : '';
+      toast.show(t(m === 'mfa_required' ? `${D}.errMfa` : m === 'forbidden' ? `${D}.errForbidden` : m === 'state:closed' ? `${D}.errClosed` : m === 'invalid:reason' ? `${D}.reasonShort` : `${D}.errReject`), 'error');
+    } finally { setBusy(false); }
+    load();
+  };
+
   const open = (rows ?? []).filter((r) => r.status === 'pending' || r.status === 'executing');
-  const closed = (rows ?? []).filter((r) => r.status === 'done' || r.status === 'cancelled').slice(0, 10);
+  const closed = (rows ?? []).filter((r) => r.status === 'done' || r.status === 'cancelled' || r.status === 'rejected').slice(0, 10);
   return (
     <Card title={t(`${D}.title`)} headingLevel={2} meta={rows ? <Badge tone={open.length ? 'warning' : 'neutral'}>{formatNumber(open.length, fmt)}</Badge> : undefined}>
       <div className="md-stack" data-testid="deletion-requests">
@@ -79,12 +95,16 @@ export function DeletionRequests() {
                     <Badge tone={TONE[r.status]}>{t(`${D}.status.${r.status}`)}</Badge>
                   </div>
                   <p className="ad-small">{t(`${D}.asked`, { at: when(r.requestedAt) })} · {left > 0 ? t(`${D}.waits`, { days: formatNumber(left, fmt), at: when(r.graceUntil) }) : t(`${D}.ready`)}</p>
+                  {r.byStaff && <p className="ad-small" data-testid="deletion-by-staff"><span className="ad-muted">{t(`${D}.byStaff`)}</span> {r.staffReason}</p>}
                   {r.note && <p className="ad-small"><span className="ad-muted">{t(`${D}.note`)}</span> {r.note}</p>}
-                  <div>
+                  <div className="ad-actions">
                     <Button variant="danger" icon="trash" size="sm" onClick={() => { setTarget(r); setTyped(''); }} data-testid="deletion-approve"
                       disabledReason={left > 0 ? t(`${D}.notYet`, { days: formatNumber(left, fmt) }) : !st ? t(`${D}.unknown`) : undefined}>
                       {t(r.status === 'executing' ? `${D}.resume` : `${D}.approve`)}
                     </Button>
+                    {r.status === 'pending' && (
+                      <Button size="sm" onClick={() => { setRejecting(r); setReason(''); }} data-testid="deletion-reject">{t(`${D}.reject`)}</Button>
+                    )}
                   </div>
                 </li>
               );
@@ -98,7 +118,7 @@ export function DeletionRequests() {
               {closed.map((r) => (
                 <li key={r.id} className="md-req" data-testid="deletion-closed" data-status={r.status}>
                   <div className="md-req__row">
-                    <span className="ad-small">{t(`${D}.asked`, { at: when(r.requestedAt) })}{r.doneAt ? ` · ${t(`${D}.doneAt`, { at: when(r.doneAt) })}` : ''}</span>
+                    <span className="ad-small">{t(`${D}.asked`, { at: when(r.requestedAt) })}{r.doneAt ? ` · ${t(`${D}.doneAt`, { at: when(r.doneAt) })}` : ''}{r.status === 'rejected' && r.rejectReason ? ` · ${r.rejectReason}` : ''}</span>
                     <Badge tone={TONE[r.status]}>{t(`${D}.status.${r.status}`)}</Badge>
                   </div>
                 </li>
@@ -120,6 +140,18 @@ export function DeletionRequests() {
           </ul>
           <TextField label={t(`${D}.typeLabel`, { email })} name="confirm-email" value={typed} autoComplete="off" dir="ltr"
             onChange={(e: ChangeEvent<HTMLInputElement>) => setTyped(e.currentTarget.value)} data-testid="deletion-email" />
+        </div>
+      </Modal>
+      <Modal open={rejecting !== null} onClose={() => setRejecting(null)} title={t(`${D}.rejectTitle`)}
+        footer={<>
+          <Button onClick={() => setRejecting(null)}>{t(`${D}.back`)}</Button>
+          <Button variant="primary" loading={busy} onClick={reject} data-testid="deletion-reject-confirm"
+            disabledReason={!reasonOk(reason) ? t(`${D}.reasonShort`) : undefined}>{t(`${D}.rejectConfirm`)}</Button>
+        </>}>
+        <div className="md-stack">
+          <p>{t(`${D}.rejectBody`)}</p>
+          <TextArea label={t(`${D}.reasonLabel`)} hint={t(`${D}.reasonHint`)} name="reject-reason" value={reason} maxLength={500} rows={3}
+            onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setReason(e.currentTarget.value)} data-testid="deletion-reject-reason" />
         </div>
       </Modal>
     </Card>

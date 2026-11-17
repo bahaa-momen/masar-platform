@@ -6,7 +6,7 @@ import { AuthShell } from '../../src/features/auth/AuthShell';
 import { useAuth } from '../../src/services/auth';
 import { formatDate, formatNumber } from '../../src/lib/format';
 import { useAccount, useProductAuth } from '../auth/ProductAuth';
-import { cancelDeletion, daysLeft, GRACE_DAYS, loadMyRequest, requestDeletion, type MyRequest } from './api';
+import { cancelDeletion, daysLeft, GRACE_DAYS, loadMyRejection, loadMyRequest, requestDeletion, type MyRequest } from './api';
 import './privacy.css';
 
 /**
@@ -67,6 +67,7 @@ function DeletionCard({ userId }: { userId: string }) {
   const { client } = useProductAuth();
   const toast = useToast();
   const [state, setState] = useState<{ s: 'loading' } | { s: 'error' } | { s: 'ready'; request: MyRequest | null }>({ s: 'loading' });
+  const [rejection, setRejection] = useState<MyRequest | null>(null); // 11H
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState('');
   const [typed, setTyped] = useState('');
@@ -75,6 +76,7 @@ function DeletionCard({ userId }: { userId: string }) {
 
   const load = useCallback(() => {
     loadMyRequest(client, userId).then((request) => setState({ s: 'ready', request }), () => setState({ s: 'error' }));
+    loadMyRejection(client, userId).then(setRejection, () => setRejection(null));
   }, [client, userId]);
   useEffect(() => { load(); }, [load]);
 
@@ -87,6 +89,7 @@ function DeletionCard({ userId }: { userId: string }) {
     try {
       const request = await requestDeletion(client, note);
       setState({ s: 'ready', request });
+      setRejection(null);
       setOpen(false); setNote(''); setTyped('');
       toast.show(t(`${P}.delete.asked`), 'info');
     } catch (e) { fail(e); load(); } finally { setBusy(false); }
@@ -108,12 +111,20 @@ function DeletionCard({ userId }: { userId: string }) {
         <p className="md-muted">{t(`${P}.delete.stays`)}</p>
         {state.s === 'loading' && <p className="md-muted" role="status">{t(`${P}.delete.loading`)}</p>}
         {state.s === 'error' && <p role="alert">{t(`${P}.delete.loadError`)} <Button size="sm" onClick={load}>{t('product.pwa.offline.retry')}</Button></p>}
+        {state.s === 'ready' && !request && rejection && (
+          <div className="md-pending" role="status" data-testid="deletion-rejected">
+            <p><strong>{t(`${P}.delete.rejectedTitle`, { date: day(rejection.rejectedAt ?? rejection.requestedAt) })}</strong></p>
+            <p><span className="md-muted">{t(`${P}.delete.reasonLabel`)}</span> {rejection.rejectReason}</p>
+            <p className="md-muted">{t(`${P}.delete.rejectedAgain`)}</p>
+          </div>
+        )}
         {state.s === 'ready' && !request && (
           <div><Button variant="danger" icon="trash" onClick={() => setOpen(true)} data-testid="deletion-ask">{t(`${P}.delete.ask`)}</Button></div>
         )}
         {request?.status === 'pending' && (
           <div className="md-pending" role="status" data-testid="deletion-pending">
-            <p><strong>{t(`${P}.delete.pendingTitle`)}</strong></p>
+            <p><strong>{t(request.byStaff ? `${P}.delete.pendingStaffTitle` : `${P}.delete.pendingTitle`)}</strong></p>
+            {request.byStaff && <p data-testid="deletion-staff-reason"><span className="md-muted">{t(`${P}.delete.reasonLabel`)}</span> {request.staffReason}</p>}
             <p>{daysLeft(request.graceUntil) > 0
               ? t(`${P}.delete.pendingGrace`, { date: day(request.graceUntil), days: formatNumber(daysLeft(request.graceUntil), fmt) })
               : t(`${P}.delete.pendingApproval`)}</p>
