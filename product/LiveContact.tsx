@@ -2,6 +2,10 @@ import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { LiveContactContext, type LiveContact } from '../src/features/public/ContactChannels';
 import { browserClient } from './supabase/client';
+import { useApp } from '../src/i18n/I18nProvider';
+import { formatNumber } from '../src/lib/format';
+import { fillOffer, loadOffer, type LaunchOffer } from './pricing/api';
+import { offerVars } from './pricing/LaunchOfferCard';
 
 /**
  * Phase 10B — the WhatsApp channels the owner set in the dashboard (public.contact_channels(): active staff
@@ -10,6 +14,10 @@ import { browserClient } from './supabase/client';
  */
 export function LiveContactProvider({ children }: { children: ReactNode }) {
   const [value, setValue] = useState<LiveContact>({ channels: [], message: '' });
+  // Pricing C (Q-120): while the launch price is on, its line is added to the first WhatsApp message
+  const [offer, setOffer] = useState<LaunchOffer | null>(null);
+  const { settings, fmt, t, brandName } = useApp();
+  useEffect(() => { loadOffer(browserClient()).then(setOffer).catch(() => { /* no line added */ }); }, []);
   useEffect(() => {
     let alive = true;
     // Again after signing in or out: "your supervisor" (Q-79 a) depends on who is asking.
@@ -36,5 +44,8 @@ export function LiveContactProvider({ children }: { children: ReactNode }) {
     });
     return () => { alive = false; sub.subscription.unsubscribe(); };
   }, []);
-  return <LiveContactContext.Provider value={value}>{children}</LiveContactContext.Provider>;
+  const line = offer?.active ? fillOffer((settings.language === 'en' ? offer.waEn : offer.waAr) ?? '', offerVars(offer, fmt as Parameters<typeof formatNumber>[1])) : '';
+  // the owner's opening message (or the default one) first, then the launch line
+  const withOffer = line ? { ...value, message: `${value.message.trim() || t('public.subscribe.waMessage', { name: brandName })}\n${line}` } : value;
+  return <LiveContactContext.Provider value={withOffer}>{children}</LiveContactContext.Provider>;
 }

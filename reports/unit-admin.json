@@ -410,12 +410,12 @@
     "detail": "got [], expected []"
   },
   {
-    "name": "LOAD-1: 500 renewals over 5,014 students stay fast (31 ms < 3000 ms) and log 500 audit entries",
+    "name": "LOAD-1: 500 renewals over 5,014 students stay fast (94 ms < 3000 ms) and log 500 audit entries",
     "ok": true,
-    "detail": "31.031008 ms"
+    "detail": "94.418584 ms"
   },
   {
-    "name": "LOAD-2: D-04 view of 5,014 subscriptions (1.3 ms < 100 ms)",
+    "name": "LOAD-2: D-04 view of 5,014 subscriptions (2.6 ms < 100 ms)",
     "ok": true,
     "detail": ""
   }

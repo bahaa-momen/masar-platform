@@ -7,6 +7,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 export interface Plan {
   id: string; nameAr: string; nameEn: string; price: number; currency: 'ILS';
   durationDays: number; includesAi: boolean; visible: boolean; sort: number;
+  /** Pricing C (my_plans only): her own price now (launch price for a holder or while seats are left) and why. */
+  myPrice?: number; myDiscount?: 'launch' | 'coupon' | 'group' | null;
 }
 export interface MyPlans {
   plans: Plan[];
@@ -66,7 +68,8 @@ export async function loadMyPlans(sb: SupabaseClient): Promise<MyPlans> {
   const d = (data ?? {}) as { plans?: Row[]; current?: Row | null };
   const c = d.current;
   return {
-    plans: (d.plans ?? []).map((r) => toPlan({ ...r, visible: true, sort: 0 })),
+    plans: (d.plans ?? []).map((r) => ({ ...toPlan({ ...r, visible: true, sort: 0 }), myPrice: r.my_price == null ? undefined : Number(r.my_price),
+      myDiscount: r.my_discount === 'launch' || r.my_discount === 'coupon' || r.my_discount === 'group' ? r.my_discount : null })),
     current: c ? { id: String(c.id), nameAr: String(c.name_ar ?? ''), nameEn: String(c.name_en ?? ''), includesAi: c.includes_ai === true, amount: c.amount == null ? null : Number(c.amount) } : null,
     trial: (d as { trial?: unknown }).trial === true,
     trialEndsAt: (d as { trial_ends_at?: unknown }).trial_ends_at ? String((d as { trial_ends_at?: unknown }).trial_ends_at) : null,
@@ -171,10 +174,95 @@ export async function checkCoupon(sb: SupabaseClient, code: string): Promise<Cou
 }
 
 /** Staff, before confirming: this student's price for the plan with the code (nothing is used). */
-export async function previewPrice(sb: SupabaseClient, subId: string, planId: string, code: string): Promise<{ price: number; amount: number; coupon: boolean } | { error: CouponError }> {
+export async function previewPrice(sb: SupabaseClient, subId: string, planId: string, code: string): Promise<{ price: number; amount: number; coupon: boolean; discount: string | null } | { error: CouponError }> {
   const { data, error } = await sb.rpc('admin_price_preview', { p_sub: subId, p_plan: planId, p_code: cleanCode(code) });
   if (error) return { error: /^coupon:/.test(error.message) ? couponErrorOf(error.message) : 'network' };
   const d = (data ?? {}) as Row;
-  return { price: Number(d.price), amount: Number(d.amount), coupon: d.coupon_id != null };
+  return { price: Number(d.price), amount: Number(d.amount), coupon: d.coupon_id != null, discount: d.discount ? String(d.discount) : null };
 }
 
+
+// ---------------------------------------------------------------- Pricing C: launch price, group price, income report
+
+export interface LaunchSettings {
+  enabled: boolean; planId: string | null; price: number | null; seats: number | null; showSeats: boolean; graceDays: number;
+  textAr: string; textEn: string; waAr: string; waEn: string; holders: number; kept: number;
+}
+export interface GroupSettings { enabled: boolean; min: number; percent: number }
+export interface LaunchOffer {
+  active: boolean; planId?: string; planAr?: string; planEn?: string; launchPrice?: number; normalPrice?: number;
+  seatsLeft?: number | null; seatsTotal?: number | null; textAr?: string; textEn?: string; waAr?: string; waEn?: string;
+}
+export interface IncomeReport {
+  total: number; count: number; students: number; trials: number; launchHolders: number;
+  plans: Array<{ nameAr: string; nameEn: string; count: number; total: number }>;
+  discounts: Record<string, number>;
+  coupons: Array<{ code: string; count: number; total: number }>;
+}
+export const TEXT_MAX = 300;
+export const OFFER_VARS = ['launch_price', 'normal_price', 'seats_left', 'seats_total'] as const;
+
+/** The owner's text with {launch_price} {normal_price} {seats_left} {seats_total} filled (a hidden number becomes empty). */
+export function fillOffer(text: string, vars: Partial<Record<typeof OFFER_VARS[number], string | null>>): string {
+  return text.replace(/\{(launch_price|normal_price|seats_left|seats_total)\}/g, (_m, k: typeof OFFER_VARS[number]) => vars[k] ?? '').replace(/\s{2,}/g, ' ').trim();
+}
+
+const num = (v: unknown): number | null => (v == null ? null : Number(v));
+
+export async function loadPricingSettings(sb: SupabaseClient): Promise<{ launch: LaunchSettings; group: GroupSettings }> {
+  const { data, error } = await sb.rpc('admin_pricing_settings');
+  if (error) throw error;
+  const d = (data ?? {}) as { launch?: Row; group?: Row };
+  const l = d.launch ?? {}; const g = d.group ?? {};
+  return {
+    launch: {
+      enabled: l.enabled === true, planId: l.plan_id ? String(l.plan_id) : null, price: num(l.price), seats: num(l.seats), showSeats: l.show_seats !== false,
+      graceDays: Number(l.grace_days ?? 7), textAr: String(l.text_ar ?? ''), textEn: String(l.text_en ?? ''), waAr: String(l.wa_ar ?? ''), waEn: String(l.wa_en ?? ''),
+      holders: Number(l.holders ?? 0), kept: Number(l.kept ?? 0),
+    },
+    group: { enabled: g.enabled === true, min: Number(g.min ?? 3), percent: Number(g.percent ?? 10) },
+  };
+}
+
+export async function saveLaunch(sb: SupabaseClient, l: Omit<LaunchSettings, 'holders' | 'kept'>): Promise<void> {
+  const { error } = await sb.rpc('admin_launch_save', {
+    p_enabled: l.enabled, p_plan: l.planId, p_price: l.price, p_seats: l.seats, p_show_seats: l.showSeats, p_grace: l.graceDays,
+    p_text_ar: l.textAr, p_text_en: l.textEn, p_wa_ar: l.waAr, p_wa_en: l.waEn,
+  });
+  if (error) throw error;
+}
+
+export async function saveGroup(sb: SupabaseClient, g: GroupSettings): Promise<void> {
+  const { error } = await sb.rpc('admin_group_save', { p_enabled: g.enabled, p_min: g.min, p_percent: g.percent });
+  if (error) throw error;
+}
+
+export async function groupActivate(sb: SupabaseClient, subIds: string[], planId: string, note: string): Promise<number> {
+  const { data, error } = await sb.rpc('admin_group_activate', { p_subs: subIds, p_plan: planId, p_note: note });
+  if (error) throw error;
+  return Number((data as Row | null)?.count ?? 0);
+}
+
+export async function loadOffer(sb: SupabaseClient): Promise<LaunchOffer> {
+  const { data, error } = await sb.rpc('launch_offer');
+  if (error) throw error;
+  const d = (data ?? {}) as Row;
+  if (d.active !== true) return { active: false };
+  return {
+    active: true, planId: String(d.plan_id), planAr: String(d.plan_ar ?? ''), planEn: String(d.plan_en ?? ''),
+    launchPrice: Number(d.launch_price), normalPrice: Number(d.normal_price), seatsLeft: num(d.seats_left), seatsTotal: num(d.seats_total),
+    textAr: String(d.text_ar ?? ''), textEn: String(d.text_en ?? ''), waAr: String(d.wa_ar ?? ''), waEn: String(d.wa_en ?? ''),
+  };
+}
+
+export async function incomeReport(sb: SupabaseClient, month: string): Promise<IncomeReport> {
+  const { data, error } = await sb.rpc('admin_income_report', { p_month: `${month}-01` });
+  if (error) throw error;
+  const d = (data ?? {}) as Row;
+  return {
+    total: Number(d.total ?? 0), count: Number(d.count ?? 0), students: Number(d.students ?? 0), trials: Number(d.trials ?? 0), launchHolders: Number(d.launch_holders ?? 0),
+    plans: ((d.plans ?? []) as Row[]).map((x) => ({ nameAr: String(x.name_ar), nameEn: String(x.name_en), count: Number(x.count), total: Number(x.total) })),
+    discounts: Object.fromEntries(Object.entries((d.discounts ?? {}) as Record<string, unknown>).map(([k, v]) => [k, Number(v)])),
+    coupons: ((d.coupons ?? []) as Row[]).map((x) => ({ code: String(x.code), count: Number(x.count), total: Number(x.total) })),
+  };
+}

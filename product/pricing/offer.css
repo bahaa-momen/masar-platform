@@ -1,0 +1,12 @@
+/* Pricing C: the launch price announcement (product only) */
+.launch-offer {
+  display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md); border: 1px solid color-mix(in srgb, var(--color-gold) 55%, transparent);
+  background: color-mix(in srgb, var(--color-gold) 12%, var(--color-surface)); color: var(--color-text);
+}
+.launch-offer__tag {
+  align-self: flex-start; font-size: var(--text-xs); font-weight: var(--weight-bold); padding-inline: var(--space-2);
+  border-radius: var(--radius-pill); background: var(--color-gold); color: var(--color-on-gold);
+}
+.launch-offer__text { margin: 0; font-weight: var(--weight-semibold); line-height: 1.6; }
+.launch-offer--compact { padding: var(--space-2) var(--space-3); }

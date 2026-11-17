@@ -70,4 +70,14 @@ t('pricing B: the end date is the end of the chosen day; error codes', () => {
   assert.equal(p.couponErrorOf('something'), 'network');
 });
 
+t('pricing C: the owner\'s announcement text — the four numbers filled, a hidden one left empty', () => {
+  const txt = 'Launch {launch_price} instead of {normal_price} — {seats_left} of {seats_total} left';
+  assert.equal(p.fillOffer(txt, { launch_price: '10', normal_price: '18', seats_left: '3', seats_total: '5' }), 'Launch 10 instead of 18 — 3 of 5 left');
+  assert.equal(p.fillOffer('Only {launch_price} {seats_left} now', { launch_price: '10', seats_left: null }), 'Only 10 now');
+  assert.equal(p.fillOffer('{unknown} stays', {}), '{unknown} stays');
+  assert.deepEqual([...p.OFFER_VARS], ['launch_price', 'normal_price', 'seats_left', 'seats_total']);
+  const sql = fs.readFileSync('supabase/migrations/20261215000100_pricing_c.sql', 'utf8');
+  for (const v of p.OFFER_VARS) assert.ok(sql.includes(`{${v}}`), v);
+});
+
 console.log(`\n${n}/${n} passed`);

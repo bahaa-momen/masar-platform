@@ -1242,7 +1242,8 @@
           "deactivate": "Subscription deactivated",
           "note": "Admin notes changed",
           "plan": "Subscription plan chosen",
-          "trial": "Free trial started"
+          "trial": "Free trial started",
+          "group": "Group activation"
         },
         "ticket": {
           "reply": "Ticket reply",
@@ -1271,7 +1272,9 @@
           "storage_quota": "Changed the general storage limit",
           "library_quota": "Changed the public library space limit",
           "ai": "AI assistant settings changed",
-          "trial": "Free trial setting"
+          "trial": "Free trial setting",
+          "launch": "Launch price setting",
+          "group": "Group price setting"
         },
         "account": {
           "register": "Account created"
@@ -7034,6 +7037,83 @@
             "past": "Choose a day that has not passed.",
             "duplicate": "This code is used by another coupon."
           }
+        },
+        "willRecordLaunch": "₪{n} instead of ₪{price} (launch price) will be recorded for {days} days. The database sets the price.",
+        "launch": {
+          "title": "Launch price",
+          "desc": "The first subscribers to the plan you choose keep the launch price as long as they renew within the grace days after their end; after that it is lost for good. Seats are counted by the database, and the announcement disappears by itself when they run out or the offer is turned off.",
+          "used": "Used so far: {used} ({kept} still keep it). Seats left: {remaining}.",
+          "enabled": "The offer is on (the announcement shows and the price applies)",
+          "plan": "Plan",
+          "noPlan": "— choose the plan —",
+          "price": "Monthly launch price in shekels",
+          "seats": "Number of seats (the first how many subscribers)",
+          "showSeats": "Show the seats left in the announcement",
+          "grace": "Renewal grace in days",
+          "graceHint": "A holder who does not renew within these days after the end loses the launch price (0 to 60).",
+          "vars": "You can put these in the text and the database fills them: {vars}. A hidden number is left empty.",
+          "textAr": "Announcement text in Arabic (sign-in, sign-up and \"My subscription\")",
+          "textEn": "Announcement text in English",
+          "waAr": "Line added to the first WhatsApp message (Arabic)",
+          "waEn": "The same line in English",
+          "waHint": "Added after your opening message while the offer runs.",
+          "preview": "This is how the announcement looks now:",
+          "saved": "Launch price setting saved.",
+          "v": {
+            "plan": "Choose the plan.",
+            "price": "Enter a valid price (two decimals at most).",
+            "notLower": "The launch price must be below the plan price.",
+            "seats": "A number from 1 to 100000.",
+            "grace": "0 to 60 days.",
+            "required": "The text is required while the offer is on.",
+            "tooLong": "{max} characters at most."
+          }
+        },
+        "group": {
+          "title": "Group price",
+          "desc": "Activate or renew several students together (e.g. from one university) and the group price applies. One discount only: if a student has a lower price (launch), she keeps it.",
+          "enabled": "The group price is on",
+          "min": "Smallest group (2 to 50)",
+          "percent": "Discount (%)",
+          "saved": "Group setting saved.",
+          "current": "Saved setting: {n}% off for a group of at least {min} students.",
+          "activate": "Activate a group",
+          "offReason": "Turn the group price on and save it first.",
+          "dialog": "Activate or renew a group",
+          "priceNote": "Group price: ₪{n} ({pct}% off). The database sets each student's amount.",
+          "search": "Search by student name",
+          "confirm": "Activate/renew ({n})",
+          "needMin": "Choose at least {min} students.",
+          "done": "{n} students activated/renewed at the group price.",
+          "lowest": "A pending student is activated; an active one is renewed from the end of her subscription.",
+          "v": {
+            "min": "A number from 2 to 50.",
+            "percent": "Above 0 and up to 100."
+          },
+          "errors": {
+            "off": "The group price is off.",
+            "min": "Fewer students than the smallest group.",
+            "max": "50 students at most at a time."
+          }
+        },
+        "income": {
+          "title": "Monthly income report",
+          "desc": "The amounts recorded at activation and renewal in the month (Palestine time). Payment is manual, so these are the agreed amounts as recorded.",
+          "month": "Month",
+          "total": "Total",
+          "count": "Activations and renewals",
+          "students": "Students",
+          "trials": "Free trials started",
+          "holders": "Launch price holders now",
+          "kind": {
+            "none": "No discount",
+            "coupon": "With a coupon",
+            "launch": "At the launch price",
+            "group": "At the group price"
+          },
+          "byPlan": "By plan",
+          "byCoupon": "Coupons used",
+          "empty": "No amounts recorded this month"
         }
       },
       "student": {
@@ -7056,7 +7136,8 @@
         "codeCheck": "Check the code",
         "codeEmpty": "Type the code first.",
         "codeOk": "Code {code} works: the prices above are after the discount, and the code is in the WhatsApp message.",
-        "waLineCode": "I would like to subscribe to the \"{plan}\" plan with the discount code {code} (₪{price})."
+        "waLineCode": "I would like to subscribe to the \"{plan}\" plan with the discount code {code} (₪{price}).",
+        "launchBadge": "Launch price"
       },
       "coupon": {
         "errors": {
@@ -7068,6 +7149,10 @@
           "too_many": "Too many tries. Try again in an hour.",
           "network": "Could not check the code. Try again."
         }
+      },
+      "offer": {
+        "label": "Launch price offer",
+        "tag": "Launch price"
       }
     }
   }

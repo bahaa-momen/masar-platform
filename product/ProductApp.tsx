@@ -20,6 +20,8 @@ import { StaffAccountPage } from './StaffAccountPage';
 import { useAccount } from './auth/ProductAuth';
 import { productStore } from './i18n/store';
 import { LiveContactProvider } from './LiveContact';
+import { AuthStageExtraContext } from '../src/features/auth/AuthStage';
+import { LaunchOfferCard } from './pricing/LaunchOfferCard';
 
 /**
  * Code split per area (D-27): the student app and the admin dashboard load only when opened,
@@ -94,5 +96,6 @@ export function ProductApp() {
     default: page = <NotFound />; // includes #design-system: the gallery stays in the preview only
   }
   // Phase 10B: the WhatsApp channels the owner set (subscribe page and account screens)
-  return <LiveContactProvider><PublicLayout current={support !== null || myData ? 'account' : route} restricted={restricted}>{page}</PublicLayout></LiveContactProvider>;
+  // Pricing C (Q-120): the launch announcement above the sign-in / sign-up card
+  return <LiveContactProvider><AuthStageExtraContext.Provider value={LaunchOfferCard}><PublicLayout current={support !== null || myData ? 'account' : route} restricted={restricted}>{page}</PublicLayout></AuthStageExtraContext.Provider></LiveContactProvider>;
 }

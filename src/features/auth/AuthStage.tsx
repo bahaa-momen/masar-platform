@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { createContext, useContext } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import { useApp } from '../../i18n/I18nProvider';
 import { Icon } from '../../components/icons/Icon';
 import type { IconName } from '../../components/icons/Icon';
@@ -19,8 +20,12 @@ const POINTS: Array<{ icon: IconName; key: string }> = [
   { icon: 'grad', key: 'p3' },
 ];
 
-export function AuthStage({ title, lead, footer, children }: { title: string; lead?: string; footer?: ReactNode; children: ReactNode }) {
+/** Pricing C (Q-120): the product passes its launch price announcement, shown above the sign-in / sign-up card. */
+export const AuthStageExtraContext = createContext<ComponentType | null>(null);
+
+export function AuthStage({ title, lead, footer, offer = false, children }: { title: string; lead?: string; footer?: ReactNode; offer?: boolean; children: ReactNode }) {
   const { t, brandName } = useApp();
+  const Extra = useContext(AuthStageExtraContext);
   return (
     <div className="pub-page auth-page auth-stage" data-testid="auth-stage">
       <div className="pub-container auth-stage__wrap">
@@ -35,6 +40,7 @@ export function AuthStage({ title, lead, footer, children }: { title: string; le
           </ul>
         </aside>
         <div className="auth-stage__main">
+          {offer && Extra && <Extra />}
           <div className="auth-stage__card">
             <div className="auth-head">
               <h1 id="page-title" tabIndex={-1}>{title}</h1>

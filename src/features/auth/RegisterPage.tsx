@@ -48,7 +48,7 @@ export function RegisterPage() {
 
   if (checkEmail) {
     return (
-      <AuthShell stage title={t('auth.register.checkTitle')}
+      <AuthShell stage offer title={t('auth.register.checkTitle')}
         footer={<p><AppLink to="login">{t('auth.register.login')}</AppLink></p>}>
         <div className="auth-form" data-testid="register-check-email">
           <SuccessState title={t('auth.register.checkTitle')} description={t('auth.register.checkDesc')} />
@@ -58,7 +58,7 @@ export function RegisterPage() {
   }
 
   return (
-    <AuthShell stage title={t('auth.register.title')} lead={t('auth.register.lead')}
+    <AuthShell stage offer title={t('auth.register.title')} lead={t('auth.register.lead')}
       footer={<p>{t('auth.register.haveAccount')} <AppLink to="login">{t('auth.register.login')}</AppLink></p>}>
       <form className="auth-form" noValidate onSubmit={onSubmit} aria-labelledby="page-title">
         {errorCount > 0 && Object.values(f.touched).some(Boolean) && (

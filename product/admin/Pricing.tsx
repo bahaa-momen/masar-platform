@@ -1,15 +1,16 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { useApp } from '../../src/i18n/I18nProvider';
 import { Badge, Button, Card, Checkbox, Modal, RadioGroup, Select, Table, TextField, useToast } from '../../src/components/ui';
 import { EmptyState } from '../../src/components/states';
 import { formatDate, formatNumber } from '../../src/lib/format';
-import { AdminPage } from '../../src/features/admin/ui';
+import { AdminPage, useAdminText } from '../../src/features/admin/ui';
 import { useAdmin } from '../../src/features/admin/store';
 import { useProductAuth } from '../auth/ProductAuth';
 import {
-  NAME_MAX, TRIAL_MAX_DAYS, cleanCode, endOfDay, loadCoupons, loadPlansAdmin, loadTrial, parsePrice, previewPrice, saveCoupon, savePlan, saveTrial,
-  toPricingError, validateCoupon, validatePlan, type Coupon, type CouponError, type CouponKind, type Plan,
+  NAME_MAX, OFFER_VARS, TEXT_MAX, TRIAL_MAX_DAYS, cleanCode, endOfDay, fillOffer, groupActivate, incomeReport, loadCoupons, loadPlansAdmin, loadPricingSettings, loadTrial,
+  parsePrice, previewPrice, saveCoupon, saveGroup, saveLaunch, savePlan, saveTrial,
+  toPricingError, validateCoupon, validatePlan, type Coupon, type CouponError, type CouponKind, type GroupSettings, type IncomeReport, type LaunchSettings, type Plan,
 } from '../pricing/api';
 import { formatMoney } from '../pricing/money';
 
@@ -56,6 +57,8 @@ export function Pricing() {
         <p className="ad-small ad-muted">{t(`${T}.snapshotNote`)}</p>
         <TrialCard />
         <CouponsCard />
+        <LaunchAndGroup plans={list ?? []} />
+        <IncomeCard />
       </div>
       <PlanDialog dialog={dialog} onClose={() => setDialog(null)} onDone={done} />
     </AdminPage>
@@ -124,7 +127,7 @@ export function PlanPicker({ subId, value, onChange }: { subId: string; value: s
   const [list, setList] = useState<Plan[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [code, setCode] = useState('');
-  const [preview, setPreview] = useState<{ price: number; amount: number; coupon: boolean } | { error: CouponError } | null>(null);
+  const [preview, setPreview] = useState<{ price: number; amount: number; coupon: boolean; discount: string | null } | { error: CouponError } | null>(null);
   useEffect(() => {
     let alive = true;
     loadPlansAdmin(client).then((l) => {
@@ -171,7 +174,9 @@ export function PlanPicker({ subId, value, onChange }: { subId: string; value: s
       <p className="ad-small" data-testid="plan-amount" aria-live="polite">
         {!chosen ? t(`${T}.noPlanNote`)
           : preview && !('error' in preview)
-            ? (preview.coupon
+            ? (preview.discount === 'launch'
+              ? t(`${T}.willRecordLaunch`, { n: formatMoney(preview.amount, fmt), price: formatMoney(preview.price, fmt), days: formatNumber(chosen.durationDays, fmt) })
+              : preview.coupon
               ? t(`${T}.willRecordCoupon`, { n: formatMoney(preview.amount, fmt), price: formatMoney(preview.price, fmt), days: formatNumber(chosen.durationDays, fmt) })
               : t(`${T}.willRecord`, { n: formatMoney(preview.amount, fmt), days: formatNumber(chosen.durationDays, fmt) }))
             : t(`${T}.willRecord`, { n: formatMoney(chosen.price, fmt), days: formatNumber(chosen.durationDays, fmt) })}
@@ -321,5 +326,252 @@ function CouponDialog({ dialog, onClose, onDone }: { dialog: CouponDialogState; 
         <Checkbox label={t(`${T}.coupon.activeLabel`)} checked={active} onChange={(e: ChangeEvent<HTMLInputElement>) => setActive(e.target.checked)} data-testid="coupon-active" />
       </form>
     </Modal>
+  );
+}
+
+// ---------------------------------------------------------------- Pricing C: launch price, group price
+
+const ymNow = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+
+function LaunchAndGroup({ plans }: { plans: Plan[] }) {
+  const { t } = useApp();
+  const { client } = useProductAuth();
+  const [data, setData] = useState<{ launch: LaunchSettings; group: GroupSettings } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const load = useCallback(async () => {
+    try { setData(await loadPricingSettings(client)); setFailed(false); } catch { setFailed(true); }
+  }, [client]);
+  useEffect(() => { void load(); }, [load]);
+  if (failed) return <p className="ad-callout" role="alert">{t(`${T}.loadError`)}</p>;
+  if (!data) return <p className="ad-small ad-muted" role="status">{t(`${T}.loading`)}</p>;
+  return (
+    <>
+      <LaunchCard initial={data.launch} plans={plans} onSaved={load} />
+      <GroupCard initial={data.group} plans={plans} onSaved={load} />
+    </>
+  );
+}
+
+function LaunchCard({ initial, plans, onSaved }: { initial: LaunchSettings; plans: Plan[]; onSaved: () => Promise<void> }) {
+  const { t, fmt, settings } = useApp();
+  const { client } = useProductAuth();
+  const toast = useToast();
+  const [enabled, setEnabled] = useState(initial.enabled);
+  const [planId, setPlanId] = useState(initial.planId ?? plans.find((p) => p.visible)?.id ?? '');
+  const [price, setPrice] = useState(initial.price == null ? '' : String(initial.price));
+  const [seats, setSeats] = useState(initial.seats == null ? '' : String(initial.seats));
+  const [showSeats, setShowSeats] = useState(initial.showSeats);
+  const [grace, setGrace] = useState(String(initial.graceDays));
+  const [txt, setTxt] = useState({ textAr: initial.textAr, textEn: initial.textEn, waAr: initial.waAr, waEn: initial.waEn });
+  const [tried, setTried] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const plan = plans.find((p) => p.id === planId) ?? null;
+  const p = parsePrice(price);
+  const nSeats = Number(seats);
+  const nGrace = Number(grace);
+  const errs: Record<string, string> = {};
+  if (enabled && !plan) errs.plan = 'plan';
+  if (price.trim() && p === null) errs.price = 'price'; else if (enabled && p === null) errs.price = 'price';
+  else if (p !== null && plan && p >= plan.price) errs.price = 'notLower';
+  if ((enabled || seats.trim()) && !(/^\d{1,6}$/.test(seats.trim()) && nSeats >= 1 && nSeats <= 100000)) errs.seats = 'seats';
+  if (!/^\d{1,2}$/.test(grace.trim()) || nGrace > 60) errs.grace = 'grace';
+  for (const k of ['textAr', 'textEn', 'waAr', 'waEn'] as const) if ([...txt[k].trim()].length > TEXT_MAX) errs[k] = 'tooLong';
+  if (enabled && !txt.textAr.trim()) errs.textAr = 'required';
+  if (enabled && !txt.textEn.trim()) errs.textEn = 'required';
+  const err = (k: string) => (tried && errs[k] ? t(`${T}.launch.v.${errs[k]}`, { max: TEXT_MAX }) : undefined);
+  const setT = (k: keyof typeof txt) => (e: ChangeEvent<HTMLInputElement>) => setTxt((x) => ({ ...x, [k]: e.target.value }));
+  const seatsRemaining = initial.seats == null ? null : Math.max(initial.seats - initial.holders, 0);
+  // what the card will say, with the numbers the database will give
+  const sample = fillOffer(settings.language === 'en' ? txt.textEn : txt.textAr, {
+    launch_price: p === null ? null : formatMoney(p, fmt), normal_price: plan ? formatMoney(plan.price, fmt) : null,
+    seats_left: showSeats && seats.trim() ? formatNumber(Math.max(nSeats - initial.holders, 0), fmt) : null, seats_total: showSeats && seats.trim() ? formatNumber(nSeats, fmt) : null,
+  });
+  const save = async () => {
+    setTried(true);
+    if (Object.keys(errs).length || busy) return;
+    setBusy(true);
+    try {
+      await saveLaunch(client, { enabled, planId: plan?.id ?? null, price: p, seats: seats.trim() ? nSeats : null, showSeats, graceDays: nGrace, ...txt });
+      toast.show(t(`${T}.launch.saved`), 'success');
+      await onSaved();
+    } catch (e) { toast.show(t(`${T}.errors.${toPricingError(e)}`), 'error'); }
+    setBusy(false);
+  };
+  return (
+    <Card title={t(`${T}.launch.title`)} headingLevel={2} data-testid="launch-card">
+      <div className="ad-stack">
+        <p className="ad-small ad-muted">{t(`${T}.launch.desc`)}</p>
+        <p className="ad-small" data-testid="launch-seats">{t(`${T}.launch.used`, { used: formatNumber(initial.holders, fmt), kept: formatNumber(initial.kept, fmt), remaining: seatsRemaining == null ? '—' : formatNumber(seatsRemaining, fmt) })}</p>
+        <Checkbox label={t(`${T}.launch.enabled`)} checked={enabled} onChange={(e: ChangeEvent<HTMLInputElement>) => setEnabled(e.target.checked)} data-testid="launch-enabled" />
+        <Select label={t(`${T}.launch.plan`)} value={planId} error={err('plan')} data-testid="launch-plan"
+          onChange={(e: ChangeEvent<HTMLSelectElement>) => setPlanId(e.target.value)}
+          options={[{ value: '', label: t(`${T}.launch.noPlan`) }, ...plans.map((x) => ({ value: x.id, label: `${settings.language === 'en' ? x.nameEn : x.nameAr} — ${t('product.pricing.perMonth', { n: formatMoney(x.price, fmt) })}` }))]} />
+        <TextField name="launch-price" dir="ltr" inputMode="decimal" label={t(`${T}.launch.price`)} value={price} onChange={(e: ChangeEvent<HTMLInputElement>) => setPrice(e.target.value)} error={err('price')} />
+        <TextField name="launch-seats" dir="ltr" inputMode="numeric" label={t(`${T}.launch.seats`)} value={seats} onChange={(e: ChangeEvent<HTMLInputElement>) => setSeats(e.target.value)} error={err('seats')} />
+        <Checkbox label={t(`${T}.launch.showSeats`)} checked={showSeats} onChange={(e: ChangeEvent<HTMLInputElement>) => setShowSeats(e.target.checked)} data-testid="launch-show-seats" />
+        <TextField name="launch-grace" dir="ltr" inputMode="numeric" label={t(`${T}.launch.grace`)} hint={t(`${T}.launch.graceHint`)} value={grace} onChange={(e: ChangeEvent<HTMLInputElement>) => setGrace(e.target.value)} error={err('grace')} />
+        <p className="ad-small ad-muted">{t(`${T}.launch.vars`, { vars: OFFER_VARS.map((v) => `{${v}}`).join(' ') })}</p>
+        <TextField name="launch-text-ar" dir="rtl" lang="ar" label={t(`${T}.launch.textAr`)} value={txt.textAr} onChange={setT('textAr')} error={err('textAr')} maxLength={TEXT_MAX} />
+        <TextField name="launch-text-en" dir="ltr" lang="en" label={t(`${T}.launch.textEn`)} value={txt.textEn} onChange={setT('textEn')} error={err('textEn')} maxLength={TEXT_MAX} />
+        <TextField name="launch-wa-ar" dir="rtl" lang="ar" label={t(`${T}.launch.waAr`)} hint={t(`${T}.launch.waHint`)} value={txt.waAr} onChange={setT('waAr')} error={err('waAr')} maxLength={TEXT_MAX} />
+        <TextField name="launch-wa-en" dir="ltr" lang="en" label={t(`${T}.launch.waEn`)} value={txt.waEn} onChange={setT('waEn')} error={err('waEn')} maxLength={TEXT_MAX} />
+        {sample && <div className="ad-stack"><p className="ad-small ad-muted">{t(`${T}.launch.preview`)}</p><p className="ad-callout" data-testid="launch-preview">{sample}</p></div>}
+        <div><Button variant="primary" loading={busy} onClick={() => { void save(); }} data-testid="launch-save">{t(`${T}.save`)}</Button></div>
+      </div>
+    </Card>
+  );
+}
+
+function GroupCard({ initial, plans, onSaved }: { initial: GroupSettings; plans: Plan[]; onSaved: () => Promise<void> }) {
+  const { t, fmt } = useApp();
+  const { client } = useProductAuth();
+  const toast = useToast();
+  const [enabled, setEnabled] = useState(initial.enabled);
+  const [min, setMin] = useState(String(initial.min));
+  const [percent, setPercent] = useState(String(initial.percent));
+  const [tried, setTried] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
+  const nMin = Number(min);
+  const pct = parsePrice(percent);
+  const errs: Record<string, string> = {};
+  if (!/^\d{1,2}$/.test(min.trim()) || nMin < 2 || nMin > 50) errs.min = 'min';
+  if (pct === null || pct <= 0 || pct > 100) errs.percent = 'percent';
+  const err = (k: string) => (tried && errs[k] ? t(`${T}.group.v.${errs[k]}`) : undefined);
+  const save = async () => {
+    setTried(true);
+    if (Object.keys(errs).length || busy) return;
+    setBusy(true);
+    try { await saveGroup(client, { enabled, min: nMin, percent: pct ?? 0 }); toast.show(t(`${T}.group.saved`), 'success'); await onSaved(); }
+    catch (e) { toast.show(t(`${T}.errors.${toPricingError(e)}`), 'error'); }
+    setBusy(false);
+  };
+  return (
+    <Card title={t(`${T}.group.title`)} headingLevel={2} data-testid="group-card"
+      actions={<Button size="sm" variant="primary" icon="users" onClick={() => setOpen(true)}
+        disabledReason={!initial.enabled ? t(`${T}.group.offReason`) : !plans.length ? t(`${T}.pickerEmpty`) : undefined} data-testid="group-open">{t(`${T}.group.activate`)}</Button>}>
+      <div className="ad-stack">
+        <p className="ad-small ad-muted">{t(`${T}.group.desc`)}</p>
+        <Checkbox label={t(`${T}.group.enabled`)} checked={enabled} onChange={(e: ChangeEvent<HTMLInputElement>) => setEnabled(e.target.checked)} data-testid="group-enabled" />
+        <TextField name="group-min" dir="ltr" inputMode="numeric" label={t(`${T}.group.min`)} value={min} onChange={(e: ChangeEvent<HTMLInputElement>) => setMin(e.target.value)} error={err('min')} />
+        <TextField name="group-percent" dir="ltr" inputMode="decimal" label={t(`${T}.group.percent`)} value={percent} onChange={(e: ChangeEvent<HTMLInputElement>) => setPercent(e.target.value)} error={err('percent')} />
+        <div><Button variant="secondary" loading={busy} onClick={() => { void save(); }} data-testid="group-save">{t(`${T}.save`)}</Button></div>
+        <p className="ad-small ad-muted">{t(`${T}.group.current`, { n: formatMoney(initial.percent, fmt), min: formatNumber(initial.min, fmt) })}</p>
+      </div>
+      {open && <GroupDialog plans={plans} min={initial.min} percent={initial.percent} onClose={() => setOpen(false)} />}
+    </Card>
+  );
+}
+
+function GroupDialog({ plans, min, percent, onClose }: { plans: Plan[]; min: number; percent: number; onClose: () => void }) {
+  const { t, fmt, settings } = useApp();
+  const { studentName } = useAdminText();
+  const { client } = useProductAuth();
+  const { state, reset } = useAdmin();
+  const toast = useToast();
+  const [planId, setPlanId] = useState(plans.find((p) => p.visible)?.id ?? plans[0]?.id ?? '');
+  const [chosen, setChosen] = useState<Set<string>>(new Set());
+  const [q, setQ] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const plan = plans.find((p) => p.id === planId) ?? null;
+  const subs = state.subscriptions.filter((x) => x.status !== 'deactivated')
+    .filter((x) => !q.trim() || studentName(x.studentId).toLowerCase().includes(q.trim().toLowerCase()));
+  const groupPrice = plan ? Math.round(plan.price * (100 - percent)) / 100 : null;
+  const submit = async () => {
+    if (!plan || chosen.size < min || busy) return;
+    setBusy(true);
+    try {
+      const n = await groupActivate(client, [...chosen], plan.id, note);
+      toast.show(t(`${T}.group.done`, { n: formatNumber(n, fmt) }), 'success');
+      reset();
+      onClose();
+    } catch (e) {
+      const m = e && typeof e === 'object' && 'message' in e ? String((e as { message: unknown }).message) : '';
+      toast.show(/group:/.test(m) ? t(`${T}.group.errors.${m.split(':')[1]}`) : t(`${T}.errors.${toPricingError(e)}`), 'error');
+    }
+    setBusy(false);
+  };
+  return (
+    <Modal open onClose={onClose} title={t(`${T}.group.dialog`)}
+      footer={<>
+        <Button onClick={onClose}>{t(`${T}.cancel`)}</Button>
+        <Button variant="primary" loading={busy} onClick={() => { void submit(); }} data-testid="group-confirm"
+          disabledReason={chosen.size < min ? t(`${T}.group.needMin`, { min: formatNumber(min, fmt) }) : undefined}>{t(`${T}.group.confirm`, { n: formatNumber(chosen.size, fmt) })}</Button>
+      </>}>
+      <div className="ad-stack" data-testid="group-dialog">
+        <Select label={t(`${T}.picker`)} value={planId} onChange={(e: ChangeEvent<HTMLSelectElement>) => setPlanId(e.target.value)} data-testid="group-plan"
+          options={plans.map((p) => ({ value: p.id, label: `${settings.language === 'en' ? p.nameEn : p.nameAr} — ${t('product.pricing.perMonth', { n: formatMoney(p.price, fmt) })}` }))} />
+        {groupPrice != null && <p className="ad-small" data-testid="group-price">{t(`${T}.group.priceNote`, { n: formatMoney(groupPrice, fmt), pct: formatMoney(percent, fmt) })}</p>}
+        <TextField name="group-search" label={t(`${T}.group.search`)} value={q} onChange={(e: ChangeEvent<HTMLInputElement>) => setQ(e.target.value)} />
+        <ul className="ad-list" data-testid="group-students">
+          {subs.map((x) => (
+            <li key={x.id}>
+              <Checkbox label={`${studentName(x.studentId)}`} checked={chosen.has(x.id)} data-sub={x.id}
+                onChange={(e: ChangeEvent<HTMLInputElement>) => setChosen((s0) => { const n = new Set(s0); if (e.target.checked) n.add(x.id); else n.delete(x.id); return n; })} />
+            </li>
+          ))}
+        </ul>
+        <TextField name="group-note" label={t('admin.sub.noteOptional')} value={note} onChange={(e: ChangeEvent<HTMLInputElement>) => setNote(e.target.value)} maxLength={1000} />
+        <p className="ad-small ad-muted">{t(`${T}.group.lowest`)}</p>
+      </div>
+    </Modal>
+  );
+}
+
+// ---------------------------------------------------------------- Pricing C: the monthly income report
+
+function IncomeCard() {
+  const { t, fmt, settings } = useApp();
+  const { client } = useProductAuth();
+  const [month, setMonth] = useState(ymNow());
+  const [rep, setRep] = useState<IncomeReport | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!/^\d{4}-\d{2}$/.test(month)) return;
+    let alive = true;
+    setRep(null);
+    incomeReport(client, month).then((r) => { if (alive) { setRep(r); setFailed(false); } }).catch(() => { if (alive) setFailed(true); });
+    return () => { alive = false; };
+  }, [client, month]);
+  const kinds = ['none', 'coupon', 'launch', 'group'] as const;
+  return (
+    <Card title={t(`${T}.income.title`)} headingLevel={2} data-testid="income-card">
+      <div className="ad-stack">
+        <p className="ad-small ad-muted">{t(`${T}.income.desc`)}</p>
+        <TextField name="income-month" type="month" dir="ltr" label={t(`${T}.income.month`)} value={month} onChange={(e: ChangeEvent<HTMLInputElement>) => setMonth(e.target.value)} />
+        {failed && <p className="ad-callout" role="alert">{t(`${T}.loadError`)}</p>}
+        {!rep && !failed && <p className="ad-small ad-muted" role="status">{t(`${T}.loading`)}</p>}
+        {rep && (
+          <>
+            <dl className="ad-dl" data-testid="income-numbers">
+              <dt>{t(`${T}.income.total`)}</dt><dd data-testid="income-total">{t('product.pricing.price', { n: formatMoney(rep.total, fmt) })}</dd>
+              <dt>{t(`${T}.income.count`)}</dt><dd>{formatNumber(rep.count, fmt)}</dd>
+              <dt>{t(`${T}.income.students`)}</dt><dd>{formatNumber(rep.students, fmt)}</dd>
+              <dt>{t(`${T}.income.trials`)}</dt><dd>{formatNumber(rep.trials, fmt)}</dd>
+              <dt>{t(`${T}.income.holders`)}</dt><dd>{formatNumber(rep.launchHolders, fmt)}</dd>
+              {kinds.map((k) => <Fragment key={k}><dt>{t(`${T}.income.kind.${k}`)}</dt><dd>{formatNumber(rep.discounts[k] ?? 0, fmt)}</dd></Fragment>)}
+            </dl>
+            {rep.plans.length > 0 && (
+              <Table caption={t(`${T}.income.byPlan`)} rowKey={(r) => r.nameEn} rows={rep.plans}
+                columns={[
+                  { key: 'n', header: t(`${T}.name`), render: (r) => (settings.language === 'en' ? r.nameEn : r.nameAr) },
+                  { key: 'c', header: t(`${T}.income.count`), render: (r) => formatNumber(r.count, fmt) },
+                  { key: 't', header: t(`${T}.income.total`), render: (r) => t('product.pricing.price', { n: formatMoney(r.total, fmt) }) },
+                ]} />
+            )}
+            {rep.coupons.length > 0 && (
+              <Table caption={t(`${T}.income.byCoupon`)} rowKey={(r) => r.code} rows={rep.coupons}
+                columns={[
+                  { key: 'code', header: t(`${T}.coupon.code`), render: (r) => <bdi dir="ltr">{r.code}</bdi> },
+                  { key: 'c', header: t(`${T}.income.count`), render: (r) => formatNumber(r.count, fmt) },
+                  { key: 't', header: t(`${T}.income.total`), render: (r) => t('product.pricing.price', { n: formatMoney(r.total, fmt) }) },
+                ]} />
+            )}
+            {!rep.count && <EmptyState icon="chart" title={t(`${T}.income.empty`)} />}
+          </>
+        )}
+      </div>
+    </Card>
   );
 }

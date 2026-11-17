@@ -31,7 +31,7 @@ export function LoginPage() {
   });
 
   return (
-    <AuthShell stage title={t('auth.login.title')} lead={t('auth.login.lead')}
+    <AuthShell stage offer title={t('auth.login.title')} lead={t('auth.login.lead')}
       footer={<p>{t('auth.login.noAccount')} <AppLink to="register">{t('auth.login.register')}</AppLink></p>}>
       <form className="auth-form" noValidate onSubmit={onSubmit} aria-labelledby="page-title">
         {errorCount > 0 && Object.values(f.touched).some(Boolean) && (

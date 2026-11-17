@@ -5643,6 +5643,86 @@ await test('Pricing B: the owner turns on the 7-day trial (audited) and adds a c
   }
 });
 
+await test('Pricing C: the owner sets the launch price (validation, preview, audited) → the sign-in and sign-up screens and "My subscription" announce it with the real seats, and the first WhatsApp message carries its line; the group price — three students activated or renewed together, each at the lowest price (launch or group), audited; the monthly income report equals the database; axe', async () => {
+  const ownerId = sql(`select user_id from public.staff_members where role = 'owner'`);
+  const basic = sql(`select id from public.plans where name_en = 'Basic'`);
+  const o = await ownerPage();
+  let v = null;
+  const found = [];
+  try {
+    await go(o.page, '#admin/pricing');
+    await waitNamed(o.page, '[data-testid=launch-card] input[name=launch-price]', { timeout: 20000 });
+    await o.page.check('input[data-testid=launch-enabled]', { force: true });
+    await o.page.selectOption('[data-testid=launch-plan]', basic);
+    await o.page.fill('input[name=launch-price]', '99');
+    await o.page.fill('input[name=launch-seats]', '5');
+    await o.page.click('[data-testid=launch-save]');
+    await o.page.waitForSelector('input[name=launch-price][aria-invalid=true]');
+    assert(sql(`select launch_enabled from public.platform_settings where id = 1`) === 'f', 'a launch price above the plan price was saved');
+    await o.page.fill('input[name=launch-price]', '10');
+    await o.page.fill('input[name=launch-text-ar]', 'سعر الانطلاق {launch_price} ₪ بدل {normal_price} ₪ — بقي {seats_left} من {seats_total}');
+    await o.page.fill('input[name=launch-wa-ar]', 'رأيت سعر الانطلاق {launch_price} ₪');
+    await o.page.waitForSelector('[data-testid=launch-preview]');
+    await o.page.click('[data-testid=launch-save]');
+    await waitSql(`select launch_enabled || '|' || launch_price || '|' || launch_seats from public.platform_settings where id = 1`, 'true|10.00|5', 'launch setting');
+    assert(sql(`select count(*) from public.audit_log where action = 'settings.launch' and actor_id = '${ownerId}'`) >= '1', 'launch setting not audited');
+    const seatsLeft = Number(sql(`select 5 - count(*) from public.launch_holders`));
+
+    // a visitor: the sign-in and sign-up screens announce it, with the real seats
+    v = await newPage();
+    await go(v.page, '#login');
+    await waitNamed(v.page, '[data-testid=launch-offer]', { timeout: 20000 });
+    const txt = (await v.page.locator('[data-testid=launch-offer]').innerText()).replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+    assert(txt.includes('10') && txt.includes(`بقي ${seatsLeft} من 5`), `the announcement: ${txt}`);
+    await axeScan(v.page, 'launch-login', found);
+    await go(v.page, '#register');
+    await waitNamed(v.page, '[data-testid=launch-offer]', { timeout: 20000 });
+    // the first WhatsApp message carries the launch line
+    sql(`update public.staff_members set whatsapp = '970599123456', public_name = 'Owner', available = true where user_id = '${ownerId}'`);
+    await v.page.reload();
+    await go(v.page, '#subscribe');
+    await waitNamed(v.page, '[data-testid=whatsapp-link]', { timeout: 20000 });
+    await v.page.waitForFunction(() => decodeURIComponent(document.querySelector('[data-testid=whatsapp-link]')?.getAttribute('href') ?? '').includes('رأيت سعر الانطلاق'), null, { timeout: 15000 });
+
+    // the group price: three students at once, each at the lowest price
+    await o.page.check('input[data-testid=group-enabled]', { force: true });
+    await o.page.fill('input[name=group-min]', '3');
+    await o.page.fill('input[name=group-percent]', '15');
+    await o.page.click('[data-testid=group-save]');
+    await waitSql(`select group_enabled || '|' || group_min || '|' || group_percent from public.platform_settings where id = 1`, 'true|3|15.00', 'group setting');
+    await o.page.reload();
+    await waitNamed(o.page, '[data-testid=group-open]:not([aria-disabled=true])', { timeout: 20000 });
+    await o.page.click('[data-testid=group-open]');
+    await o.page.waitForSelector('[data-testid=group-dialog]');
+    await o.page.selectOption('[data-testid=group-plan]', basic);
+    const subs = sql(`select string_agg(s.id::text, ',' order by s.created_at) from public.subscriptions s join public.profiles p on p.id = s.student_id
+                      where s.status <> 'deactivated' and p.email in ('${STUDENT}', 'trial1@example.com', '${INVITED}') and not exists (select 1 from public.staff_members m where m.user_id = s.student_id)`).split(',').filter(Boolean);
+    assert(subs.length === 3, `three students for the group: ${subs.length}`);
+    for (const id of subs) await o.page.check(`input[data-sub="${id}"]`, { force: true });
+    const before = Number(sql(`select count(*) from public.subscription_events where amount is not null`));
+    await o.page.click('[data-testid=group-confirm]');
+    await waitSql(`select count(*) from public.subscription_events where amount is not null`, String(before + 3), 'three priced events');
+    const rows = sql(`select string_agg(coalesce(discount, '-') || ':' || amount, ',' order by id) from (select * from public.subscription_events where amount is not null order by id desc limit 3) x`);
+    for (const r of rows.split(',')) assert(/^(launch:10\.00|group:15\.30)$/.test(r), `each at the lowest price: ${rows}`);
+    assert(sql(`select count(*) from public.audit_log where action = 'sub.group' and actor_id = '${ownerId}'`) === '1', 'the group is not audited');
+
+    // the income report
+    await o.page.reload();
+    await waitNamed(o.page, '[data-testid=income-total]', { timeout: 20000 });
+    const total = sql(`select coalesce(sum(amount), 0) from public.subscription_events where amount is not null and at >= date_trunc('month', now() at time zone 'Asia/Hebron') at time zone 'Asia/Hebron'`);
+    const shown = (await o.page.locator('[data-testid=income-total]').innerText()).replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/٫/g, '.').replace(/[٬,]/g, '');
+    assert(shown.includes(String(Number(total)).replace(/\.0+$/, '')) || shown.includes(Number(total).toFixed(2)), `income total shown ${shown}, database ${total}`);
+    await axeScan(o.page, 'pricing-c-admin', found);
+    const bad = found.filter((x) => x.impact === 'serious' || x.impact === 'critical');
+    assert(!bad.length, `axe: ${JSON.stringify(bad)}`);
+    return `launch announced (${seatsLeft} of 5 seats) on sign-in/sign-up, WhatsApp line; group of 3 (${rows}); income ${total}; axe`;
+  } finally {
+    await o.ctx.close();
+    if (v) await v.ctx.close();
+    sql(`update public.platform_settings set launch_enabled = false, group_enabled = false where id = 1; update public.staff_members set whatsapp = '', public_name = '', available = false where user_id = '${ownerId}'`);
+  }
+});
+
 await test('Account page (redesign 2026-11-17): greeting, the subscription card with the days left counted to the real end, quick actions in order, the profile, the test-site banner here; no horizontal scroll on a phone; axe', async () => {
   const { page, ctx } = await newPage();
   const found = [];
