@@ -177,3 +177,4 @@ export async function previewPrice(sb: SupabaseClient, subId: string, planId: st
   const d = (data ?? {}) as Row;
   return { price: Number(d.price), amount: Number(d.amount), coupon: d.coupon_id != null };
 }
+

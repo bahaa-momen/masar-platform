@@ -4,10 +4,11 @@ import { useApp } from '../../src/i18n/I18nProvider';
 import { Badge, Button, Card, TextField } from '../../src/components/ui';
 import { EmptyState } from '../../src/components/states';
 import { Icon } from '../../src/components/icons/Icon';
-import { formatDate, formatNumber } from '../../src/lib/format';
+import { formatDate } from '../../src/lib/format';
 import { whatsappUrl } from '../../src/lib/whatsapp';
 import { LiveContactContext } from '../../src/features/public/ContactChannels';
 import { useProductAuth } from '../auth/ProductAuth';
+import { formatMoney } from '../pricing/money';
 import { checkCoupon, cleanCode, loadMyPlans, planMessage, type CouponCheck, type MyPlans, type Plan } from '../pricing/api';
 
 /**
@@ -44,8 +45,8 @@ export function PlansCard() {
     if (!channel) return null;
     const a = after(p);
     const line = a == null
-      ? t(`${T}.waLine`, { plan: name(p), price: formatNumber(p.price, fmt) })
-      : t(`${T}.waLineCode`, { plan: name(p), price: formatNumber(a, fmt), code: check?.ok ? check.code : '' });
+      ? t(`${T}.waLine`, { plan: name(p), price: formatMoney(p.price, fmt) })
+      : t(`${T}.waLineCode`, { plan: name(p), price: formatMoney(a, fmt), code: check?.ok ? check.code : '' });
     return whatsappUrl(channel.whatsapp, planMessage(opening, line));
   };
   const submitCode = async (e: FormEvent) => {
@@ -68,7 +69,7 @@ export function PlansCard() {
           {data.current && (
             <p data-testid="my-plan">
               {t(`${T}.yourPlan`, { plan: name(data.current) })}
-              {data.current.amount != null && <> · {t(`${T}.agreed`, { n: formatNumber(data.current.amount, fmt) })}</>}
+              {data.current.amount != null && <> · {t(`${T}.agreed`, { n: formatMoney(data.current.amount, fmt) })}</>}
             </p>
           )}
           {!data.plans.length && <EmptyState icon="ticket" title={t(`${T}.empty`)} description={t(`${T}.emptyDesc`)} />}
@@ -84,8 +85,8 @@ export function PlansCard() {
                       {mine && <Badge tone="brand">{t(`${T}.current`)}</Badge>}
                     </div>
                     {after(p) == null
-                      ? <p className="st-plan__price">{t('product.pricing.perMonth', { n: formatNumber(p.price, fmt) })}</p>
-                      : <p className="st-plan__price" data-testid="plan-after"><s className="st-muted">{t('product.pricing.price', { n: formatNumber(p.price, fmt) })}</s> {t('product.pricing.perMonth', { n: formatNumber(after(p) ?? 0, fmt) })}</p>}
+                      ? <p className="st-plan__price">{t('product.pricing.perMonth', { n: formatMoney(p.price, fmt) })}</p>
+                      : <p className="st-plan__price" data-testid="plan-after"><s className="st-muted">{t('product.pricing.price', { n: formatMoney(p.price, fmt) })}</s> {t('product.pricing.perMonth', { n: formatMoney(after(p) ?? 0, fmt) })}</p>}
                     <p className="st-small st-muted">{t(p.includesAi ? `${T}.withAi` : `${T}.withoutAi`)}</p>
                     {url
                       ? <a className="ui-btn ui-btn--primary ui-btn-link" href={url} target="_blank" rel="noopener noreferrer" data-testid="plan-whatsapp"><Icon name="chat" /> <span className="ui-btn__label">{t(`${T}.subscribe`)}</span></a>

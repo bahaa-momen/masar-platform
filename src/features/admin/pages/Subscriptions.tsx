@@ -119,7 +119,7 @@ export function SubHistory({ subId }: { subId: string }) {
         { key: 'action', header: t('admin.common.action'), render: (r) => t(`admin.sub.act.${r.action}`) },
         { key: 'old', header: t('admin.sub.oldEnd'), render: (r) => when(r.oldExpiresAt) },
         { key: 'new', header: t('admin.sub.newEnd'), render: (r) => when(r.newExpiresAt) },
-        ...(priced ? [{ key: 'plan', header: t('product.pricing.history.plan'), render: (r: typeof rows[number]) => (r.amount != null ? `${tx(r.planName ?? '')} · ${t('product.pricing.price', { n: formatNumber(r.amount, fmt) })}` : '—') }] : []),
+        ...(priced ? [{ key: 'plan', header: t('product.pricing.history.plan'), render: (r: typeof rows[number]) => (r.amount != null ? `${tx(r.planName ?? '')} · ${t('product.pricing.price', { n: formatNumber(r.amount, fmt, Number.isInteger(r.amount) ? 0 : 2) })}` : '—') }] : []),
         { key: 'by', header: t('admin.common.by'), render: (r) => staffName(r.actorId) },
         { key: 'note', header: t('admin.common.note'), render: (r) => r.note || '—' },
       ]} />

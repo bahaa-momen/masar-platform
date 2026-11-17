@@ -11,6 +11,7 @@ import {
   NAME_MAX, TRIAL_MAX_DAYS, cleanCode, endOfDay, loadCoupons, loadPlansAdmin, loadTrial, parsePrice, previewPrice, saveCoupon, savePlan, saveTrial,
   toPricingError, validateCoupon, validatePlan, type Coupon, type CouponError, type CouponKind, type Plan,
 } from '../pricing/api';
+import { formatMoney } from '../pricing/money';
 
 /**
  * Pricing A — the owner's plans (pricing.manage: the owner, and whoever she grants it to, Q-116 b).
@@ -44,7 +45,7 @@ export function Pricing() {
           <Table caption={t(`${T}.caption`)} rowKey={(p) => p.id} rows={list}
             columns={[
               { key: 'name', header: t(`${T}.name`), render: (p) => <bdi data-plan={p.id}>{name(p)}</bdi> },
-              { key: 'price', header: t(`${T}.price`), render: (p) => t('product.pricing.perMonth', { n: formatNumber(p.price, fmt) }) },
+              { key: 'price', header: t(`${T}.price`), render: (p) => t('product.pricing.perMonth', { n: formatMoney(p.price, fmt) }) },
               { key: 'ai', header: t(`${T}.ai`), render: (p) => (p.includesAi ? <Badge tone="brand">{t(`${T}.withAi`)}</Badge> : t(`${T}.withoutAi`)) },
               { key: 'shown', header: t(`${T}.shown`), render: (p) => (p.visible ? <Badge tone="success">{t(`${T}.visible`)}</Badge> : <Badge tone="neutral">{t(`${T}.hidden`)}</Badge>) },
               { key: 'sort', header: t(`${T}.sort`), render: (p) => formatNumber(p.sort, fmt) },
@@ -159,7 +160,7 @@ export function PlanPicker({ subId, value, onChange }: { subId: string; value: s
       <Select label={t(`${T}.picker`)} value={value ?? ''} data-testid="plan-select"
         onChange={(e: ChangeEvent<HTMLSelectElement>) => pick(e.target.value, code)}
         options={[
-          ...list.map((p) => ({ value: p.id, label: `${name(p)} — ${t('product.pricing.perMonth', { n: formatNumber(p.price, fmt) })}${p.visible ? '' : ` (${t(`${T}.hidden`)})`}` })),
+          ...list.map((p) => ({ value: p.id, label: `${name(p)} — ${t('product.pricing.perMonth', { n: formatMoney(p.price, fmt) })}${p.visible ? '' : ` (${t(`${T}.hidden`)})`}` })),
           { value: '', label: t(`${T}.noPlan`) },
         ]} />
       {chosen && (
@@ -171,9 +172,9 @@ export function PlanPicker({ subId, value, onChange }: { subId: string; value: s
         {!chosen ? t(`${T}.noPlanNote`)
           : preview && !('error' in preview)
             ? (preview.coupon
-              ? t(`${T}.willRecordCoupon`, { n: formatNumber(preview.amount, fmt), price: formatNumber(preview.price, fmt), days: formatNumber(chosen.durationDays, fmt) })
-              : t(`${T}.willRecord`, { n: formatNumber(preview.amount, fmt), days: formatNumber(chosen.durationDays, fmt) }))
-            : t(`${T}.willRecord`, { n: formatNumber(chosen.price, fmt), days: formatNumber(chosen.durationDays, fmt) })}
+              ? t(`${T}.willRecordCoupon`, { n: formatMoney(preview.amount, fmt), price: formatMoney(preview.price, fmt), days: formatNumber(chosen.durationDays, fmt) })
+              : t(`${T}.willRecord`, { n: formatMoney(preview.amount, fmt), days: formatNumber(chosen.durationDays, fmt) }))
+            : t(`${T}.willRecord`, { n: formatMoney(chosen.price, fmt), days: formatNumber(chosen.durationDays, fmt) })}
       </p>
     </div>
   );
@@ -236,7 +237,7 @@ function CouponsCard() {
     try { setList(await loadCoupons(client)); setFailed(false); } catch { setFailed(true); }
   }, [client]);
   useEffect(() => { void load(); }, [load]);
-  const valueText = (c: Coupon) => (c.kind === 'percent' ? t(`${T}.coupon.percentOff`, { n: formatNumber(c.value, fmt) }) : t(`${T}.coupon.amountOff`, { n: formatNumber(c.value, fmt) }));
+  const valueText = (c: Coupon) => (c.kind === 'percent' ? t(`${T}.coupon.percentOff`, { n: formatMoney(c.value, fmt) }) : t(`${T}.coupon.amountOff`, { n: formatMoney(c.value, fmt) }));
   return (
     <Card title={t(`${T}.coupon.title`)} headingLevel={2} data-testid="coupons-card"
       actions={<Button size="sm" variant="primary" icon="plus" onClick={() => setDialog({ kind: 'add' })} disabledReason={list === null ? t(`${T}.loading`) : undefined} data-testid="coupon-add">{t(`${T}.coupon.add`)}</Button>}>
