@@ -5121,7 +5121,7 @@ await test('Operations and D-05 (10D): a student opening a section counts once i
 });
 
 await test('Install and no connection (11A): the manifest (name from the brand, standalone, 192/512/maskable icons that are real PNGs) and the worker file (never cached); the worker takes control and keeps the page and build files only — nothing from Supabase; the install card says what this browser can do, the browser dialog when offered, and the Share-menu steps on an iPhone; a dropped connection shows the bar and keeps the page; opened with no connection → the honest "no connection" page, and "try again" returns to the same page; axe', async () => {
-  const brandAr = fs.readFileSync('src/config/brand.ts', 'utf8').match(/ar:\s*'([^']+)'/)[1];
+  const brandAr = fs.readFileSync('src/config/brand.ts', 'utf8').match(/product:\s*\{\s*name:\s*\{\s*ar:\s*'([^']+)'/)[1];
   const m = await (await fetch(`${BASE}/manifest.webmanifest`)).json();
   assert(m.name === brandAr && m.short_name === brandAr, 'the manifest name is not the brand name');
   assert(m.display === 'standalone' && m.start_url === '/#app' && m.scope === '/' && m.dir === 'rtl' && m.lang === 'ar', 'manifest basics');
