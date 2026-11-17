@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { useApp } from '../../i18n/I18nProvider';
-import { Logo } from '../brand/Logo';
+import { Logo, LogoMark } from '../brand/Logo';
 import { IconButton } from '../ui';
 import { AppLink, ButtonLink } from '../navigation';
 import type { HomeSection, RouteName } from '../../config/routes';
@@ -68,7 +68,15 @@ export function PublicHeader({ current, restricted = false }: { current: RouteNa
   return (
     <header className="pub-header">
       <div className="pub-header__inner">
-        <AppLink to="home" className="pub-header__logo" aria-label={product ? `${brandName} ${t('app.tagline')} — ${t('public.nav.home')}` : t('public.nav.home')}>{product ? <span aria-hidden="true"><Logo size={38} /></span> : <Logo size={38} />}</AppLink>
+        <AppLink to="home" className="pub-header__logo" aria-label={product ? `${brandName} ${t('app.tagline')} — ${t('public.nav.home')}` : t('public.nav.home')}>{product ? (
+          <span className="ui-logo">
+            <LogoMark size={38} />
+            <span className="ui-logo__text">
+              <span className="ui-logo__name">{brandName}</span>{' '}
+              <span className="ui-logo__tagline">{t('app.tagline')}</span>
+            </span>
+          </span>
+        ) : <Logo size={38} />}</AppLink>
         <nav className="pub-header__nav" aria-label={t('public.nav.label')}>
           <ul>{navLinks('pub-header__link')}</ul>
         </nav>
