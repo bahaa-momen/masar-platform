@@ -54,14 +54,17 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      # The CLI download sometimes answers 504: try twice before failing.
-      - id: sbcli
-        uses: supabase/setup-cli@v1
-        continue-on-error: true
-        with: { version: latest }
-      - if: steps.sbcli.outcome == 'failure'
-        uses: supabase/setup-cli@v1
-        with: { version: latest }
+      # Install the Supabase CLI with the job's own token (the anonymous
+      # 'latest' lookup hit GitHub's rate limit); retry a few times.
+      - name: Install Supabase CLI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/sbcli
+          for i in 1 2 3 4; do gh release download --repo supabase/cli --pattern 'supabase_linux_amd64.tar.gz' -D /tmp/sbcli --clobber && break; sleep 15; done
+          tar -xzf /tmp/sbcli/supabase_linux_amd64.tar.gz -C /tmp/sbcli supabase
+          sudo install /tmp/sbcli/supabase /usr/local/bin/supabase
+          supabase --version
       - name: Start Supabase (local, throw-away)
         run: |
           test -f supabase/config.toml || (cd /tmp && supabase init --force >/dev/null && cp /tmp/supabase/config.toml "$GITHUB_WORKSPACE/supabase/config.toml")
@@ -77,14 +80,17 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      # The CLI download sometimes answers 504: try twice before failing.
-      - id: sbcli
-        uses: supabase/setup-cli@v1
-        continue-on-error: true
-        with: { version: latest }
-      - if: steps.sbcli.outcome == 'failure'
-        uses: supabase/setup-cli@v1
-        with: { version: latest }
+      # Install the Supabase CLI with the job's own token (the anonymous
+      # 'latest' lookup hit GitHub's rate limit); retry a few times.
+      - name: Install Supabase CLI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/sbcli
+          for i in 1 2 3 4; do gh release download --repo supabase/cli --pattern 'supabase_linux_amd64.tar.gz' -D /tmp/sbcli --clobber && break; sleep 15; done
+          tar -xzf /tmp/sbcli/supabase_linux_amd64.tar.gz -C /tmp/sbcli supabase
+          sudo install /tmp/sbcli/supabase /usr/local/bin/supabase
+          supabase --version
       - run: npm install --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
       - name: Product static checks (P-1 … P-20)
