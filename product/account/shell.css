@@ -1,0 +1,70 @@
+/*
+ * The owner's redesign brief (2026-11-17), sections 4, 9, 10: header, footer and test-site banner
+ * of the product's public pages. Scoped to the product frame (.pub[data-mode="product"], set by
+ * PublicLayout only in the product), so the Phase 1 preview renders exactly as approved (G-1).
+ * Same structure, links and controls as before — only spacing, weight and states change.
+ * Tokens only (P-1), logical properties only (P-2).
+ */
+
+/* ---------- Test-site banner: quiet, one line ---------- */
+.pub[data-mode="product"] .pub-banner {
+  font-size: var(--text-xs); padding-block: 6px; gap: var(--space-2);
+  background: var(--color-gold-soft); border-block-end: 1px solid color-mix(in srgb, var(--color-gold) 25%, transparent);
+}
+
+/* ---------- Header ---------- */
+.pub[data-mode="product"] .pub-header {
+  background: color-mix(in srgb, var(--color-surface) 90%, transparent);
+  -webkit-backdrop-filter: saturate(1.4) blur(10px);
+  backdrop-filter: saturate(1.4) blur(10px);
+  border-block-end: 1px solid var(--color-line);
+}
+.pub[data-mode="product"] .pub-header__inner { min-block-size: 68px; padding-block: var(--space-2); gap: var(--space-6); }
+.pub[data-mode="product"] .pub-header__nav ul { gap: var(--space-2); }
+.pub[data-mode="product"] .pub-header__link {
+  position: relative; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm);
+  color: var(--color-muted); font-weight: var(--weight-medium);
+  transition: color var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard);
+}
+.pub[data-mode="product"] .pub-header__link:hover { color: var(--color-ink); background: var(--color-surface-2); }
+.pub[data-mode="product"] .pub-header__link[aria-current="page"] { color: var(--color-brand); background: transparent; }
+.pub[data-mode="product"] .pub-header__link[aria-current="page"]::after {
+  content: ""; position: absolute; inset-inline: var(--space-3); inset-block-end: 0; block-size: 2px;
+  border-radius: var(--radius-pill); background: var(--color-brand);
+}
+.pub[data-mode="product"] .pub-header__tools { gap: var(--space-2); }
+/* one height for the language pill, the theme button and the account buttons */
+.pub[data-mode="product"] .pub-lang,
+.pub[data-mode="product"] .pub-header__tools .ui-icon-btn,
+.pub[data-mode="product"] .pub-header__tools .ui-btn { min-block-size: 40px; }
+.pub[data-mode="product"] .pub-lang {
+  border-color: var(--color-line); padding-inline: var(--space-4); font-weight: var(--weight-medium);
+  transition: background-color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard);
+}
+.pub[data-mode="product"] .pub-lang:hover { border-color: var(--color-line-strong); }
+.pub[data-mode="product"] .pub-header__tools .ui-btn:not(.ui-icon-btn) { border-radius: var(--radius-pill); padding-inline: var(--space-5); }
+.pub[data-mode="product"] .pub-header__panel { box-shadow: var(--shadow-1); }
+.pub[data-mode="product"] .pub-header__panel-link[aria-current="page"] { color: var(--color-brand); background: var(--color-brand-soft); }
+
+/* ---------- Footer ---------- */
+.pub[data-mode="product"] .pub-footer { background: var(--color-surface); border-block-start: 1px solid var(--color-line); }
+.pub[data-mode="product"] .pub-footer__inner {
+  max-inline-size: 1080px; padding-block: var(--space-8) var(--space-6);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.7fr) minmax(0, 1.7fr); gap: var(--space-8);
+}
+.pub[data-mode="product"] .pub-footer__brand p { max-inline-size: 34ch; line-height: 1.7; }
+.pub[data-mode="product"] .pub-footer__h { text-transform: none; letter-spacing: 0; color: var(--color-ink); font-size: var(--text-sm); }
+.pub[data-mode="product"] .pub-footer__links a { color: var(--color-muted); text-decoration: none; transition: color var(--duration-fast) var(--ease-standard); }
+.pub[data-mode="product"] .pub-footer__links a:hover { color: var(--color-brand); text-decoration: underline; text-underline-offset: 3px; }
+.pub[data-mode="product"] .pub-footer__links a:focus-visible { text-decoration: underline; }
+.pub[data-mode="product"] .pub-footer__rights { font-size: var(--text-xs); padding-block: var(--space-4); border-block-start-color: var(--color-line); }
+@media (max-width: 960px) {
+  .pub[data-mode="product"] .pub-footer__inner { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-7); }
+}
+@media (max-width: 600px) {
+  .pub[data-mode="product"] .pub-header__inner { min-block-size: 60px; gap: var(--space-2); }
+  .pub[data-mode="product"] .pub-footer__inner { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); padding-block: var(--space-7) var(--space-5); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pub[data-mode="product"] .pub-header__link, .pub[data-mode="product"] .pub-lang, .pub[data-mode="product"] .pub-footer__links a { transition: none; }
+}
