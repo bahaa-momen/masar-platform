@@ -5556,7 +5556,7 @@ await test('Pricing A: the owner adds two plans (validation; audited), the assis
   } finally {
     await o.ctx.close();
     if (s) await s.ctx.close();
-    sql(`update public.subscriptions set expires_at = '${before}', plan_id = null where id = '${subId}'; update public.platform_settings set ai_enabled = ${aiBefore} where id = 1; update public.staff_members set whatsapp = '', public_name = '', available = false where user_id = '${ownerId}'; update public.profiles set responsible = null where id = '${studentId}'`);
+    sql(`update public.subscriptions set expires_at = '${before}', plan_id = null where id = '${subId}'; update public.platform_settings set ai_enabled = ${aiBefore === 't' ? 'true' : 'false'} where id = 1; update public.staff_members set whatsapp = '', public_name = '', available = false where user_id = '${ownerId}'; update public.profiles set responsible = null where id = '${studentId}'`);
   }
 });
 
