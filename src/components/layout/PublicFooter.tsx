@@ -27,7 +27,7 @@ export function PublicFooter({ restricted = false }: { restricted?: boolean }) {
         <section className="pub-footer__brand" aria-labelledby="ft-platform">
           <h2 id="ft-platform" className="visually-hidden">{t('public.footer.platform')}</h2>
           <Logo size={36} />
-          <p className="pub-muted">{t('public.footer.preview')}</p>
+          <p className="pub-muted">{t(product ? 'product.footer.about' : 'public.footer.preview')}</p>
         </section>
         <nav className="pub-footer__links" aria-labelledby="ft-links">
           <h2 id="ft-links" className="pub-footer__h">{t('public.footer.links')}</h2>

@@ -8,7 +8,7 @@ import { LoginPage } from '../src/features/auth/LoginPage';
 import { RegisterPage } from '../src/features/auth/RegisterPage';
 import { ForgotPasswordPage } from '../src/features/auth/ForgotPasswordPage';
 import { ResetPasswordPage } from '../src/features/auth/ResetPasswordPage';
-import { AccountPage } from '../src/features/auth/AccountPage';
+import { ProductAccountPage } from './account/ProductAccountPage';
 import { useHashRoute } from '../src/preview/router';
 import { useAuth } from '../src/services/auth';
 import { accountScreenFor } from '../src/lib/access';
@@ -86,7 +86,7 @@ export function ProductApp() {
     case 'login': page = <LoginPage />; break;
     case 'register': page = <RegisterPage />; break;
     case 'forgot-password': page = <ForgotPasswordPage />; break;
-    case 'account': page = session && account?.staffRole ? <StaffAccountPage role={account.staffRole} /> : <AccountPage />; break;
+    case 'account': page = session && account?.staffRole ? <StaffAccountPage role={account.staffRole} /> : <ProductAccountPage />; break;
     case 'privacy': page = <LegalDraftPage kind="privacy" />; break;
     case 'terms': page = <LegalDraftPage kind="terms" />; break;
     default: page = <NotFound />; // includes #design-system: the gallery stays in the preview only

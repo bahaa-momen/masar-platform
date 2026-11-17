@@ -5465,6 +5465,34 @@ await test('Notifications from the server (11E): a support reply appears in the 
   } finally { await ctx.close(); }
 });
 
+await test('Account page (redesign 2026-11-17): greeting, the subscription card with the days left counted to the real end, quick actions in order, the profile, the test-site banner here; no horizontal scroll on a phone; axe', async () => {
+  const { page, ctx } = await newPage();
+  const found = [];
+  try {
+    await login(page, STUDENT);
+    await page.waitForFunction(() => location.hash === '#account');
+    await waitNamed(page, '[data-testid=product-account][data-screen=app] [data-testid=account-days]', { timeout: 20000 });
+    const days = Number(sql(`select ceil(extract(epoch from (expires_at - now())) / 86400)::int from public.subscriptions where student_id = '${studentId}' and status = 'active'`));
+    const shown = (await page.locator('[data-testid=account-days]').innerText()).replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+    assert(Number(shown) === days, `days left shown ${shown}, database ${days}`);
+    const labels = await page.locator('.acc-actions__list .ui-btn').allInnerTexts();
+    assert(labels[0].includes(tr('product.account.openApp')) && labels[1].includes(tr('product.account.myDataOpen')) && labels[2].includes(tr('product.account.manageSub')), `actions order: ${labels.join(' | ')}`);
+    assert((await page.locator('[data-testid=account-profile]').innerText()).includes(STUDENT), 'the profile does not show the e-mail');
+    assert(await page.locator('.pub-banner').count() === 1, 'the test-site banner is missing on a test address');
+    assert(!(await page.locator('footer').innerText()).includes(tr('public.footer.preview')), 'the footer still says "preview, no data collected"');
+    await axeScan(page, 'account-redesign', found);
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.waitForTimeout(300);
+    assert(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)), 'horizontal scroll on a phone');
+    await axeScan(page, 'account-redesign-phone', found);
+    await page.click('[data-testid=to-subscription]');
+    await page.waitForFunction(() => location.hash.startsWith('#app/subscription'));
+    const bad = found.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    assert(!bad.length, `axe: ${JSON.stringify(bad)}`);
+    return `${days} days shown, actions in order, banner on the test address, phone fits, axe`;
+  } finally { await ctx.close(); }
+});
+
 await test('Student: expiry → read-only for 72 h, then locked (server clock), nothing deleted', async () => {
   sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`); // Phase 3A: no cascade from an earlier failure
   sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);
@@ -5474,6 +5502,7 @@ await test('Student: expiry → read-only for 72 h, then locked (server clock), 
   await page.waitForSelector('#page-title');
   assert((await title(page)) === tr('auth.account.readOnly.title'), `title: ${await title(page)}`);
   assert(await page.locator('.acct-demo').count() === 0, 'sample items shown');
+  assert(await page.locator('[data-testid=product-account][data-screen=readOnly] [data-testid=account-subscription] [role=progressbar]').count() === 1, 'the read-only window bar is missing');
   assert(sql(`select private.access_state('${studentId}')`) === 'read_only', 'server state not read_only');
   // Phase 11C (Q-92 a): the export still works in the read-only hours …
   await go(page, '#app/settings/export');

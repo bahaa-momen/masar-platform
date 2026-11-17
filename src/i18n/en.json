@@ -1987,7 +1987,7 @@
       "description": "An Arabic platform for managing university life — test version under development."
     },
     "noscript": "This platform needs JavaScript enabled in the browser.",
-    "banner": "Test version under development (Phase 4B). Accounts are real, but the platform is not open to students yet.",
+    "banner": "Test site: a version under development. Accounts are real, but the platform is not open to students yet.",
     "header": {
       "account": "My account"
     },
@@ -2004,7 +2004,53 @@
       "openApp": "Open the app",
       "deleteLaterTitle": "Deletion requests are not available yet",
       "deleteLater": "Account deletion and its waiting periods are decided later (decision D-08). Until then nothing is deleted; contact a supervisor if you want deletion.",
-      "myDataOpen": "My data and privacy"
+      "myDataOpen": "My data and privacy",
+      "greeting": "Welcome back, {name}",
+      "tagline": "Your academic space, everything in one place.",
+      "lead": {
+        "pending": "Your account is ready and waiting to be activated by the administration.",
+        "suspended": "Your data is kept as it is. Contact your supervisor for the details.",
+        "readOnly": "You can read and export now; writing returns after renewal.",
+        "locked": "All your data is kept, and you get it back as soon as you renew."
+      },
+      "sideLabel": "Account actions and your details",
+      "status": {
+        "active": "Active",
+        "expiring": "Ends soon",
+        "readOnly": "Read-only",
+        "locked": "Stopped",
+        "none": "No subscription",
+        "pending": "Awaiting activation",
+        "suspended": "Suspended"
+      },
+      "sub": {
+        "title": "Your subscription",
+        "daysLeft": "days left",
+        "readOnlyLeft": "left in the read-only window",
+        "ends": "Ends on",
+        "ended": "Ended on",
+        "readUntil": "Reading open until",
+        "closedAt": "Access closed on",
+        "at": "{date}, at {clock}",
+        "note": {
+          "active": "Renewal is arranged with the administration, and nothing of yours is ever deleted because a subscription ends.",
+          "expiring": "Renew before the date to keep writing without a break. Nothing of yours is deleted.",
+          "readOnly": "During this window you can read and export your data; no adding or editing until you renew.",
+          "locked": "Access is stopped until you renew, and all your data is kept.",
+          "none": "Your subscription starts after you agree it with the administration."
+        }
+      },
+      "actionsTitle": "Quick actions",
+      "manageSub": "Subscription and renewal",
+      "toContact": "Contact the administration",
+      "profileTitle": "Your profile",
+      "editProfile": "Edit my name and picture",
+      "contact": {
+        "pending": "To activate your account, contact your supervisor on WhatsApp.",
+        "suspended": "Contact your supervisor to learn why and to be reactivated.",
+        "readOnly": "To renew, contact the administration on WhatsApp.",
+        "locked": "To renew, contact the administration on WhatsApp."
+      }
     },
     "student": {
       "planned": {
@@ -6841,6 +6887,9 @@
         "title": "Notifications test",
         "body": "It arrived! Notifications work on this device."
       }
+    },
+    "footer": {
+      "about": "An Arabic-first platform for your university life: courses, lectures, tasks and exams in one place."
     }
   }
 }

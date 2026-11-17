@@ -7,3 +7,11 @@ import { createContext, useContext } from 'react';
  */
 export const ProductModeContext = createContext(false);
 export const useProductMode = (): boolean => useContext(ProductModeContext);
+
+/**
+ * 2026-11-17 (owner): the product's "test site" banner shows only where the site is a test copy —
+ * a Netlify branch or preview address ("staging--site.netlify.app", "deploy-preview-3--site…") or
+ * this computer (development, the browser tests) — and never on the production address.
+ */
+export const isTestSite = (hostname: string): boolean =>
+  hostname.includes('--') || hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]';
