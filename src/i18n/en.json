@@ -2024,7 +2024,7 @@
   },
   "product": {
     "meta": {
-      "description": "An Arabic platform for managing university life — test version under development."
+      "description": "An intelligent academic ecosystem for university students: courses, lectures, timetable, tasks, exams, files and GPA in one place."
     },
     "noscript": "This platform needs JavaScript enabled in the browser.",
     "banner": "Test site: a version under development. Accounts are real, but the platform is not open to students yet.",
@@ -6569,7 +6569,9 @@
       "settingsDesc": "Owner only. Changes are saved to the database and recorded in the audit log.",
       "studentNotFound": "You may not have permission to see it, or the link is wrong.",
       "replySent": "Reply sent. The ticket is now waiting for the student.",
-      "studentsDesc": "Account card only: name, contact and status. Supervisors never see any academic content; only the owner can open it, with a written, recorded reason (D-05)."
+      "studentsDesc": "Account card only: name, contact and status. Supervisors never see any academic content; only the owner can open it, with a written, recorded reason (D-05).",
+      "homeTitle": "{name} — Your Academic Universe",
+      "tagline": "Your Academic Universe"
     },
     "legal": {
       "draftTitle": "Draft — not yet reviewed by a lawyer",
@@ -7211,6 +7213,206 @@
         "used": "Days added to your subscription",
         "days": "{n} days",
         "rules": "You cannot invite yourself. At most {cap} rewards a month."
+      }
+    },
+    "landing": {
+      "nav": {
+        "features": "Features",
+        "tour": "Tour",
+        "pricing": "Pricing",
+        "faq": "FAQ",
+        "contact": "Contact"
+      },
+      "hero": {
+        "lead": "Your courses, lectures, timetable, tasks, exams, files and grades in one organised place. {name} helps you see your whole semester and know what needs your attention today.",
+        "start": "Create your account",
+        "account": "Go to your account",
+        "explore": "Explore the platform"
+      },
+      "shots": {
+        "home": "The student home page: today's lectures and due tasks (sample data)",
+        "phone": "The home page on a phone (sample data)",
+        "calendar": "The unified calendar (sample data)",
+        "courses": "The courses page (sample data)",
+        "timetable": "The weekly timetable with a conflict alert (sample data)",
+        "tasks": "Tasks and assignments (sample data)",
+        "exams": "Exams with countdowns (sample data)",
+        "grades": "Grades and GPA (sample data)"
+      },
+      "concept": {
+        "title": "Why {name}?",
+        "lead": "University life is more than lectures and exams: courses, tasks, dates, files, planning and learning. Spread across many tools, something always slips.",
+        "before": "Scattered tools",
+        "after": "{name}: one ecosystem",
+        "b1": "Timetable as a phone photo",
+        "b2": "Tasks in a WhatsApp group",
+        "b3": "Files in different places",
+        "b4": "GPA on a calculator",
+        "b5": "The next exam in your head"
+      },
+      "orbit": {
+        "courses": "Courses",
+        "lectures": "Lectures",
+        "tasks": "Tasks",
+        "exams": "Exams",
+        "files": "Files",
+        "review": "Review",
+        "calendar": "Calendar",
+        "grades": "GPA"
+      },
+      "features": {
+        "title": "What it does for you",
+        "lead": "Everything below exists and works in the platform today.",
+        "extrasLabel": "Also",
+        "g1": {
+          "kicker": "Everyday study",
+          "title": "Your courses, lectures and timetable",
+          "lead": "A page per course gathering its lectures, tasks, exams and files, and a weekly timetable that creates your lectures for you.",
+          "i1": "Courses",
+          "i1d": "Grouped by major and semester, with each lecture's status and your progress.",
+          "i2": "Lectures",
+          "i2d": "In person, online or recorded, with their links and what you missed.",
+          "i3": "Timetable and calendar",
+          "i3d": "A weekly timetable with conflict alerts, and one calendar for all your dates.",
+          "i4": "Weekly study",
+          "i4d": "A weekly rhythm, spaced lecture reviews and attendance tracking."
+        },
+        "g2": {
+          "kicker": "Organising and planning",
+          "title": "Tasks, exams and planning",
+          "lead": "Know what is due today and this week, and prepare for exams before time runs short.",
+          "i1": "Tasks and assignments",
+          "i1d": "Due dates, priorities and repeats, with search and quick add.",
+          "i2": "Exams",
+          "i2d": "Countdowns, your readiness per exam, and linked preparation tasks.",
+          "i3": "Semester planner and focus",
+          "i3d": "Semester goals, a weekly plan, and a focus timer that counts your real time.",
+          "i4": "Early warnings",
+          "i4d": "Spots piling tasks and crowded dates, and suggests a plan you accept or decline."
+        },
+        "g3": {
+          "kicker": "Learning and review",
+          "title": "Your files and your review",
+          "lead": "Your own library per course, and review cards and questions that train what you learned.",
+          "i1": "Library",
+          "i1d": "Files in folders, linked to courses and lectures, previewed without downloading.",
+          "i2": "Search inside files",
+          "i2d": "Find a word inside the PDFs, Word files and texts you uploaded.",
+          "i3": "Review cards",
+          "i3d": "Spaced-repetition cards that bring back what needs review on time.",
+          "i4": "Question bank and quizzes",
+          "i4d": "Multiple choice, true/false and short answers, with a review of your mistakes."
+        },
+        "g4": {
+          "kicker": "Progress",
+          "title": "Your grades, GPA and progress",
+          "lead": "See where you stand and what you need to reach your goal.",
+          "i1": "Grades and GPA",
+          "i1d": "Semester and cumulative GPA by your university's system, and the final score you need (unofficial estimates).",
+          "i2": "Progress",
+          "i2d": "What you did in lectures, tasks, review and study time.",
+          "i3": "Notifications",
+          "i3d": "Reminders for lectures, tasks and exams, with quiet hours.",
+          "i4": "Your data is yours",
+          "i4d": "Export all your data whenever you want, in one file."
+        },
+        "x1": "Arabic and English",
+        "x2": "Your account is isolated and private",
+        "x3": "Installs on your phone and works offline",
+        "x4": "Light and dark modes"
+      },
+      "soon": {
+        "badge": "Coming soon",
+        "ai": "The AI assistant to understand your files and create cards and summaries — built and switched on later."
+      },
+      "tour": {
+        "title": "See the platform from the inside",
+        "lead": "Real captures of the platform's interface, as you will see it after signing up.",
+        "tabs": "Platform screens",
+        "t": {
+          "home": "Home",
+          "calendar": "Calendar",
+          "courses": "Courses",
+          "timetable": "Timetable",
+          "tasks": "Tasks",
+          "exams": "Exams",
+          "grades": "GPA"
+        },
+        "phone": "On a phone",
+        "desktop": "On a computer",
+        "phoneOnly": "Phone captures are available for Home and Tasks.",
+        "note": "Captures of the real interface with made-up sample data; they belong to no student."
+      },
+      "how": {
+        "title": "How to start",
+        "lead": "From sign-up to an organised semester in a few steps.",
+        "s1": "Create your account",
+        "s1d": "Sign up with your e-mail and confirm it.",
+        "s2": "Set up your space",
+        "s2d": "Choose your semester, major and language.",
+        "s3": "Add your courses and timetable",
+        "s3d": "The semester's lectures are created from your timetable.",
+        "s4": "Organise tasks and exams",
+        "s4d": "With reminders and early warnings.",
+        "s5": "Follow your progress",
+        "s5d": "GPA, progress and review in one place."
+      },
+      "pricing": {
+        "title": "Plans and pricing",
+        "lead": "Clear monthly plans in shekels, no hidden fees.",
+        "per": "a month",
+        "loading": "Loading the plans…",
+        "failed": "Could not load the plans right now. Contact us on WhatsApp for the prices.",
+        "none": "Plans are announced soon. Contact us on WhatsApp.",
+        "f1": "Courses, lectures, timetable and calendar",
+        "f2": "Tasks, exams, planning and early warnings",
+        "f3": "Library, search, review and questions",
+        "f4": "Grades, GPA and progress",
+        "ai": "The AI assistant for your files",
+        "noAi": "Without the AI assistant",
+        "aiSoon": "Available once the AI assistant is switched on.",
+        "start": "Start now",
+        "subscribe": "Subscribe on WhatsApp",
+        "trial": "A free {n}-day trial when you sign up, no card needed.",
+        "manual": "Subscribing and renewing are done by hand on WhatsApp with the platform team.",
+        "keep": "An ended subscription never deletes your data."
+      },
+      "privacy": {
+        "title": "Your data is yours",
+        "p1": "Every account is isolated; no student can reach another's data.",
+        "p2": "The administration manages accounts and subscriptions and never sees your notes, files or grades. The only exception is the owner's read-only access for a written, recorded reason, as stated in the privacy policy.",
+        "p3": "An ended subscription never deletes your data, and you can export all of it.",
+        "p4": "The platform is independent of your university and never asks for its system passwords."
+      },
+      "faq": {
+        "title": "Frequently asked questions",
+        "q1": "What is {name}?",
+        "a1": "An Arabic-first platform that brings your university life together: courses, lectures, timetable, tasks, exams, files, review and grades.",
+        "q2": "Who is it for?",
+        "a2": "University students who want to organise their semester and follow their own studies. It is independent of universities; you enter your own data.",
+        "q3": "What is the difference between the plans?",
+        "a3": "Both plans include every tool of the platform. The second adds the AI assistant and becomes available when it is switched on.",
+        "q4": "How do I create an account?",
+        "a4": "Press \"Create your account\", enter your name, e-mail and a password, then confirm your e-mail from the message you receive.",
+        "q5": "How do I subscribe?",
+        "a5": "Choose your plan and contact the team on WhatsApp with a ready message from \"My subscription\"; your subscription is activated by hand once agreed.",
+        "q6": "What is the AI assistant?",
+        "a6": "A tool that helps you understand your files and create cards, questions and summaries from them, asking for your consent before any text is sent. It is built and will be switched on later.",
+        "q7": "How do I manage my subscription?",
+        "a7": "Your account page shows your subscription and its end date; \"My subscription\" lets you choose a plan and contact the team to renew. An ended subscription never deletes your data.",
+        "q8": "Can I use it on my phone?",
+        "a8": "Yes. It works in your phone's browser, can be installed on the home screen, and shows your last copy offline if you turn that on.",
+        "q9": "How do I contact support?",
+        "a9": "On WhatsApp from the Contact section; after signing up you can also open a support ticket from your account.",
+        "q10": "Is the GPA official?",
+        "a10": "No. It is an estimate based on what you enter and the grading system you choose, not a replacement for your university transcript."
+      },
+      "contact": {
+        "title": "Contact and support",
+        "lead": "The platform team answers on WhatsApp. After signing up you can also open a support ticket."
+      },
+      "final": {
+        "title": "Start your next semester with {name}"
       }
     }
   }

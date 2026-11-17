@@ -20,12 +20,21 @@ import ar from '../src/i18n/ar.json';
 import theme from '../product/pwa/gen/theme.json';
 
 export const metadata: Metadata = {
-  title: brand.name.ar,
+  // Public website (W-3, W-5, 2026-11-17): the product's name and line, and the share card; still not indexed (P2-9)
+  metadataBase: new URL(process.env.URL || 'https://masar-bahaa.netlify.app'), // Netlify sets URL at build time
+  title: `${brand.product.name.ar} — ${brand.product.tagline.ar}`,
   description: ar.product.meta.description,
+  openGraph: {
+    type: 'website', locale: 'ar_PS', siteName: brand.product.name.ar,
+    title: `${brand.product.name.ar} | ${brand.product.name.en} — ${brand.product.tagline.ar}`,
+    description: ar.product.meta.description,
+    images: [{ url: '/marketing/og.jpg', width: 1200, height: 630, alt: brand.product.description.ar }],
+  },
+  twitter: { card: 'summary_large_image', images: ['/marketing/og.jpg'] },
   robots: { index: false, follow: false }, // test deployment (P2-9): not for search engines yet
   // Phase 11A — installable app: the manifest is app/manifest.ts; these are the icons and the iOS home-screen settings.
   icons: { icon: [{ url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }], apple: [{ url: '/icons/apple-touch-icon.png', sizes: '180x180' }] },
-  appleWebApp: { capable: true, title: brand.name.ar, statusBarStyle: 'default' },
+  appleWebApp: { capable: true, title: brand.product.name.ar, statusBarStyle: 'default' },
 };
 
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: theme.brand };

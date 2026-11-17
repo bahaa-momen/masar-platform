@@ -140,3 +140,19 @@
 :root[data-mode="dark"][data-accent="sapphire"] { --color-hero: #173f70; }
 :root[data-mode="dark"][data-accent="plum"]     { --color-hero: #4a2453; }
 :root[data-mode="dark"][data-accent="sand"]     { --color-hero: #5a3713; }
+
+/* ---- Public website (W-*, 2026-11-17): the product's marketing page only (product/public/landing.css).
+ * New variables only; the Phase 1 preview never reads them (G-1). "Night" = the deep emerald-charcoal of
+ * the hero and the showcase; "ivory" = the warm light sections. */
+:root {
+  --color-night: #0b2a20;
+  --color-night-2: #113a2d;
+  --color-night-ink: #f4f7f5;
+  --color-night-muted: #b9d3c8;
+  --color-ivory: #faf7ef;
+}
+:root[data-mode="dark"] {
+  --color-night: #07160f;
+  --color-night-2: #0d2219;
+  --color-ivory: #111c18;
+}

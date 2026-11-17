@@ -19,4 +19,7 @@ export const PRODUCT_TEXT_ALIASES: Record<string, string> = {
   'admin.students.notFoundDesc': 'product.alias.studentNotFound',
   'admin.support.replySent': 'product.alias.replySent',
   'admin.students.desc': 'product.alias.studentsDesc',
+  // Public website (W-3, 2026-11-17): the product's tagline
+  'public.titles.home': 'product.alias.homeTitle',
+  'app.tagline': 'product.alias.tagline',
 };

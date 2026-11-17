@@ -11,8 +11,8 @@ import theme from '../product/pwa/gen/theme.json';
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: '/',
-    name: brand.name.ar,
-    short_name: brand.name.ar,
+    name: brand.product.name.ar,
+    short_name: brand.product.name.ar,
     description: ar.product.meta.description,
     lang: 'ar',
     dir: 'rtl',

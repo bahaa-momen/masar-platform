@@ -2,7 +2,7 @@
 .launch-offer {
   display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md); border: 1px solid color-mix(in srgb, var(--color-gold) 55%, transparent);
-  background: color-mix(in srgb, var(--color-gold) 12%, var(--color-surface)); color: var(--color-text);
+  background: color-mix(in srgb, var(--color-gold) 12%, var(--color-surface)); color: var(--color-ink);
 }
 .launch-offer__tag {
   align-self: flex-start; font-size: var(--text-xs); font-weight: var(--weight-bold); padding-inline: var(--space-2);

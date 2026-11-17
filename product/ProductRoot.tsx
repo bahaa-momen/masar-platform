@@ -1,3 +1,4 @@
+import { brand } from '../src/config/brand';
 import { useEffect, useMemo, useState } from 'react';
 import { AppProvider, useApp } from '../src/i18n/I18nProvider';
 import { ToastProvider } from '../src/components/ui';
@@ -69,7 +70,7 @@ export function ProductRoot() {
   const [startedOffline] = useState(() => typeof navigator !== 'undefined' && navigator.onLine === false);
   return (
     <ProductModeContext.Provider value>
-      <AppProvider store={productStore} aliases={PRODUCT_TEXT_ALIASES}>
+      <AppProvider brandNames={brand.product.name} store={productStore} aliases={PRODUCT_TEXT_ALIASES}>
         <OfflineGate startedOffline={startedOffline}><Inner /></OfflineGate>
       </AppProvider>
     </ProductModeContext.Provider>

@@ -163,6 +163,74 @@ await test('Public: landing renders with the product banner, no simulation badge
   await ctx.close();
 });
 
+await test('Public website (W-1…W-8): hero with the product name and line, sections in order, header links reach their sections, real captures load (lazy), the showcase switches screens and the phone view; plans and prices come from the dashboard (the assistant plan "coming soon", no button), the trial line follows the setting; "start" goes to sign-up; English (LTR) and dark mode; phone without horizontal scroll; footer line; axe', async () => {
+  // plans as the owner would enter them (removed at the end: the pricing tests start from none)
+  sql(`insert into public.plans (name_ar, name_en, price, includes_ai, sort) values ('مدار الأساسي', 'MADAR Essential', 15, false, 0), ('مدار الذكي', 'MADAR Intelligence', 20, true, 1); update public.platform_settings set trial_enabled = true, ai_enabled = false where id = 1`);
+  const { page, logs, ctx } = await newPage();
+  const found = [];
+  try {
+    await go(page, '');
+    await page.waitForSelector('[data-testid=product-landing]', { timeout: 20000 });
+    assert((await page.locator('#page-title').innerText()).includes(tr('product.alias.tagline')), 'the hero line');
+    const ids = await page.locator('[data-testid=product-landing] > section').evaluateAll((els) => els.map((e) => e.id || e.className.split(' ')[0]));
+    assert(ids.join(',') === 'lp-hero,about,features,tour,how,pricing-info,data-privacy,faq,contact,lp-final', `sections: ${ids.join(',')}`);
+    // header links reach their sections
+    for (const [href, id] of [['#features', 'features'], ['#tour', 'tour'], ['#pricing-info', 'pricing-info'], ['#faq', 'faq'], ['#contact', 'contact']]) {
+      await page.click(`.pub-header__nav a[href="${href}"]`);
+      await page.waitForFunction((h) => location.hash === h, href);
+      await page.waitForFunction((i) => { const r = document.getElementById(i)?.getBoundingClientRect(); return r && r.top < 200 && r.bottom > 0; }, id, { timeout: 5000 });
+    }
+    // plans from the dashboard
+    await page.waitForSelector('[data-testid=public-pricing] [data-plan]', { timeout: 20000 });
+    const cards = await page.locator('[data-testid=public-pricing] [data-plan]').count();
+    assert(cards === 2, `plans shown: ${cards}`);
+    const ai = page.locator('[data-testid=public-pricing] [data-available=false]');
+    assert(await ai.count() === 1 && (await ai.innerText()).includes(tr('product.landing.soon.badge')) && await ai.locator('[data-testid=plan-start]').count() === 0, 'the assistant plan is not "coming soon" without a button');
+    const basicText = await page.locator('[data-testid=public-pricing] [data-available=true]').innerText();
+    assert(basicText.includes('مدار الأساسي') && /15|١٥/.test(basicText), `the basic plan: ${basicText}`);
+    assert(await page.locator('[data-testid=pricing-trial]').count() === 1 && await page.locator('[data-testid=hero-trial]').count() === 1, 'the trial line is missing while the trial is on');
+    // the showcase
+    await page.click('[data-testid=tour-timetable]');
+    await page.waitForFunction(() => document.querySelector('#lp-tour-panel img')?.getAttribute('src')?.includes('timetable-ar'));
+    await page.click('[data-testid=tour-home]');
+    await page.click('[data-testid=tour-phone]');
+    await page.waitForFunction(() => document.querySelector('#lp-tour-panel img')?.getAttribute('src')?.includes('m-home-ar'));
+    // every capture really loads
+    await page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 500) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 40)); } });
+    await page.waitForTimeout(800);
+    const broken = await page.evaluate(() => [...document.querySelectorAll('[data-testid=product-landing] img')].filter((i) => i.complete && i.naturalWidth === 0).map((i) => i.getAttribute('src')));
+    assert(!broken.length, `broken images: ${broken.join(', ')}`);
+    assert((await page.locator('[data-testid=footer-tagline]').innerText()).includes(tr('product.alias.tagline')), 'the footer line');
+    await axeScan(page, 'website-ar', found);
+    // "start" goes to sign-up
+    await page.click('[data-testid=hero-start]');
+    await page.waitForFunction(() => location.hash === '#register');
+    // English, dark
+    await go(page, '');
+    await page.click('.pub-lang');
+    await page.waitForFunction(() => document.documentElement.dir === 'ltr');
+    await page.waitForFunction(() => document.getElementById('page-title')?.textContent?.includes('Your Academic Universe'));
+    assert(await page.locator('[data-testid=public-pricing] [data-available=true]').innerText().then((x) => x.includes('MADAR Essential')), 'the English plan name');
+    await page.click('.pub-header__tools button[aria-label]:not(.pub-lang):not(.pub-header__menu-btn)');
+    await page.waitForFunction(() => document.documentElement.dataset.mode === 'dark');
+    await axeScan(page, 'website-en-dark', found);
+    // a phone
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.waitForTimeout(400);
+    assert(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)), 'horizontal scroll on a phone');
+    await page.click('.lp-hero [data-testid=hero-explore]');
+    await page.waitForFunction(() => location.hash === '#tour');
+    const bad = found.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    assert(!bad.length, `axe: ${JSON.stringify(bad)}`);
+    assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+    await page.screenshot({ path: `${SHOTS}/01b-website.png`, fullPage: false });
+    return `10 sections; header links; 2 plans from the dashboard (assistant "coming soon"); trial line; showcase + phone; images load; English/dark; phone fits; axe`;
+  } finally {
+    await ctx.close();
+    sql(`delete from public.plans where name_en in ('MADAR Essential', 'MADAR Intelligence'); update public.platform_settings set trial_enabled = false where id = 1; update public.student_preferences set language = language`);
+  }
+});
+
 await test('Public: #design-system is not part of the product (not found)', async () => {
   const { page, ctx } = await newPage();
   await go(page, '#design-system');

@@ -1,7 +1,6 @@
 import { lazy, Suspense, useEffect, useRef } from 'react';
 import { useApp } from '../src/i18n/I18nProvider';
 import { PublicLayout } from '../src/components/layout';
-import { Landing } from '../src/features/public/Landing';
 import { Subscribe } from '../src/features/public/Subscribe';
 import { NotFound } from '../src/features/public/PlannedPage';
 import { LoginPage } from '../src/features/auth/LoginPage';
@@ -20,6 +19,7 @@ import { StaffAccountPage } from './StaffAccountPage';
 import { useAccount } from './auth/ProductAuth';
 import { productStore } from './i18n/store';
 import { LiveContactProvider } from './LiveContact';
+import { ProductLanding } from './public/ProductLanding';
 import { AuthStageExtraContext } from '../src/features/auth/AuthStage';
 import { LaunchOfferCard } from './pricing/LaunchOfferCard';
 
@@ -85,7 +85,7 @@ export function ProductApp() {
   else if (support !== null) page = <Suspense fallback={null}><SupportPage path={support} /></Suspense>;
   else if (myData) page = <Suspense fallback={null}><MyDataPage /></Suspense>;
   else switch (route) {
-    case 'home': page = <Landing />; break;
+    case 'home': page = <ProductLanding />; break; // public website (W-*, 2026-11-17); the preview keeps Landing
     case 'subscribe': page = <Subscribe />; break;
     case 'login': page = <LoginPage />; break;
     case 'register': page = <RegisterPage />; break;

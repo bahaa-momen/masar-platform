@@ -14,6 +14,14 @@ const NAV: Array<{ to: RouteName | HomeSection; key: string }> = [
   { to: 'subscribe', key: 'subscribe' },
   { to: 'faq', key: 'faq' },
 ];
+/** The product's public website (W-*, 2026-11-17): features, tour, pricing, FAQ, contact. The preview keeps NAV (G-1). */
+const PRODUCT_NAV: Array<{ to: RouteName | HomeSection; key: string }> = [
+  { to: 'features', key: 'features' },
+  { to: 'tour', key: 'tour' },
+  { to: 'pricing-info', key: 'pricing' },
+  { to: 'faq', key: 'faq' },
+  { to: 'contact', key: 'contact' },
+];
 
 /** Public site header: logo, primary nav, language + theme toggles, auth entry points. Collapses to a disclosure menu on small screens. */
 export function PublicHeader({ current, restricted = false }: { current: RouteName | 'notFound'; restricted?: boolean }) {
@@ -42,8 +50,8 @@ export function PublicHeader({ current, restricted = false }: { current: RouteNa
   const onPanelKey = (e: KeyboardEvent<HTMLDivElement>) => { if (e.key === 'Escape') { e.preventDefault(); closeAndReturn(); } };
 
   const otherLang = settings.language === 'ar' ? 'en' : 'ar';
-  const navLinks = (cls: string) => NAV.map((n) => (
-    <li key={n.key}><AppLink to={n.to} className={cls} current={current === n.to}>{t(`public.nav.${n.key}`)}</AppLink></li>
+  const navLinks = (cls: string) => (product ? PRODUCT_NAV : NAV).map((n) => (
+    <li key={n.key}><AppLink to={n.to} className={cls} current={current === n.to}>{t(product ? `product.landing.nav.${n.key}` : `public.nav.${n.key}`)}</AppLink></li>
   ));
 
   if (restricted) {

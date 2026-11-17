@@ -1,3 +1,4 @@
+import { brand } from '../../src/config/brand';
 import { useEffect, useState } from 'react';
 import { AppProvider, useApp } from '../../src/i18n/I18nProvider';
 import { productStore } from '../i18n/store';
@@ -68,5 +69,5 @@ function Inner() {
 }
 
 export function AuthCallback() {
-  return <AppProvider store={productStore}><Inner /></AppProvider>;
+  return <AppProvider brandNames={brand.product.name} store={productStore}><Inner /></AppProvider>;
 }

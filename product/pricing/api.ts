@@ -309,3 +309,24 @@ export async function saveInvite(sb: SupabaseClient, v: { enabled: boolean; rewa
   const { error } = await sb.rpc('admin_invite_save', { p_enabled: v.enabled, p_days: v.rewardDays, p_discount: v.discount, p_cap: v.monthlyCap, p_paid: v.paidNeeded });
   if (error) throw error;
 }
+
+// ---------------------------------------------------------------- Public website (W-1, W-2, W-6)
+
+export interface PublicPricing {
+  aiEnabled: boolean; trialEnabled: boolean; trialDays: number;
+  plans: Array<{ id: string; nameAr: string; nameEn: string; price: number; durationDays: number; includesAi: boolean; available: boolean }>;
+}
+
+/** What a visitor may read: the shown plans (an assistant plan is "coming soon" while it is off) and the trial. */
+export async function loadPublicPricing(sb: SupabaseClient): Promise<PublicPricing> {
+  const { data, error } = await sb.rpc('public_pricing');
+  if (error) throw error;
+  const d = (data ?? {}) as Row;
+  return {
+    aiEnabled: d.ai_enabled === true, trialEnabled: d.trial_enabled === true, trialDays: Number(d.trial_days ?? 7),
+    plans: ((d.plans ?? []) as Row[]).map((x) => ({
+      id: String(x.id), nameAr: String(x.name_ar ?? ''), nameEn: String(x.name_en ?? ''), price: Number(x.price ?? 0),
+      durationDays: Number(x.duration_days ?? 30), includesAi: x.includes_ai === true, available: x.available !== false,
+    })),
+  };
+}

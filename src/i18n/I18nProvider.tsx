@@ -67,7 +67,7 @@ function hostTheme(): 'light' | 'dark' | null {
  * `aliases` (Phase 2): the real product points a few preview-worded keys (e.g. "in this preview…")
  * at product wording. The preview passes none, so its texts are unchanged.
  */
-export function AppProvider({ children, initial, aliases, store }: { children: ReactNode; initial?: Partial<AppSettings>; aliases?: Record<string, string>; store: DictionaryStore }) {
+export function AppProvider({ children, initial, aliases, store, brandNames }: { children: ReactNode; initial?: Partial<AppSettings>; aliases?: Record<string, string>; store: DictionaryStore; /** The product passes its own name (W-3); the preview keeps the config name. */ brandNames?: { ar: string; en: string } }) {
   const [settings, setSettings] = useState<AppSettings>({
     ...defaultLocale,
     themeMode: 'auto',
@@ -132,9 +132,9 @@ export function AppProvider({ children, initial, aliases, store }: { children: R
     t,
     dir,
     resolvedTheme,
-    brandName: settings.brandNameOverride?.trim() || brand.name[shown],
+    brandName: settings.brandNameOverride?.trim() || (brandNames ?? brand.name)[shown],
     fmt: { lang: shown, numerals: settings.numerals, calendar: settings.calendar, timeZone: settings.timeZone },
-  }), [settings, update, t, dir, resolvedTheme, shown]);
+  }), [settings, update, t, dir, resolvedTheme, shown, brandNames]);
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
