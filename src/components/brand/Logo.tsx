@@ -18,7 +18,6 @@ export function Logo({ size = 36, showTagline = true }: { size?: number; showTag
       <LogoMark size={size} />
       <span className="ui-logo__text">
         <span className="ui-logo__name">{brandName}</span>
-        {showTagline && ' '}
         {showTagline && <span className="ui-logo__tagline">{t('app.tagline')}</span>}
       </span>
     </span>

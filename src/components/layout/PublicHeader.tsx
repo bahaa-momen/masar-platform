@@ -68,7 +68,7 @@ export function PublicHeader({ current, restricted = false }: { current: RouteNa
   return (
     <header className="pub-header">
       <div className="pub-header__inner">
-        <AppLink to="home" className="pub-header__logo" aria-label={product ? `${brandName} ${t('app.tagline')} — ${t('public.nav.home')}` : t('public.nav.home')}><Logo size={38} /></AppLink>
+        <AppLink to="home" className="pub-header__logo" aria-label={product ? `${brandName} ${t('app.tagline')} — ${t('public.nav.home')}` : t('public.nav.home')}>{product ? <span aria-hidden="true"><Logo size={38} /></span> : <Logo size={38} />}</AppLink>
         <nav className="pub-header__nav" aria-label={t('public.nav.label')}>
           <ul>{navLinks('pub-header__link')}</ul>
         </nav>
