@@ -27,6 +27,12 @@ async function main() {
   if (key.length < 20) { console.log('SUPABASE_SECRET_KEY is missing'); process.exit(2); }
   const headers = { Authorization: `Bearer ${key}`, apikey: key };
   const objects = parseObjects(fs.readFileSync(path.join(dir, 'objects.tsv'), 'utf8'));
+  // Upload keeps each file's real type (the buckets only accept their allowed types): restore.sh writes
+  // mimes.tsv (bucket, name, type) from the restored storage records.
+  const mimes = new Map();
+  if (mode === 'upload' && fs.existsSync(path.join(dir, 'mimes.tsv'))) {
+    for (const l of fs.readFileSync(path.join(dir, 'mimes.tsv'), 'utf8').split('\n').filter(Boolean)) { const [b, n, t] = l.split('\t'); if (t) mimes.set(`${b}/${n}`, t); }
+  }
   let bytes = 0; const failed = [];
   for (const o of objects) {
     const file = localPath(dir, o);
@@ -41,8 +47,8 @@ async function main() {
         bytes += buf.length;
       } else {
         const buf = fs.readFileSync(file);
-        const r = await fetch(`${url}/storage/v1/object/${encodeURIComponent(o.bucket)}/${enc(o.name)}`, { method: 'POST', headers: { ...headers, 'x-upsert': 'true', 'Content-Type': 'application/octet-stream' }, body: buf });
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const r = await fetch(`${url}/storage/v1/object/${encodeURIComponent(o.bucket)}/${enc(o.name)}`, { method: 'POST', headers: { ...headers, 'x-upsert': 'true', 'Content-Type': mimes.get(`${o.bucket}/${o.name}`) || 'application/octet-stream' }, body: buf });
+        if (!r.ok) { const t = await r.text().catch(() => ''); throw new Error(`HTTP ${r.status} ${t.slice(0, 160)}`); }
         bytes += buf.length;
       }
     } catch (e) { failed.push(`${o.bucket}/${o.name}: ${e.message}`); }

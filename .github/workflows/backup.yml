@@ -85,6 +85,7 @@ jobs:
           sh scripts/backup/pack.sh "$RUNNER_TEMP/backup" "out/backup-$STAMP.tar.gpg"
           rm -rf "$RUNNER_TEMP/backup"
       - name: Restore check (opens the encrypted file and restores it into a throw-away database)
+        shell: bash
         run: |
           docker run -d --name restore-check -e POSTGRES_HOST_AUTH_METHOD=trust -p 127.0.0.1:55432:5432 "postgres:$PG_MAJOR" >/dev/null
           for i in $(seq 1 30); do pg_isready -h 127.0.0.1 -p 55432 -q && break; sleep 1; done

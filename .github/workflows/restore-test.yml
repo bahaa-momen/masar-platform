@@ -58,8 +58,10 @@ jobs:
           FILE=$(find "$RUNNER_TEMP/dl" -name 'backup-*.tar.gpg' | head -1)
           sh scripts/backup/pack.sh --open "$FILE" "$RUNNER_TEMP/opened"
       - name: Restore the database
+        shell: bash
         run: sh scripts/backup/restore.sh "$RUNNER_TEMP/opened" "$RESTORE_DB_URL" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Restore the files
+        shell: bash
         env:
           SUPABASE_URL: ${{ secrets.RESTORE_SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.RESTORE_SECRET_KEY }}

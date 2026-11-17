@@ -31,7 +31,7 @@ insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data) values
   ('22222222-2222-4222-8222-222222222222', 'backup-b@test.local', '{"display_name":"Second"}', '{}');
 insert into public.specializations (owner, name) values ('11111111-1111-4111-8111-111111111111', 'هندسة كهربائية'), ('22222222-2222-4222-8222-222222222222', 'Physics');
 insert into public.quick_notes (owner, body) select '11111111-1111-4111-8111-111111111111', E'ملاحظة\tبتبويب وسطر\nجديد ' || g from generate_series(1, 300) g;
-insert into storage.objects (bucket_id, name, owner, metadata) values ('library', '11111111-1111-4111-8111-111111111111/a.pdf', '11111111-1111-4111-8111-111111111111', '{"size": 5}');
+insert into storage.objects (bucket_id, name, owner, metadata) values ('library', '11111111-1111-4111-8111-111111111111/a.pdf', '11111111-1111-4111-8111-111111111111', '{"size": 5, "mimetype": "application/pdf"}');
 SQL
 mkdir -p "$WORK/b1"
 (cd "$ROOT" && sh scripts/backup/backup.sh "$(url src)" "$WORK/b1" >/dev/null)
@@ -83,6 +83,7 @@ sh "$ROOT/scripts/backup/restore.sh" "$WORK/o1" "$(url new1)" > "$WORK/restore.t
 grep -q "^RESTORE DONE" "$WORK/restore.txt" && ok "full restore: $(tail -1 "$WORK/restore.txt" | cut -c1-60)"
 test "$($PSQL -d new1 -t -A -c "select count(*) from auth.users")" = 2 && test "$($PSQL -d new1 -t -A -c "select display_name from public.profiles where email = 'backup-a@test.local'")" = "طالبة النسخ" && ok "full restore: the accounts and their cards came back"
 test "$($PSQL -d new1 -t -A -c "select count(*) from storage.objects")" = 1 && test "$($PSQL -d new1 -t -A -c "select count(*) from storage.buckets")" = "$($PSQL -d src -t -A -c "select count(*) from storage.buckets")" && ok "full restore: the file records came back, buckets not doubled"
+test "$(wc -l < "$WORK/o1/mimes.tsv")" = 1 && test "$(cut -f3 "$WORK/o1/mimes.tsv")" = application/pdf && ok "full restore: each file's type is listed for the upload (mimes.tsv)"
 must_fail "full restore: refuses a project that already has accounts" sh "$ROOT/scripts/backup/restore.sh" "$WORK/o1" "$(url new1)"
 must_fail "full restore: refuses the live project" sh "$ROOT/scripts/backup/restore.sh" "$WORK/o1" "postgresql://postgres.ekoinshudojsqghchgqb:x@127.0.0.1:1/postgres"
 $PSQL -d postgres -c "create database empty1"
