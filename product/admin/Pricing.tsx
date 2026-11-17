@@ -10,7 +10,7 @@ import { useProductAuth } from '../auth/ProductAuth';
 import {
   NAME_MAX, OFFER_VARS, TEXT_MAX, TRIAL_MAX_DAYS, cleanCode, endOfDay, fillOffer, groupActivate, incomeReport, loadCoupons, loadPlansAdmin, loadPricingSettings, loadTrial,
   parsePrice, previewPrice, saveCoupon, saveGroup, saveLaunch, savePlan, saveTrial,
-  toPricingError, validateCoupon, validatePlan, type Coupon, type CouponError, type CouponKind, type GroupSettings, type IncomeReport, type LaunchSettings, type Plan,
+  toPricingError, validateCoupon, validatePlan, loadInviteAdmin, saveInvite, type InviteAdmin, type Coupon, type CouponError, type CouponKind, type GroupSettings, type IncomeReport, type LaunchSettings, type Plan,
 } from '../pricing/api';
 import { formatMoney } from '../pricing/money';
 
@@ -58,6 +58,7 @@ export function Pricing() {
         <TrialCard />
         <CouponsCard />
         <LaunchAndGroup plans={list ?? []} />
+        <InviteAdminCard />
         <IncomeCard />
       </div>
       <PlanDialog dialog={dialog} onClose={() => setDialog(null)} onDone={done} />
@@ -174,7 +175,9 @@ export function PlanPicker({ subId, value, onChange }: { subId: string; value: s
       <p className="ad-small" data-testid="plan-amount" aria-live="polite">
         {!chosen ? t(`${T}.noPlanNote`)
           : preview && !('error' in preview)
-            ? (preview.discount === 'launch'
+            ? (preview.discount === 'invite'
+              ? t(`${T}.willRecordInvite`, { n: formatMoney(preview.amount, fmt), price: formatMoney(preview.price, fmt), days: formatNumber(chosen.durationDays, fmt) })
+              : preview.discount === 'launch'
               ? t(`${T}.willRecordLaunch`, { n: formatMoney(preview.amount, fmt), price: formatMoney(preview.price, fmt), days: formatNumber(chosen.durationDays, fmt) })
               : preview.coupon
               ? t(`${T}.willRecordCoupon`, { n: formatMoney(preview.amount, fmt), price: formatMoney(preview.price, fmt), days: formatNumber(chosen.durationDays, fmt) })
@@ -534,7 +537,7 @@ function IncomeCard() {
     incomeReport(client, month).then((r) => { if (alive) { setRep(r); setFailed(false); } }).catch(() => { if (alive) setFailed(true); });
     return () => { alive = false; };
   }, [client, month]);
-  const kinds = ['none', 'coupon', 'launch', 'group'] as const;
+  const kinds = ['none', 'coupon', 'launch', 'group', 'invite'] as const;
   return (
     <Card title={t(`${T}.income.title`)} headingLevel={2} data-testid="income-card">
       <div className="ad-stack">
@@ -569,6 +572,76 @@ function IncomeCard() {
                 ]} />
             )}
             {!rep.count && <EmptyState icon="chart" title={t(`${T}.income.empty`)} />}
+          </>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+// ---------------------------------------------------------------- Invite codes (Q-121…Q-125)
+
+function InviteAdminCard() {
+  const { t, fmt } = useApp();
+  const { client } = useProductAuth();
+  const toast = useToast();
+  const [data, setData] = useState<InviteAdmin | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [v, setV] = useState({ enabled: true, days: '7', discount: '10', cap: '2', paid: '2' });
+  const [tried, setTried] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => {
+    try {
+      const d = await loadInviteAdmin(client);
+      setData(d); setFailed(false);
+      setV({ enabled: d.enabled, days: String(d.rewardDays), discount: String(d.discount), cap: String(d.monthlyCap), paid: String(d.paidNeeded) });
+    } catch { setFailed(true); }
+  }, [client]);
+  useEffect(() => { void load(); }, [load]);
+  const n = (x: string) => (/^\d{1,3}$/.test(x.trim()) ? Number(x) : NaN);
+  const pct = parsePrice(v.discount);
+  const errs: Record<string, string> = {};
+  if (!(n(v.days) >= 1 && n(v.days) <= 60)) errs.days = 'days';
+  if (pct === null || pct > 100) errs.discount = 'discount';
+  if (!(n(v.cap) >= 0 && n(v.cap) <= 50)) errs.cap = 'cap';
+  if (!(n(v.paid) >= 1 && n(v.paid) <= 12)) errs.paid = 'paid';
+  const err = (k: string) => (tried && errs[k] ? t(`${T}.invite.v.${errs[k]}`) : undefined);
+  const set = (k: 'days' | 'discount' | 'cap' | 'paid') => (e: ChangeEvent<HTMLInputElement>) => setV((x) => ({ ...x, [k]: e.target.value }));
+  const save = async () => {
+    setTried(true);
+    if (Object.keys(errs).length || busy) return;
+    setBusy(true);
+    try { await saveInvite(client, { enabled: v.enabled, rewardDays: n(v.days), discount: pct ?? 0, monthlyCap: n(v.cap), paidNeeded: n(v.paid) }); toast.show(t(`${T}.invite.saved`), 'success'); await load(); }
+    catch (e) { toast.show(t(`${T}.errors.${toPricingError(e)}`), 'error'); }
+    setBusy(false);
+  };
+  return (
+    <Card title={t(`${T}.invite.title`)} headingLevel={2} data-testid="invite-admin">
+      <div className="ad-stack">
+        <p className="ad-small ad-muted">{t(`${T}.invite.desc`)}</p>
+        {failed && <p className="ad-callout" role="alert">{t(`${T}.loadError`)}</p>}
+        {data && (
+          <>
+            <Checkbox label={t(`${T}.invite.enabled`)} checked={v.enabled} onChange={(e: ChangeEvent<HTMLInputElement>) => setV((x) => ({ ...x, enabled: e.target.checked }))} data-testid="invite-enabled" />
+            <TextField name="invite-days" dir="ltr" inputMode="numeric" label={t(`${T}.invite.days`)} value={v.days} onChange={set('days')} error={err('days')} />
+            <TextField name="invite-discount" dir="ltr" inputMode="decimal" label={t(`${T}.invite.discount`)} hint={t(`${T}.invite.discountHint`)} value={v.discount} onChange={set('discount')} error={err('discount')} />
+            <TextField name="invite-cap" dir="ltr" inputMode="numeric" label={t(`${T}.invite.cap`)} value={v.cap} onChange={set('cap')} error={err('cap')} />
+            <TextField name="invite-paid" dir="ltr" inputMode="numeric" label={t(`${T}.invite.paid`)} value={v.paid} onChange={set('paid')} error={err('paid')} />
+            <div><Button variant="primary" loading={busy} onClick={() => { void save(); }} data-testid="invite-save">{t(`${T}.save`)}</Button></div>
+            {!data.referrals.length && <EmptyState icon="users" title={t(`${T}.invite.empty`)} />}
+            {data.referrals.length > 0 && (
+              <Table caption={t(`${T}.invite.list`)} rowKey={(r) => `${r.invitee}|${r.at}`} rows={data.referrals}
+                columns={[
+                  { key: 'by', header: t(`${T}.invite.inviter`), render: (r) => <bdi>{r.inviter}</bdi> },
+                  { key: 'who', header: t(`${T}.invite.invitee`), render: (r) => <bdi>{r.invitee}</bdi> },
+                  { key: 'at', header: t(`${T}.invite.at`), render: (r) => formatDate(new Date(r.at), fmt) },
+                  { key: 'paid', header: t(`${T}.invite.paidCol`), render: (r) => formatNumber(r.paid, fmt) },
+                  { key: 'st', header: t(`${T}.invite.status`), render: (r) => (
+                    <Badge tone={r.status === 'rewarded' ? 'success' : r.status === 'capped' ? 'gold' : 'neutral'}>
+                      {t(`${T}.invite.st.${r.status === 'rewarded' && r.applied ? 'applied' : r.status}`)}
+                    </Badge>) },
+                ]} />
+            )}
           </>
         )}
       </div>

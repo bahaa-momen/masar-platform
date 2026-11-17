@@ -22,6 +22,8 @@ export function RegisterPage() {
   const { service } = useAuth();
   const [failed, setFailed] = useState(false);
   const [checkEmail, setCheckEmail] = useState(false); // Phase 2: confirmation e-mail sent
+  // Invite codes (product only): a friend's code, filled from the shared link (?invite=CODE)
+  const [invite, setInvite] = useState(() => (typeof window === 'undefined' ? '' : (new URLSearchParams(window.location.search).get('invite') ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6)));
   const schema = useMemo(() => ({
     fullName: [rules.required(), rules.minLength(3), rules.maxLength(80)],
     email: [rules.required(), rules.email()],
@@ -38,7 +40,7 @@ export function RegisterPage() {
   const onSubmit = f.handleSubmit(async (v) => {
     setFailed(false);
     try {
-      const session = await service.signUp({ fullName: v.fullName, email: v.email, password: v.password, phone: normalisePhone(v.phone), acceptedTerms: v.terms === 'true' });
+      const session = await service.signUp({ fullName: v.fullName, email: v.email, password: v.password, phone: normalisePhone(v.phone), acceptedTerms: v.terms === 'true', inviteCode: product && invite ? invite : null });
       if (session) navigate('account');
       else setCheckEmail(true);
     } catch {
@@ -72,6 +74,10 @@ export function RegisterPage() {
         <PasswordField label={t('auth.register.password')} autoComplete="new-password" hint={product ? undefined : t('auth.register.passwordRules', { n: formatNumber(MIN_PASSWORD, fmt) })} {...bindField(f, t, 'password')} />
           {product && <PasswordHints value={f.values.password} min={MIN_PASSWORD} />}
         <PasswordField label={t('auth.register.confirm')} autoComplete="new-password" {...bindField(f, t, 'confirm')} />
+        {product && (
+          <TextField label={t('auth.register.invite')} name="invite" dir="ltr" autoComplete="off" hint={t('auth.register.inviteHint')} value={invite} maxLength={6}
+            onChange={(e: ChangeEvent<HTMLInputElement>) => setInvite(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))} />
+        )}
         <div className="auth-form__terms">
           <Checkbox name="terms" label={t('auth.register.terms')} checked={f.values.terms === 'true'} error={termsError}
             onChange={(e: ChangeEvent<HTMLInputElement>) => f.setValue('terms', String(e.target.checked))} onBlur={() => f.blur('terms')} />

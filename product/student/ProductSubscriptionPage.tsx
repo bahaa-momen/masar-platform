@@ -5,6 +5,7 @@ import { formatDate, formatDuration, formatNumber, formatTime } from '../../src/
 import { useNow } from '../../src/lib/useNow';
 import { PageHeader, useAccess } from '../../src/features/app/common';
 import { PlansCard } from './PlansCard';
+import { InviteCard } from './InviteCard';
 import { LiveContactProvider } from '../LiveContact';
 
 /**
@@ -37,6 +38,8 @@ export function ProductSubscriptionPage() {
         {/* Pricing A: the plans, her plan, and subscribing on WhatsApp */}
         {/* the student app is outside the public pages' contact provider: load the owner's numbers here */}
         <LiveContactProvider><PlansCard /></LiveContactProvider>
+        {/* Invite codes (Q-121…Q-125) */}
+        <InviteCard />
         <Card title={t('student.sub.actions')} headingLevel={2}>
           <div className="st-stack">
             <p>{t('student.sub.actionsDesc')}</p>

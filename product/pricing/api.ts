@@ -266,3 +266,46 @@ export async function incomeReport(sb: SupabaseClient, month: string): Promise<I
     coupons: ((d.coupons ?? []) as Row[]).map((x) => ({ code: String(x.code), count: Number(x.count), total: Number(x.total) })),
   };
 }
+
+// ---------------------------------------------------------------- Invite codes (Q-121…Q-125)
+
+export interface MyInvite {
+  enabled: boolean; code: string | null; rewardDays: number; discount: number; paidNeeded: number; monthlyCap: number;
+  joined: number; rewarded: number; balanceDays: number; usedDays: number; invited: boolean;
+}
+export interface InviteAdmin {
+  enabled: boolean; rewardDays: number; discount: number; monthlyCap: number; paidNeeded: number;
+  referrals: Array<{ inviter: string; invitee: string; at: string; status: 'pending' | 'rewarded' | 'capped'; paid: number; applied: boolean | null }>;
+}
+
+export async function loadMyInvite(sb: SupabaseClient): Promise<MyInvite> {
+  const { data, error } = await sb.rpc('my_invite');
+  if (error) throw error;
+  const d = (data ?? {}) as Row;
+  return {
+    enabled: d.enabled === true, code: d.code ? String(d.code) : null, rewardDays: Number(d.reward_days ?? 7), discount: Number(d.discount ?? 0),
+    paidNeeded: Number(d.paid_needed ?? 2), monthlyCap: Number(d.monthly_cap ?? 2), joined: Number(d.joined ?? 0), rewarded: Number(d.rewarded ?? 0),
+    balanceDays: Number(d.balance_days ?? 0), usedDays: Number(d.used_days ?? 0), invited: d.invited === true,
+  };
+}
+
+/** The link a student shares: the sign-up page with her code filled in. */
+export const inviteLink = (origin: string, code: string): string => `${origin.replace(/\/$/, '')}/?invite=${encodeURIComponent(code)}#register`;
+
+export async function loadInviteAdmin(sb: SupabaseClient): Promise<InviteAdmin> {
+  const { data, error } = await sb.rpc('admin_invite_get');
+  if (error) throw error;
+  const d = (data ?? {}) as Row;
+  return {
+    enabled: d.enabled === true, rewardDays: Number(d.reward_days ?? 7), discount: Number(d.discount ?? 0), monthlyCap: Number(d.monthly_cap ?? 2), paidNeeded: Number(d.paid_needed ?? 2),
+    referrals: ((d.referrals ?? []) as Row[]).map((r) => ({
+      inviter: String(r.inviter ?? ''), invitee: String(r.invitee ?? ''), at: String(r.at ?? ''),
+      status: r.status === 'rewarded' ? 'rewarded' : r.status === 'capped' ? 'capped' : 'pending', paid: Number(r.paid ?? 0), applied: r.applied == null ? null : r.applied === true,
+    })),
+  };
+}
+
+export async function saveInvite(sb: SupabaseClient, v: { enabled: boolean; rewardDays: number; discount: number; monthlyCap: number; paidNeeded: number }): Promise<void> {
+  const { error } = await sb.rpc('admin_invite_save', { p_enabled: v.enabled, p_days: v.rewardDays, p_discount: v.discount, p_cap: v.monthlyCap, p_paid: v.paidNeeded });
+  if (error) throw error;
+}

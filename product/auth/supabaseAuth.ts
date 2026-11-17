@@ -162,7 +162,7 @@ export function createSupabaseAuth(client: SupabaseClient, opts: { origin: () =>
         password: input.password,
         options: {
           emailRedirectTo: callback('account'),
-          data: { display_name: input.fullName.trim(), whatsapp: input.phone, language: opts.language() },
+          data: { display_name: input.fullName.trim(), whatsapp: input.phone, language: opts.language(), invite_code: input.inviteCode?.trim().toUpperCase() || null },
         },
       });
       if (error) throw new AuthError('network');

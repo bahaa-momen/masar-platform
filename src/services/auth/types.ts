@@ -39,6 +39,8 @@ export interface SignUpInput {
   password: string;
   phone: string | null;
   acceptedTerms: boolean;
+  /** Invite codes (product only): a friend's code, ignored by the database when unknown. */
+  inviteCode?: string | null;
 }
 
 export interface AuthService {

@@ -5723,6 +5723,82 @@ await test('Pricing C: the owner sets the launch price (validation, preview, aud
   }
 });
 
+await test('Invite codes (Q-121…Q-125): the student has a code and a link; a friend opens the link — the code is filled on sign-up and the friend is linked; the first subscription is 10 % off (the dialog says so), the second at full price; then the inviter has 7 days as a balance, shown on her page; axe', async () => {
+  const FRIEND = 'friend1@example.com';
+  const basic = sql(`select id || '|' || price from public.plans where name_en = 'Basic'`).split('|');
+  const s = await newPage();
+  let f = null;
+  let o = null;
+  const found = [];
+  try {
+    await login(s.page, STUDENT);
+    await s.page.waitForFunction(() => location.hash === '#account');
+    await go(s.page, '#app/subscription');
+    await waitNamed(s.page, '[data-testid=invite-code]', { timeout: 20000 });
+    const code = (await s.page.locator('[data-testid=invite-code]').innerText()).trim();
+    assert(/^[A-Z0-9]{6}$/.test(code), `the code: ${code}`);
+    const share = await s.page.locator('[data-testid=invite-whatsapp]').getAttribute('href');
+    assert(decodeURIComponent(share).includes(`?invite=${code}#register`), `the shared link: ${share}`);
+    await axeScan(s.page, 'invite-student', found);
+
+    // the friend opens the link: the code is already there
+    f = await newPage();
+    const t0 = Date.now() - 2000;
+    await f.page.goto(`${BASE}/?invite=${code}#register`);
+    await f.page.waitForSelector('input[name=invite]', { timeout: 20000 });
+    assert(await f.page.inputValue('input[name=invite]') === code, 'the code is not filled from the link');
+    await f.page.fill('input[name=fullName]', 'Invited Friend');
+    await f.page.fill('input[name=email]', FRIEND);
+    await f.page.fill('input[name=password]', PASS);
+    await f.page.fill('input[name=confirm]', PASS);
+    await f.page.check('input[name=terms]', { force: true });
+    await f.page.click('form.auth-form button[type=submit]');
+    await f.page.waitForSelector('[data-testid=register-check-email]', { timeout: 15000 });
+    await confirmFromMail(f.page, FRIEND, t0);
+    const friendId = sql(`select id from public.profiles where email = '${FRIEND}'`);
+    assert(sql(`select inviter_id from public.referrals where invitee_id = '${friendId}'`) === studentId, 'the friend is not linked to the inviter');
+
+    // the owner activates the friend: 10 % off the first subscription, then a full-price renewal
+    o = await ownerPage();
+    const subId = sql(`select id from public.subscriptions where student_id = '${friendId}' and status <> 'deactivated'`);
+    await go(o.page, '#admin/subscriptions');
+    await o.page.waitForSelector(`[data-manage="${subId}"]`, { timeout: 20000 });
+    await o.page.click(`[data-manage="${subId}"]`);
+    await o.page.click('[data-testid=sub-manage] [data-action=activate]');
+    await o.page.waitForSelector('[data-testid=plan-select]');
+    await o.page.selectOption('[data-testid=plan-select]', basic[0]);
+    await o.page.waitForFunction(() => /الدعوة|invite/.test(document.querySelector('[data-testid=plan-amount]')?.textContent ?? ''), null, { timeout: 10000 });
+    await o.page.click('[data-testid=sub-confirm]');
+    const first = (Number(basic[1]) * 0.9).toFixed(2);
+    await waitSql(`select amount || '|' || discount from public.subscription_events where subscription_id = '${subId}' and action = 'activate'`, `${first}|invite`, 'the first subscription with the invite discount');
+    await o.page.waitForSelector('[data-testid=sub-manage] [data-action=renew]');
+    await o.page.click('[data-testid=sub-manage] [data-action=renew]');
+    await o.page.waitForSelector('[data-testid=plan-select]');
+    await o.page.selectOption('[data-testid=plan-select]', basic[0]);
+    await o.page.click('[data-testid=sub-confirm]');
+    await waitSql(`select amount from public.subscription_events where subscription_id = '${subId}' and action = 'renew'`, Number(basic[1]).toFixed(2), 'the second at full price');
+    await waitSql(`select reward_status from public.referrals where invitee_id = '${friendId}'`, 'rewarded', 'the inviter is not rewarded after two paid subscriptions');
+    assert(sql(`select days from public.invite_rewards where invitee_id = '${friendId}' and applied_at is null`) === '7', 'the 7-day balance');
+
+    // the inviter sees her balance
+    await s.page.reload();
+    await waitNamed(s.page, '[data-testid=invite-balance]', { timeout: 20000 });
+    const bal = (await s.page.locator('[data-testid=invite-balance]').innerText()).replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+    assert(bal.includes('7'), `her balance: ${bal}`);
+    // the owner sees who invited whom
+    await go(o.page, '#admin/pricing');
+    await waitNamed(o.page, '[data-testid=invite-admin] table', { timeout: 20000 });
+    assert((await o.page.locator('[data-testid=invite-admin] table').innerText()).includes('Invited Friend'), 'the owner does not see the referral');
+    const bad = found.filter((x) => x.impact === 'serious' || x.impact === 'critical');
+    assert(!bad.length, `axe: ${JSON.stringify(bad)}`);
+    return `code ${code}; the friend linked through the link; first ${first} (invite), second full; 7-day balance shown; the owner sees the referral; axe`;
+  } finally {
+    await s.ctx.close();
+    if (f) await f.ctx.close();
+    if (o) await o.ctx.close();
+  }
+});
+
 await test('Account page (redesign 2026-11-17): greeting, the subscription card with the days left counted to the real end, quick actions in order, the profile, the test-site banner here; no horizontal scroll on a phone; axe', async () => {
   const { page, ctx } = await newPage();
   const found = [];

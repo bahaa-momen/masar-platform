@@ -163,3 +163,4 @@
   margin: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--color-brand) 10%, var(--color-surface)); border: 1px solid color-mix(in srgb, var(--color-brand) 30%, transparent);
 }
+.st-invite__code { margin: 0; font-size: var(--text-xl); font-weight: var(--weight-bold); letter-spacing: 0.08em; color: var(--color-brand); }

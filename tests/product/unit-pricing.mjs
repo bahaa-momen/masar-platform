@@ -80,4 +80,10 @@ t('pricing C: the owner\'s announcement text — the four numbers filled, a hidd
   for (const v of p.OFFER_VARS) assert.ok(sql.includes(`{${v}}`), v);
 });
 
+t('invite: the shared link opens the sign-up page with the code', () => {
+  assert.equal(p.inviteLink('https://masar.example/', 'K7Q3MX'), 'https://masar.example/?invite=K7Q3MX#register');
+  const sql = fs.readFileSync('supabase/migrations/20261216000100_invite.sql', 'utf8');
+  assert.ok(sql.includes("raw_user_meta_data ->> 'invite_code'") && sql.includes("'^[A-Z0-9]{6}$'"));
+});
+
 console.log(`\n${n}/${n} passed`);

@@ -1231,7 +1231,10 @@
           "delete_approve": "Account deletion approved",
           "delete_done": "Account deleted for good",
           "delete_request_staff": "Account deletion started (by staff)",
-          "delete_reject": "Account deletion request rejected"
+          "delete_reject": "Account deletion request rejected",
+          "invite_join": "Signed up with an invite code",
+          "invite_reward": "Invite reward",
+          "invite_capped": "Invite reward above the monthly limit"
         },
         "sub": {
           "create": "Subscription created",
@@ -1243,7 +1246,8 @@
           "note": "Admin notes changed",
           "plan": "Subscription plan chosen",
           "trial": "Free trial started",
-          "group": "Group activation"
+          "group": "Group activation",
+          "invite_reward": "Invite reward days added"
         },
         "ticket": {
           "reply": "Ticket reply",
@@ -1274,7 +1278,8 @@
           "ai": "AI assistant settings changed",
           "trial": "Free trial setting",
           "launch": "Launch price setting",
-          "group": "Group price setting"
+          "group": "Group price setting",
+          "invite": "Invite code setting"
         },
         "account": {
           "register": "Account created"
@@ -1903,7 +1908,9 @@
       "haveAccount": "Already have an account?",
       "login": "Log in",
       "checkTitle": "Check your e-mail",
-      "checkDesc": "We sent you a message. Open the link in it to confirm your address, then log in. Your account then stays \"pending activation\" until a supervisor activates it. If the message doesn't arrive within a few minutes, check your spam folder."
+      "checkDesc": "We sent you a message. Open the link in it to confirm your address, then log in. Your account then stays \"pending activation\" until a supervisor activates it. If the message doesn't arrive within a few minutes, check your spam folder.",
+      "invite": "Invite code (optional)",
+      "inviteHint": "If a friend invited you, type their code (6 letters and digits)."
     },
     "forgot": {
       "title": "Reset your password",
@@ -7109,11 +7116,43 @@
             "none": "No discount",
             "coupon": "With a coupon",
             "launch": "At the launch price",
-            "group": "At the group price"
+            "group": "At the group price",
+            "invite": "With the invite discount"
           },
           "byPlan": "By plan",
           "byCoupon": "Coupons used",
           "empty": "No amounts recorded this month"
+        },
+        "willRecordInvite": "₪{n} instead of ₪{price} (invite discount on the first subscription) will be recorded for {days} days. The database sets the price.",
+        "invite": {
+          "title": "Invite code",
+          "desc": "Every student has a code to give to friends. The friend gets a discount on the first subscription; the inviter gets free days once the friend has paid the set number of subscriptions — kept as a balance and added at the inviter's next renewal. One discount only, the lowest.",
+          "enabled": "Invite codes are on",
+          "days": "Inviter reward days (1 to 60)",
+          "discount": "Friend's discount on the first subscription (%)",
+          "discountHint": "0 = no discount for the friend.",
+          "cap": "Most rewards per inviter a month (0 to 50)",
+          "paid": "Friend's paid subscriptions before the reward (1 to 12)",
+          "saved": "Invite setting saved.",
+          "empty": "Nobody has signed up with an invite code yet",
+          "list": "Who invited whom",
+          "inviter": "Inviter",
+          "invitee": "Friend",
+          "at": "Signed up",
+          "paidCol": "Paid subscriptions",
+          "status": "Reward",
+          "st": {
+            "pending": "Not earned yet",
+            "rewarded": "Balance waiting for renewal",
+            "applied": "Added",
+            "capped": "Above the monthly limit"
+          },
+          "v": {
+            "days": "1 to 60.",
+            "discount": "0 to 100.",
+            "cap": "0 to 50.",
+            "paid": "1 to 12."
+          }
         }
       },
       "student": {
@@ -7153,6 +7192,25 @@
       "offer": {
         "label": "Launch price offer",
         "tag": "Launch price"
+      },
+      "invite": {
+        "title": "Invite a friend",
+        "loadError": "Could not load your invite code.",
+        "desc": "Your friend gets {pct}% off the first subscription, and you get {days} free days once they have paid {n} subscriptions, added at your next renewal.",
+        "yourCode": "Your code:",
+        "copyCode": "Copy the code",
+        "copyLink": "Copy the sign-up link",
+        "share": "Share on WhatsApp",
+        "copiedCode": "Code copied.",
+        "copiedLink": "Link copied.",
+        "copyFailed": "Could not copy. Copy it by hand.",
+        "shareText": "Try {name} to organise your university studies. Sign up with my code {code} to get {pct}% off your first subscription: {link}",
+        "joined": "Friends who signed up with your code",
+        "rewarded": "Rewards earned",
+        "balance": "Days waiting to be added",
+        "used": "Days added to your subscription",
+        "days": "{n} days",
+        "rules": "You cannot invite yourself. At most {cap} rewards a month."
       }
     }
   }
