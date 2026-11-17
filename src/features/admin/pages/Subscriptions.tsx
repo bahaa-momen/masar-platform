@@ -8,6 +8,8 @@ import { LINKED_SUB, useAdmin, type DispatchResult } from '../store';
 import { adminHref } from '../nav';
 import { AdminPage, PermButton, PRESET_DAYS, SubBadge, SimTag, fieldError, useAdminText, useRun } from '../ui';
 import { useProductMode } from '../../../lib/productMode';
+import { useAdminMode } from '../mode';
+import { useApp } from '../../../i18n/I18nProvider';
 
 type Kind = Exclude<SubAction, 'create'>;
 
@@ -33,15 +35,20 @@ function SubActionDialog({ sub, kind, onClose }: { sub: Subscription; kind: Kind
   const [days, setDays] = useState(String(kind === 'extend' ? 7 : sub.durationDays || 30));
   const [note, setNote] = useState(kind === 'note' ? tx(sub.adminNotes) : '');
   const [res, setRes] = useState<DispatchResult | null>(null);
-  const needsDays = kind === 'activate' || kind === 'renew' || kind === 'extend';
+  // Pricing A (product only): a chosen plan sets the length; the database sets the price
+  const { PlanPicker } = useAdminMode();
+  const withPlan = Boolean(PlanPicker) && (kind === 'activate' || kind === 'renew');
+  const [plan, setPlan] = useState<{ id: string; days: number } | null>(null);
+  const needsDays = (kind === 'activate' || kind === 'renew' || kind === 'extend') && !plan;
   const n = Number(days);
   const daysErr = needsDays && (!Number.isInteger(n) || n < 1 || n > MAX_DAYS) ? t('admin.sub.daysRange', { max: MAX_DAYS }) : undefined;
 
   const submit = () => {
     if (daysErr) return;
     const name = studentName(sub.studentId);
-    const r = kind === 'activate' ? run({ type: 'sub.activate', id: sub.id, durationDays: n, note }, 'admin.sub.done.activate', { name })
-      : kind === 'renew' ? run({ type: 'sub.renew', id: sub.id, durationDays: n, note }, 'admin.sub.done.renew', { name })
+    const planPart = plan ? { durationDays: plan.days, planId: plan.id } : { durationDays: n };
+    const r = kind === 'activate' ? run({ type: 'sub.activate', id: sub.id, ...planPart, note }, 'admin.sub.done.activate', { name })
+      : kind === 'renew' ? run({ type: 'sub.renew', id: sub.id, ...planPart, note }, 'admin.sub.done.renew', { name })
         : kind === 'extend' ? run({ type: 'sub.extend', id: sub.id, days: n, note }, 'admin.sub.done.extend', { name })
           : kind === 'suspend' ? run({ type: 'sub.suspend', id: sub.id, note }, 'admin.sub.done.suspend', { name })
             : kind === 'deactivate' ? run({ type: 'sub.deactivate', id: sub.id, note }, 'admin.sub.done.deactivate', { name })
@@ -59,6 +66,7 @@ function SubActionDialog({ sub, kind, onClose }: { sub: Subscription; kind: Kind
       <div className="ad-stack">
         <p className="ad-muted">{t(`admin.sub.explain.${kind}`)}</p>
         <p className="ad-small">{t('admin.sub.currentEnd', { date: when(sub.expiresAt, 'long') })}</p>
+        {withPlan && PlanPicker && <PlanPicker value={plan?.id ?? null} onChange={setPlan} />}
         {needsDays && (
           <>
             <TextField label={t(kind === 'extend' ? 'admin.sub.extendDays' : 'admin.sub.durationDays')} inputMode="numeric" value={days}
@@ -69,7 +77,7 @@ function SubActionDialog({ sub, kind, onClose }: { sub: Subscription; kind: Kind
           </>
         )}
         <TextArea label={t(kind === 'note' ? 'admin.sub.adminNotes' : 'admin.sub.noteOptional')} value={note} onChange={(e: Change) => setNote(e.currentTarget.value)} rows={3} maxLength={1000} name="note" />
-        {kind !== 'note' && <p className="ad-small ad-muted">{t('admin.sub.noPrices')}</p>}
+        {kind !== 'note' && !withPlan && <p className="ad-small ad-muted">{t('admin.sub.noPrices')}</p>}
       </div>
     </Modal>
   );
@@ -97,9 +105,12 @@ export function SubActions({ sub, compact }: { sub: Subscription; compact?: bool
 
 /** subscription_events for one subscription, newest first. */
 export function SubHistory({ subId }: { subId: string }) {
-  const { t, when, staffName } = useAdminText();
+  const { t, tx, when, staffName } = useAdminText();
+  const { fmt } = useApp();
   const { state } = useAdmin();
   const rows = state.events.filter((e) => e.subscriptionId === subId).slice().reverse();
+  // Pricing A (product only): the plan and the amount agreed, when any row has them
+  const priced = rows.some((r) => r.amount != null);
   return (
     <Table caption={t('admin.sub.historyCaption')} rowKey={(r) => r.id} rows={rows}
       empty={<EmptyState title={t('admin.sub.historyEmpty')} description={t('admin.sub.historyEmptyDesc')} icon="log" />}
@@ -108,6 +119,7 @@ export function SubHistory({ subId }: { subId: string }) {
         { key: 'action', header: t('admin.common.action'), render: (r) => t(`admin.sub.act.${r.action}`) },
         { key: 'old', header: t('admin.sub.oldEnd'), render: (r) => when(r.oldExpiresAt) },
         { key: 'new', header: t('admin.sub.newEnd'), render: (r) => when(r.newExpiresAt) },
+        ...(priced ? [{ key: 'plan', header: t('product.pricing.history.plan'), render: (r: typeof rows[number]) => (r.amount != null ? `${tx(r.planName ?? '')} · ${t('product.pricing.price', { n: formatNumber(r.amount, fmt) })}` : '—') }] : []),
         { key: 'by', header: t('admin.common.by'), render: (r) => staffName(r.actorId) },
         { key: 'note', header: t('admin.common.note'), render: (r) => r.note || '—' },
       ]} />

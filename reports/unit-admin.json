@@ -297,7 +297,7 @@
   {
     "name": "STF-1: owner-only and D-05 keys cannot be granted",
     "ok": true,
-    "detail": "got [\"invalid\",\"invalid\",\"invalid\",\"invalid\"], expected [\"invalid\",\"invalid\",\"invalid\",\"invalid\"]"
+    "detail": "got [\"invalid\",\"invalid\",\"invalid\"], expected [\"invalid\",\"invalid\",\"invalid\"]"
   },
   {
     "name": "STF-2: grant and deny of the same key is refused",
@@ -410,12 +410,12 @@
     "detail": "got [], expected []"
   },
   {
-    "name": "LOAD-1: 500 renewals over 5,014 students stay fast (54 ms < 3000 ms) and log 500 audit entries",
+    "name": "LOAD-1: 500 renewals over 5,014 students stay fast (45 ms < 3000 ms) and log 500 audit entries",
     "ok": true,
-    "detail": "54.418177 ms"
+    "detail": "44.831417 ms"
   },
   {
-    "name": "LOAD-2: D-04 view of 5,014 subscriptions (2.7 ms < 100 ms)",
+    "name": "LOAD-2: D-04 view of 5,014 subscriptions (1.9 ms < 100 ms)",
     "ok": true,
     "detail": ""
   }

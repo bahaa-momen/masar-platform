@@ -5472,6 +5472,94 @@ await test('Notifications from the server (11E): a support reply appears in the 
   } finally { await ctx.close(); }
 });
 
+await test('Pricing A: the owner adds two plans (validation; audited), the assistant plan hidden from students while the assistant is off; renewing with a plan records its price in the event (a snapshot that stays when the price changes); the student sees the plans, her plan and the amount, and "Subscribe on WhatsApp" carries the plan and price; axe', async () => {
+  const subId = sql(`select id from public.subscriptions where student_id = '${studentId}' and status = 'active'`);
+  const before = sql(`select expires_at from public.subscriptions where id = '${subId}'`);
+  const aiBefore = sql(`select ai_enabled from public.platform_settings where id = 1`);
+  const ownerId = sql(`select user_id from public.staff_members where role = 'owner'`);
+  sql(`update public.platform_settings set ai_enabled = false where id = 1`);
+  const o = await ownerPage();
+  let s = null;
+  const found = [];
+  try {
+    // ---- the owner's plans
+    await go(o.page, '#admin/pricing');
+    await waitNamed(o.page, '[data-testid=pricing-admin]', { timeout: 20000 });
+    await o.page.click('[data-testid=plan-add]');
+    await o.page.click('[data-testid=plan-save]');
+    await o.page.waitForSelector('[data-testid=plan-form] [aria-invalid=true]');
+    assert(sql(`select count(*) from public.plans`) === '0', 'an empty plan was saved');
+    await o.page.fill('input[name=plan-name-ar]', 'أساسي');
+    await o.page.fill('input[name=plan-name-en]', 'Basic');
+    await o.page.fill('input[name=plan-price]', '15.555');
+    await o.page.click('[data-testid=plan-save]');
+    await o.page.waitForSelector('input[name=plan-price][aria-invalid=true]');
+    await o.page.fill('input[name=plan-price]', '١٥');
+    await o.page.click('[data-testid=plan-save]');
+    await waitSql(`select name_ar || '|' || price || '|' || includes_ai || '|' || visible from public.plans`, 'أساسي|15.00|false|true', 'the basic plan');
+    await o.page.waitForSelector('[data-testid=plan-form]', { state: 'detached' });
+    await o.page.click('[data-testid=plan-add]');
+    await o.page.fill('input[name=plan-name-ar]', 'مع المساعد');
+    await o.page.fill('input[name=plan-name-en]', 'With the assistant');
+    await o.page.fill('input[name=plan-price]', '20');
+    await o.page.fill('input[name=plan-sort]', '1');
+    await o.page.check('[data-testid=plan-ai] input, input[data-testid=plan-ai]', { force: true }).catch(async () => { await o.page.click('[data-testid=plan-ai]'); });
+    await o.page.click('[data-testid=plan-save]');
+    await waitSql(`select count(*) from public.plans where includes_ai and price = 20`, '1', 'the assistant plan');
+    await o.page.waitForSelector('[data-testid=pricing-admin] tbody tr:nth-child(2)');
+    assert(sql(`select count(*) from public.audit_log where action = 'plan.create' and actor_id = '${ownerId}'`) === '2', 'plan creation not audited');
+    await axeScan(o.page, 'pricing-admin', found);
+
+    // ---- renew with a plan: the dialog shows the amount; the database records it
+    await go(o.page, '#admin/subscriptions');
+    await o.page.waitForSelector(`[data-manage="${subId}"]`, { timeout: 20000 });
+    await o.page.click(`[data-manage="${subId}"]`);
+    await o.page.click('[data-testid=sub-manage] [data-action=renew]');
+    await o.page.waitForSelector('[data-testid=plan-select]');
+    assert(await o.page.locator('input[name=days]').count() === 0, 'the free length shows while a plan is chosen');
+    assert((await o.page.locator('[data-testid=plan-amount]').innerText()).match(/15|١٥/), 'the amount to record is not shown');
+    await o.page.click('[data-testid=sub-confirm]');
+    await waitSql(`select amount || '|' || (new_expires_at - old_expires_at = interval '30 days') from public.subscription_events where subscription_id = '${subId}' and action = 'renew' and plan_id is not null`, '15.00|true', 'the renewal with the plan');
+    assert(sql(`select p.name_en from public.subscriptions s join public.plans p on p.id = s.plan_id where s.id = '${subId}'`) === 'Basic', 'the subscription does not know its plan');
+    assert(sql(`select count(*) from public.audit_log where action = 'sub.plan' and target_id = '${subId}' and (after ->> 'amount')::numeric = 15`) === '1', 'the plan choice not audited');
+    // the history shows the plan and the amount
+    await o.page.waitForSelector('[data-testid=sub-manage] table tbody tr');
+    assert((await o.page.locator('[data-testid=sub-manage] table').innerText()).includes('أساسي'), 'the history does not show the plan');
+    await o.page.keyboard.press('Escape');
+
+    // ---- the owner raises the price: what was agreed stays
+    sql(`update public.plans set price = 18 where name_en = 'Basic'`);
+    assert(sql(`select amount from public.subscription_events where subscription_id = '${subId}' and plan_id is not null`) === '15.00', 'the snapshot followed the new price');
+
+    // ---- the student
+    sql(`update public.staff_members set whatsapp = '970599123456', public_name = 'Owner', available = true where user_id = '${ownerId}'; update public.profiles set responsible = '${ownerId}' where id = '${studentId}'`);
+    s = await newPage();
+    await login(s.page, STUDENT);
+    await s.page.waitForFunction(() => location.hash === '#account');
+    await go(s.page, '#app/subscription');
+    await waitNamed(s.page, '[data-testid=plans-list]', { timeout: 20000 });
+    assert(await s.page.locator('[data-testid=plans-list] > li').count() === 1, 'the assistant plan shows while the assistant is off (Q-118 a)');
+    const mine = await s.page.locator('[data-testid=my-plan]').innerText();
+    assert(mine.includes('أساسي') && /15|١٥/.test(mine), `her plan and amount: ${mine}`);
+    const href = await s.page.locator('[data-testid=plan-whatsapp]').getAttribute('href');
+    const text = decodeURIComponent(href.split('?text=')[1] ?? '');
+    assert(href.startsWith('https://wa.me/970599123456') && text.includes('أساسي') && /18|١٨/.test(text), `the WhatsApp link: ${href}`);
+    assert(await s.page.locator('[data-plan][data-mine=true]').count() === 1, 'her current plan is not marked');
+    await axeScan(s.page, 'pricing-student', found);
+    sql(`update public.platform_settings set ai_enabled = true where id = 1`);
+    await s.page.reload();
+    await waitNamed(s.page, '[data-testid=plans-list]', { timeout: 20000 });
+    assert(await s.page.locator('[data-testid=plans-list] > li').count() === 2, 'the assistant plan does not show with the assistant on');
+    const bad = found.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    assert(!bad.length, `axe: ${JSON.stringify(bad)}`);
+    return 'two plans (validation, Arabic digits), renewed with a plan (15 recorded, kept after 18), student sees 1 then 2 plans, WhatsApp link with plan and price, axe';
+  } finally {
+    await o.ctx.close();
+    if (s) await s.ctx.close();
+    sql(`update public.subscriptions set expires_at = '${before}', plan_id = null where id = '${subId}'; update public.platform_settings set ai_enabled = ${aiBefore} where id = 1; update public.staff_members set whatsapp = '', public_name = '', available = false where user_id = '${ownerId}'; update public.profiles set responsible = null where id = '${studentId}'`);
+  }
+});
+
 await test('Account page (redesign 2026-11-17): greeting, the subscription card with the days left counted to the real end, quick actions in order, the profile, the test-site banner here; no horizontal scroll on a phone; axe', async () => {
   const { page, ctx } = await newPage();
   const found = [];

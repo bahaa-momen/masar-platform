@@ -28,6 +28,7 @@ export const PERMISSIONS = [
   'staff.manage', 'audit.view', 'settings.manage',
   'library.manage',
   'announcements.manage',
+  'pricing.manage',
   'access.exceptional',
 ] as const;
 export type PermKey = typeof PERMISSIONS[number];
@@ -56,13 +57,13 @@ export const ROLE_DEFAULTS: Record<StaffRole, PermKey[]> = {
 /** ⚙️ in the matrix: what the owner may grant (or deny) per staff member. */
 export const GRANTABLE: Record<StaffRole, PermKey[]> = {
   owner: [],
-  admin: [...ROLE_DEFAULTS.admin.filter((k) => k !== 'contact.own'), 'contact.manage', 'library.manage', 'announcements.manage', 'users.delete'],
+  admin: [...ROLE_DEFAULTS.admin.filter((k) => k !== 'contact.own'), 'contact.manage', 'library.manage', 'announcements.manage', 'users.delete', 'pricing.manage'],
   supervisor: [
     'reports.view', 'users.view', 'users.create', 'users.suspend',
     'subscriptions.view', 'subscriptions.manage', 'subscriptions.renew',
     'tickets.view', 'tickets.reply', 'tickets.assign',
     'feedback.view', 'feedback.manage',
-    'library.manage', 'announcements.manage', 'users.delete',
+    'library.manage', 'announcements.manage', 'users.delete', 'pricing.manage',
   ],
 };
 
@@ -87,11 +88,15 @@ export interface Subscription {
   id: string; studentId: string; status: SubStatus;
   startsAt: string | null; expiresAt: string | null; durationDays: number;
   managedBy: string | null; adminNotes: Text; createdAt: string;
+  /** Pricing A (product only): the plan of the subscription, when one was chosen. */
+  planId?: string | null;
 }
 export interface SubEvent {
   id: string; subscriptionId: string; action: SubAction;
   oldExpiresAt: string | null; newExpiresAt: string | null;
   actorId: string; note: string; at: string;
+  /** Pricing A (product only): the plan and the amount agreed at that moment (a snapshot). */
+  planName?: Text | null; amount?: number | null;
 }
 export interface Ticket {
   id: string; studentId: string; subject: Text; status: TicketStatus;
@@ -175,8 +180,8 @@ export type AdminAction =
   | { type: 'student.delete'; id: string; confirmEmail: string }
   | { type: 'student.responsible'; id: string; staffId: string | null }
   | { type: 'sub.create'; studentId: string; durationDays: number; note: string }
-  | { type: 'sub.activate'; id: string; durationDays: number; note: string }
-  | { type: 'sub.renew'; id: string; durationDays: number; note: string }
+  | { type: 'sub.activate'; id: string; durationDays: number; note: string; /** Pricing A (product only) */ planId?: string }
+  | { type: 'sub.renew'; id: string; durationDays: number; note: string; /** Pricing A (product only) */ planId?: string }
   | { type: 'sub.extend'; id: string; days: number; note: string }
   | { type: 'sub.suspend'; id: string; note: string }
   | { type: 'sub.deactivate'; id: string; note: string }

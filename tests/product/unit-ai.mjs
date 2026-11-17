@@ -75,7 +75,8 @@ await test('CORS: the production and staging sites (and a local build) only; pre
 });
 
 await test('errors: database codes kept only when known (no internal text leaks); HTTP status for each', () => {
-  for (const [c, s] of [['ai:month', 429], ['ai:day', 429], ['ai:budget', 429], ['ai:consent', 403], ['ai:off', 403], ['ai:readonly', 403], ['mfa_required', 403], ['auth', 401], ['not_configured', 503], ['provider', 502], ['invalid:op', 400], ['server', 500]]) assert.equal(core.statusOf(c), s, c);
+  for (const [c, s] of [['ai:month', 429], ['ai:day', 429], ['ai:budget', 429], ['ai:consent', 403], ['ai:off', 403], ['ai:plan', 403], ['ai:readonly', 403], ['mfa_required', 403], ['auth', 401], ['not_configured', 503], ['provider', 502], ['invalid:op', 400], ['server', 500]]) assert.equal(core.statusOf(c), s, c);
+  assert.equal(core.pgCode({ message: 'ai:plan' }), 'ai:plan');
   assert.equal(core.pgCode({ message: 'ai:month' }), 'ai:month');
   assert.equal(core.pgCode({ message: 'invalid:estimate' }), 'invalid:estimate');
   assert.equal(core.pgCode({ message: 'relation "x" does not exist' }), 'server');

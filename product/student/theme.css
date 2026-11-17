@@ -145,3 +145,15 @@
   .st-app[data-mode="product"] .st-topbar__add { display: block; }
   .st-app[data-mode="product"] .st-topbar__add .ui-btn__label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
+
+/* ---------- Pricing A: the plans on "My subscription" ---------- */
+.st-plans { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.st-plan {
+  display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4);
+  border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface);
+}
+.st-plan[data-mine="true"] { border-color: var(--color-brand); box-shadow: 0 0 0 1px var(--color-brand); }
+.st-plan__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.st-plan__name { margin: 0; font-size: var(--text-md); }
+.st-plan__price { margin: 0; font-size: var(--text-xl); font-weight: var(--weight-bold); color: var(--color-brand); }
+.st-plan .ui-btn { margin-block-start: auto; }

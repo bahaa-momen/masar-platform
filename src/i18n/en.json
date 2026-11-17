@@ -788,7 +788,8 @@
       "pending": "Waiting for decision {id}",
       "later": "Built in phase {n}",
       "library": "Public library",
-      "announcements": "Announcements"
+      "announcements": "Announcements",
+      "pricing": "Plans and prices"
     },
     "perm": {
       "missing": "Unavailable: needs the “{perm}” permission."
@@ -838,6 +839,9 @@
       },
       "announcements": {
         "manage": "Publish platform announcements"
+      },
+      "pricing": {
+        "manage": "Manage plans and prices"
       }
     },
     "forbidden": {
@@ -1207,7 +1211,8 @@
         "announcement": "Announcement",
         "tip": "Daily tip",
         "verse": "Section verse",
-        "access": "Exceptional access"
+        "access": "Exceptional access",
+        "plan": "Plan"
       },
       "actions": {
         "student": {
@@ -1234,7 +1239,8 @@
           "extend": "Subscription extended",
           "suspend": "Subscription suspended",
           "deactivate": "Subscription deactivated",
-          "note": "Admin notes changed"
+          "note": "Admin notes changed",
+          "plan": "Subscription plan chosen"
         },
         "ticket": {
           "reply": "Ticket reply",
@@ -1294,6 +1300,10 @@
           "open": "Exceptional access opened (D-05)",
           "read": "Academic content read (D-05)",
           "close": "Exceptional access closed"
+        },
+        "plan": {
+          "create": "Plan added",
+          "update": "Plan edited"
         }
       }
     },
@@ -5257,7 +5267,8 @@
             "pickFile": "Pick a file.",
             "pickLecture": "Pick a lecture.",
             "pages": "Enter two valid page numbers within the file (from ≤ to).",
-            "other": "Couldn't make the draft."
+            "other": "Couldn't make the draft.",
+            "ai_plan": "Your current plan does not include the assistant. Ask for the \"With the assistant\" plan on \"My subscription\"."
           },
           "draftBadge": "Draft",
           "draftNote": "Nothing is saved yet. Edit what you like, untick what you don't want, then save.",
@@ -5375,7 +5386,8 @@
             "tooLong": "The question is longer than 2000 characters.",
             "loadList": "Could not load your conversations.",
             "loadMessages": "Could not load this conversation.",
-            "other": "Could not send the question."
+            "other": "Could not send the question.",
+            "ai_plan": "Your current plan does not include the assistant. Ask for the \"With the assistant\" plan on \"My subscription\"."
           }
         }
       },
@@ -6903,6 +6915,85 @@
     },
     "footer": {
       "about": "An Arabic-first platform for your university life: courses, lectures, tasks and exams in one place."
+    },
+    "pricing": {
+      "price": "₪{n}",
+      "perMonth": "₪{n} / month",
+      "history": {
+        "plan": "Plan and amount"
+      },
+      "admin": {
+        "title": "Plans and prices",
+        "desc": "The monthly plans students see on \"My subscription\", in shekels. A plan is never deleted; hide it instead.",
+        "add": "Add a plan",
+        "loading": "Loading…",
+        "loadError": "Could not load the plans. Reload the page.",
+        "empty": "No plans yet",
+        "emptyDesc": "Add the first plan (e.g. \"Basic\"): students see it and staff choose it when activating.",
+        "caption": "Plans",
+        "name": "Plan",
+        "price": "Price",
+        "ai": "Assistant",
+        "withAi": "Includes the assistant",
+        "withoutAi": "Without the assistant",
+        "shown": "Shown",
+        "visible": "Shown",
+        "hidden": "Hidden",
+        "sort": "Order",
+        "actions": "Actions",
+        "edit": "Edit",
+        "aiNote": "A plan that includes the assistant is not shown to students while the assistant is off in its settings.",
+        "snapshotNote": "Changing a price does not change what students agreed to: the amount is kept at the moment of activation or renewal.",
+        "addTitle": "New plan",
+        "editTitle": "Edit the plan",
+        "cancel": "Cancel",
+        "save": "Save",
+        "added": "Plan added.",
+        "saved": "Plan saved.",
+        "nameAr": "Name in Arabic",
+        "nameEn": "Name in English",
+        "priceLabel": "Monthly price in shekels",
+        "priceHint": "For example 15 or 15.5",
+        "sortLabel": "Order",
+        "sortHint": "Smaller shows first (0 to 999).",
+        "aiLabel": "Includes the AI assistant",
+        "visibleLabel": "Shown to students",
+        "monthlyNote": "All plans are monthly (30 days) for now.",
+        "v": {
+          "required": "This field is required.",
+          "tooLong": "{max} characters at most.",
+          "price": "Enter a price between 0 and 10000, with at most two decimals.",
+          "sort": "A number between 0 and 999."
+        },
+        "errors": {
+          "forbidden": "You do not have permission to manage prices, or your two-step session ended.",
+          "invalid": "Check the fields and try again.",
+          "notFound": "The plan does not exist.",
+          "network": "Could not save. Check the connection and try again."
+        },
+        "picker": "Plan",
+        "noPlan": "No plan — free length (no amount)",
+        "pickerEmpty": "No plans yet; choose the length as before.",
+        "pickerError": "Could not load the plans; choose the length as before.",
+        "willRecord": "₪{n} will be recorded for {days} days. The database sets the price.",
+        "noPlanNote": "No amount will be recorded."
+      },
+      "student": {
+        "title": "Plans",
+        "loading": "Loading the plans…",
+        "loadError": "Could not load the plans. Reload the page.",
+        "empty": "No plans shown right now",
+        "emptyDesc": "Contact the administration on WhatsApp for the prices.",
+        "yourPlan": "Your plan: {plan}",
+        "agreed": "Amount agreed: ₪{n}",
+        "current": "Your plan",
+        "withAi": "Includes the AI assistant",
+        "withoutAi": "Without the AI assistant",
+        "subscribe": "Subscribe on WhatsApp",
+        "noChannel": "The administration has not added a WhatsApp number yet.",
+        "manual": "Payment and activation are done by hand on WhatsApp with the administration.",
+        "waLine": "I would like to subscribe to the \"{plan}\" plan (₪{price} a month)."
+      }
     }
   }
 }

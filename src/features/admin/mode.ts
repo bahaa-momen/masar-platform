@@ -43,10 +43,14 @@ export interface AdminMode {
   DeletionRequests?: ComponentType;
   /** Phase 11H (decision D), product only: start a deletion request for the student (replaces the old disabled button). */
   StudentDeletionStart?: ComponentType<{ studentId: string }>;
+  /** Pricing A (Q-109…Q-120), product only: the owner's plans and prices. Without it the section does not exist. */
+  Pricing?: ComponentType;
+  /** Pricing A, product only: choose the plan when activating or renewing (the price is set by the database). */
+  PlanPicker?: ComponentType<{ value: string | null; onChange: (plan: { id: string; days: number } | null) => void }>;
 }
 /** A product-only section exists only where the running mode provides its page. */
-export const hasProductPage = (m: Pick<AdminMode, 'PublicLibrary' | 'Announcements'>, id: AdminSectionId): boolean =>
-  id === 'library' ? Boolean(m.PublicLibrary) : id === 'announcements' ? Boolean(m.Announcements) : false;
+export const hasProductPage = (m: Pick<AdminMode, 'PublicLibrary' | 'Announcements' | 'Pricing'>, id: AdminSectionId): boolean =>
+  id === 'library' ? Boolean(m.PublicLibrary) : id === 'announcements' ? Boolean(m.Announcements) : id === 'pricing' ? Boolean(m.Pricing) : false;
 /** D-05 was approved (2026-11-15): where the product provides its page, the section no longer waits for the decision. */
 export const isPending = (m: Pick<AdminMode, 'AccessPage'>, s: { id: AdminSectionId; pending?: string }): boolean =>
   Boolean(s.pending) && !(s.id === 'access' && m.AccessPage);

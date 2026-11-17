@@ -42,8 +42,8 @@ async function loadState(sb: SupabaseClient): Promise<AdminState> {
     sb.from('profiles').select('id, display_name, email, whatsapp, status, suspension_reason, created_at, created_by, responsible'),
     sb.from('staff_members').select('user_id, role, active, created_at, public_name, whatsapp, hours, available'),
     sb.from('staff_permissions').select('user_id, perm, kind'),
-    sb.from('subscriptions').select('id, student_id, status, starts_at, expires_at, duration_days, managed_by, admin_notes, created_at'),
-    sb.from('subscription_events').select('id, subscription_id, action, old_expires_at, new_expires_at, actor_id, note, at').order('at', { ascending: false }).limit(1000),
+    sb.from('subscriptions').select('id, student_id, status, starts_at, expires_at, duration_days, managed_by, admin_notes, created_at, plan_id'),
+    sb.from('subscription_events').select('id, subscription_id, action, old_expires_at, new_expires_at, actor_id, note, at, amount, plan:plans(name_ar, name_en)').order('at', { ascending: false }).limit(1000),
     sb.from('audit_log').select('id, at, actor_id, action, target_kind, target_id, before, after').order('at', { ascending: false }).limit(1000),
     sb.from('platform_settings').select('platform_name, reminder_days, opening_message').maybeSingle(),
     // Phase 10C: tickets and feedback (rows only for tickets.view / feedback.view; none otherwise)
@@ -87,13 +87,16 @@ async function loadState(sb: SupabaseClient): Promise<AdminState> {
     .map((s) => ({
       id: str(s.id), studentId: str(s.student_id), status: str(s.status) as Subscription['status'],
       startsAt: strOrNull(s.starts_at), expiresAt: strOrNull(s.expires_at), durationDays: Number(s.duration_days) || 30,
-      managedBy: strOrNull(s.managed_by), adminNotes: str(s.admin_notes), createdAt: str(s.created_at),
+      managedBy: strOrNull(s.managed_by), adminNotes: str(s.admin_notes), createdAt: str(s.created_at), planId: strOrNull(s.plan_id),
     }));
 
   const ev: SubEvent[] = ((events.data ?? []) as Row[]).map((e) => ({
     id: str(e.id), subscriptionId: str(e.subscription_id), action: str(e.action) as SubEvent['action'],
     oldExpiresAt: strOrNull(e.old_expires_at), newExpiresAt: strOrNull(e.new_expires_at),
     actorId: str(e.actor_id), note: str(e.note), at: str(e.at),
+    // Pricing A: the plan and the amount agreed at that moment
+    amount: e.amount == null ? null : Number(e.amount),
+    planName: (() => { const pl = e.plan as Row | null; return pl ? { ar: str(pl.name_ar), en: str(pl.name_en) } : null; })(),
   })).reverse();
 
   const au: AuditEntry[] = ((audit.data ?? []) as Row[]).map((a) => ({
@@ -152,8 +155,8 @@ function callFor(a: AdminAction): Call | null {
       name: a.name, email: a.email, phone: a.phone, responsible: a.responsible, activateDays: a.activateDays,
     });
     case 'sub.create': return rpc('admin_sub_create', { p_student: a.studentId, p_days: a.durationDays, p_note: a.note });
-    case 'sub.activate': return rpc('admin_sub_activate', { p_sub: a.id, p_days: a.durationDays, p_note: a.note });
-    case 'sub.renew': return rpc('admin_sub_renew', { p_sub: a.id, p_days: a.durationDays, p_note: a.note });
+    case 'sub.activate': return a.planId ? rpc('admin_sub_activate_plan', { p_sub: a.id, p_plan: a.planId, p_note: a.note }) : rpc('admin_sub_activate', { p_sub: a.id, p_days: a.durationDays, p_note: a.note });
+    case 'sub.renew': return a.planId ? rpc('admin_sub_renew_plan', { p_sub: a.id, p_plan: a.planId, p_note: a.note }) : rpc('admin_sub_renew', { p_sub: a.id, p_days: a.durationDays, p_note: a.note });
     case 'sub.extend': return rpc('admin_sub_extend', { p_sub: a.id, p_days: a.days, p_note: a.note });
     case 'sub.suspend': return rpc('admin_sub_suspend', { p_sub: a.id, p_note: a.note });
     case 'sub.deactivate': return rpc('admin_sub_deactivate', { p_sub: a.id, p_note: a.note });

@@ -4,6 +4,7 @@ import { useAuth } from '../../src/services/auth';
 import { formatDate, formatDuration, formatNumber, formatTime } from '../../src/lib/format';
 import { useNow } from '../../src/lib/useNow';
 import { PageHeader, useAccess } from '../../src/features/app/common';
+import { PlansCard } from './PlansCard';
 
 /**
  * Same as the approved 1D subscription page (src/features/app/pages/Mine.tsx → SubscriptionPage), copied so the
@@ -32,11 +33,12 @@ export function ProductSubscriptionPage() {
           </dl>
           <p className="st-small st-muted st-mt">{t('student.sub.realClock')}</p>
         </Card>
+        {/* Pricing A: the plans, her plan, and subscribing on WhatsApp */}
+        <PlansCard />
         <Card title={t('student.sub.actions')} headingLevel={2}>
           <div className="st-stack">
             <p>{t('student.sub.actionsDesc')}</p>
             <div><a className="ui-btn ui-btn--primary ui-btn-link" href="#account" data-testid="to-account"><span className="ui-btn__label">{t('student.sub.toAccount')}</span></a></div>
-            <div><a className="ui-btn ui-btn--ghost ui-btn-link" href="#subscribe"><span className="ui-btn__label">{t('student.sub.plans')}</span></a></div>
           </div>
         </Card>
         <Card title={t('student.sub.support')} headingLevel={2}>

@@ -24,6 +24,12 @@ function AnnouncementsSection() {
   return Announcements ? <Announcements /> : <AdminNotFound />;
 }
 
+/** Pricing A: the plans page comes from the running mode (product only). */
+function PricingSection() {
+  const { Pricing } = useAdminMode();
+  return Pricing ? <Pricing /> : <AdminNotFound />;
+}
+
 /** Section → page. `id` is the optional second path segment (#admin/students/:id). */
 export const ADMIN_PAGES: Record<AdminSectionId, (id: string | null) => ReactNode> = {
   overview: (id) => (id ? <AdminNotFound /> : <OverviewPage />),
@@ -37,5 +43,6 @@ export const ADMIN_PAGES: Record<AdminSectionId, (id: string | null) => ReactNod
   settings: (id) => (id ? <AdminNotFound /> : <SettingsPage />),
   library: (id) => (id ? <AdminNotFound /> : <LibrarySection />),
   announcements: (id) => (id ? <AdminNotFound /> : <AnnouncementsSection />),
+  pricing: (id) => (id ? <AdminNotFound /> : <PricingSection />),
   access: () => <AdminNotFound />,
 };
