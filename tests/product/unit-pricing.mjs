@@ -43,4 +43,31 @@ t('errors become short codes; no database text reaches the page', () => {
   assert.equal(p.toPricingError(new Error('fetch failed')), 'network');
 });
 
+t('pricing B: coupon codes are cleaned to capitals; the same pattern as the database', () => {
+  assert.equal(p.cleanCode('  welcome10 '), 'WELCOME10');
+  assert.ok(p.COUPON_RE.test('WELCOME10') && p.COUPON_RE.test('EID-2026') && !p.COUPON_RE.test('AB') && !p.COUPON_RE.test('-ABC') && !p.COUPON_RE.test('A B C'));
+  const sql = fs.readFileSync('supabase/migrations/20261214000100_pricing_b.sql', 'utf8');
+  assert.ok(sql.includes("'^[A-Z0-9][A-Z0-9-]{2,29}$'"));
+});
+
+t('pricing B: the coupon form', () => {
+  const now = new Date('2026-11-17T12:00:00');
+  assert.deepEqual(p.validateCoupon({ code: 'welcome10', kind: 'percent', value: '10', maxUses: '', expiresAt: '' }, true, now), {});
+  assert.deepEqual(p.validateCoupon({ code: 'a', kind: 'percent', value: '120', maxUses: '0', expiresAt: '2026-11-16' }, true, now),
+    { code: 'code', value: 'percent', maxUses: 'maxUses', expiresAt: 'past' });
+  assert.deepEqual(p.validateCoupon({ code: 'MINUS5', kind: 'amount', value: '0', maxUses: '5', expiresAt: '2026-11-17' }, true, now), { value: 'value' });
+  // an old end date is kept when editing (the database decides only for new coupons)
+  assert.deepEqual(p.validateCoupon({ code: 'OLD-ONE', kind: 'amount', value: '5', maxUses: '', expiresAt: '2026-01-01' }, false, now), {});
+});
+
+t('pricing B: the end date is the end of the chosen day; error codes', () => {
+  const iso = p.endOfDay('2026-12-31');
+  const d = new Date(iso);
+  assert.equal(d.getHours(), 23); assert.equal(d.getMinutes(), 59);
+  assert.equal(p.endOfDay(''), null);
+  assert.equal(p.couponErrorOf('coupon:already'), 'already');
+  assert.equal(p.couponErrorOf('coupon:used_up'), 'used_up');
+  assert.equal(p.couponErrorOf('something'), 'network');
+});
+
 console.log(`\n${n}/${n} passed`);

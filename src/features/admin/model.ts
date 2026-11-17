@@ -180,8 +180,8 @@ export type AdminAction =
   | { type: 'student.delete'; id: string; confirmEmail: string }
   | { type: 'student.responsible'; id: string; staffId: string | null }
   | { type: 'sub.create'; studentId: string; durationDays: number; note: string }
-  | { type: 'sub.activate'; id: string; durationDays: number; note: string; /** Pricing A (product only) */ planId?: string }
-  | { type: 'sub.renew'; id: string; durationDays: number; note: string; /** Pricing A (product only) */ planId?: string }
+  | { type: 'sub.activate'; id: string; durationDays: number; note: string; /** Pricing A/B (product only) */ planId?: string; coupon?: string }
+  | { type: 'sub.renew'; id: string; durationDays: number; note: string; /** Pricing A/B (product only) */ planId?: string; coupon?: string }
   | { type: 'sub.extend'; id: string; days: number; note: string }
   | { type: 'sub.suspend'; id: string; note: string }
   | { type: 'sub.deactivate'; id: string; note: string }

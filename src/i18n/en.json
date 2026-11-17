@@ -1212,7 +1212,8 @@
         "tip": "Daily tip",
         "verse": "Section verse",
         "access": "Exceptional access",
-        "plan": "Plan"
+        "plan": "Plan",
+        "coupon": "Coupon"
       },
       "actions": {
         "student": {
@@ -1240,7 +1241,8 @@
           "suspend": "Subscription suspended",
           "deactivate": "Subscription deactivated",
           "note": "Admin notes changed",
-          "plan": "Subscription plan chosen"
+          "plan": "Subscription plan chosen",
+          "trial": "Free trial started"
         },
         "ticket": {
           "reply": "Ticket reply",
@@ -1268,7 +1270,8 @@
           "update": "Platform settings changed",
           "storage_quota": "Changed the general storage limit",
           "library_quota": "Changed the public library space limit",
-          "ai": "AI assistant settings changed"
+          "ai": "AI assistant settings changed",
+          "trial": "Free trial setting"
         },
         "account": {
           "register": "Account created"
@@ -1304,6 +1307,10 @@
         "plan": {
           "create": "Plan added",
           "update": "Plan edited"
+        },
+        "coupon": {
+          "create": "Coupon added",
+          "update": "Coupon edited"
         }
       }
     },
@@ -6976,7 +6983,58 @@
         "pickerEmpty": "No plans yet; choose the length as before.",
         "pickerError": "Could not load the plans; choose the length as before.",
         "willRecord": "₪{n} will be recorded for {days} days. The database sets the price.",
-        "noPlanNote": "No amount will be recorded."
+        "noPlanNote": "No amount will be recorded.",
+        "codeLabel": "Coupon code (optional)",
+        "codeHint": "If the student sent one in her message.",
+        "willRecordCoupon": "₪{n} instead of ₪{price} (with the code) will be recorded for {days} days. The database sets the price.",
+        "trial": {
+          "title": "Free trial",
+          "desc": "Starts by itself when a student who signed up herself confirms her e-mail, once per account, without the assistant. Students added by the administration do not get it.",
+          "enabled": "The free trial is on",
+          "days": "Trial length in days",
+          "daysRange": "1 to {max} days.",
+          "saved": "Trial setting saved."
+        },
+        "coupon": {
+          "title": "Discount coupons",
+          "desc": "A student types the code on \"My subscription\" and sees the price after it; the code reaches you in her WhatsApp message and you type it when activating or renewing. Each student uses a coupon once; discounts never add up.",
+          "add": "Add a coupon",
+          "empty": "No coupons yet",
+          "code": "Code",
+          "codeHint": "3 to 30 English letters, digits or dashes, like WELCOME10.",
+          "value": "Discount",
+          "percentOff": "{n}%",
+          "amountOff": "₪{n}",
+          "ends": "Ends",
+          "noEnd": "No end",
+          "uses": "Uses",
+          "state": "State",
+          "on": "On",
+          "off": "Off",
+          "addTitle": "New coupon",
+          "editTitle": "Edit the coupon",
+          "added": "Coupon added.",
+          "saved": "Coupon saved.",
+          "kind": "Discount type",
+          "percent": "Percentage",
+          "amount": "Amount in shekels",
+          "valuePercent": "Percentage (1 to 100)",
+          "valueAmount": "Amount in shekels",
+          "endsLabel": "Last day of the coupon (optional)",
+          "endsHint": "It works until the end of that day.",
+          "maxLabel": "Number of uses (optional)",
+          "maxHint": "Empty = no limit.",
+          "note": "A note for you (optional)",
+          "activeLabel": "The coupon is on",
+          "v": {
+            "code": "Use 3 to 30 English letters, digits or dashes.",
+            "value": "Enter a value above zero.",
+            "percent": "100 at most.",
+            "maxUses": "A number from 1 to 100000, or leave it empty.",
+            "past": "Choose a day that has not passed.",
+            "duplicate": "This code is used by another coupon."
+          }
+        }
       },
       "student": {
         "title": "Plans",
@@ -6992,7 +7050,24 @@
         "subscribe": "Subscribe on WhatsApp",
         "noChannel": "The administration has not added a WhatsApp number yet.",
         "manual": "Payment and activation are done by hand on WhatsApp with the administration.",
-        "waLine": "I would like to subscribe to the \"{plan}\" plan (₪{price} a month)."
+        "waLine": "I would like to subscribe to the \"{plan}\" plan (₪{price} a month).",
+        "trialNote": "You are on the free trial until {date}. Then choose a plan and subscribe on WhatsApp; your data stays as it is.",
+        "codeLabel": "Have a discount code?",
+        "codeCheck": "Check the code",
+        "codeEmpty": "Type the code first.",
+        "codeOk": "Code {code} works: the prices above are after the discount, and the code is in the WhatsApp message.",
+        "waLineCode": "I would like to subscribe to the \"{plan}\" plan with the discount code {code} (₪{price})."
+      },
+      "coupon": {
+        "errors": {
+          "unknown": "This code does not exist.",
+          "inactive": "This code is turned off.",
+          "expired": "This code has expired.",
+          "used_up": "This code has been used up.",
+          "already": "You have already used this code.",
+          "too_many": "Too many tries. Try again in an hour.",
+          "network": "Could not check the code. Try again."
+        }
       }
     }
   }

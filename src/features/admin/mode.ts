@@ -46,7 +46,7 @@ export interface AdminMode {
   /** Pricing A (Q-109…Q-120), product only: the owner's plans and prices. Without it the section does not exist. */
   Pricing?: ComponentType;
   /** Pricing A, product only: choose the plan when activating or renewing (the price is set by the database). */
-  PlanPicker?: ComponentType<{ value: string | null; onChange: (plan: { id: string; days: number } | null) => void }>;
+  PlanPicker?: ComponentType<{ subId: string; value: string | null; onChange: (plan: { id: string; days: number; coupon?: string } | null) => void }>;
 }
 /** A product-only section exists only where the running mode provides its page. */
 export const hasProductPage = (m: Pick<AdminMode, 'PublicLibrary' | 'Announcements' | 'Pricing'>, id: AdminSectionId): boolean =>

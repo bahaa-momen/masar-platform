@@ -1,13 +1,14 @@
 import { useContext, useEffect, useState } from 'react';
+import type { ChangeEvent, FormEvent } from 'react';
 import { useApp } from '../../src/i18n/I18nProvider';
-import { Badge, Button, Card } from '../../src/components/ui';
+import { Badge, Button, Card, TextField } from '../../src/components/ui';
 import { EmptyState } from '../../src/components/states';
 import { Icon } from '../../src/components/icons/Icon';
-import { formatNumber } from '../../src/lib/format';
+import { formatDate, formatNumber } from '../../src/lib/format';
 import { whatsappUrl } from '../../src/lib/whatsapp';
 import { LiveContactContext } from '../../src/features/public/ContactChannels';
 import { useProductAuth } from '../auth/ProductAuth';
-import { loadMyPlans, planMessage, type MyPlans, type Plan } from '../pricing/api';
+import { checkCoupon, cleanCode, loadMyPlans, planMessage, type CouponCheck, type MyPlans, type Plan } from '../pricing/api';
 
 /**
  * Pricing A — "My subscription": the plans the owner shows (the assistant plan only while the assistant
@@ -23,6 +24,10 @@ export function PlansCard() {
   const live = useContext(LiveContactContext);
   const [data, setData] = useState<MyPlans | null>(null);
   const [failed, setFailed] = useState(false);
+  // Pricing B: a coupon code she checks (the database computes the price after it)
+  const [code, setCode] = useState('');
+  const [check, setCheck] = useState<CouponCheck | null>(null);
+  const [checking, setChecking] = useState(false);
   useEffect(() => {
     let alive = true;
     loadMyPlans(client).then((d) => { if (alive) setData(d); }).catch(() => { if (alive) setFailed(true); });
@@ -34,16 +39,32 @@ export function PlansCard() {
   const channels = live?.channels ?? [];
   const channel = channels.find((c) => c.mine) ?? channels.find((c) => c.available) ?? channels[0] ?? null;
   const opening = live?.message.trim() || t('public.subscribe.waMessage', { name: brandName });
-  const linkFor = (p: Plan): string | null => (channel
-    ? whatsappUrl(channel.whatsapp, planMessage(opening, t(`${T}.waLine`, { plan: name(p), price: formatNumber(p.price, fmt) })))
-    : null);
+  const after = (p: Plan): number | null => (check?.ok && check.prices[p.id] != null ? check.prices[p.id] : null);
+  const linkFor = (p: Plan): string | null => {
+    if (!channel) return null;
+    const a = after(p);
+    const line = a == null
+      ? t(`${T}.waLine`, { plan: name(p), price: formatNumber(p.price, fmt) })
+      : t(`${T}.waLineCode`, { plan: name(p), price: formatNumber(a, fmt), code: check?.ok ? check.code : '' });
+    return whatsappUrl(channel.whatsapp, planMessage(opening, line));
+  };
+  const submitCode = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!code || checking) return;
+    setChecking(true);
+    setCheck(await checkCoupon(client, code));
+    setChecking(false);
+  };
 
   return (
     <Card title={t(`${T}.title`)} headingLevel={2} data-testid="plans-card">
-      {failed && <p className="ad-callout" role="alert">{t(`${T}.loadError`)}</p>}
+      {failed && <p className="st-trial" role="alert">{t(`${T}.loadError`)}</p>}
       {!data && !failed && <p className="st-small st-muted" role="status">{t(`${T}.loading`)}</p>}
       {data && (
         <div className="st-stack">
+          {data.trial && data.trialEndsAt && (
+            <p className="st-trial" data-testid="trial-note">{t(`${T}.trialNote`, { date: formatDate(new Date(data.trialEndsAt), fmt) })}</p>
+          )}
           {data.current && (
             <p data-testid="my-plan">
               {t(`${T}.yourPlan`, { plan: name(data.current) })}
@@ -62,7 +83,9 @@ export function PlansCard() {
                       <h3 className="st-plan__name"><bdi>{name(p)}</bdi></h3>
                       {mine && <Badge tone="brand">{t(`${T}.current`)}</Badge>}
                     </div>
-                    <p className="st-plan__price">{t('product.pricing.perMonth', { n: formatNumber(p.price, fmt) })}</p>
+                    {after(p) == null
+                      ? <p className="st-plan__price">{t('product.pricing.perMonth', { n: formatNumber(p.price, fmt) })}</p>
+                      : <p className="st-plan__price" data-testid="plan-after"><s className="st-muted">{t('product.pricing.price', { n: formatNumber(p.price, fmt) })}</s> {t('product.pricing.perMonth', { n: formatNumber(after(p) ?? 0, fmt) })}</p>}
                     <p className="st-small st-muted">{t(p.includesAi ? `${T}.withAi` : `${T}.withoutAi`)}</p>
                     {url
                       ? <a className="ui-btn ui-btn--primary ui-btn-link" href={url} target="_blank" rel="noopener noreferrer" data-testid="plan-whatsapp"><Icon name="chat" /> <span className="ui-btn__label">{t(`${T}.subscribe`)}</span></a>
@@ -72,6 +95,15 @@ export function PlansCard() {
               })}
             </ul>
           )}
+          {data.plans.length > 0 && (
+            <form className="st-coupon" onSubmit={(e: FormEvent) => { void submitCode(e); }} noValidate data-testid="coupon-form">
+              <TextField name="coupon" dir="ltr" autoComplete="off" label={t(`${T}.codeLabel`)} value={code}
+                onChange={(e: ChangeEvent<HTMLInputElement>) => { setCode(cleanCode(e.target.value)); setCheck(null); }}
+                error={check && !check.ok ? t(`product.pricing.coupon.errors.${check.error}`) : undefined} />
+              <Button type="submit" loading={checking} disabledReason={!code ? t(`${T}.codeEmpty`) : undefined} data-testid="coupon-check">{t(`${T}.codeCheck`)}</Button>
+            </form>
+          )}
+          {check?.ok && <p className="st-small" role="status" data-testid="coupon-ok">{t(`${T}.codeOk`, { code: check.code })}</p>}
           <p className="st-small st-muted">{t(`${T}.manual`)}</p>
         </div>
       )}

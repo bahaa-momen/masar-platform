@@ -157,3 +157,9 @@
 .st-plan__name { margin: 0; font-size: var(--text-md); }
 .st-plan__price { margin: 0; font-size: var(--text-xl); font-weight: var(--weight-bold); color: var(--color-brand); }
 .st-plan .ui-btn { margin-block-start: auto; }
+.st-coupon { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2); }
+.st-coupon .ui-field { flex: 1 1 200px; margin: 0; }
+.st-trial {
+  margin: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-brand) 10%, var(--color-surface)); border: 1px solid color-mix(in srgb, var(--color-brand) 30%, transparent);
+}

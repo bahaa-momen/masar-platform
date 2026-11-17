@@ -143,6 +143,9 @@ async function confirmFromMail(page, email, after) {
 
 let ownerSecret = '';
 let studentId = '';
+// Pricing B (Q-109): the free trial starts at e-mail confirmation. The older tests expect a pending account after
+// sign-up, so the trial is off for them; the pricing B test turns it on for its own new student.
+sql(`update public.platform_settings set trial_enabled = false where id = 1`);
 
 // ------------------------------------------------------------------ public site
 await test('Public: landing renders with the product banner, no simulation badge, no Google Fonts', async () => {
@@ -5557,6 +5560,86 @@ await test('Pricing A: the owner adds two plans (validation; audited), the assis
     await o.ctx.close();
     if (s) await s.ctx.close();
     sql(`update public.subscriptions set expires_at = '${before}', plan_id = null where id = '${subId}'; update public.platform_settings set ai_enabled = ${aiBefore === 't' ? 'true' : 'false'} where id = 1; update public.staff_members set whatsapp = '', public_name = '', available = false where user_id = '${ownerId}'; update public.profiles set responsible = null where id = '${studentId}'`);
+  }
+});
+
+await test('Pricing B: the owner turns on the 7-day trial (audited) and adds a coupon (validation); a new student who confirms her e-mail is on the trial at once (no assistant), sees when it ends; checks a wrong code, then the right one — prices after it and the code in the WhatsApp message; the owner renews her with the plan and the code — the database records the discounted amount and the use, and the trial ends; axe', async () => {
+  const EMAIL = 'trial1@example.com';
+  const ownerId = sql(`select user_id from public.staff_members where role = 'owner'`);
+  const basic = sql(`select id || '|' || price from public.plans where name_en = 'Basic'`).split('|');
+  const o = await ownerPage();
+  let s = null;
+  const found = [];
+  try {
+    // ---- the owner: trial on, a coupon
+    await go(o.page, '#admin/pricing');
+    await waitNamed(o.page, '[data-testid=trial-card] input[name=trial-days]', { timeout: 20000 });
+    if (!(await o.page.locator('input[data-testid=trial-enabled]').isChecked())) await o.page.check('input[data-testid=trial-enabled]', { force: true });
+    await o.page.fill('input[name=trial-days]', '7');
+    await o.page.click('[data-testid=trial-save]');
+    await waitSql(`select trial_enabled || '|' || trial_days from public.platform_settings where id = 1`, 'true|7', 'trial setting');
+    assert(sql(`select count(*) from public.audit_log where action = 'settings.trial' and actor_id = '${ownerId}'`) >= '1', 'trial setting not audited');
+    await o.page.click('[data-testid=coupon-add]');
+    await o.page.fill('input[name=coupon-code]', 'a');
+    await o.page.fill('input[name=coupon-value]', '10');
+    await o.page.click('[data-testid=coupon-save]');
+    await o.page.waitForSelector('input[name=coupon-code][aria-invalid=true]');
+    await o.page.fill('input[name=coupon-code]', 'welcome10');
+    await o.page.click('[data-testid=coupon-save]');
+    await waitSql(`select code || '|' || kind || '|' || value || '|' || active from public.coupons`, 'WELCOME10|percent|10.00|true', 'the coupon');
+    await o.page.waitForSelector('[data-coupon=WELCOME10]');
+    await axeScan(o.page, 'pricing-b-admin', found);
+
+    // ---- a new student: the trial starts when she confirms her e-mail
+    sql(`update public.staff_members set whatsapp = '970599123456', public_name = 'Owner', available = true where user_id = '${ownerId}'`);
+    s = await newPage();
+    const t0 = Date.now() - 2000;
+    await register(s.page, 'Trial Student', EMAIL);
+    assert(sql(`select s.status from public.subscriptions s join public.profiles p on p.id = s.student_id where p.email = '${EMAIL}'`) === 'pending', 'active before confirming');
+    await confirmFromMail(s.page, EMAIL, t0);
+    const row = sql(`select s.status || '|' || s.trial || '|' || round(extract(epoch from (s.expires_at - now())) / 86400) from public.subscriptions s join public.profiles p on p.id = s.student_id where p.email = '${EMAIL}'`);
+    assert(row === 'active|true|7', `the trial: ${row}`);
+    const trialId = sql(`select id from public.profiles where email = '${EMAIL}'`);
+    assert(sql(`select private.plan_allows_ai('${trialId}')`) === 'f', 'the trial includes the assistant (Q-110 a)');
+    await go(s.page, '#app/subscription');
+    await waitNamed(s.page, '[data-testid=trial-note]', { timeout: 20000 });
+    // a wrong code, then the right one
+    await s.page.fill('input[name=coupon]', 'nope-code');
+    await s.page.click('[data-testid=coupon-check]');
+    await s.page.waitForSelector('input[name=coupon][aria-invalid=true]');
+    await s.page.fill('input[name=coupon]', 'welcome10');
+    await s.page.click('[data-testid=coupon-check]');
+    await s.page.waitForSelector('[data-testid=coupon-ok]');
+    const after = (Number(basic[1]) * 0.9).toFixed(2).replace(/\.?0+$/, '');
+    const priceText = await s.page.locator(`[data-plan="${basic[0]}"] [data-testid=plan-after]`).innerText();
+    assert(priceText.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/٫/g, '.').includes(after), `price after the code: ${priceText} (want ${after})`);
+    const href = await s.page.locator(`[data-plan="${basic[0]}"] [data-testid=plan-whatsapp]`).getAttribute('href');
+    assert(decodeURIComponent(href.split('?text=')[1] ?? '').includes('WELCOME10'), `the code is not in the WhatsApp message: ${href}`);
+    assert(sql(`select count(*) from public.coupon_redemptions`) === '0', 'checking a code used it');
+    await axeScan(s.page, 'pricing-b-student', found);
+
+    // ---- the owner renews her with the plan and the code
+    const subId = sql(`select id from public.subscriptions where student_id = '${trialId}' and status = 'active'`);
+    await go(o.page, '#admin/subscriptions');
+    await o.page.reload();
+    await o.page.waitForSelector(`[data-manage="${subId}"]`, { timeout: 20000 });
+    await o.page.click(`[data-manage="${subId}"]`);
+    await o.page.click('[data-testid=sub-manage] [data-action=renew]');
+    await o.page.waitForSelector('[data-testid=plan-select]');
+    await o.page.selectOption('[data-testid=plan-select]', basic[0]);
+    await o.page.fill('input[name=coupon-code]', 'welcome10');
+    await o.page.waitForFunction(() => /WELCOME10|بالكود|with the code/.test(document.querySelector('[data-testid=plan-amount]')?.textContent ?? ''), null, { timeout: 10000 });
+    await o.page.click('[data-testid=sub-confirm]');
+    await waitSql(`select amount from public.subscription_events where subscription_id = '${subId}' and action = 'renew'`, Number(after).toFixed(2), 'the renewal at the coupon price');
+    assert(sql(`select count(*) from public.coupon_redemptions where student_id = '${trialId}'`) === '1', 'the use is not recorded');
+    assert(sql(`select trial from public.subscriptions where id = '${subId}'`) === 'f', 'the trial flag stayed after the renewal');
+    const bad = found.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    assert(!bad.length, `axe: ${JSON.stringify(bad)}`);
+    return `trial 7 days at confirmation, no assistant; code checked (${after}), WhatsApp carries it; renewed at ${after} with the use recorded, trial ended; axe`;
+  } finally {
+    await o.ctx.close();
+    if (s) await s.ctx.close();
+    sql(`update public.platform_settings set trial_enabled = false where id = 1; update public.staff_members set whatsapp = '', public_name = '', available = false where user_id = '${ownerId}'`);
   }
 });
 

@@ -155,8 +155,8 @@ function callFor(a: AdminAction): Call | null {
       name: a.name, email: a.email, phone: a.phone, responsible: a.responsible, activateDays: a.activateDays,
     });
     case 'sub.create': return rpc('admin_sub_create', { p_student: a.studentId, p_days: a.durationDays, p_note: a.note });
-    case 'sub.activate': return a.planId ? rpc('admin_sub_activate_plan', { p_sub: a.id, p_plan: a.planId, p_note: a.note }) : rpc('admin_sub_activate', { p_sub: a.id, p_days: a.durationDays, p_note: a.note });
-    case 'sub.renew': return a.planId ? rpc('admin_sub_renew_plan', { p_sub: a.id, p_plan: a.planId, p_note: a.note }) : rpc('admin_sub_renew', { p_sub: a.id, p_days: a.durationDays, p_note: a.note });
+    case 'sub.activate': return a.planId ? rpc('admin_sub_activate_plan', { p_sub: a.id, p_plan: a.planId, p_code: a.coupon ?? '', p_note: a.note }) : rpc('admin_sub_activate', { p_sub: a.id, p_days: a.durationDays, p_note: a.note });
+    case 'sub.renew': return a.planId ? rpc('admin_sub_renew_plan', { p_sub: a.id, p_plan: a.planId, p_code: a.coupon ?? '', p_note: a.note }) : rpc('admin_sub_renew', { p_sub: a.id, p_days: a.durationDays, p_note: a.note });
     case 'sub.extend': return rpc('admin_sub_extend', { p_sub: a.id, p_days: a.days, p_note: a.note });
     case 'sub.suspend': return rpc('admin_sub_suspend', { p_sub: a.id, p_note: a.note });
     case 'sub.deactivate': return rpc('admin_sub_deactivate', { p_sub: a.id, p_note: a.note });

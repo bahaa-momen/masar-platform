@@ -38,7 +38,7 @@ function SubActionDialog({ sub, kind, onClose }: { sub: Subscription; kind: Kind
   // Pricing A (product only): a chosen plan sets the length; the database sets the price
   const { PlanPicker } = useAdminMode();
   const withPlan = Boolean(PlanPicker) && (kind === 'activate' || kind === 'renew');
-  const [plan, setPlan] = useState<{ id: string; days: number } | null>(null);
+  const [plan, setPlan] = useState<{ id: string; days: number; coupon?: string } | null>(null);
   const needsDays = (kind === 'activate' || kind === 'renew' || kind === 'extend') && !plan;
   const n = Number(days);
   const daysErr = needsDays && (!Number.isInteger(n) || n < 1 || n > MAX_DAYS) ? t('admin.sub.daysRange', { max: MAX_DAYS }) : undefined;
@@ -46,7 +46,7 @@ function SubActionDialog({ sub, kind, onClose }: { sub: Subscription; kind: Kind
   const submit = () => {
     if (daysErr) return;
     const name = studentName(sub.studentId);
-    const planPart = plan ? { durationDays: plan.days, planId: plan.id } : { durationDays: n };
+    const planPart = plan ? { durationDays: plan.days, planId: plan.id, coupon: plan.coupon ?? '' } : { durationDays: n };
     const r = kind === 'activate' ? run({ type: 'sub.activate', id: sub.id, ...planPart, note }, 'admin.sub.done.activate', { name })
       : kind === 'renew' ? run({ type: 'sub.renew', id: sub.id, ...planPart, note }, 'admin.sub.done.renew', { name })
         : kind === 'extend' ? run({ type: 'sub.extend', id: sub.id, days: n, note }, 'admin.sub.done.extend', { name })
@@ -66,7 +66,7 @@ function SubActionDialog({ sub, kind, onClose }: { sub: Subscription; kind: Kind
       <div className="ad-stack">
         <p className="ad-muted">{t(`admin.sub.explain.${kind}`)}</p>
         <p className="ad-small">{t('admin.sub.currentEnd', { date: when(sub.expiresAt, 'long') })}</p>
-        {withPlan && PlanPicker && <PlanPicker value={plan?.id ?? null} onChange={setPlan} />}
+        {withPlan && PlanPicker && <PlanPicker subId={sub.id} value={plan?.id ?? null} onChange={setPlan} />}
         {needsDays && (
           <>
             <TextField label={t(kind === 'extend' ? 'admin.sub.extendDays' : 'admin.sub.durationDays')} inputMode="numeric" value={days}
