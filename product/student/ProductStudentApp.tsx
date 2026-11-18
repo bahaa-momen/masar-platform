@@ -3,7 +3,7 @@ import type { MouseEvent, ReactNode } from 'react';
 import { useApp } from '../../src/i18n/I18nProvider';
 import { useAuth } from '../../src/services/auth';
 import { Icon } from '../../src/components/icons/Icon';
-import { IconButton, Menu, Modal } from '../../src/components/ui';
+import { Menu, Modal } from '../../src/components/ui';
 import { AccountStatusBanner } from '../../src/components/states';
 import { LogoMark } from '../../src/components/brand/Logo';
 import { accessFor, accountScreenFor } from '../../src/lib/access';
@@ -43,6 +43,7 @@ import { SectionVerse } from './space/parts';
 import { sortGroup } from './space/model';
 import '../../src/features/app/app.css';
 import './theme.css';
+import './rd.css';
 
 /**
  * Phase 2 student app (P2-2): the real structure with NO sample data. Live sections (PRODUCT_LIVE)
@@ -145,26 +146,26 @@ function Shell({ current, children }: { current: string; children: ReactNode }) 
             <QuickAdd />
             <FocusIndicator />
             <NotifyBell />
-            <IconButton icon={resolvedTheme === 'dark' ? 'sun' : 'moon'} label={t(resolvedTheme === 'dark' ? 'student.shell.toLight' : 'student.shell.toDark')}
-              onClick={() => update({ themeMode: resolvedTheme === 'dark' ? 'light' : 'dark' })} />
             <Menu label={session?.user.fullName || t('student.shell.account')} icon="user" items={[
               { id: 'sub', label: t('student.nav.subscription'), icon: 'ticket', onSelect: () => { window.location.hash = appHref('subscription'); } },
               { id: 'set', label: t('student.nav.settings'), icon: 'settings', onSelect: () => { window.location.hash = appHref('settings'); } },
               { id: 'acc', label: t('student.shell.accountPage'), icon: 'user', onSelect: () => { window.location.hash = '#account'; } },
+              // RD-1: the light/dark switch moved here from the bar (same action, one tap away).
+              { id: 'theme', label: t(resolvedTheme === 'dark' ? 'student.shell.toLight' : 'student.shell.toDark'), icon: resolvedTheme === 'dark' ? 'sun' : 'moon', onSelect: () => update({ themeMode: resolvedTheme === 'dark' ? 'light' : 'dark' }) },
               { id: 'lang', label: settings.language === 'ar' ? t('settings.lang_en') : t('settings.lang_ar'), icon: 'globe', onSelect: () => update({ language: settings.language === 'ar' ? 'en' : 'ar' }) },
               { id: 'out', label: t('student.shell.signOut'), icon: 'arrowBack', danger: true, onSelect: () => { void signOut(); } },
             ]} />
           </div>
         </header>
         <Banners />
-        <main id="main" tabIndex={-1} className="st-main"><SectionVerse section={current} />{children}</main>
+        <main id="main" tabIndex={-1} className="st-main">{current !== 'home' && <SectionVerse section={current} />}{children}</main>
       </div>
       <nav className="st-bottombar" aria-label={t('student.shell.bottomNav')}>
         <ul>
           {BOTTOM.map((b) => (
             <li key={b}>
               <a href={appHref(b)} className={cx('st-bottombar__item', current === b && 'is-current')} aria-current={current === b ? 'page' : undefined}>
-                <Icon name={sectionById(b)!.icon} size={22} /><span>{t(b === 'settings' ? 'student.nav.settings' : `student.shell.bottom.${b}`)}</span>
+                <Icon name={sectionById(b)!.icon} size={22} /><span>{t(`student.shell.bottom.${b}`)}</span>
               </a>
             </li>
           ))}

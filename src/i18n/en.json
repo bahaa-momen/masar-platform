@@ -48,8 +48,10 @@
       "bottom": {
         "home": "Home",
         "timetable": "Timetable",
-        "tasks": "Tasks"
-      }
+        "tasks": "Tasks",
+        "settings": "Settings"
+      },
+      "theme": "Appearance"
     },
     "sample": {
       "badge": "Sample data",
@@ -3092,7 +3094,8 @@
           "exam": "Next exam",
           "noExam": "No coming exams",
           "study": "Study this week",
-          "goal": "of a {v} goal"
+          "goal": "of a {v} goal",
+          "none": "None"
         },
         "grades": {
           "title": "GPA",
@@ -3108,7 +3111,13 @@
           "none": "No new warnings",
           "moreN": "and {n} more on the progress page."
         },
-        "customize": "Customise the home page in “My space”"
+        "customize": "Customise the home page in “My space”",
+        "semester": {
+          "label": "Semester progress",
+          "passed": "{p} of the semester done"
+        },
+        "coursesAll": "Show all courses ({n})",
+        "coursesFewer": "Show fewer"
       },
       "focus": {
         "desc": "A focus timer that measures your actual study time on the server: paused and break time never counts.",

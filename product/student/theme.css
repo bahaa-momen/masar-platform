@@ -9,7 +9,7 @@
 }
 
 /* ---------- Header band: every page title sits on the green band ---------- */
-.st-app[data-mode="product"] .st-page-head {
+.st-app[data-mode="product"] .pr-home-hero .st-page-head {
   /* Decorations are background layers (no pseudo-elements, no stacking context), so a dialog
      opened from the header's actions still covers the whole page. Placed on the inline-end side. */
   --hero-x: 6%;
@@ -22,26 +22,26 @@
   border-block-end: 3px solid var(--color-gold-line);
   --color-focus: var(--color-hero-gold);
 }
-:root[dir="ltr"] .st-app[data-mode="product"] .st-page-head { --hero-x: 94%; }
-:root[dir="ltr"] .st-app[data-mode="product"] .st-page-head { background:
+:root[dir="ltr"] .st-app[data-mode="product"] .pr-home-hero .st-page-head { --hero-x: 94%; }
+:root[dir="ltr"] .st-app[data-mode="product"] .pr-home-hero .st-page-head { background:
     radial-gradient(circle at calc(var(--hero-x) - 13%) 26px, var(--color-hero-gold) 0 5px, transparent 6px),
     radial-gradient(circle at var(--hero-x) -40px, var(--color-hero-ring) 0 130px, transparent 131px),
     var(--color-hero); }
-.st-app[data-mode="product"] .st-page-head .ui-menu__list { color: var(--color-ink); --color-focus: var(--color-gold); }
-.st-app[data-mode="product"] .st-page-head .ui-modal-backdrop { --color-focus: var(--color-gold); }
-.st-app[data-mode="product"] .st-page-head__title { color: var(--color-hero-ink); }
-.st-app[data-mode="product"] .st-page-head__desc,
-.st-app[data-mode="product"] .st-page-head .st-muted { color: var(--color-hero-muted); }
-.st-app[data-mode="product"] .st-page-head a:not(.ui-btn) { color: var(--color-hero-ink); }
-.st-app[data-mode="product"] .st-page-head .ui-btn--primary {
+.st-app[data-mode="product"] .pr-home-hero .st-page-head .ui-menu__list { color: var(--color-ink); --color-focus: var(--color-gold); }
+.st-app[data-mode="product"] .pr-home-hero .st-page-head .ui-modal-backdrop { --color-focus: var(--color-gold); }
+.st-app[data-mode="product"] .pr-home-hero .st-page-head__title { color: var(--color-hero-ink); }
+.st-app[data-mode="product"] .pr-home-hero .st-page-head__desc,
+.st-app[data-mode="product"] .pr-home-hero .st-page-head .st-muted { color: var(--color-hero-muted); }
+.st-app[data-mode="product"] .pr-home-hero .st-page-head a:not(.ui-btn) { color: var(--color-hero-ink); }
+.st-app[data-mode="product"] .pr-home-hero .st-page-head .ui-btn--primary {
   background: var(--color-hero-gold); border-color: var(--color-hero-gold); color: var(--color-on-hero-gold);
 }
-.st-app[data-mode="product"] .st-page-head .ui-btn--primary:hover { filter: brightness(1.06); background: var(--color-hero-gold); }
-.st-app[data-mode="product"] .st-page-head .ui-btn--ghost { color: var(--color-hero-ink); }
-.st-app[data-mode="product"] .st-page-head .ui-btn--ghost:hover { background: var(--color-hero-hover); }
-.st-app[data-mode="product"] .st-page-head .ui-btn:not(.ui-btn--primary):not(.ui-btn--ghost) { border-color: transparent; }
-.st-app[data-mode="product"] .st-page-head .ui-field__label { color: var(--color-hero-ink); }
-.st-app[data-mode="product"] .st-page-head .ui-field__hint { color: var(--color-hero-muted); }
+.st-app[data-mode="product"] .pr-home-hero .st-page-head .ui-btn--primary:hover { filter: brightness(1.06); background: var(--color-hero-gold); }
+.st-app[data-mode="product"] .pr-home-hero .st-page-head .ui-btn--ghost { color: var(--color-hero-ink); }
+.st-app[data-mode="product"] .pr-home-hero .st-page-head .ui-btn--ghost:hover { background: var(--color-hero-hover); }
+.st-app[data-mode="product"] .pr-home-hero .st-page-head .ui-btn:not(.ui-btn--primary):not(.ui-btn--ghost) { border-color: transparent; }
+.st-app[data-mode="product"] .pr-home-hero .st-page-head .ui-field__label { color: var(--color-hero-ink); }
+.st-app[data-mode="product"] .pr-home-hero .st-page-head .ui-field__hint { color: var(--color-hero-muted); }
 
 /* Week chip on the home header (DS-2 a). */
 .pr-week-chip {
@@ -127,7 +127,7 @@
   .pr-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 767px) {
-  .st-app[data-mode="product"] .st-page-head { padding: var(--space-4); border-radius: var(--radius-md); }
+  .st-app[data-mode="product"] .pr-home-hero .st-page-head { padding: var(--space-4); border-radius: var(--radius-md); }
   .pr-stats { gap: var(--space-2); }
   .pr-stat { flex-direction: column; align-items: flex-start; gap: var(--space-2); padding: var(--space-3); }
   .pr-stat__icon { inline-size: 32px; block-size: 32px; }
@@ -137,7 +137,7 @@
 }
 .pr-ring--gold { background: conic-gradient(var(--color-gold) calc(var(--p) * 1turn), var(--color-surface-2) 0); }
 /* A blocked action on the green header (read-only account…): no see-through button on green. */
-.st-app[data-mode="product"] .st-page-head .ui-btn.is-unavailable {
+.st-app[data-mode="product"] .pr-home-hero .st-page-head .ui-btn.is-unavailable {
   opacity: 1; background: var(--color-surface-2); color: var(--color-muted); border: 1px dashed var(--color-line-strong); filter: none;
 }
 /* Phase 8B: quick add stays in the top bar on phones too (the product's bottom bar has no "+"); its label hides like the menu's. */

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useApp } from '../../../src/i18n/I18nProvider';
 import { useAuth } from '../../../src/services/auth';
 import { Badge, Card, Progress } from '../../../src/components/ui';
@@ -32,7 +32,7 @@ import { viewOf } from '../insights/model';
 import { AnnouncementBanner, HomeNotices } from '../notify/parts';
 import { useSpace } from '../space/SpaceProvider';
 import { visibleWidgets, type HomeWidget } from '../space/model';
-import { HomeSpaceLine } from '../space/parts';
+import { HomeSpaceLine, SectionVerse } from '../space/parts';
 
 const H = 'product.student.home';
 
@@ -79,6 +79,8 @@ export function HomePage({ data }: { data: AcademicData }) {
   const course = (id: string | null) => data.courses.find((c) => c.id === id);
   const { space } = useSpace();
   const shown = visibleWidgets(space.homeOrder, space.homeHidden);
+  const [allCourses, setAllCourses] = useState(false);
+  const FEW = 3; // RD-1: the home shows three courses; the rest stay one tap away (all remain in the page)
 
   const cells: Record<HomeWidget, ReactNode> = {
     notices: <HomeNotices />,
@@ -173,11 +175,11 @@ export function HomePage({ data }: { data: AcademicData }) {
         <Widget id="courses" title={t(`${H}.courses`)} action={<More href={appHref('courses')} label={t(`${H}.toCourses`)} />}>
           {!sem ? <EmptyState icon="book" title={t(`${H}.noSemester`)} /> : courses.length === 0 ? <EmptyState icon="book" title={t(`${H}.noCourses`)} /> : (
             <ul className="st-list" data-testid="home-courses">
-              {courses.map((c) => {
+              {courses.map((c, i) => {
                 const p = courseProgress(data.lectures, c.id, now);
                 const open = data.tasks.filter((x) => x.courseId === c.id && x.status !== 'done' && !x.archivedAt).length;
                 return (
-                  <li key={c.id} className="st-list__row" data-course={c.id}>
+                  <li key={c.id} className="st-list__row" data-course={c.id} hidden={!allCourses && i >= FEW}>
                     <div className="st-list__main">
                       <a href={appHref('courses', c.id)} className="st-list__title"><CourseDot c={c} /></a>
                       {p.ratio === null
@@ -190,13 +192,24 @@ export function HomePage({ data }: { data: AcademicData }) {
               })}
             </ul>
           )}
+          {courses.length > FEW && (
+            <div className="pr-more-row">
+              <button type="button" className="ui-btn ui-btn--ghost ui-btn--sm" aria-expanded={allCourses} onClick={() => setAllCourses((v) => !v)} data-testid="home-courses-all">
+                <span className="ui-btn__label">{allCourses ? t(`${H}.coursesFewer`) : t(`${H}.coursesAll`, { n: n(courses.length) })}</span>
+              </button>
+            </div>
+          )}
         </Widget>
     ),
   };
   if (!data.semesters.length) {
     return (
       <>
-        <PageHeader title={first ? t(`student.home.greet.${greet}`, { name: first }) : t('student.nav.home')} description={t(`${H}.desc`)} />
+        <section className="pr-home-hero" data-testid="home-hero">
+          <HeroOrbit />
+          <SectionVerse section="home" />
+          <PageHeader title={first ? t(`student.home.greet.${greet}`, { name: first }) : t('student.nav.home')} description={t(`${H}.desc`)} />
+        </section>
         <AnnouncementBanner />
         <EmptyState icon="grad" title={t(`${H}.start.title`)} description={t(`${H}.start.desc`)}
           action={<a className="ui-btn ui-btn--primary ui-btn-link" href={appHref('courses', 'semesters')} data-testid="home-start"><span className="ui-btn__label">{t(`${H}.start.action`)}</span></a>} />
@@ -208,9 +221,18 @@ export function HomePage({ data }: { data: AcademicData }) {
   }
   return (
     <>
-      <PageHeader title={first ? t(`student.home.greet.${greet}`, { name: first }) : t('student.nav.home')}
-        badge={sem && weeks && weeks.current !== null ? <span className="pr-week-chip" data-testid="home-week-chip" data-week={weeks.current} data-total={weeks.total}>{t(`${H}.weekChip`, { n: n(weeks.current), total: n(weeks.total) })}</span> : undefined}
-        description={<>{formatDate(now, fmt)}{sem && week !== null && <> · {t('student.home.semesterWeek', { sem: sem.name, n: n(week) })}</>}</>} />
+      <section className="pr-home-hero" data-testid="home-hero">
+        <HeroOrbit />
+        <SectionVerse section="home" />
+        <PageHeader title={first ? t(`student.home.greet.${greet}`, { name: first }) : t('student.nav.home')}
+          description={<>{formatDate(now, fmt)}{sem && <> · {sem.name}</>}</>} />
+        {sem && (
+          <div className="pr-sem">
+            {weeks && week !== null && <span className="pr-week-chip" data-testid="home-week-chip" data-week={weeks.current} data-total={weeks.total}>{t(`${H}.weekChip`, { n: n(week), total: n(weeks.total) })}</span>}
+            <SemesterOrbit sem={sem} today={today} />
+          </div>
+        )}
+      </section>
       <AnnouncementBanner />
       <HomeStats data={data} lectures={lectures.filter((x) => !x.l.cancelledAt).length} overdue={tasks.overdue} exam={exams[0]} />
       <nav className="pc-actions pp-quick" aria-label={t(`${H}.quickLabel`)}>
@@ -224,6 +246,42 @@ export function HomePage({ data }: { data: AcademicData }) {
       </div>
       <CustomizeLink />
     </>
+  );
+}
+
+/** RD-1: the MADAR orbit drawn behind the welcome (decoration only). */
+function HeroOrbit() {
+  return (
+    <svg className="pr-orbit" viewBox="0 0 300 300" aria-hidden="true" focusable="false">
+      <circle className="pr-orbit__ring" cx="150" cy="150" r="70" />
+      <ellipse className="pr-orbit__ring" cx="150" cy="150" rx="140" ry="62" transform="rotate(-24 150 150)" />
+      <ellipse className="pr-orbit__ring" cx="150" cy="150" rx="110" ry="40" transform="rotate(-24 150 150)" />
+      <circle className="pr-orbit__planet" cx="38" cy="196" r="4" />
+      <circle className="pr-orbit__planet" cx="245" cy="122" r="2.5" opacity="0.7" />
+    </svg>
+  );
+}
+
+/** RD-1: how much of the semester has passed (its own dates and today), the planet on its orbit. */
+function SemesterOrbit({ sem, today }: { sem: Semester; today: string }) {
+  const { t, fmt } = useApp();
+  const day = (v: string) => Date.parse(`${v}T12:00:00Z`);
+  const span = day(sem.endsOn) - day(sem.startsOn);
+  const ratio = span > 0 ? Math.max(0, Math.min(1, (day(today) - day(sem.startsOn)) / span)) : 0;
+  const short = (v: string) => formatDate(new Date(day(v)), { ...fmt, timeZone: 'UTC' }, 'short');
+  const pct = formatPercent(ratio, fmt);
+  return (
+    <div className="pr-sem__track" data-testid="home-semester" data-ratio={ratio.toFixed(3)}>
+      <div className="pr-sem__bar" role="progressbar" aria-label={t(`${H}.semester.label`)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(ratio * 100)} aria-valuetext={t(`${H}.semester.passed`, { p: pct })}>
+        <span className="pr-sem__fill" style={{ inlineSize: `${ratio * 100}%` }} />
+        <span className="pr-sem__planet" style={{ insetInlineStart: `${ratio * 100}%` }} />
+      </div>
+      <div className="pr-sem__labels" aria-hidden="true">
+        <span className="num">{short(sem.startsOn)}</span>
+        <span>{t(`${H}.semester.passed`, { p: pct })}</span>
+        <span className="num">{short(sem.endsOn)}</span>
+      </div>
+    </div>
   );
 }
 
@@ -251,7 +309,7 @@ function HomeStats({ data, lectures, overdue, exam }: { data: AcademicData; lect
     { id: 'overdue', icon: 'alert', tone: 'danger', on: overdue > 0, href: appHref('tasks'), label: t(`${S}.overdue`), value: n(overdue), raw: overdue },
     exam
       ? { id: 'exam', icon: 'flag', tone: 'gold', href: appHref('exams', exam.id), label: t(`${S}.exam`), value: cd(exam, now), sub: examName(exam, data), raw: exam.id }
-      : { id: 'exam', icon: 'flag', tone: 'gold', href: appHref('exams'), label: t(`${S}.exam`), value: '—', sub: t(`${S}.noExam`), raw: '' },
+      : { id: 'exam', icon: 'flag', tone: 'gold', href: appHref('exams'), label: t(`${S}.exam`), value: t(`${S}.none`), raw: '' },
     { id: 'study', icon: 'clock', href: appHref('focus'), label: t(`${S}.study`), value: dur(studied), sub: goal > 0 ? t(`${S}.goal`, { v: dur(goal * 60) }) : undefined, raw: studied },
   ];
   return (

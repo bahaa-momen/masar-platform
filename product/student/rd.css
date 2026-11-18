@@ -1,0 +1,261 @@
+/*
+ * Student app redesign — RD-1 (claude/خطة-إعادة-التصميم.md, approved 2026-11-18).
+ * The frame (top bar, side menu, bottom bar), the shared pieces (page head, verse, cards, empty states,
+ * filters, tabs) and the home page. Scoped to the real product ([data-mode="product"]); the Phase 1
+ * preview never loads this file (G-1). Tokens only (P-1), logical properties only (P-2).
+ */
+
+/* ---------- Canvas: calmer ivory ground, hairline borders ---------- */
+.st-app[data-mode="product"] {
+  --color-bg: var(--color-canvas);
+  --color-surface-2: var(--color-canvas-2);
+  --color-line: var(--color-hairline);
+  --shadow-1: var(--shadow-soft);
+  background: var(--color-bg);
+}
+
+/* ---------- Verse font (R-7): Amiri Quran, SIL OFL (public/fonts/amiri-quran-OFL.txt), Arabic only ---------- */
+@font-face {
+  font-family: "Madar Quran";
+  src: url("/fonts/amiri-quran.woff") format("woff");
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
+}
+
+/* ---------- Top bar ---------- */
+.st-app[data-mode="product"] .st-topbar {
+  min-block-size: 60px; padding-block: var(--space-2);
+  background: color-mix(in srgb, var(--color-bg) 88%, transparent);
+  backdrop-filter: saturate(1.2) blur(10px); -webkit-backdrop-filter: saturate(1.2) blur(10px);
+}
+.st-app[data-mode="product"] .st-topbar .ui-btn { border-radius: var(--radius-md); }
+.st-app[data-mode="product"] .st-topbar .ui-icon-btn,
+.st-app[data-mode="product"] .st-topbar .nt-bell { inline-size: 40px; block-size: 40px; min-block-size: 40px; color: var(--color-ink); }
+.st-app[data-mode="product"] .st-topbar .ui-menu > .ui-btn { border-color: transparent; background: transparent; min-block-size: 40px; }
+.st-app[data-mode="product"] .st-topbar .ui-menu > .ui-btn:hover { background: var(--color-surface-2); }
+/* Quick add: the one filled action of the bar. */
+.st-app[data-mode="product"] .st-topbar__add .ui-menu > .ui-btn,
+.st-app[data-mode="product"] .st-topbar__add > .ui-btn {
+  background: var(--color-brand); border-color: var(--color-brand); color: var(--color-on-brand);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--color-brand) 28%, transparent);
+}
+.st-app[data-mode="product"] .st-topbar__add .ui-menu > .ui-btn:hover { background: var(--color-brand-hover); }
+/* The account menu: a round avatar-like button. */
+.st-app[data-mode="product"] .st-topbar__actions > .ui-menu > .ui-btn {
+  border-radius: var(--radius-pill); background: var(--color-gold-soft); color: var(--color-gold);
+  border: 1px solid color-mix(in srgb, var(--color-gold) 30%, transparent);
+}
+.st-app[data-mode="product"] .st-search-btn { background: var(--color-surface); border-color: var(--color-line); border-radius: var(--radius-md); min-block-size: 40px; }
+.st-app[data-mode="product"] .nt-bell__count { border: 2px solid var(--color-bg); }
+
+/* ---------- Side menu (desktop) ---------- */
+.st-app[data-mode="product"] .st-sidebar { background: var(--color-surface); padding-inline: var(--space-3); }
+.st-app[data-mode="product"] .st-nav__group-title { font-size: var(--text-xs); letter-spacing: 0.02em; color: var(--color-muted); font-weight: var(--weight-semibold); }
+.st-app[data-mode="product"] .st-nav__link {
+  border-inline-start: 0; border-radius: var(--radius-sm); min-block-size: 38px; color: var(--color-ink);
+  transition: background var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
+}
+.st-app[data-mode="product"] .st-nav__link:hover { background: var(--color-surface-2); }
+.st-app[data-mode="product"] .st-nav__link.is-current {
+  background: var(--color-brand-soft); color: var(--color-brand); font-weight: var(--weight-semibold);
+  border-radius: var(--radius-sm);
+}
+/* The orbit dot: the active place in the menu. */
+.st-app[data-mode="product"] .st-nav__link.is-current::after {
+  content: ''; margin-inline-start: auto; inline-size: 7px; block-size: 7px; border-radius: var(--radius-pill); flex: none;
+  background: var(--color-orbit); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-orbit) 25%, transparent);
+}
+
+/* ---------- Bottom bar (phones) ---------- */
+.st-app[data-mode="product"] .st-bottombar {
+  background: color-mix(in srgb, var(--color-surface) 92%, transparent);
+  backdrop-filter: saturate(1.2) blur(12px); -webkit-backdrop-filter: saturate(1.2) blur(12px);
+}
+.st-app[data-mode="product"] .st-bottombar__item { min-block-size: 58px; gap: 3px; font-weight: var(--weight-semibold); white-space: nowrap; }
+.st-app[data-mode="product"] .st-bottombar__item > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-inline-size: 100%; }
+.st-app[data-mode="product"] .st-bottombar__item .ui-icon {
+  box-sizing: content-box; padding: 4px 16px; border-radius: var(--radius-pill);
+  transition: background var(--duration-fast) var(--ease-standard);
+}
+.st-app[data-mode="product"] .st-bottombar__item.is-current .ui-icon { background: var(--color-brand-soft); }
+.st-app[data-mode="product"] .st-bottombar__item.is-current::before {
+  content: ''; inset-block-start: 4px; inset-inline: auto; inset-inline-start: calc(50% + 14px);
+  inline-size: 7px; block-size: 7px; border-radius: var(--radius-pill);
+  background: var(--color-orbit); box-shadow: 0 0 0 2px var(--color-surface);
+}
+:root[dir="rtl"] .st-app[data-mode="product"] .st-bottombar__item.is-current::before { inset-inline-start: auto; inset-inline-end: calc(50% + 14px); }
+
+/* ---------- Page head (RD-Q1 a): a plain heading, not a green card ---------- */
+.st-app[data-mode="product"] .st-page-head { align-items: flex-end; gap: var(--space-3) var(--space-4); }
+.st-app[data-mode="product"] .st-page-head__text { flex: 1 1 260px; min-inline-size: 0; }
+.st-app[data-mode="product"] .st-page-head__title { font-size: clamp(1.45rem, 1.2rem + 0.9vw, 1.85rem); font-weight: var(--weight-semibold); letter-spacing: -0.01em; }
+.st-app[data-mode="product"] .st-page-head__desc { font-size: var(--text-sm); margin-block-start: 2px; }
+.st-app[data-mode="product"] .st-main { gap: var(--space-4); }
+
+/* ---------- Verse (RD-Q2 a): a slim band; the words in Amiri Quran ---------- */
+.st-app[data-mode="product"] .sp-verse {
+  --verse-gold: var(--color-orbit);
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0 var(--space-3);
+  margin: 0; padding: var(--space-2) var(--space-6);
+  background: linear-gradient(135deg, var(--color-hero-mid), var(--color-hero-deep));
+  border-color: color-mix(in srgb, var(--verse-gold) 40%, transparent); border-radius: var(--radius-md);
+  box-shadow: inset 0 0 0 4px var(--color-hero-deep), inset 0 0 0 5px color-mix(in srgb, var(--verse-gold) 22%, transparent);
+  color: var(--color-verse-ink);
+}
+.st-app[data-mode="product"] .sp-verse__text {
+  margin: 0; font-family: "Madar Quran", "KFGQPC Uthmanic Script HAFS", "Amiri Quran", "Noto Naskh Arabic", var(--font-body);
+  font-size: clamp(1.1rem, 0.95rem + 0.6vw, 1.4rem); line-height: 1.9;
+}
+.st-app[data-mode="product"] .sp-verse__divider,
+.st-app[data-mode="product"] .sp-verse__corner { display: none; }
+.st-app[data-mode="product"] .sp-verse__ref { color: var(--verse-gold); font-size: var(--text-xs); white-space: nowrap; }
+.st-app[data-mode="product"] .sp-verse__pattern { opacity: 0.06; }
+
+/* ---------- Cards, lists, tabs ---------- */
+.st-app[data-mode="product"] .ui-card { border-color: var(--color-line); box-shadow: var(--shadow-1); }
+.st-app[data-mode="product"] .ui-card__title { font-size: var(--text-md); font-weight: var(--weight-semibold); }
+.st-app[data-mode="product"] .ui-card[data-course] { border-inline-start-width: 3px; }
+.st-app[data-mode="product"] .pr-title-icon { inline-size: 30px; block-size: 30px; }
+.st-app[data-mode="product"] .st-link-sm { font-weight: var(--weight-semibold); text-decoration: none; }
+.st-app[data-mode="product"] .st-link-sm:hover { text-decoration: underline; }
+/* Tabs: no visible scrollbar; the strip scrolls with a soft fade at its end. */
+.st-app[data-mode="product"] .ui-tabs__list { scrollbar-width: none; }
+.st-app[data-mode="product"] .ui-tabs__list::-webkit-scrollbar { display: none; }
+
+/* ---------- Empty states (RD-Q3 a): one quiet line ---------- */
+.st-app[data-mode="product"] .ui-state {
+  padding: var(--space-3) var(--space-4); gap: var(--space-3); border: 0; border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+.st-app[data-mode="product"] .ui-state__icon { inline-size: 32px; block-size: 32px; background: var(--color-surface); }
+.st-app[data-mode="product"] .ui-state__icon svg { inline-size: 18px; block-size: 18px; }
+.st-app[data-mode="product"] .ui-state__title { font-size: var(--text-sm); }
+.st-app[data-mode="product"] .ui-state__text { min-inline-size: 160px; }
+.st-app[data-mode="product"] .ui-state--error { border: 1px solid var(--color-danger); background: var(--color-danger-soft); }
+.st-app[data-mode="product"] .ui-state--success { border: 1px solid var(--color-success); background: var(--color-success-soft); }
+
+/* ---------- Filters (RD-Q5 a): one compact row that scrolls on phones ---------- */
+@media (max-width: 767px) {
+  .st-app[data-mode="product"] .st-filters {
+    display: flex; flex-wrap: nowrap; gap: var(--space-2); overflow-x: auto; scrollbar-width: none;
+    margin-inline: calc(-1 * var(--space-3)); padding-inline: var(--space-3); padding-block-end: 2px;
+  }
+  .st-app[data-mode="product"] .st-filters::-webkit-scrollbar { display: none; }
+  .st-app[data-mode="product"] .st-filters > * { flex: 0 0 auto; min-inline-size: 0; max-inline-size: 70vw; margin: 0; }
+  .st-app[data-mode="product"] .st-filters .ui-field__label { font-size: var(--text-xs); color: var(--color-muted); }
+  .st-app[data-mode="product"] .st-filters select,
+  .st-app[data-mode="product"] .st-filters input:not([type="checkbox"]) { min-block-size: 36px; inline-size: auto; min-inline-size: 8.5rem; font-size: var(--text-sm); }
+}
+
+/* ======================= Home ======================= */
+/* The welcome (one dark block): the verse line, the greeting, the date and the semester orbit. */
+.st-app[data-mode="product"] .pr-home-hero {
+  position: relative; overflow: hidden; isolation: isolate;
+  border-radius: var(--radius-lg); padding: var(--space-5) var(--space-6) var(--space-4); color: var(--color-hero-ink);
+  background:
+    radial-gradient(120% 140% at 100% 0%, var(--color-hero-glow) 0%, transparent 55%),
+    linear-gradient(160deg, var(--color-hero-mid), var(--color-hero-deep));
+  box-shadow: var(--shadow-lift);
+  --color-focus: var(--color-hero-gold);
+  animation: pr-rise 420ms var(--ease-standard) both;
+}
+:root[dir="ltr"] .st-app[data-mode="product"] .pr-home-hero { background:
+    radial-gradient(120% 140% at 0% 0%, var(--color-hero-glow) 0%, transparent 55%),
+    linear-gradient(200deg, var(--color-hero-mid), var(--color-hero-deep)); }
+.st-app[data-mode="product"] .pr-home-hero .st-page-head { background: none; padding: 0; border: 0; border-radius: 0; }
+.st-app[data-mode="product"] .pr-home-hero .st-page-head__title { font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2rem); }
+.st-app[data-mode="product"] .pr-home-hero .st-page-head__desc { color: var(--color-hero-muted); }
+.pr-orbit { position: absolute; z-index: -1; inset-block-start: -90px; inset-inline-end: -70px; inline-size: 300px; block-size: 300px; color: var(--color-hero-ink); pointer-events: none; }
+.pr-orbit__ring { fill: none; stroke: currentColor; stroke-opacity: 0.12; }
+.pr-orbit__planet { fill: var(--color-orbit); }
+:root[dir="ltr"] .pr-orbit { transform: scaleX(-1); }
+/* The verse inside the welcome: a line, not a second card. */
+.st-app[data-mode="product"] .pr-home-hero .sp-verse {
+  background: none; border: 0; border-block-end: 1px solid color-mix(in srgb, var(--color-hero-ink) 14%, transparent); border-radius: 0; box-shadow: none;
+  padding: 0 0 var(--space-3); margin-block-end: var(--space-3); justify-content: flex-start; animation: none;
+}
+.st-app[data-mode="product"] .pr-home-hero .sp-verse__pattern { display: none; }
+.st-app[data-mode="product"] .pr-home-hero .sp-verse__ref { margin-inline-start: auto; }
+/* Semester progress with the orbit planet. */
+.pr-sem { display: flex; align-items: center; gap: var(--space-3); margin-block-start: var(--space-3); }
+.pr-sem__track { flex: 1; min-inline-size: 0; }
+.pr-sem__bar { position: relative; block-size: 6px; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--color-hero-ink) 14%, transparent); }
+.pr-sem__fill { position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: var(--radius-pill); background: linear-gradient(90deg, var(--color-orbit), var(--color-hero-gold)); }
+.pr-sem__planet {
+  position: absolute; inset-block-start: 50%; inline-size: 12px; block-size: 12px; margin-block-start: -6px; margin-inline-start: -6px;
+  border-radius: var(--radius-pill); background: var(--color-hero-ink);
+  box-shadow: 0 0 0 3px var(--color-orbit), 0 0 12px var(--color-orbit);
+}
+.pr-sem__labels { display: flex; justify-content: space-between; gap: var(--space-2); margin-block-start: 4px; font-size: var(--text-xs); color: var(--color-hero-muted); }
+.pr-sem .pr-week-chip { flex: none; }
+
+/* The four numbers: small tiles, two by two on phones. */
+.st-app[data-mode="product"] .pr-stat { padding: var(--space-3); border-radius: var(--radius-md); gap: var(--space-3); }
+.st-app[data-mode="product"] .pr-stat__icon { inline-size: 36px; block-size: 36px; border-radius: var(--radius-sm); }
+.st-app[data-mode="product"] .pr-stat__value { font-size: var(--text-lg); font-weight: var(--weight-semibold); }
+.st-app[data-mode="product"] .pr-stat__label { order: 2; }
+.st-app[data-mode="product"] .pr-stat__sub { order: 3; }
+
+/* Quick links: a row of light chips. */
+.st-app[data-mode="product"] .pp-quick { display: flex; gap: var(--space-2); overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; }
+.st-app[data-mode="product"] .pp-quick .ui-btn { background: var(--color-surface); border-color: var(--color-line); flex: none; }
+.st-app[data-mode="product"] .pp-quick .ui-btn .ui-icon { color: var(--color-brand); }
+
+/* Widgets: lighter cards, tighter rhythm. */
+.st-app[data-mode="product"] .st-dashboard { gap: var(--space-3); }
+.st-app[data-mode="product"] .st-widget .st-list__title { text-decoration: none; color: var(--color-ink); }
+.st-app[data-mode="product"] .st-widget--insights li { display: flex; align-items: center; gap: var(--space-2); padding-block: var(--space-2); border-block-end: 1px solid var(--color-line); }
+.st-app[data-mode="product"] .st-widget--insights li:last-child { border-block-end: 0; }
+.st-app[data-mode="product"] .st-widget--insights li a { flex: 1; text-decoration: none; color: var(--color-ink); }
+.st-app[data-mode="product"] .st-widget--insights { border-inline-start: 3px solid var(--color-orbit); }
+.st-app[data-mode="product"] .st-timeline__item { border-inline-start-width: 2px; }
+.st-app[data-mode="product"] [data-testid="home-courses"] .ui-progress__track,
+.st-app[data-mode="product"] [data-testid="home-courses"] .ui-progress__bar { block-size: 5px; }
+.pr-more-row { display: flex; justify-content: center; padding-block-start: var(--space-2); }
+.st-app[data-mode="product"] .st-dashboard .ui-progress { margin-block-start: 4px; }
+
+@keyframes pr-rise { from { transform: translateY(6px); opacity: 0.001; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .st-app[data-mode="product"] .pr-home-hero { animation: none; }
+  .st-app[data-mode="product"] .st-nav__link, .st-app[data-mode="product"] .st-bottombar__item .ui-icon { transition: none; }
+}
+@media (max-width: 767px) {
+  .st-app[data-mode="product"] .pr-home-hero { padding: var(--space-4); border-radius: var(--radius-lg); }
+  .st-app[data-mode="product"] .pr-stat { flex-direction: row; align-items: center; }
+  .st-app[data-mode="product"] .st-main { gap: var(--space-3); }
+}
+/* Course rows on the home: the bar and its numbers; the label stays for screen readers only. */
+.st-app[data-mode="product"] [data-testid="home-courses"] .ui-progress__top > span:first-child {
+  position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+.st-app[data-mode="product"] [data-testid="home-courses"] .ui-progress__top { justify-content: flex-end; font-size: var(--text-xs); color: var(--color-muted); }
+.st-app[data-mode="product"] .st-list__row[hidden] { display: none; }
+.st-app[data-mode="product"] .pp-quick .ui-btn-link, .st-app[data-mode="product"] .pp-quick .ui-btn-link:hover { text-decoration: none; }
+@media (max-width: 767px) {
+  .st-app[data-mode="product"] .st-topbar__actions > .ui-menu > .ui-btn { inline-size: 40px; padding: 0; justify-content: center; }
+  .st-app[data-mode="product"] .pr-stat__value { font-size: var(--text-md); }
+  .st-app[data-mode="product"] .st-topbar__actions { gap: var(--space-1); }
+}
+.st-app[data-mode="product"] .ui-btn-link, .st-app[data-mode="product"] .ui-btn-link:hover { text-decoration: none; }
+
+/* ---------- Controls: one radius, calm borders, a clear focus ---------- */
+.st-app[data-mode="product"] .ui-input { border-radius: var(--radius-md); border-color: var(--color-hairline-strong); background: var(--color-surface); }
+.st-app[data-mode="product"] .ui-input:hover { border-color: var(--color-line-strong); }
+.st-app[data-mode="product"] .ui-btn { border-radius: var(--radius-md); transition: background var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-standard); }
+.st-app[data-mode="product"] .ui-btn:active { transform: translateY(1px); }
+.st-app[data-mode="product"] .ui-btn--secondary { border-color: var(--color-hairline-strong); background: var(--color-surface); }
+.st-app[data-mode="product"] .ui-badge { font-weight: var(--weight-semibold); }
+.st-app[data-mode="product"] .ui-tabs__tab.is-active { color: var(--color-brand); border-block-end-width: 2px; }
+@media (prefers-reduced-motion: reduce) { .st-app[data-mode="product"] .ui-btn { transition: none; } .st-app[data-mode="product"] .ui-btn:active { transform: none; } }
+.st-app[data-mode="product"] .ui-modal { border-radius: var(--radius-lg); box-shadow: var(--shadow-lift); animation: pr-pop 180ms var(--ease-standard) both; }
+.st-app[data-mode="product"] .ui-modal-backdrop { backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+@keyframes pr-pop { from { transform: translateY(8px) scale(0.985); opacity: 0.001; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .st-app[data-mode="product"] .ui-modal { animation: none; } }
+@media (max-width: 767px) {
+  /* Dialogs rise from the bottom on phones, within thumb reach. */
+  .st-app[data-mode="product"] .ui-modal-backdrop { place-items: end center; padding: 0; }
+  .st-app[data-mode="product"] .ui-modal { inline-size: 100%; max-inline-size: 100%; border-end-start-radius: 0; border-end-end-radius: 0; max-block-size: 92vh; }
+}
+/* Menus at the far end of the bar open inwards (they ran off the screen on phones). */
+.st-app[data-mode="product"] .st-topbar__actions > .ui-menu > .ui-menu__list { inset-inline-start: auto; inset-inline-end: 0; max-inline-size: calc(100vw - 2 * var(--space-3)); box-shadow: var(--shadow-lift); }
+.st-app[data-mode="product"] .ui-menu__item { border-radius: var(--radius-sm); min-block-size: 40px; }

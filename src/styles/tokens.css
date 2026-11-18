@@ -156,3 +156,32 @@
   --color-night-2: #0d2219;
   --color-ivory: #111c18;
 }
+
+/* ---- Student app redesign (RD-1, 2026-11-18): the product's calmer canvas. New variables only; read
+ * by product/student/rd.css under [data-mode="product"]. The Phase 1 preview never reads them (G-1).
+ * Ivory canvas, white surfaces, emerald for what matters, gold as an accent; "orbit" = the MADAR motif. */
+:root {
+  --color-canvas: #f6f4ee;
+  --color-canvas-2: #f1eee5;
+  --color-hairline: #e6e1d4;
+  --color-hairline-strong: #d3ccbb;
+  --color-orbit: #d9b45f;
+  --color-hero-deep: #0b2a20;
+  --color-hero-mid: #0f5a44;
+  --color-hero-glow: #13684f;
+  --color-verse-ink: #f6f1e1;
+  --shadow-soft: 0 1px 0 rgb(21 33 28 / 0.04), 0 1px 3px rgb(21 33 28 / 0.06);
+  --shadow-lift: 0 8px 28px rgb(11 42 32 / 0.12);
+}
+:root[data-mode="dark"] {
+  --color-canvas: #0a1310;
+  --color-canvas-2: #15231e;
+  --color-hairline: #1f2f29;
+  --color-hairline-strong: #2d4038;
+  --color-orbit: #e4c47a;
+  --color-hero-deep: #081c15;
+  --color-hero-mid: #0d4535;
+  --color-hero-glow: #11513e;
+  --shadow-soft: 0 1px 0 rgb(0 0 0 / 0.3);
+  --shadow-lift: 0 10px 30px rgb(0 0 0 / 0.45);
+}
