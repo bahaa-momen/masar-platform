@@ -1,0 +1,77 @@
+/*
+ * Student app redesign — RD-3: courses (list and course page), lectures and the weekly study,
+ * library, review, assistant. Product only ([data-mode="product"]); tokens only (P-1); logical properties (P-2).
+ */
+
+/* ---------- Course colour strip (cards, course page): an inner strip, never a side border on a rounded
+   box (that drew a stray ")" like the calendar did). ---------- */
+.st-app[data-mode="product"] .ui-card[data-course] { border-inline-start-width: 1px; position: relative; }
+.st-app[data-mode="product"] .ui-card[data-course]::before {
+  content: ''; position: absolute; inset-block: var(--space-4); inset-inline-start: 0; inline-size: 3px;
+  border-radius: var(--radius-pill); background: var(--tone, var(--color-line));
+}
+.st-app[data-mode="product"] .ui-card[data-course] .ui-card__title { font-size: var(--text-md); }
+
+/* ---------- Lectures: each lecture is a small card; the three choices sit in one row ---------- */
+.st-app[data-mode="product"] .ps-lecs { gap: var(--space-2); }
+.st-app[data-mode="product"] .ps-lec {
+  background: var(--color-surface); border: 1px solid var(--color-line); border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4); box-shadow: var(--shadow-1); gap: var(--space-2) var(--space-3);
+}
+.st-app[data-mode="product"] .ps-lec:last-child { border-block-end: 1px solid var(--color-line); }
+.st-app[data-mode="product"] .ps-lec.is-cancelled { background: var(--color-surface-2); box-shadow: none; }
+.st-app[data-mode="product"] .ps-lec__title { text-decoration: none; }
+.st-app[data-mode="product"] a.ps-lec__title:hover { color: var(--color-brand); text-decoration: underline; text-underline-offset: 3px; }
+.st-app[data-mode="product"] .pc-badges .ui-badge { font-size: 0.7rem; padding-block: 0; }
+.st-app[data-mode="product"] .ps-status--compact { gap: var(--space-2); }
+.st-app[data-mode="product"] .ps-status--compact .ui-field { min-inline-size: 8rem; margin: 0; }
+.st-app[data-mode="product"] .ps-status--compact select { min-block-size: 34px; font-size: var(--text-sm); }
+@media (max-width: 767px) {
+  .st-app[data-mode="product"] .ps-status--compact { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); inline-size: 100%; }
+  .st-app[data-mode="product"] .ps-status--compact .ui-field { min-inline-size: 0; }
+  .st-app[data-mode="product"] .ps-status--compact select { padding-inline-end: var(--space-6); }
+}
+/* The weekly study box and the "not studied yet" note. */
+.st-app[data-mode="product"] .ps-box {
+  background: var(--color-surface); border-color: var(--color-line); border-radius: var(--radius-lg); padding: var(--space-4); box-shadow: var(--shadow-1);
+}
+.st-app[data-mode="product"] .ps-warn {
+  border: 0; border-radius: var(--radius-md); position: relative; padding-inline-start: var(--space-5);
+  background: color-mix(in srgb, var(--color-orbit) 14%, var(--color-surface));
+}
+.st-app[data-mode="product"] .ps-warn::before {
+  content: ''; position: absolute; inset-block: var(--space-3); inset-inline-start: var(--space-2); inline-size: 3px;
+  border-radius: var(--radius-pill); background: var(--color-orbit);
+}
+
+/* ---------- Library ---------- */
+.st-app[data-mode="product"] .lb-drop {
+  border: 1.5px dashed var(--color-hairline-strong); border-radius: var(--radius-lg); background: var(--color-surface);
+  transition: border-color var(--duration-fast) var(--ease-standard), background var(--duration-fast) var(--ease-standard);
+}
+.st-app[data-mode="product"] .lb-drop:hover, .st-app[data-mode="product"] .lb-drop.is-over { border-color: var(--color-brand); background: var(--color-brand-soft); }
+.st-app[data-mode="product"] .lb-row {
+  background: var(--color-surface); border-color: var(--color-line); border-radius: var(--radius-md); box-shadow: var(--shadow-1);
+}
+.st-app[data-mode="product"] .lb-row__name { text-decoration: none; }
+.st-app[data-mode="product"] a.lb-row__name:hover { color: var(--color-brand); text-decoration: underline; text-underline-offset: 3px; }
+.st-app[data-mode="product"] .lb-tree { background: var(--color-surface); border-radius: var(--radius-lg); }
+@media (max-width: 767px) {
+  .st-app[data-mode="product"] .lb-views { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: calc(-1 * var(--space-3)); padding-inline: var(--space-3); }
+  .st-app[data-mode="product"] .lb-views::-webkit-scrollbar { display: none; }
+  .st-app[data-mode="product"] .lb-views > * { flex: none; }
+  .st-app[data-mode="product"] .lb-search { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+  .st-app[data-mode="product"] .lb-search > :first-child { grid-column: 1 / -1; }
+}
+
+/* ---------- Tabs that scroll: a soft fade tells there is more ---------- */
+@media (max-width: 767px) {
+  .st-app[data-mode="product"] .ui-tabs__list {
+    -webkit-mask-image: linear-gradient(to right, transparent 0, black 28px);
+    mask-image: linear-gradient(to right, transparent 0, black 28px);
+  }
+  :root[dir="ltr"] .st-app[data-mode="product"] .ui-tabs__list {
+    -webkit-mask-image: linear-gradient(to left, transparent 0, black 28px);
+    mask-image: linear-gradient(to left, transparent 0, black 28px);
+  }
+}

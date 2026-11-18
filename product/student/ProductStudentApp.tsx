@@ -46,6 +46,7 @@ import '../../src/features/app/app.css';
 import './theme.css';
 import './rd.css';
 import './rd2.css';
+import './rd3.css';
 
 /**
  * Phase 2 student app (P2-2): the real structure with NO sample data. Live sections (PRODUCT_LIVE)
