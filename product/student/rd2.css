@@ -1,0 +1,144 @@
+/*
+ * Student app redesign — RD-2: calendar, notifications, timetable, tasks, exams, semester planner,
+ * focus sessions. Product only ([data-mode="product"]); tokens only (P-1); logical properties (P-2).
+ */
+
+/* ---------- Lists in every section: titles read as titles, not underlined links ---------- */
+.st-app[data-mode="product"] .st-list__title,
+.st-app[data-mode="product"] a.st-list__title { color: var(--color-ink); text-decoration: none; font-weight: var(--weight-semibold); }
+.st-app[data-mode="product"] a.st-list__title:hover { color: var(--color-brand); text-decoration: underline; text-underline-offset: 3px; }
+.st-app[data-mode="product"] .st-list__row { padding-block: var(--space-3); }
+
+/* ---------- Calendar ---------- */
+.st-app[data-mode="product"] .st-cal-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.st-app[data-mode="product"] .st-cal-nav { display: flex; align-items: center; gap: var(--space-2); flex: 1 1 auto; justify-content: flex-end; }
+.st-app[data-mode="product"] .st-cal-title { font-size: var(--text-md); font-family: var(--font-display); font-weight: var(--weight-semibold); text-align: center; flex: 1 1 auto; }
+/* The kinds: small chips in one row (it scrolls on phones), not seven big checkboxes. */
+.st-app[data-mode="product"] .pp-cal-kinds {
+  display: flex; flex-wrap: wrap; gap: var(--space-2); border: 0; padding: 0; margin: 0;
+}
+.st-app[data-mode="product"] .pp-cal-kinds .pp-kind {
+  display: inline-flex; align-items: center; gap: var(--space-1); padding: 2px var(--space-3) 2px var(--space-2);
+  border: 1px solid var(--color-line); border-radius: var(--radius-pill); background: var(--color-surface); white-space: nowrap;
+}
+.st-app[data-mode="product"] .pp-cal-kinds .pp-kind > .ui-icon { color: var(--color-muted); }
+.st-app[data-mode="product"] .pp-cal-kinds .ui-check { gap: var(--space-1); min-block-size: 32px; }
+@media (max-width: 767px) {
+  .st-app[data-mode="product"] .pp-cal-kinds { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: calc(-1 * var(--space-3)); padding-inline: var(--space-3); }
+  .st-app[data-mode="product"] .pp-cal-kinds::-webkit-scrollbar { display: none; }
+  .st-app[data-mode="product"] .pp-cal-kinds .pp-kind { flex: none; }
+}
+/* The grid: one quiet card, today in emerald. */
+.st-app[data-mode="product"] .st-cal {
+  background: var(--color-surface); border: 1px solid var(--color-line); border-radius: var(--radius-lg); box-shadow: var(--shadow-1); overflow: hidden;
+}
+.st-app[data-mode="product"] .st-cal__wd { font-size: var(--text-xs); color: var(--color-muted); font-weight: var(--weight-semibold); background: var(--color-surface); }
+.st-app[data-mode="product"] .st-cal__day { background: var(--color-surface); border-color: var(--color-line); }
+.st-app[data-mode="product"] .st-cal__day.is-out { background: var(--color-surface-2); }
+.st-app[data-mode="product"] .st-cal__day.is-out .st-cal__num { opacity: 0.5; }
+.st-app[data-mode="product"] .st-cal__day.is-today { box-shadow: inset 0 0 0 2px var(--color-brand); }
+.st-app[data-mode="product"] .st-cal__day.is-today .st-cal__daylink {
+  display: inline-grid; place-items: center; min-inline-size: 26px; block-size: 26px; border-radius: var(--radius-pill);
+  background: var(--color-brand); color: var(--color-on-brand);
+}
+.st-app[data-mode="product"] .st-cal__daylink { text-decoration: none; color: var(--color-ink); font-family: var(--font-display); font-weight: var(--weight-semibold); }
+.st-app[data-mode="product"] .st-cal__alt { font-size: 0.68rem; color: var(--color-muted); }
+.st-app[data-mode="product"] .st-cal__more { text-decoration: none; font-weight: var(--weight-semibold); color: var(--color-brand); }
+/* Phones, month view: each item becomes a coloured dot (its course colour); the day opens with a tap. */
+@media (max-width: 767px) {
+  .st-app[data-mode="product"] .st-cal--month .st-cal__events { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 3px; margin-block-start: 2px; }
+  .st-app[data-mode="product"] .st-cal--month .st-cal__ev a {
+    inline-size: 7px; block-size: 7px; padding: 0; border: 0; border-radius: var(--radius-pill);
+    background: var(--tone, var(--color-muted)); overflow: hidden; font-size: 0;
+  }
+  .st-app[data-mode="product"] .st-cal--month .st-cal__ev a > .ui-icon { display: none; }
+  .st-app[data-mode="product"] .st-cal--month .st-cal__ev.is-exam a { background: var(--color-gold); }
+  .st-app[data-mode="product"] .st-cal--month .st-cal__ev.is-task a { background: var(--color-danger); }
+  .st-app[data-mode="product"] .st-cal--month .st-cal__ev.is-done a, .st-app[data-mode="product"] .st-cal--month .st-cal__ev.is-cancelled a { opacity: 0.4; }
+  .st-app[data-mode="product"] .st-cal--month .st-cal__more { font-size: 0.68rem; display: block; text-align: center; }
+  .st-app[data-mode="product"] .st-cal--month .st-cal__num { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 0; }
+}
+
+/* ---------- Notifications ---------- */
+.st-app[data-mode="product"] .nt-item {
+  border-width: 1px; border-color: var(--color-line); border-radius: var(--radius-md); background: var(--color-surface);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4); position: relative; gap: var(--space-3);
+}
+.st-app[data-mode="product"] .nt-item::before {
+  content: ''; position: absolute; inset-block: var(--space-3); inset-inline-start: 0; inline-size: 3px; border-radius: var(--radius-pill);
+  background: var(--color-line);
+}
+.st-app[data-mode="product"] .nt-item--info::before { background: var(--color-brand); }
+.st-app[data-mode="product"] .nt-item--warning::before { background: var(--color-orbit); }
+.st-app[data-mode="product"] .nt-item--danger::before { background: var(--color-danger); }
+.st-app[data-mode="product"] .nt-item--success::before { background: var(--color-success); }
+.st-app[data-mode="product"] .nt-item.is-unread { background: color-mix(in srgb, var(--color-brand) 5%, var(--color-surface)); border-color: color-mix(in srgb, var(--color-brand) 25%, var(--color-line)); }
+.st-app[data-mode="product"] .nt-item__icon {
+  inline-size: 32px; block-size: 32px; border-radius: var(--radius-sm); background: var(--color-brand-soft); place-items: center; display: inline-grid; padding: 0;
+}
+.st-app[data-mode="product"] .nt-item__title { font-size: var(--text-sm); line-height: 1.5; }
+.st-app[data-mode="product"] .nt-item__detail { font-size: var(--text-sm); color: var(--color-ink); }
+.st-app[data-mode="product"] .nt-item__actions .ui-btn { inline-size: 34px; min-block-size: 34px; }
+.st-app[data-mode="product"] .nt-reminder { border-radius: var(--radius-md); }
+
+/* ---------- Tasks: the priority as a side strip ---------- */
+.st-app[data-mode="product"] .pp-task { position: relative; padding-inline-start: var(--space-3); }
+.st-app[data-mode="product"] .pp-task::before {
+  content: ''; position: absolute; inset-block: var(--space-3); inset-inline-start: 0; inline-size: 3px; border-radius: var(--radius-pill);
+}
+.st-app[data-mode="product"] .pp-task[data-priority="high"]::before { background: var(--color-danger); }
+.st-app[data-mode="product"] .pp-task[data-priority="medium"]::before { background: var(--color-orbit); }
+.st-app[data-mode="product"] .pp-task.is-done::before { background: var(--color-line); }
+.st-app[data-mode="product"] .st-list:has(> .pp-task) {
+  background: var(--color-surface); border: 1px solid var(--color-line); border-radius: var(--radius-lg); padding-inline: var(--space-3); box-shadow: var(--shadow-1);
+}
+
+/* ---------- Exams ---------- */
+.st-app[data-mode="product"] .st-exam .st-list__title { font-size: var(--text-md); }
+.st-app[data-mode="product"] .st-countdown { font-family: var(--font-display); font-size: var(--text-lg); font-weight: var(--weight-semibold); }
+
+/* ---------- Planner & focus: calm numbers ---------- */
+.st-app[data-mode="product"] .pl-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); }
+.st-app[data-mode="product"] .pl-stats > * {
+  background: var(--color-surface); border: 1px solid var(--color-line); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); box-shadow: var(--shadow-1);
+}
+.st-app[data-mode="product"] .pl-stats .ui-stat__value { font-size: var(--text-lg); font-weight: var(--weight-semibold); }
+.st-app[data-mode="product"] .pl-stats .ui-stat { flex-direction: column-reverse; gap: 2px; }
+.st-app[data-mode="product"] .ui-stat__value { font-weight: var(--weight-semibold); }
+@media (max-width: 900px) { .st-app[data-mode="product"] .pl-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.st-app[data-mode="product"] .pr-ring { inline-size: min(220px, 62vw); padding: 12px; }
+.st-app[data-mode="product"] .pr-ring__inner { box-shadow: inset 0 0 0 1px var(--color-line); }
+
+/* ---------- Timetable ---------- */
+.st-app[data-mode="product"] .ui-table-wrap { border-color: var(--color-line); box-shadow: var(--shadow-1); background: var(--color-surface); }
+.st-app[data-mode="product"] .ui-table th { font-size: var(--text-xs); color: var(--color-muted); font-weight: var(--weight-semibold); background: var(--color-surface-2); }
+
+/* Calendar items (week, day, desktop month): a tinted chip with the course colour on its icon.
+   The old 3px side border on a rounded chip drew a stray ")" next to each item (owner's screenshots). */
+.st-app[data-mode="product"] .st-cal__ev a {
+  border-inline-start: 0; border-radius: var(--radius-sm); padding: 2px var(--space-2);
+  background: color-mix(in srgb, var(--tone, var(--color-muted)) 12%, var(--color-surface));
+}
+.st-app[data-mode="product"] .st-cal__ev a > .ui-icon { color: var(--tone, var(--color-muted)); flex: none; }
+.st-app[data-mode="product"] .st-cal__ev.is-exam a { background: var(--color-gold-soft); }
+.st-app[data-mode="product"] .st-cal__ev.is-exam a > .ui-icon { color: var(--color-gold); }
+.st-app[data-mode="product"] .st-cal__ev.is-task a { background: color-mix(in srgb, var(--color-danger) 8%, var(--color-surface)); }
+.st-app[data-mode="product"] .st-cal__ev a:hover { background: color-mix(in srgb, var(--tone, var(--color-muted)) 22%, var(--color-surface)); }
+
+/* Timetable. Bug found in RD-2: on phones the week grid was hidden (a Phase 1 rule) and the product has no
+   other week list, so a phone showed an empty timetable. The grid now shows and scrolls sideways. */
+@media (max-width: 767px) {
+  .st-app[data-mode="product"] .st-tt { display: grid; grid-template-columns: 52px repeat(7, minmax(92px, 1fr)); scrollbar-width: thin; }
+}
+.st-app[data-mode="product"] .st-tt { box-shadow: var(--shadow-1); }
+.st-app[data-mode="product"] .st-tt__day { font-size: var(--text-sm); }
+.st-app[data-mode="product"] .st-tt__day.is-today { background: var(--color-brand-soft); color: var(--color-brand); }
+.st-app[data-mode="product"] .st-tt__hour { font-size: var(--text-xs); color: var(--color-muted); }
+.st-app[data-mode="product"] .st-tt__slot {
+  border: 0; border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--tone, var(--color-brand)) 12%, var(--color-surface));
+  box-shadow: inset 3px 0 0 var(--tone, var(--color-brand));
+}
+:root[dir="rtl"] .st-app[data-mode="product"] .st-tt__slot { box-shadow: inset -3px 0 0 var(--tone, var(--color-brand)); }
+.st-app[data-mode="product"] .st-tt__slot:hover { background: color-mix(in srgb, var(--tone, var(--color-brand)) 22%, var(--color-surface)); }
+.st-app[data-mode="product"] .st-tt__slot.has-conflict { background: var(--color-danger-soft); box-shadow: inset 0 0 0 1px var(--color-danger); }

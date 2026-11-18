@@ -313,7 +313,7 @@ export function TaskRow({ task, data, now, showCourse = true }: { task: Task; da
   const c = task.courseId ? data.courses.find((k) => k.id === task.courseId) : undefined;
   const exam = task.examId ? data.exams.find((x) => x.id === task.examId) : undefined;
   return (
-    <li className={`st-list__row pp-task ${task.status === 'done' ? 'is-done' : ''}`} data-task={task.id}>
+    <li className={`st-list__row pp-task ${task.status === 'done' ? 'is-done' : ''}`} data-task={task.id} data-priority={task.priority}>
       <TaskDoneButton task={task} />
       <div className="st-list__main">
         <a href={appHref('tasks', task.id)} className={`st-list__title ${task.status === 'done' ? 'is-done' : ''}`}>{task.title}</a> <WaitingMark id={task.id} />
