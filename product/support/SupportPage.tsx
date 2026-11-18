@@ -167,6 +167,7 @@ function NewTicket() {
   const [busy, setBusy] = useState(false);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (busy) return; // 12A: a second Enter/click while sending does not open a second ticket
     const bad: Record<string, string> = {};
     if (!cat) bad.category = t(`${S}.errors.category`);
     if (subject.trim().length < 3) bad.subject = t(`${S}.errors.subject`);
@@ -239,6 +240,7 @@ function TicketView({ id }: { id: string }) {
   const reopenable = canReopen(tk);
   const due = closesOn(tk);
   const send = async () => {
+    if (busy) return;
     if (!body.trim()) { setErr(t(`${S}.errors.body`)); return; }
     setErr(null);
     setBusy(true);
@@ -256,6 +258,7 @@ function TicketView({ id }: { id: string }) {
     }
   };
   const close = async () => {
+    if (busy) return;
     setBusy(true);
     try { await closeTicket(client, id); toast.show(t(`${S}.closedOk`), 'success'); await load(); } catch { toast.show(t(`${S}.errors.generic`), 'error'); } finally { setBusy(false); }
   };
@@ -322,6 +325,7 @@ function FeedbackBox() {
   useEffect(() => { void load(); }, [load]);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (busy) return; // 12A: a second Enter/click while sending does not open a second ticket
     if (type === 'rating' && !rating) { setErr(t(`${S}.fb.errors.rating`)); return; }
     if (type !== 'rating' && body.trim().length < 3) { setErr(t(`${S}.fb.errors.body`)); return; }
     setErr(null);

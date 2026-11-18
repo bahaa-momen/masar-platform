@@ -5895,6 +5895,80 @@ await test('Account page (redesign 2026-11-17): greeting, the subscription card 
   } finally { await ctx.close(); }
 });
 
+// ------------------------------------------------------------------ Phase 12A: accessibility sweep
+// Q-130 a: zero serious/critical axe findings on EVERY page — every student section in Arabic/light on a
+// desktop, in English/dark on a phone (no horizontal scroll there either), and every admin section.
+const S12_STUDENT = ['home', 'calendar', 'notifications', 'courses', 'lectures', 'library', 'review', 'assistant', 'timetable',
+  'tasks', 'exams', 'planner', 'focus', 'progress', 'grades', 'space', 'settings', 'subscription'];
+const S12_ADMIN = ['overview', 'students', 'subscriptions', 'support', 'feedback', 'staff', 'contact', 'audit', 'settings',
+  'library', 'announcements', 'pricing', 'access'];
+async function sweepTo(page, hash) {
+  await page.evaluate((h) => { window.location.hash = h; }, hash);
+  await page.waitForFunction((h) => window.location.hash.startsWith(h), hash, { timeout: 15000 });
+  await page.waitForSelector('#page-title', { timeout: 20000 });
+  await page.waitForLoadState('networkidle').catch(() => {});
+  await page.waitForTimeout(400);
+}
+await test('12A accessibility sweep: every student section (Arabic/light desktop, English/dark phone) and every admin section — zero serious/critical axe findings; no horizontal scroll on the phone', async () => {
+  const found = [];
+  const wide = [];
+  sql(`update public.student_preferences set language = 'ar', theme_mode = 'light' where user_id = '${studentId}'`);
+  const a = await newPage();
+  let b = null, o = null;
+  try {
+    await login(a.page, STUDENT);
+    await a.page.waitForFunction(() => location.hash === '#account');
+    for (const s of S12_STUDENT) { await sweepTo(a.page, `#app/${s}`); await axeScan(a.page, `ar-light:${s}`, found); }
+    await a.ctx.close();
+
+    sql(`update public.student_preferences set language = 'en', theme_mode = 'dark' where user_id = '${studentId}'`);
+    b = await newPage({ width: 390, height: 844 });
+    await login(b.page, STUDENT);
+    await b.page.waitForFunction(() => location.hash === '#account');
+    await sweepTo(b.page, '#app/home');
+    assert(await b.page.evaluate(() => document.documentElement.dir) === 'ltr', 'English did not switch the page to left-to-right');
+    for (const s of S12_STUDENT) {
+      await sweepTo(b.page, `#app/${s}`);
+      await axeScan(b.page, `en-dark-phone:${s}`, found);
+      if (await b.page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)) wide.push(s);
+    }
+
+    o = await ownerPage();
+    for (const s of S12_ADMIN) { await sweepTo(o.page, `#admin/${s}`); await axeScan(o.page, `admin:${s}`, found); }
+
+    fs.writeFileSync('reports/product/axe-12a.json', JSON.stringify(found, null, 2));
+    const bad = found.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    assert(!bad.length, `axe: ${bad.length} serious/critical: ${[...new Set(bad.map((v) => `${v.screen}:${v.id}(${v.sample})`))].join(', ')}`);
+    assert(!wide.length, `horizontal scroll on the phone: ${wide.join(', ')}`);
+    return `${S12_STUDENT.length * 2 + S12_ADMIN.length} pages scanned; ${found.length} minor/moderate findings; phone fits`;
+  } finally {
+    sql(`update public.student_preferences set language = 'ar', theme_mode = 'auto' where user_id = '${studentId}'`);
+    if (!a.page.isClosed()) await a.ctx.close();
+    if (b) await b.ctx.close();
+    if (o) await o.ctx.close();
+  }
+});
+
+await test('12A size (record only, Q-129 b): JavaScript downloaded on the first visit and on the first app open (compressed)', async () => {
+  const { page, ctx } = await newPage({ width: 390, height: 844 });
+  try {
+    const js = () => page.evaluate(() => performance.getEntriesByType('resource').filter((r) => /\.js(\?|$)/.test(r.name))
+      .reduce((a, r) => ({ n: a.n + 1, wire: a.wire + (r.encodedBodySize || 0), raw: a.raw + (r.decodedBodySize || 0) }), { n: 0, wire: 0, raw: 0 }));
+    await page.goto(`${BASE}/`);
+    await page.waitForLoadState('networkidle');
+    const site = await js();
+    await login(page, STUDENT);
+    await page.waitForFunction(() => location.hash === '#account');
+    await go(page, '#app/home');
+    await page.waitForSelector('#page-title', { timeout: 20000 });
+    await page.waitForLoadState('networkidle');
+    const app = await js();
+    const kb = (x) => Math.round(x / 1024);
+    fs.writeFileSync('reports/product/size-12a.json', JSON.stringify({ site, app }, null, 2));
+    return `website: ${site.n} files, ${kb(site.wire)} KB over the wire (${kb(site.raw)} KB unpacked); website + sign-in + app home together: ${app.n} files, ${kb(app.wire)} KB (${kb(app.raw)} KB)`;
+  } finally { await ctx.close(); }
+});
+
 await test('Student: expiry → read-only for 72 h, then locked (server clock), nothing deleted', async () => {
   sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`); // Phase 3A: no cascade from an earlier failure
   sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);
