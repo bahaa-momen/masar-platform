@@ -24,7 +24,7 @@
 .st-app[data-mode="product"] .pp-cal-kinds .pp-kind > .ui-icon { color: var(--color-muted); }
 .st-app[data-mode="product"] .pp-cal-kinds .ui-check { gap: var(--space-1); min-block-size: 32px; }
 @media (max-width: 767px) {
-  .st-app[data-mode="product"] .pp-cal-kinds { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: calc(-1 * var(--space-3)); padding-inline: var(--space-3); }
+  .st-app[data-mode="product"] .pp-cal-kinds { min-inline-size: 0; max-inline-size: calc(100% + 2 * var(--space-3)); flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: calc(-1 * var(--space-3)); padding-inline: var(--space-3); }
   .st-app[data-mode="product"] .pp-cal-kinds::-webkit-scrollbar { display: none; }
   .st-app[data-mode="product"] .pp-cal-kinds .pp-kind { flex: none; }
 }

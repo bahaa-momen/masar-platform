@@ -25,8 +25,10 @@
 /* ---------- Top bar ---------- */
 .st-app[data-mode="product"] .st-topbar {
   min-block-size: 60px; padding-block: var(--space-2);
-  background: color-mix(in srgb, var(--color-bg) 88%, transparent);
-  backdrop-filter: saturate(1.2) blur(10px); -webkit-backdrop-filter: saturate(1.2) blur(10px);
+  /* Solid (no backdrop-filter): a filter here makes the bar the containing block of the dialogs opened
+     from it (search, quick add), which then showed squeezed inside the bar — fixed in RD-4. */
+  background: var(--color-bg);
+  z-index: 30; /* above the bottom bar (25): the dialogs opened from the bar live inside it */
 }
 .st-app[data-mode="product"] .st-topbar .ui-btn { border-radius: var(--radius-md); }
 .st-app[data-mode="product"] .st-topbar .ui-icon-btn,
@@ -273,3 +275,5 @@
   .st-app[data-mode="product"] .pr-acct > .ui-menu > .ui-btn { padding: 0; background: transparent; border: 0; }
   .st-app[data-mode="product"] .pr-acct > .ui-menu > .ui-btn::before { inline-size: 36px; block-size: 36px; }
 }
+
+@media (max-width: 767px) { .st-app[data-mode="product"] .ui-modal { padding-block-end: env(safe-area-inset-bottom); } }

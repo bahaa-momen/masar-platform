@@ -1,0 +1,33 @@
+/*
+ * Student app redesign — RD-4: progress, grades, my space, settings, subscription (look only), search,
+ * quick add, export; and the final pass. Product only ([data-mode="product"]); tokens only (P-1).
+ */
+
+/* The page title takes focus after each navigation (for screen readers); it is not a control, so no ring. */
+.st-app[data-mode="product"] .st-page-head__title:focus,
+.st-app[data-mode="product"] .st-page-head__title:focus-visible { outline: none; }
+
+/* Facts lists (subscription summary, course details, grades): one line per fact, hairline between. */
+.st-app[data-mode="product"] .st-dl { gap: 0 var(--space-4); }
+.st-app[data-mode="product"] .st-dl > dt,
+.st-app[data-mode="product"] .st-dl > dd { padding-block: var(--space-2); border-block-end: 1px solid var(--color-line); margin: 0; }
+.st-app[data-mode="product"] .st-dl > dt:last-of-type,
+.st-app[data-mode="product"] .st-dl > dd:last-of-type { border-block-end: 0; }
+.st-app[data-mode="product"] .st-dl > dd { font-weight: var(--weight-medium); overflow-wrap: anywhere; }
+
+/* Notes and planned notices: calm, no dashed frames. */
+.st-app[data-mode="product"] .ui-notice { border-radius: var(--radius-md); }
+.st-app[data-mode="product"] .ui-notice--planned { border: 0; background: var(--color-surface-2); }
+.st-app[data-mode="product"] .ui-notice--simulated { border: 0; background: color-mix(in srgb, var(--color-orbit) 14%, var(--color-surface)); }
+
+/* Segmented choices (settings, views): one pill track, the chosen one in emerald. */
+.st-app[data-mode="product"] .ui-segmented legend { font-size: var(--text-sm); font-weight: var(--weight-semibold); }
+
+/* Settings and my space: the sections read as one calm column on phones. */
+.st-app[data-mode="product"] .ui-card + .ui-card { margin-block-start: 0; }
+
+/* Search and quick add (dialogs): result rows and the kind tabs. */
+.st-app[data-mode="product"] .st-search__hit { border-radius: var(--radius-sm); min-block-size: 44px; }
+.st-app[data-mode="product"] .st-search__hit:hover,
+.st-app[data-mode="product"] .st-search__hit:focus-visible { background: var(--color-brand-soft); }
+.st-app[data-mode="product"] .st-search__meta { color: var(--color-muted); }

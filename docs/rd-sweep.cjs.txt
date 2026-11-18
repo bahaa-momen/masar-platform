@@ -1,0 +1,38 @@
+// RD-4 final sweep: every section, phone + desktop, ar + en, light + dark: horizontal overflow, errors, screenshot.
+const puppeteer = require('/opt/npm-tools/node_modules/puppeteer');
+const fs = require('fs');
+const S = ['home','calendar','notifications','courses','courses/c1','lectures','library','review','timetable','tasks','exams','planner','focus','progress','grades','space','settings','subscription'];
+(async () => {
+  const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+  fs.mkdirSync('sweep', { recursive: true });
+  const rows = [];
+  for (const [w, h] of [[390, 844], [1366, 900]]) for (const lang of ['ar', 'en']) for (const mode of ['light', 'dark']) {
+    if (w === 1366 && mode === 'dark' && lang === 'en') continue;
+    const p = await b.newPage(); const errs = [];
+    p.on('pageerror', (e) => errs.push(e.message.slice(0, 80)));
+    await p.setViewport({ width: w, height: h, deviceScaleFactor: 1 });
+    await p.goto('http://localhost:8077/out/index.html#app/home', { waitUntil: 'networkidle0' });
+    await new Promise((r) => setTimeout(r, 1000));
+    if (lang === 'en') { await p.click('.pr-acct .ui-menu > button'); await new Promise((r) => setTimeout(r, 200)); await p.click('.pr-acct .ui-menu__item:nth-child(5)'); await new Promise((r) => setTimeout(r, 800)); }
+    if (mode === 'dark') { await p.click('.pr-acct .ui-menu > button'); await new Promise((r) => setTimeout(r, 200)); await p.click('.pr-acct .ui-menu__item:nth-child(4)'); await new Promise((r) => setTimeout(r, 500)); }
+    for (const s of S) {
+      await p.evaluate((s) => { window.location.hash = '#app/' + s; }, s);
+      await new Promise((r) => setTimeout(r, 700));
+      const r = await p.evaluate(() => {
+        const vw = document.documentElement.clientWidth;
+        const wide = [...document.querySelectorAll('main *')].filter((e) => { if (e.closest('svg')) return false; const b = e.getBoundingClientRect(); const cs = getComputedStyle(e); return b.width > 0 && (b.right > vw + 1 || b.left < -1) && !e.closest('.st-filters,.pp-cal-kinds,.pr-home-hero,.ui-tabs__list,.st-tt,.lb-views,.pp-quick,.ui-table-wrap,.ui-segmented, [style*=overflow]') && cs.position !== 'fixed'; }).slice(0, 3).map((e) => e.className || e.tagName);
+        return { over: document.documentElement.scrollWidth > vw + 1, wide, dir: document.documentElement.dir, mode: document.documentElement.dataset.mode, title: document.getElementById('page-title')?.textContent?.slice(0, 30) };
+      });
+      const tag = `${w}-${lang}-${mode}-${s.replace('/', '_')}`;
+      if (w === 390) await p.screenshot({ path: `sweep/${tag}.png` });
+      rows.push({ tag, ...r, errs: errs.splice(0) });
+    }
+    await p.close();
+  }
+  await b.close();
+  fs.writeFileSync('sweep/result.json', JSON.stringify(rows, null, 1));
+  const bad = rows.filter((r) => r.over || r.wide.length || r.errs.length || !r.title);
+  console.log('checked', rows.length, 'bad', bad.length);
+  for (const r of bad) console.log(r.tag, r.over ? 'OVERFLOW' : '', r.wide.join(','), r.errs.join('|'), r.title ? '' : 'NO-TITLE');
+  console.log('dir/mode sample', [...new Set(rows.map((r) => r.tag.split('-').slice(0, 3).join('-') + '=' + r.dir + '/' + r.mode))].join(' '));
+})();
