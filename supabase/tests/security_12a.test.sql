@@ -91,12 +91,21 @@ select tests.ok((select bool_and(not public) from storage.buckets), '12A catalog
 
 -- The sweep is only meaningful when rows exist: count the owner-tables that hold at least one row
 -- (each such row is "someone else's" for every other student in the sweep).
-create temp table t12_cover as
-  select c.relname as t
+-- (Candidates first, then the count: the planner may otherwise run the count before the schema filter.)
+create temp table t12_cand as
+  select c.relname, a.attname
     from pg_class c join pg_namespace ns on ns.oid = c.relnamespace
     join pg_attribute a on a.attrelid = c.oid
-   where ns.nspname = 'public' and c.relkind = 'r' and a.attname in ('owner', 'user_id', 'student_id') and not a.attisdropped
-     and (xpath('/row/n/text()', query_to_xml(format('select count(distinct %I) as n from public.%I', a.attname, c.relname), false, true, '')))[1]::text::int >= 1;
+   where ns.nspname = 'public' and c.relkind = 'r' and a.attname in ('owner', 'user_id', 'student_id') and not a.attisdropped;
+create temp table t12_cover (t text);
+do $$
+declare r record; c bigint;
+begin
+  for r in select relname, attname from t12_cand loop
+    execute format('select count(%I) from public.%I', r.attname, r.relname) into c;
+    if c > 0 then insert into t12_cover values (r.relname); end if;
+  end loop;
+end $$;
 select tests.ok((select count(*) from t12_cover) >= 45, format('12A sweep coverage: %s owner-tables hold rows', (select count(*) from t12_cover)));
 
 -- ---------------------------------------------------------------- 2. student sweep
