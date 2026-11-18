@@ -35,7 +35,8 @@
 .st-app[data-mode="product"] .st-cal__wd { font-size: var(--text-xs); color: var(--color-muted); font-weight: var(--weight-semibold); background: var(--color-surface); }
 .st-app[data-mode="product"] .st-cal__day { background: var(--color-surface); border-color: var(--color-line); }
 .st-app[data-mode="product"] .st-cal__day.is-out { background: var(--color-surface-2); }
-.st-app[data-mode="product"] .st-cal__day.is-out .st-cal__num { opacity: 0.5; }
+/* Days of the other months: muted colour (AA contrast), not transparency (CI axe: colour-contrast). */
+.st-app[data-mode="product"] .st-cal__day.is-out .st-cal__daylink, .st-app[data-mode="product"] .st-cal__day.is-out .st-cal__alt { color: var(--color-muted); font-weight: var(--weight-regular); }
 .st-app[data-mode="product"] .st-cal__day.is-today { box-shadow: inset 0 0 0 2px var(--color-brand); }
 .st-app[data-mode="product"] .st-cal__day.is-today .st-cal__daylink {
   display: inline-grid; place-items: center; min-inline-size: 26px; block-size: 26px; border-radius: var(--radius-pill);
