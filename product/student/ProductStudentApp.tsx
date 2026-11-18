@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { MouseEvent, ReactNode } from 'react';
+import type { CSSProperties, MouseEvent, ReactNode } from 'react';
 import { useApp } from '../../src/i18n/I18nProvider';
 import { useAuth } from '../../src/services/auth';
 import { Icon } from '../../src/components/icons/Icon';
@@ -15,6 +15,7 @@ import { AppGate } from '../../src/features/app/Gate';
 import { AppNotFound } from '../../src/features/app/pages/Placeholders';
 import { ProductSubscriptionPage } from './ProductSubscriptionPage';
 import { pingUsage } from '../usage';
+import { initialsOf } from '../account/avatar';
 import { GROUPS, appHref, parseAppHash, sectionById, type AppPath, type SectionId } from '../../src/features/app/nav';
 import { ProductPlanned, PRODUCT_LIVE } from './ProductPlanned';
 import { ProductAssistant } from './assistant/AssistantPage';
@@ -125,6 +126,7 @@ function Shell({ current, children }: { current: string; children: ReactNode }) 
   const { t, brandName, settings, update, resolvedTheme } = useApp();
   const { service, session } = useAuth();
   const [moreOpen, setMoreOpen] = useState(false);
+  const { avatar } = useSpace(); // RD-1: the student's photo (or initials) on the account button
   const signOut = async () => { await service.signOut(); window.location.hash = '#login'; };
   return (
     <div className="st-app" data-testid="student-app" data-mode="product">
@@ -146,6 +148,8 @@ function Shell({ current, children }: { current: string; children: ReactNode }) 
             <QuickAdd />
             <FocusIndicator />
             <NotifyBell />
+            <span className={`pr-acct ${avatar ? 'has-photo' : ''}`} data-testid="account-avatar" data-photo={avatar ? 'yes' : 'no'}
+              style={{ '--pr-avatar': avatar ? `url("${avatar.replace(/"/g, '%22')}")` : 'none', '--pr-initial': avatar ? '""' : JSON.stringify(initialsOf(session?.user.fullName ?? '')) } as CSSProperties}>
             <Menu label={session?.user.fullName || t('student.shell.account')} icon="user" items={[
               { id: 'sub', label: t('student.nav.subscription'), icon: 'ticket', onSelect: () => { window.location.hash = appHref('subscription'); } },
               { id: 'set', label: t('student.nav.settings'), icon: 'settings', onSelect: () => { window.location.hash = appHref('settings'); } },
@@ -155,6 +159,7 @@ function Shell({ current, children }: { current: string; children: ReactNode }) 
               { id: 'lang', label: settings.language === 'ar' ? t('settings.lang_en') : t('settings.lang_ar'), icon: 'globe', onSelect: () => update({ language: settings.language === 'ar' ? 'en' : 'ar' }) },
               { id: 'out', label: t('student.shell.signOut'), icon: 'arrowBack', danger: true, onSelect: () => { void signOut(); } },
             ]} />
+            </span>
           </div>
         </header>
         <Banners />

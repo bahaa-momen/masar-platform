@@ -80,13 +80,23 @@ export function HomePage({ data }: { data: AcademicData }) {
   const { space } = useSpace();
   const shown = visibleWidgets(space.homeOrder, space.homeHidden);
   const [allCourses, setAllCourses] = useState(false);
+  // RD-Q8 (a): «today's focus» — besides the lectures, today's events and the tasks due today, by time.
+  // The separate events card is folded into it while it shows (same items, no repetition).
+  const clock = (iso: string) => formatClock(iso, fmt);
+  const agenda = [
+    ...events.filter((e) => !e.cancelledAt).map((e) => ({ kind: 'event' as const, id: e.id, sort: e.allDay ? '' : e.startsAt, time: e.allDay ? t(`${H}.agenda.allDay`) : clock(e.startsAt), title: e.title, sub: eventWhen(e), href: appHref('calendar', 'event', e.id), late: false })),
+    ...data.tasks.filter((x) => x.dueAt && x.status !== 'done' && !x.archivedAt && daysOf(x.dueAt, x.dueAt, tz).includes(today))
+      .map((x) => ({ kind: 'task' as const, id: x.id, sort: x.allDay ? '' : x.dueAt as string, time: x.allDay ? t(`${H}.agenda.allDay`) : clock(x.dueAt as string), title: x.title, sub: course(x.courseId)?.name ?? '', href: appHref('tasks', x.id), late: isOverdue(x, now) })),
+  ].sort((a, b) => a.sort.localeCompare(b.sort));
+  const cellsShown = shown.includes('today') ? shown.filter((id) => id !== 'events') : shown;
   const FEW = 3; // RD-1: the home shows three courses; the rest stay one tap away (all remain in the page)
 
   const cells: Record<HomeWidget, ReactNode> = {
     notices: <HomeNotices />,
     today: (
-        <Widget id="today" title={t('student.home.today')} action={<More href={appHref('timetable')} label={t('student.home.toTimetable')} />}>
-          {lectures.length === 0 ? <EmptyState icon="calendar" title={t('student.home.noLectures')} /> : (
+        <Widget id="today" title={t(`${H}.agenda.title`)} action={<More href={appHref('calendar', 'day', today)} label={t(`${H}.toCalendar`)} />}>
+          {lectures.length === 0 && agenda.length === 0 && <EmptyState icon="calendar" title={t(`${H}.agenda.empty`)} />}
+          {lectures.length > 0 && (
             <ol className="st-timeline" data-testid="home-lectures">
               {lectures.map(({ l, state }) => (
                 <li key={l.id} className={`st-timeline__item is-${state} ${l.cancelledAt ? 'is-cancelled' : ''}`} data-lecture={l.id} data-state={state}>
@@ -98,6 +108,20 @@ export function HomePage({ data }: { data: AcademicData }) {
                   {l.cancelledAt ? <Badge tone="danger">{t('product.student.lectures.cancelled')}</Badge>
                     : state !== 'later' && <Badge tone={state === 'now' ? 'success' : state === 'next' ? 'brand' : 'neutral'}>{t(`student.home.state.${state}`)}</Badge>}
                   <LectureLinks l={l} now={now} />
+                </li>
+              ))}
+            </ol>
+          )}
+          {agenda.length > 0 && (
+            <ol className="st-timeline pr-agenda" data-testid="home-agenda" aria-label={t(`${H}.agenda.rest`)}>
+              {agenda.map((a) => (
+                <li key={`${a.kind}-${a.id}`} className="st-timeline__item" data-agenda={a.kind} data-id={a.id}>
+                  <span className="st-timeline__time num">{a.time}</span>
+                  <a href={a.href} className="st-timeline__body">
+                    <span className="st-list__title">{a.title}</span>
+                    {a.sub && <span className="st-muted st-small">{a.sub}</span>}
+                  </a>
+                  <Badge tone={a.kind === 'task' ? (a.late ? 'danger' : 'gold') : 'neutral'}>{t(`${H}.agenda.${a.kind}`)}</Badge>
                 </li>
               ))}
             </ol>
@@ -242,7 +266,7 @@ export function HomePage({ data }: { data: AcademicData }) {
       </nav>
       <HomeSpaceLine data={data} today={today} />
       <div className="st-dashboard" data-testid="home-dashboard">
-        {shown.map((id) => <div key={id} className="st-dashboard__cell" data-cell={id}>{cells[id]}</div>)}
+        {cellsShown.map((id) => <div key={id} className="st-dashboard__cell" data-cell={id}>{cells[id]}</div>)}
       </div>
       <CustomizeLink />
     </>

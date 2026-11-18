@@ -41,7 +41,7 @@
 }
 .st-app[data-mode="product"] .st-topbar__add .ui-menu > .ui-btn:hover { background: var(--color-brand-hover); }
 /* The account menu: a round avatar-like button. */
-.st-app[data-mode="product"] .st-topbar__actions > .ui-menu > .ui-btn {
+.st-app[data-mode="product"] .pr-acct > .ui-menu > .ui-btn {
   border-radius: var(--radius-pill); background: var(--color-gold-soft); color: var(--color-gold);
   border: 1px solid color-mix(in srgb, var(--color-gold) 30%, transparent);
 }
@@ -232,7 +232,7 @@
 .st-app[data-mode="product"] .st-list__row[hidden] { display: none; }
 .st-app[data-mode="product"] .pp-quick .ui-btn-link, .st-app[data-mode="product"] .pp-quick .ui-btn-link:hover { text-decoration: none; }
 @media (max-width: 767px) {
-  .st-app[data-mode="product"] .st-topbar__actions > .ui-menu > .ui-btn { inline-size: 40px; padding: 0; justify-content: center; }
+  .st-app[data-mode="product"] .pr-acct > .ui-menu > .ui-btn { inline-size: 40px; padding: 0; justify-content: center; }
   .st-app[data-mode="product"] .pr-stat__value { font-size: var(--text-md); }
   .st-app[data-mode="product"] .st-topbar__actions { gap: var(--space-1); }
 }
@@ -257,5 +257,19 @@
   .st-app[data-mode="product"] .ui-modal { inline-size: 100%; max-inline-size: 100%; border-end-start-radius: 0; border-end-end-radius: 0; max-block-size: 92vh; }
 }
 /* Menus at the far end of the bar open inwards (they ran off the screen on phones). */
-.st-app[data-mode="product"] .st-topbar__actions > .ui-menu > .ui-menu__list { inset-inline-start: auto; inset-inline-end: 0; max-inline-size: calc(100vw - 2 * var(--space-3)); box-shadow: var(--shadow-lift); }
+.st-app[data-mode="product"] .pr-acct > .ui-menu > .ui-menu__list { inset-inline-start: auto; inset-inline-end: 0; max-inline-size: calc(100vw - 2 * var(--space-3)); box-shadow: var(--shadow-lift); }
 .st-app[data-mode="product"] .ui-menu__item { border-radius: var(--radius-sm); min-block-size: 40px; }
+/* The account button shows the student's photo, or her initials (RD-1, owner's note 2026-11-18). */
+.st-app[data-mode="product"] .pr-acct { display: inline-flex; }
+.st-app[data-mode="product"] .pr-acct > .ui-menu > .ui-btn > .ui-icon { display: none; }
+.st-app[data-mode="product"] .pr-acct > .ui-menu > .ui-btn::before {
+  content: var(--pr-initial, ''); inline-size: 30px; block-size: 30px; border-radius: var(--radius-pill); flex: none;
+  display: grid; place-items: center; font-family: var(--font-display); font-weight: var(--weight-semibold); font-size: var(--text-sm);
+  color: var(--color-gold); background: var(--pr-avatar, none) center / cover no-repeat, var(--color-gold-soft);
+}
+.st-app[data-mode="product"] .pr-acct > .ui-menu > .ui-btn { padding-inline: var(--space-1) var(--space-3); gap: var(--space-2); }
+.st-app[data-mode="product"] .pr-acct.has-photo > .ui-menu > .ui-btn::before { box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 3px color-mix(in srgb, var(--color-gold) 45%, transparent); }
+@media (max-width: 767px) {
+  .st-app[data-mode="product"] .pr-acct > .ui-menu > .ui-btn { padding: 0; background: transparent; border: 0; }
+  .st-app[data-mode="product"] .pr-acct > .ui-menu > .ui-btn::before { inline-size: 36px; block-size: 36px; }
+}

@@ -3117,7 +3117,15 @@
           "passed": "{p} of the semester done"
         },
         "coursesAll": "Show all courses ({n})",
-        "coursesFewer": "Show fewer"
+        "coursesFewer": "Show fewer",
+        "agenda": {
+          "title": "Today's focus",
+          "empty": "A quiet day: no lectures, events or tasks due today.",
+          "allDay": "All day",
+          "event": "Event",
+          "task": "Due today",
+          "rest": "Today's events and tasks"
+        }
       },
       "focus": {
         "desc": "A focus timer that measures your actual study time on the server: paused and break time never counts.",
