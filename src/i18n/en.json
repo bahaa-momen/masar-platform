@@ -5350,7 +5350,7 @@
         },
         "chat": {
           "title": "Ask the assistant",
-          "desc": "It answers from your own records only (courses, tasks, exams, lectures and warnings), and from a file you choose if you attach one. It names what it relied on, and may suggest tasks that are added only when you press \"Add\".",
+          "desc": "It answers from your own records only (courses, tasks, exams, lectures and warnings), and from a file you choose if you attach one. It names what it relied on, and may suggest tasks that are added only when you press \"Add\". It helps with your studies only, and politely declines anything else.",
           "conversations": "Your conversations",
           "newConv": "New conversation",
           "new": "Start a new conversation",
@@ -5706,6 +5706,14 @@
             "limit": "You reached today's limit (5). Try tomorrow."
           }
         }
+      },
+      "viewAs": {
+        "banner": "You are viewing {name}'s account as she sees it — read only.",
+        "until": "The view ends at {time}. Nothing can be changed, and files themselves do not open.",
+        "exit": "End the view",
+        "ended": "The view has ended",
+        "endedDesc": "The access window ended or the page was reloaded. Go back to the dashboard.",
+        "back": "Back to the dashboard"
       }
     },
     "settings": {
@@ -6469,7 +6477,9 @@
           "ownerOnlyTitle": "Owner only",
           "ownerOnly": "Exceptional access is for the owner alone and is never granted to a supervisor.",
           "loading": "Loading…"
-        }
+        },
+        "viewAs": "See it as the student sees it",
+        "viewAsHint": "Opens the student's own pages with her data, read only, until this window ends. Every section read is written to the audit log."
       },
       "audit": {
         "from": "From",

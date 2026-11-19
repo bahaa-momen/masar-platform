@@ -8,6 +8,7 @@ import { AccountStatusBanner } from '../../src/components/states';
 import { LogoMark } from '../../src/components/brand/Logo';
 import { accessFor, accountScreenFor } from '../../src/lib/access';
 import { formatDate, formatDuration, formatTime } from '../../src/lib/format';
+import { viewAs } from '../viewas/state';
 import { useNow } from '../../src/lib/useNow';
 import { cx } from '../../src/lib/cx';
 import { AccessProvider, useAccess } from '../../src/features/app/common';
@@ -102,6 +103,8 @@ function NavGroups({ current, onNavigate, idPrefix }: { current: string; onNavig
 function Banners() {
   const { t, fmt } = useApp();
   const access = useAccess();
+  // 12C: the owner viewing this student's pages has her own banner (product/viewas) instead of the read-only one
+  if (viewAs()) return null;
   if (access.state === 'readOnly' && access.readOnlyEndsAt) {
     return (
       <div className="st-status">

@@ -1,6 +1,6 @@
 {
   "name": "university-life-platform-phase1",
-  "version": "0.54.1-icon",
+  "version": "0.55.0-12c",
   "private": true,
   "description": "Phase 2 — the real product (Next.js + Supabase + Netlify): accounts, roles, staff MFA, RLS, audit log, basic subscription gate. The Phase 1 preview (src/preview, esbuild) is kept unchanged as the sample-data preview.",
   "type": "module",
@@ -27,6 +27,7 @@
     "test:schedule": "node tests/product/unit-schedule.mjs",
     "test:planning": "node tests/product/unit-planning.mjs",
     "test:focus": "node tests/product/unit-focus.mjs",
+    "test:viewas": "node tests/product/unit-viewas.mjs",
     "i18n:split": "node scripts/i18n-split.mjs"
   },
   "dependencies": {

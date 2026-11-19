@@ -88,6 +88,18 @@
     "ok": true
   },
   {
+    "name": "12C study only (Q-128 a): the server rules limit her assistant to her studies, refuse everything else politely, and cannot be talked out of it",
+    "ok": true
+  },
+  {
+    "name": "12C study only: an off-topic refusal keeps the polite answer and drops any source or suggested task the model added anyway",
+    "ok": true
+  },
+  {
+    "name": "12C study only: the chat reply tells the app it was a refusal (off_topic), and the refusal is saved like any answer",
+    "ok": true
+  },
+  {
     "name": "9D chat (new): her token reads her records; reserved as \"chat\"; the provider gets the server's key; a conversation is made and both messages saved WITH HER TOKEN; sources and suggestions come back",
     "ok": true
   },

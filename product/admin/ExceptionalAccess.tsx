@@ -4,6 +4,7 @@ import { Badge, Button, Card, Checkbox, Select, TextArea, useToast } from '../..
 import { useAdmin } from '../../src/features/admin/store';
 import { useAdminText } from '../../src/features/admin/ui';
 import { useProductAuth } from '../auth/ProductAuth';
+import { startViewAs, type ViewRow } from '../viewas/state';
 import { KNOWN_COLS, KNOWN_TABLES, cardOf, clip, courseNames, groupOf, groupTables, needsCourses, type Cell, type Row } from './accessView';
 import './access.css';
 
@@ -25,8 +26,8 @@ type Win = { id: string; expiresAt: string; tables: string[] };
 type Rows = { table: string; rows: Row[]; count: number };
 
 export function StudentExceptional({ studentId }: { studentId: string }) {
-  const { t, when, day } = useAdminText();
-  const { me } = useAdmin();
+  const { t, when, day, tx } = useAdminText();
+  const { me, state } = useAdmin();
   const { client } = useProductAuth();
   const toast = useToast();
   const [reason, setReason] = useState('');
@@ -85,6 +86,26 @@ export function StudentExceptional({ studentId }: { studentId: string }) {
     if (names) setCourses(names);
     setData(got);
   };
+  // Phase 12C (Q-127 a): her own pages with her data, read only. Every table is read through the same function
+  // (each read is in the audit log), then the student's pages open on these rows only.
+  const seeAsStudent = async () => {
+    if (!win) return;
+    setBusy(true);
+    const tables: Record<string, ViewRow[]> = {};
+    const list = [...win.tables];
+    for (let i = 0; i < list.length; i += 8) {
+      const part = await Promise.all(list.slice(i, i + 8).map((x) => client.rpc('owner_student_content', { p_window: win.id, p_table: x })));
+      for (const r of part) {
+        if (r.error || !r.data) { setBusy(false); fail(r.error); return; }
+        const got = r.data as Rows;
+        tables[got.table] = got.rows as ViewRow[];
+      }
+    }
+    const st = state.students.find((x) => x.id === studentId);
+    startViewAs({ windowId: win.id, studentId, name: st ? tx(st.name) : '', email: st?.email ?? '', expiresAt: win.expiresAt, tables, back: `#admin/students/${studentId}` });
+    setBusy(false);
+    window.location.hash = '#app/home';
+  };
   const close = async () => {
     if (!win) return;
     setBusy(true);
@@ -122,6 +143,7 @@ export function StudentExceptional({ studentId }: { studentId: string }) {
         ) : (
           <>
             <p className="ad-small"><Badge tone="warning">{t(`${X}.openBadge`)}</Badge> {t(`${X}.until`, { time: when(win.expiresAt) })}</p>
+            <p className="ad-small ad-muted">{t(`${X}.viewAsHint`)}</p>
             <div className="ad-filters">
               <Select name="access-section" label={t(`${X}.section`)} value={group} options={groups.map((g) => ({ value: g.id, label: t(`${X}.groups.${g.id}`) }))}
                 onChange={(e: ChangeEvent<HTMLSelectElement>) => {
@@ -133,6 +155,7 @@ export function StudentExceptional({ studentId }: { studentId: string }) {
             </div>
             <div className="ad-actions">
               <Button variant="primary" icon="eye" onClick={() => void read()} disabled={busy || !table} data-testid="read-access">{t(`${X}.read`)}</Button>
+              <Button variant="secondary" icon="eye" onClick={() => void seeAsStudent()} disabled={busy} data-testid="view-as-student">{t(`${X}.viewAs`)}</Button>
               <Button variant="secondary" icon="lock" onClick={() => void close()} disabled={busy} data-testid="close-access">{t(`${X}.close`)}</Button>
             </div>
             {data && (

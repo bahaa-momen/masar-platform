@@ -205,6 +205,6 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       { conversation_id: convId, role: 'user', body: c.message, file_id: c.file?.id ?? null, from_page: pages?.from ?? null, to_page: pages?.to ?? null },
       { conversation_id: convId, role: 'assistant', body: out.answer, sources, actions: out.actions },
     ]) : null;
-    return json(200, { conversation_id: convId, title, saved: Boolean(rows), answer: out.answer, sources, actions: out.actions, cost_micros: r.cost, model: MODEL, messages: rows ?? [] });
+    return json(200, { conversation_id: convId, title, saved: Boolean(rows), answer: out.answer, sources, actions: out.actions, off_topic: out.offTopic === true, cost_micros: r.cost, model: MODEL, messages: rows ?? [] });
   }
 }

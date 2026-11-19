@@ -22,6 +22,7 @@ import { LiveContactProvider } from './LiveContact';
 import { ProductLanding } from './public/ProductLanding';
 import { AuthStageExtraContext } from '../src/features/auth/AuthStage';
 import { LaunchOfferCard } from './pricing/LaunchOfferCard';
+import { useViewAs } from './viewas/state';
 
 /**
  * Code split per area (D-27): the student app and the admin dashboard load only when opened,
@@ -29,6 +30,9 @@ import { LaunchOfferCard } from './pricing/LaunchOfferCard';
  */
 const ProductStudentApp = lazy(() => Promise.all([import('./student/ProductStudentApp'), productStore.ensureArea('student')])
   .then(([m]) => ({ default: m.ProductStudentApp })));
+// Phase 12C (Q-127 a): the owner's read-only view of a student's own pages (loaded only when she opens it).
+const ViewAsApp = lazy(() => Promise.all([import('./viewas/ViewAsApp'), productStore.ensureArea('student')])
+  .then(([m]) => ({ default: m.ViewAsApp })));
 const AdminArea = lazy(() => Promise.all([import('./admin/AdminArea'), productStore.ensureArea('admin')])
   .then(([m]) => ({ default: m.AdminArea })));
 // Phase 10C: the student's support page (tickets and feedback), in every account state (Q-77 a).
@@ -49,6 +53,7 @@ export function ProductApp() {
   const { route, section, seq } = useHashRoute();
   const { session } = useAuth();
   const account = useAccount();
+  const viewing = useViewAs();
   const now = useNow(30000);
   const isReset = typeof window !== 'undefined' && window.location.hash === '#reset-password';
   const support = typeof window !== 'undefined' ? supportPath(window.location.hash) : null;
@@ -77,7 +82,7 @@ export function ProductApp() {
     });
   }, [route, section, seq]);
 
-  if (route === 'app') return <Suspense fallback={null}><ProductStudentApp /></Suspense>;
+  if (route === 'app') return <Suspense fallback={null}>{viewing ? <ViewAsApp /> : <ProductStudentApp />}</Suspense>;
   if (route === 'admin') return <Suspense fallback={null}><AdminArea /></Suspense>;
 
   let page;

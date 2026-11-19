@@ -5949,6 +5949,68 @@ await test('12A accessibility sweep: every student section (Arabic/light desktop
   }
 });
 
+// ------------------------------------------------------------------ Phase 12C: see it as the student sees it
+await test('12C view as the student (Q-127 a): the owner, in a window opened with a reason, sees the student\'s own pages with her data — a banner says whose account and that it is read only; every table read is audited; not one write leaves the browser; her data is unchanged; ending the view returns to the dashboard; axe', async () => {
+  const course = sql(`select name from public.courses where owner = '${studentId}' order by created_at limit 1`);
+  assert(course, 'the student has no course to look for');
+  const before = sql(`select concat_ws('/', (select count(*) from public.tasks where owner = '${studentId}'), (select count(*) from public.courses where owner = '${studentId}'), (select max(updated_at)::text from public.tasks where owner = '${studentId}'))`);
+  const reads0 = Number(sql(`select count(*) from public.audit_log where action = 'access.read'`));
+  const o = await ownerPage();
+  const writes = [];
+  o.page.on('request', (r) => {
+    const u = r.url();
+    if (!/\/(rest|storage|functions)\/v1\//.test(u) || r.method() === 'GET' || r.method() === 'HEAD' || r.method() === 'OPTIONS') return;
+    if (/\/rpc\/(owner_access_open|owner_student_content|owner_access_close|my_account|admin_[a-z_]+)$/.test(u)) return; // the dashboard's own calls
+    writes.push(`${r.method()} ${u.replace(BASE, '')}`);
+  });
+  const found = [];
+  try {
+    await go(o.page, `#admin/students/${studentId}`);
+    await waitNamed(o.page, '[data-testid=exceptional-access] [data-testid=open-access]', { timeout: 20000 });
+    await o.page.fill('textarea[name=access-reason]', 'اختبار 12C: مشاهدة الحساب كما يراه');
+    await o.page.check('input[name=access-ack]');
+    await o.page.click('[data-testid=open-access]');
+    await waitNamed(o.page, '[data-testid=view-as-student]', { timeout: 20000 });
+    await o.page.click('[data-testid=view-as-student]');
+    await o.page.waitForFunction(() => location.hash === '#app/home', null, { timeout: 60000 });
+    await waitNamed(o.page, '[data-testid=view-as-banner]', { timeout: 20000 });
+    await waitNamed(o.page, '[data-testid=home-courses]', { timeout: 20000 });
+    assert((await o.page.locator('[data-testid=view-as-banner]').innerText()).includes(tr('product.student.viewAs.exit')), 'the banner has no way out');
+    const tables = Number(sql(`select count(*) from information_schema.columns c join information_schema.tables t using (table_schema, table_name) where c.table_schema = 'public' and c.column_name = 'owner' and t.table_type = 'BASE TABLE'`));
+    assert(Number(sql(`select count(*) from public.audit_log where action = 'access.read'`)) - reads0 >= tables, 'not every table read was audited');
+    await axeScan(o.page, 'view-as:home', found);
+    // her own pages, her data
+    await sweepTo(o.page, '#app/courses');
+    await o.page.waitForFunction((c) => document.querySelector('#main')?.textContent?.includes(c), course, { timeout: 20000 });
+    for (const sct of ['tasks', 'calendar', 'timetable', 'exams', 'grades', 'library', 'review', 'focus', 'planner', 'progress', 'settings']) {
+      await sweepTo(o.page, `#app/${sct}`);
+      assert(await o.page.locator('[data-testid=view-as-banner]').count() === 1, `no banner on ${sct}`);
+    }
+    await axeScan(o.page, 'view-as:settings', found);
+    // the read-only state: the add buttons do not add
+    await sweepTo(o.page, '#app/tasks');
+    await o.page.waitForTimeout(1500);
+    assert(!writes.length, `a write left the browser: ${writes.join(', ')}`);
+    assert(sql(`select concat_ws('/', (select count(*) from public.tasks where owner = '${studentId}'), (select count(*) from public.courses where owner = '${studentId}'), (select max(updated_at)::text from public.tasks where owner = '${studentId}'))`) === before, 'her data changed');
+    // the way out: back to the dashboard, a fresh page
+    await o.page.click('[data-testid=view-as-exit]');
+    await o.page.waitForFunction((id) => location.hash === `#admin/students/${id}`, studentId, { timeout: 30000 });
+    await waitNamed(o.page, '[data-testid=exceptional-access]', { timeout: 30000 });
+    assert(await o.page.locator('[data-testid=view-as-banner]').count() === 0, 'the banner stayed');
+    // after a reload the view does not come back by itself
+    await go(o.page, '#app/home');
+    await o.page.waitForTimeout(2000);
+    assert(await o.page.locator('[data-testid=view-as-banner]').count() === 0, 'the view came back without a window');
+    const bad = found.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    assert(!bad.length, `axe: ${bad.map((v) => `${v.screen}:${v.id}`).join(', ')}`);
+    return `${tables} tables read and audited; 12 sections; 0 writes`;
+  } finally {
+    const w = sql(`select id from public.exceptional_access where student_id = '${studentId}' and closed_at is null and expires_at > now() limit 1`);
+    if (w) sql(`update public.exceptional_access set closed_at = now() where id = '${w}'`);
+    await o.ctx.close();
+  }
+});
+
 await test('12A size (record only, Q-129 b): JavaScript downloaded on the first visit and on the first app open (compressed)', async () => {
   const { page, ctx } = await newPage({ width: 390, height: 844 });
   try {
