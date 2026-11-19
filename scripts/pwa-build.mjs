@@ -2,8 +2,9 @@
 //   node scripts/pwa-build.mjs          → writes product/pwa/gen/theme.json and, when `rsvg-convert` is
 //                                          installed, the PNG icons in public/icons/
 //   node scripts/pwa-build.mjs --check  → exits 1 if theme.json is out of date or an icon is missing (P-20)
-// The icons are the provisional mark (D-02, src/components/brand/Logo.tsx) in the default colours. They are
-// committed, so the site build needs no image tool. Run again after changing the brand colours or the mark.
+// The icons (2026-11-19, owner-approved, option B) come from the masters in product/pwa/art/ — made once from
+// the owner's image by scripts/icons-art.py. They are committed, so the site build needs no image tool.
+// Run again after changing the masters or the brand colours.
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 
@@ -18,22 +19,21 @@ const theme = { brand: token('color-brand'), onBrand: token('color-on-brand'), g
 const THEME_FILE = 'product/pwa/gen/theme.json';
 const themeText = `${JSON.stringify(theme)}\n`;
 
-/** The mark of Logo.tsx on a 40-unit grid; `pad` shrinks it into the maskable safe zone. */
-const mark = ({ rounded, pad }) => {
-  const s = (40 - 2 * pad) / 40;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
-  <rect width="40" height="40" rx="${rounded ? 9 : 0}" fill="${theme.brand}"/>
-  <g transform="translate(${pad} ${pad}) scale(${s})">
-    <path d="M10 29c4 0 5-6 9-6s5 4 9 0 2-9 2-9" fill="none" stroke="${theme.onBrand}" stroke-width="3" stroke-linecap="round"/>
-    <circle cx="30" cy="12" r="4" fill="${theme.gold}" stroke="${theme.brand}" stroke-width="1.5"/>
-  </g>
+/** One icon: a master from product/pwa/art/, scaled; `round` cuts the corners (a fraction of the size). */
+const ART = 'product/pwa/art';
+const mark = ({ art, round }) => {
+  const data = fs.readFileSync(`${ART}/${art}`).toString('base64');
+  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 100 100">
+  <defs><clipPath id="c"><rect width="100" height="100" rx="${round * 100}"/></clipPath></defs>
+  <image width="100" height="100" clip-path="url(#c)" preserveAspectRatio="none" xlink:href="data:image/png;base64,${data}"/>
 </svg>`;
 };
 export const ICONS = [
-  { file: 'icon-192.png', size: 192, rounded: true, pad: 0 },
-  { file: 'icon-512.png', size: 512, rounded: true, pad: 0 },
-  { file: 'maskable-512.png', size: 512, rounded: false, pad: 5 }, // content inside the central 75 %
-  { file: 'apple-touch-icon.png', size: 180, rounded: false, pad: 2 }, // iOS rounds the corners itself
+  { file: 'icon-192.png', size: 192, art: 'icon.png', round: 0.225 },
+  { file: 'icon-512.png', size: 512, art: 'icon.png', round: 0.225 },
+  { file: 'maskable-512.png', size: 512, art: 'maskable.png', round: 0 }, // the mark inside the central 66 %
+  { file: 'apple-touch-icon.png', size: 180, art: 'icon.png', round: 0 }, // iOS rounds the corners itself
+  { file: 'favicon-32.png', size: 32, art: 'small.png', round: 0.18 }, // the browser tab: the mark without the cap
 ];
 const DIR = 'public/icons';
 
