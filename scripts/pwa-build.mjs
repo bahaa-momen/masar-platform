@@ -34,6 +34,7 @@ export const ICONS = [
   { file: 'maskable-512.png', size: 512, art: 'maskable.png', round: 0 }, // the mark inside the central 66 %
   { file: 'apple-touch-icon.png', size: 180, art: 'icon.png', round: 0 }, // iOS rounds the corners itself
   { file: 'favicon-32.png', size: 32, art: 'small.png', round: 0.18 }, // the browser tab: the mark without the cap
+  { file: 'mark-96.png', size: 96, art: 'small.png', round: 0.24 }, // the in-product logo (LogoMark) up to 48 px
 ];
 const DIR = 'public/icons';
 

@@ -6,6 +6,7 @@ import { ErrorState, Spinner } from '../../src/components/states';
 import { browserClient } from '../supabase/client';
 import { isConfigured } from '../supabase/config';
 import { LogoMark } from '../../src/components/brand/Logo';
+import { ProductModeContext } from '../../src/lib/productMode';
 import './auth-stage.css';
 
 /**
@@ -54,7 +55,7 @@ function Inner() {
   return (
     <main id="main" className="auth-callback" data-testid="auth-callback" data-state={failed ? 'failed' : 'working'}>
       <div className="auth-callback__card">
-        <span className="auth-callback__mark"><LogoMark size={44} /></span>
+        <span className="auth-callback__mark"><ProductModeContext.Provider value><LogoMark size={44} /></ProductModeContext.Provider></span>
         {failed
           ? (
             <div className="auth-form">
