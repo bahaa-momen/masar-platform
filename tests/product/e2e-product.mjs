@@ -5957,8 +5957,10 @@ await test('12C view as the student (Q-127 a): the owner, in a window opened wit
   const reads0 = Number(sql(`select count(*) from public.audit_log where action = 'access.read'`));
   const o = await ownerPage();
   const writes = [];
+  let watching = false; // from the moment the view opens (the dashboard itself signs the student's photo before)
   o.page.on('request', (r) => {
     const u = r.url();
+    if (!watching) return;
     if (!/\/(rest|storage|functions)\/v1\//.test(u) || r.method() === 'GET' || r.method() === 'HEAD' || r.method() === 'OPTIONS') return;
     if (/\/rpc\/(owner_access_open|owner_student_content|owner_access_close|my_account|admin_[a-z_]+)$/.test(u)) return; // the dashboard's own calls
     writes.push(`${r.method()} ${u.replace(BASE, '')}`);
@@ -5973,6 +5975,7 @@ await test('12C view as the student (Q-127 a): the owner, in a window opened wit
     await waitNamed(o.page, '[data-testid=view-as-student]', { timeout: 20000 });
     await o.page.click('[data-testid=view-as-student]');
     await o.page.waitForFunction(() => location.hash === '#app/home', null, { timeout: 60000 });
+    watching = true;
     await waitNamed(o.page, '[data-testid=view-as-banner]', { timeout: 20000 });
     await waitNamed(o.page, '[data-testid=home-courses]', { timeout: 20000 });
     assert((await o.page.locator('[data-testid=view-as-banner]').innerText()).includes(tr('product.student.viewAs.exit')), 'the banner has no way out');
