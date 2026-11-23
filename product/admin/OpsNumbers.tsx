@@ -3,6 +3,7 @@ import { Badge, Card, Progress, Table } from '../../src/components/ui';
 import { formatNumber } from '../../src/lib/format';
 import { useAdminText } from '../../src/features/admin/ui';
 import { useProductAuth } from '../auth/ProductAuth';
+import { ClientErrors } from './ClientErrors';
 
 /**
  * Phase 10D (Q-85 b), product only: the operations numbers — aggregates from admin_ops_summary()
@@ -80,6 +81,7 @@ export function OpsNumbers() {
             { key: 'tickets', header: t(`${O}.assigned`), render: (r) => n(r.tickets) },
           ]} />
       </Card>
+      <ClientErrors />
     </div>
   );
 }

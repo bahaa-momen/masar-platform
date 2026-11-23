@@ -72,7 +72,7 @@ select tests.ok((select expires_at between now() + interval '36 days 23 hours' a
   'invite: activated for 30 days + her 7 reward days');
 select tests.ok((select applied_at is not null from public.invite_rewards where invitee_id = tests.id('rulaIV')), 'invite: the balance is used');
 select tests.ok((select count(*) from public.subscription_events e join public.subscriptions s on s.id = e.subscription_id
-                  where s.student_id = tests.id('samaIV') and e.action = 'extend' and e.note = 'invite reward' and e.new_expires_at - e.old_expires_at = interval '7 days') = 1, 'invite: the reward is in her history');
+                  where s.student_id = tests.id('samaIV') and e.action = 'extend' and e.note = 'invite reward' and e.new_expires_at = e.old_expires_at + interval '7 days') = 1, 'invite: the reward is in her history');
 
 -- Q-123: at most 2 a month — a third friend this month is recorded as "capped"
 insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data)

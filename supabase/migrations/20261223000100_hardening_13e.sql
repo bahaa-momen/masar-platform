@@ -47,7 +47,7 @@ declare
   v_page text := left(regexp_replace(lower(coalesce(p_page, '')), '[^a-z0-9/_-]', '', 'g'), 80);
 begin
   -- ids never reach the log: any long hexadecimal or numeric part of the page is cut away
-  v_page := regexp_replace(v_page, '/[0-9a-f-]{8,}', '/:id', 'g');
+  v_page := regexp_replace(v_page, '/[0-9a-f-]{8,}', '/_id', 'g');
   v_page := left(regexp_replace(v_page, '[^a-z0-9/_-]', '', 'g'), 80);
   if (select count(*) from public.client_errors where at > now() - interval '1 hour') >= 300 then return; end if;
   if v_me is not null and (select count(*) from public.client_errors where user_id = v_me and at > now() - interval '1 hour') >= 30 then return; end if;

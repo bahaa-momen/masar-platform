@@ -76,15 +76,15 @@ select tests.ok(not exists (
      and has_function_privilege('anon', p.oid, 'execute')
      and p.prorettype <> 'trigger'::regtype
      and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
-     and p.proname not in ('contact_channels', 'launch_offer', 'public_pricing', 'public_reviews', 'local_minute', 'scrub_json', 'verse_sections_ok', 'lib_audit_row')),
-  '12A catalog: a visitor can call only the public reads (contact, launch offer, pricing) and pure helpers');
+     and p.proname not in ('contact_channels', 'launch_offer', 'public_pricing', 'public_reviews', 'log_client_error', 'local_minute', 'scrub_json', 'verse_sections_ok', 'lib_audit_row')),
+  '12A catalog: a visitor can call only the public reads (contact, launch offer, pricing, reviews), the error log and pure helpers');
 
 select tests.ok(not exists (
   select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname in ('public', 'private') and p.prosecdef
      and has_function_privilege('anon', p.oid, 'execute')
      and p.prorettype <> 'trigger'::regtype
-     and p.proname not in ('contact_channels', 'launch_offer', 'public_pricing', 'public_reviews')),
+     and p.proname not in ('contact_channels', 'launch_offer', 'public_pricing', 'public_reviews', 'log_client_error')),
   '12A catalog: no other SECURITY DEFINER function is open to visitors');
 
 select tests.ok((select bool_and(not public) from storage.buckets), '12A catalog: every storage bucket is private (signed links only)');

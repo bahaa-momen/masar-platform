@@ -35,43 +35,41 @@ select tests.throws($$select public.push_subscribe('https://push.example.test/x/
 reset role;
 
 -- ---------------------------------------------------------------- what is due (noon in Hebron, no quiet hours)
-update public.subscriptions set status = 'active', expires_at = '2026-12-01 10:00+00' where student_id = tests.id('dana') and status <> 'deactivated';
+-- 13E: every time is relative to t0 = noon in Hebron, two days from today (the fixtures stay in the future and keep their local hours)
+select (date_trunc('day', now() at time zone 'Asia/Hebron') + interval '2 days 12 hours') at time zone 'Asia/Hebron' as t0 \gset
+update public.subscriptions set status = 'active', expires_at = (:'t0'::timestamptz + interval '11 days') where student_id = tests.id('dana') and status <> 'deactivated';
 insert into public.notification_settings (owner, quiet_on) values (tests.id('dana'), false) on conflict (owner) do update set quiet_on = false, disabled = '{}';
 insert into public.tasks (owner, title, due_at) values
-  (tests.id('dana'), 'مهمة قريبة 11E', '2026-11-20 15:00+00'),   -- in 5 h (within 24 h)
-  (tests.id('dana'), 'مهمة بعيدة 11E', '2026-11-25 15:00+00');   -- in 5 days
-alter table public.reminders disable trigger reminders_rules; -- 12D: the fixture dates are in the past now; skip only the "not in the past" check
-insert into public.reminders (owner, remind_at, note) values (tests.id('dana'), '2026-11-20 09:55+00', 'راجع الفصل الثالث 11E');
-alter table public.reminders enable trigger reminders_rules;
-select tests.ok((select count(*) from private.push_due('2026-11-20 10:00+00') d where d.student_id = tests.id('dana') and d.kind = 'task_due' and d.title = 'مهمة قريبة 11E' and d.n = 5) = 1,
+  (tests.id('dana'), 'مهمة قريبة 11E', (:'t0'::timestamptz + interval '5 hours')),   -- in 5 h (within 24 h)
+  (tests.id('dana'), 'مهمة بعيدة 11E', (:'t0'::timestamptz + interval '5 days 5 hours'));   -- in 5 days
+insert into public.reminders (owner, remind_at, note) values (tests.id('dana'), (:'t0'::timestamptz + interval '-5 minutes'), 'راجع الفصل الثالث 11E');
+select tests.ok((select count(*) from private.push_due((:'t0'::timestamptz + interval '0 minutes')) d where d.student_id = tests.id('dana') and d.kind = 'task_due' and d.title = 'مهمة قريبة 11E' and d.n = 5) = 1,
   '11E: a task due within her hours is due now, with the hours left');
-select tests.ok((select count(*) from private.push_due('2026-11-20 10:00+00') d where d.title = 'مهمة بعيدة 11E') = 0, '11E: a task due later is not');
-select tests.ok((select count(*) from private.push_due('2026-11-20 10:00+00') d where d.kind = 'reminder' and d.title = 'راجع الفصل الثالث 11E') = 1, '11E: her reminder that came is due');
-select tests.ok((select count(*) from private.push_due('2026-11-20 10:00+00') d where d.kind = 'sub_expiring' and d.student_id = tests.id('dana')) = 0, '11E: the subscription is not near its end yet');
-select tests.ok((select count(*) from private.push_due('2026-11-28 10:00+00') d where d.kind = 'sub_expiring' and d.student_id = tests.id('dana') and d.n = 3) = 1, '11E: three days before the end');
-select tests.ok((select count(*) from private.push_due('2026-11-20 10:00+00') d where d.student_id = tests.id('eli')) = 0, '11E: nothing for a student without a device');
+select tests.ok((select count(*) from private.push_due((:'t0'::timestamptz + interval '0 minutes')) d where d.title = 'مهمة بعيدة 11E') = 0, '11E: a task due later is not');
+select tests.ok((select count(*) from private.push_due((:'t0'::timestamptz + interval '0 minutes')) d where d.kind = 'reminder' and d.title = 'راجع الفصل الثالث 11E') = 1, '11E: her reminder that came is due');
+select tests.ok((select count(*) from private.push_due((:'t0'::timestamptz + interval '0 minutes')) d where d.kind = 'sub_expiring' and d.student_id = tests.id('dana')) = 0, '11E: the subscription is not near its end yet');
+select tests.ok((select count(*) from private.push_due((:'t0'::timestamptz + interval '8 days')) d where d.kind = 'sub_expiring' and d.student_id = tests.id('dana') and d.n = 3) = 1, '11E: three days before the end');
+select tests.ok((select count(*) from private.push_due((:'t0'::timestamptz + interval '0 minutes')) d where d.student_id = tests.id('eli')) = 0, '11E: nothing for a student without a device');
 -- her choices: a category turned off
 update public.notification_settings set disabled = '{tasks}' where owner = tests.id('dana');
-select tests.ok((select count(*) from private.push_due('2026-11-20 10:00+00') d where d.kind = 'task_due' and d.student_id = tests.id('dana')) = 0, '11E: a category she turned off is not sent');
+select tests.ok((select count(*) from private.push_due((:'t0'::timestamptz + interval '0 minutes')) d where d.kind = 'task_due' and d.student_id = tests.id('dana')) = 0, '11E: a category she turned off is not sent');
 update public.notification_settings set disabled = '{}' where owner = tests.id('dana');
 
 -- the server takes the list once
 set role service_role;
 select tests.throws($$select * from public.svc_push_take('wrong-token', '2026-11-20 10:00+00')$$, 'forbidden', '11E: only with the scheduler''s token');
-select tests.ok((select count(*) from public.svc_push_take((select s from t11e where k = 'token'), '2026-11-20 10:00+00') x where x.student_id = tests.id('dana') and x.endpoint = (select s from t11e where k = 'ep')) >= 2,
+select tests.ok((select count(*) from public.svc_push_take((select s from t11e where k = 'token'), (:'t0'::timestamptz + interval '0 minutes')) x where x.student_id = tests.id('dana') and x.endpoint = (select s from t11e where k = 'ep')) >= 2,
   '11E: the due notifications come with her device');
-select tests.ok((select count(*) from public.svc_push_take((select s from t11e where k = 'token'), '2026-11-20 10:05+00') x where x.student_id = tests.id('dana') and x.kind in ('task_due', 'reminder')) = 0,
+select tests.ok((select count(*) from public.svc_push_take((select s from t11e where k = 'token'), (:'t0'::timestamptz + interval '5 minutes')) x where x.student_id = tests.id('dana') and x.kind in ('task_due', 'reminder')) = 0,
   '11E: never twice');
 reset role;
 
 -- quiet hours (Q-100 a): 23:00–07:00 in her time zone; held back, sent afterwards while still due
 update public.notification_settings set quiet_on = true, quiet_from = 1380, quiet_to = 420 where owner = tests.id('dana');
-alter table public.reminders disable trigger reminders_rules; -- 12D: the fixture dates are in the past now; skip only the "not in the past" check
-insert into public.reminders (owner, remind_at, note) values (tests.id('dana'), '2026-11-20 22:00+00', 'تذكير ليلي 11E'); -- 00:00 in Hebron
-alter table public.reminders enable trigger reminders_rules;
+insert into public.reminders (owner, remind_at, note) values (tests.id('dana'), (:'t0'::timestamptz + interval '12 hours'), 'تذكير ليلي 11E'); -- 00:00 in Hebron
 set role service_role;
-select tests.ok((select count(*) from public.svc_push_take((select s from t11e where k = 'token'), '2026-11-20 22:05+00') x where x.title = 'تذكير ليلي 11E') = 0, 'Q-100 a: nothing during quiet hours');
-select tests.ok((select count(*) from public.svc_push_take((select s from t11e where k = 'token'), '2026-11-21 05:05+00') x where x.title = 'تذكير ليلي 11E') = 1, 'Q-100 a: sent once they end (07:05 in Hebron)');
+select tests.ok((select count(*) from public.svc_push_take((select s from t11e where k = 'token'), (:'t0'::timestamptz + interval '12 hours 5 minutes')) x where x.title = 'تذكير ليلي 11E') = 0, 'Q-100 a: nothing during quiet hours');
+select tests.ok((select count(*) from public.svc_push_take((select s from t11e where k = 'token'), (:'t0'::timestamptz + interval '19 hours 5 minutes')) x where x.title = 'تذكير ليلي 11E') = 1, 'Q-100 a: sent once they end (07:05 in Hebron)');
 reset role;
 update public.notification_settings set quiet_from = 600, quiet_to = 600 where owner = tests.id('dana');
 select tests.ok(private.local_minute('2026-11-20 22:05+00', 'Asia/Hebron') = 5 and private.local_minute('2026-07-01 12:00+00', 'Asia/Hebron') = 15 * 60, '11E: local time in her zone, summer and winter');
@@ -85,8 +83,8 @@ update public.support_tickets set student_seen_at = now() + interval '1 second' 
 select tests.ok((select count(*) from private.push_due(now()) d where d.kind = 'ticket_reply') = 0, 'Q-107 a: not once she opened it');
 
 -- D-04: closed content sends nothing about it
-update public.subscriptions set expires_at = '2026-11-01 10:00+00' where student_id = tests.id('dana') and status = 'active';
-select tests.ok((select count(*) from private.push_due('2026-11-20 10:00+00') d where d.student_id = tests.id('dana') and d.kind in ('task_due', 'reminder', 'lecture_soon', 'exam_soon')) = 0,
+update public.subscriptions set expires_at = (:'t0'::timestamptz + interval '-19 days') where student_id = tests.id('dana') and status = 'active';
+select tests.ok((select count(*) from private.push_due((:'t0'::timestamptz + interval '0 minutes')) d where d.student_id = tests.id('dana') and d.kind in ('task_due', 'reminder', 'lecture_soon', 'exam_soon')) = 0,
   'D-04: nothing about her content once it is closed');
 update public.subscriptions set expires_at = now() + interval '30 days' where student_id = tests.id('dana') and status = 'active';
 

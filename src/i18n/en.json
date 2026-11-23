@@ -6682,6 +6682,25 @@
         "show": "Show on website",
         "hiddenToast": "Review hidden.",
         "shownToast": "Review shown on the website."
+      },
+      "errors": {
+        "title": "App errors (last 7 days)",
+        "meta": "Owner only",
+        "none": "No errors recorded in the last 7 days.",
+        "week": "Lines this week: {n}",
+        "message": "Error",
+        "where": "Where",
+        "times": "Times",
+        "accounts": "Accounts",
+        "last": "Last seen",
+        "note": "Only the error text, the page and the app version are kept — no name, no content. Lines are removed after 30 days.",
+        "areas": {
+          "public": "Website",
+          "student": "Student app",
+          "admin": "Admin",
+          "auth": "Sign-in",
+          "other": "Other"
+        }
       }
     },
     "mfa": {

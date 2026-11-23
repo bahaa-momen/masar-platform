@@ -15,6 +15,7 @@ import { ProductModeContext } from '../src/lib/productMode';
 import { productStore } from './i18n/store';
 import { OfflineGate } from './pwa/Offline';
 import { usePwaStart } from './pwa/pwa';
+import { installErrorLog } from './errors';
 
 /** Language at the moment of sign-up (stored with the new account). */
 let currentLanguage: 'ar' | 'en' = 'ar';
@@ -67,6 +68,8 @@ export function ProductRoot() {
   // Phase 11A: the installable app. Opened with no connection → the honest "no connection" page
   // (decided once, at start); a connection lost later only adds a bar above the page.
   usePwaStart();
+  // Phase 13E (Q-140 a): unexpected errors leave one short, anonymous-content line for the owner.
+  useEffect(() => { if (isConfigured) installErrorLog(browserClient as unknown as Parameters<typeof installErrorLog>[0]); }, []);
   const [startedOffline] = useState(() => typeof navigator !== 'undefined' && navigator.onLine === false);
   return (
     <ProductModeContext.Provider value>
