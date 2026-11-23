@@ -47,6 +47,8 @@ export interface AdminMode {
   Pricing?: ComponentType;
   /** Pricing A, product only: choose the plan when activating or renewing (the price is set by the database). */
   PlanPicker?: ComponentType<{ subId: string; value: string | null; onChange: (plan: { id: string; days: number; coupon?: string } | null) => void }>;
+  /** Phase 13B (Q-84 amended), product only: the students' public reviews on the Feedback page (hide / show). */
+  Reviews?: ComponentType;
 }
 /** A product-only section exists only where the running mode provides its page. */
 export const hasProductPage = (m: Pick<AdminMode, 'PublicLibrary' | 'Announcements' | 'Pricing'>, id: AdminSectionId): boolean =>

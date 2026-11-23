@@ -12,6 +12,8 @@ import { browserClient } from '../supabase/client';
 import { loadPublicPricing, type PublicPricing } from '../pricing/api';
 import { formatMoney } from '../pricing/money';
 import { LaunchOfferCard } from '../pricing/LaunchOfferCard';
+import { loadPublicReviews, type PublicReviews } from '../reviews/api';
+import '../reviews/reviews.css';
 import './landing.css';
 
 /**
@@ -63,6 +65,35 @@ const GROUPS: Array<{ key: string; shots: [string, string] | null; icons: IconNa
 
 const TOUR = ['home', 'calendar', 'courses', 'timetable', 'tasks', 'exams', 'grades'] as const;
 
+/** Phase 13B (Q-143): the plans side by side — price, length, what every plan has, the assistant. Read from the owner's plans. */
+function CompareTable({ pricing, lang }: { pricing: PublicPricing; lang: Lang }) {
+  const { t, fmt } = useApp();
+  const plans = pricing.plans;
+  const yes = <><Icon name="check" size={16} /><span className="visually-hidden">{t(`${L}.compare.yes`)}</span></>;
+  const no = <><Icon name="x" size={16} /><span className="visually-hidden">{t(`${L}.compare.no`)}</span></>;
+  return (
+    <div className="lp-compare" data-testid="plans-compare">
+      <h3 className="lp-compare__title">{t(`${L}.compare.title`)}</h3>
+      <div className="lp-compare__scroll" tabIndex={0} role="region" aria-label={t(`${L}.compare.title`)}>
+        <table className="lp-compare__table">
+          <thead>
+            <tr>
+              <th scope="col">{t(`${L}.compare.feature`)}</th>
+              {plans.map((p) => <th key={p.id} scope="col"><bdi>{lang === 'en' ? p.nameEn : p.nameAr}</bdi>{pricing.popularPlanId === p.id && <span className="lp-compare__pop"> · {t(`${L}.pricing.popular`)}</span>}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">{t(`${L}.compare.price`)}</th>{plans.map((p) => <td key={p.id}>{t('product.pricing.price', { n: formatMoney(p.price, fmt) })}</td>)}</tr>
+            <tr><th scope="row">{t(`${L}.compare.length`)}</th>{plans.map((p) => <td key={p.id}>{t(`${L}.compare.days`, { n: formatNumber(p.durationDays, fmt) })}</td>)}</tr>
+            {[1, 2, 3, 4].map((n) => <tr key={n}><th scope="row">{t(`${L}.pricing.f${n}`)}</th>{plans.map((p) => <td key={p.id}>{yes}</td>)}</tr>)}
+            <tr><th scope="row">{t(`${L}.compare.ai`)}</th>{plans.map((p) => <td key={p.id}>{p.includesAi ? (p.available ? yes : <Badge tone="gold">{t(`${L}.soon.badge`)}</Badge>) : no}</td>)}</tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 export function ProductLanding() {
   const { t, fmt, settings, brandName } = useApp();
   const lang: Lang = settings.language === 'en' ? 'en' : 'ar';
@@ -71,9 +102,12 @@ export function ProductLanding() {
   const [pricingFailed, setPricingFailed] = useState(false);
   const [tab, setTab] = useState<typeof TOUR[number]>('home');
   const [phone, setPhone] = useState(false);
+  const [reviews, setReviews] = useState<PublicReviews | null>(null);
   useEffect(() => {
     let alive = true;
     loadPublicPricing(browserClient()).then((p) => { if (alive) setPricing(p); }).catch(() => { if (alive) setPricingFailed(true); });
+    // Phase 13B: the section exists only when at least one review is visible (nothing is made up)
+    loadPublicReviews(browserClient()).then((r) => { if (alive) setReviews(r); }).catch(() => {});
     return () => { alive = false; };
   }, []);
   const tagline = brand.product.tagline[lang];
@@ -207,10 +241,11 @@ export function ProductLanding() {
           {pricing && pricing.plans.length > 0 && (
             <ul className="lp-plans">
               {pricing.plans.map((p) => (
-                <li key={p.id} className={`lp-plan${p.includesAi ? ' lp-plan--ai' : ''}`} data-plan={p.id} data-available={p.available ? 'true' : 'false'}>
+                <li key={p.id} className={`lp-plan${p.includesAi ? ' lp-plan--ai' : ''}${pricing.popularPlanId === p.id ? ' lp-plan--popular' : ''}`} data-plan={p.id} data-available={p.available ? 'true' : 'false'}>
                   <div className="lp-plan__head">
                     <h3 className="lp-plan__name"><bdi>{lang === 'en' ? p.nameEn : p.nameAr}</bdi></h3>
                     {!p.available && <Badge tone="gold">{t(`${L}.soon.badge`)}</Badge>}
+                    {p.available && pricing.popularPlanId === p.id && <span data-testid="plan-popular"><Badge tone="gold">{t(`${L}.pricing.popular`)}</Badge></span>}
                   </div>
                   <p className="lp-plan__price"><span className="lp-plan__amount">{t('product.pricing.price', { n: formatMoney(p.price, fmt) })}</span> <span className="lp-plan__per">{t(`${L}.pricing.per`)}</span></p>
                   <ul className="lp-plan__list">
@@ -225,6 +260,7 @@ export function ProductLanding() {
               ))}
             </ul>
           )}
+          {pricing && pricing.plans.length > 1 && <CompareTable pricing={pricing} lang={lang} />}
           <div className="lp-pricing__notes">
             {trialLine && <p data-testid="pricing-trial"><Icon name="check" size={16} /> {trialLine}</p>}
             <p><Icon name="chat" size={16} /> {t(`${L}.pricing.manual`)}</p>
@@ -233,6 +269,22 @@ export function ProductLanding() {
           <LaunchOfferCard />
         </div>
       </Section>
+
+      {/* ---------------------------------------------------------------- reviews (13B: only real, visible ones) */}
+      {reviews && reviews.items.length > 0 && (
+        <Section id="reviews" title={t(`${L}.reviews.title`)}
+          lead={reviews.average != null ? t(`${L}.reviews.lead`, { avg: formatNumber(reviews.average, fmt, 1), n: formatNumber(reviews.count, fmt) }) : undefined}>
+          <ul className="lp-reviews" data-testid="public-reviews">
+            {reviews.items.map((r, i) => (
+              <li key={i} className="lp-review">
+                <p className="rv-stars" aria-label={t('product.reviews.starsLabel', { n: formatNumber(r.rating, fmt) })}>{'★'.repeat(r.rating)}<span aria-hidden="true" className="rv-stars__off">{'★'.repeat(5 - r.rating)}</span></p>
+                <blockquote className="lp-review__body">{r.body}</blockquote>
+                <p className="lp-review__who"><bdi>{r.name ?? t(`${L}.reviews.anonymous`)}</bdi>{r.university && <> · <bdi>{r.university}</bdi></>}</p>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
 
       {/* ---------------------------------------------------------------- privacy */}
       <Section id="data-privacy" title={t(`${L}.privacy.title`)}>

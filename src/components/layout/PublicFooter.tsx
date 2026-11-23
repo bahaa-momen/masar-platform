@@ -42,6 +42,7 @@ export function PublicFooter({ restricted = false }: { restricted?: boolean }) {
           <Logo size={36} />
           {product && <p className="pub-footer__tagline" data-testid="footer-tagline">{brand.product.tagline[settings.language === 'en' ? 'en' : 'ar']} · {brand.product.description[settings.language === 'en' ? 'en' : 'ar']}</p>}
           <p className="pub-muted">{t(product ? 'product.footer.about' : 'public.footer.preview')}</p>
+          {product && <p className="pub-footer__made" data-testid="footer-made">{t('product.footer.madeIn')}</p>}
         </section>
         <nav className="pub-footer__links" aria-labelledby="ft-links">
           <h2 id="ft-links" className="pub-footer__h">{t('public.footer.links')}</h2>

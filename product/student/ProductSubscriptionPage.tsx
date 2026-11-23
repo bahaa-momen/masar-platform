@@ -6,6 +6,7 @@ import { useNow } from '../../src/lib/useNow';
 import { PageHeader, useAccess } from '../../src/features/app/common';
 import { PlansCard } from './PlansCard';
 import { InviteCard } from './InviteCard';
+import { ReviewCard } from '../reviews/ReviewCard';
 import { LiveContactProvider } from '../LiveContact';
 
 /**
@@ -40,6 +41,7 @@ export function ProductSubscriptionPage() {
         <LiveContactProvider><PlansCard /></LiveContactProvider>
         {/* Invite codes (Q-121…Q-125) */}
         <InviteCard />
+        <ReviewCard />
         <Card title={t('student.sub.actions')} headingLevel={2}>
           <div className="st-stack">
             <p>{t('student.sub.actionsDesc')}</p>

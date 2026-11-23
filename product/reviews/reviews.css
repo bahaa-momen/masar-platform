@@ -1,0 +1,10 @@
+/* Phase 13B — reviews (student card, admin list, public website). Tokens only (P-1), logical properties only (P-2). */
+.rv-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.rv-stars { margin: 0; color: var(--color-gold); letter-spacing: 0.08em; font-size: var(--text-lg); line-height: 1; }
+.rv-stars__off { color: var(--color-line-strong); }
+.rv-quote { margin: 0; padding-inline-start: var(--space-3); border-inline-start: 3px solid var(--color-gold-line); overflow-wrap: anywhere; white-space: pre-line; }
+.rv-mine { display: flex; flex-direction: column; gap: var(--space-2); }
+.rv-admin { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.rv-admin__item { border: 1px solid var(--color-line); border-radius: var(--radius-md); padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-2); }
+.rv-admin__item.is-hidden { opacity: 0.72; background: var(--color-surface-2); }
+.rv-admin__head { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; justify-content: space-between; }

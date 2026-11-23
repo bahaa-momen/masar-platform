@@ -314,6 +314,8 @@ export async function saveInvite(sb: SupabaseClient, v: { enabled: boolean; rewa
 
 export interface PublicPricing {
   aiEnabled: boolean; trialEnabled: boolean; trialDays: number;
+  /** Phase 13B (Q-143): the plan with the most current paying subscribers (≥ 5, strictly ahead), or null. */
+  popularPlanId: string | null;
   plans: Array<{ id: string; nameAr: string; nameEn: string; price: number; durationDays: number; includesAi: boolean; available: boolean }>;
 }
 
@@ -324,6 +326,7 @@ export async function loadPublicPricing(sb: SupabaseClient): Promise<PublicPrici
   const d = (data ?? {}) as Row;
   return {
     aiEnabled: d.ai_enabled === true, trialEnabled: d.trial_enabled === true, trialDays: Number(d.trial_days ?? 7),
+    popularPlanId: d.popular_plan_id ? String(d.popular_plan_id) : null,
     plans: ((d.plans ?? []) as Row[]).map((x) => ({
       id: String(x.id), nameAr: String(x.name_ar ?? ''), nameEn: String(x.name_en ?? ''), price: Number(x.price ?? 0),
       durationDays: Number(x.duration_days ?? 30), includesAi: x.includes_ai === true, available: x.available !== false,

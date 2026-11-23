@@ -5,6 +5,7 @@ import { EmptyState } from '../../../components/states';
 import { formatNumber } from '../../../lib/format';
 import type { FeedbackStatus, FeedbackType } from '../model';
 import { useAdmin } from '../store';
+import { useAdminMode } from '../mode';
 import { AdminPage, SimTag, useAdminText, useRun } from '../ui';
 
 const TYPES: FeedbackType[] = ['rating', 'suggestion', 'bug', 'feature'];
@@ -23,6 +24,7 @@ export function FeedbackPage() {
   const ratings = state.feedback.filter((f) => f.rating !== null);
   const avg = ratings.length ? ratings.reduce((n, f) => n + (f.rating ?? 0), 0) / ratings.length : 0;
   const manage = can('feedback.manage');
+  const { Reviews } = useAdminMode(); // Phase 13B: the public reviews (product only)
   return (
     <AdminPage title={t('admin.nav.feedback')} description={t('admin.feedback.desc')} badge={<SimTag />}>
       <div className="ad-stats">
@@ -54,6 +56,7 @@ export function FeedbackPage() {
           ))}
         </ul>
       )}
+      {Reviews && <Reviews />}
     </AdminPage>
   );
 }

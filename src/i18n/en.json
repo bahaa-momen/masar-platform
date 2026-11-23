@@ -1259,7 +1259,9 @@
           "category": "Ticket type"
         },
         "feedback": {
-          "status": "Feedback status changed"
+          "status": "Feedback status changed",
+          "review_hide": "Hid a student review",
+          "review_show": "Showed a student review"
         },
         "staff": {
           "create": "Staff added",
@@ -6319,7 +6321,10 @@
           "tasks": "Tasks",
           "timetable_entries": "Timetable entries",
           "user_templates": "User templates",
-          "weekly_plans": "Weekly plans"
+          "weekly_plans": "Weekly plans",
+          "trash_batches": "Deleted batches",
+          "trash_rows": "Copies of deleted items",
+          "reviews": "Her public review"
         },
         "groups": {
           "study": "Studies",
@@ -6330,6 +6335,7 @@
           "review": "Review and practice",
           "assistant": "AI assistant",
           "settings": "Settings and preferences",
+          "bin": "Deleted items (7 days)",
           "other": "Other"
         },
         "cols": {
@@ -6586,6 +6592,22 @@
         "errOpen": "This student already has an open deletion request.",
         "errStaff": "Staff accounts are not deleted from here.",
         "errStart": "Could not start the request. Try again."
+      },
+      "reviews": {
+        "title": "Students' public reviews",
+        "meta": "Shown: {n} · average {avg}",
+        "desc": "They show on the public website as soon as written. You can hide or show any review (recorded in the audit log).",
+        "error": "Could not load the reviews or save the change.",
+        "empty": "No reviews yet",
+        "emptyDesc": "A student writes a review from “My subscription”, one week after her subscription was activated.",
+        "hidden": "Hidden",
+        "public": "Shown",
+        "withName": "Shows with first name",
+        "noName": "Shows without a name",
+        "hide": "Hide from website",
+        "show": "Show on website",
+        "hiddenToast": "Review hidden.",
+        "shownToast": "Review shown on the website."
       }
     },
     "mfa": {
@@ -7004,7 +7026,8 @@
       }
     },
     "footer": {
-      "about": "An Arabic-first platform for your university life: courses, lectures, tasks and exams in one place."
+      "about": "An Arabic-first platform for your university life: courses, lectures, tasks and exams in one place.",
+      "madeIn": "Made in Palestine 🇵🇸"
     },
     "pricing": {
       "price": "₪{n}",
@@ -7446,7 +7469,8 @@
         "subscribe": "Subscribe on WhatsApp",
         "trial": "A free {n}-day trial when you sign up, no card needed.",
         "manual": "Subscribing and renewing are done by hand on WhatsApp with the platform team.",
-        "keep": "An ended subscription never deletes your data."
+        "keep": "An ended subscription never deletes your data.",
+        "popular": "Most requested"
       },
       "privacy": {
         "title": "Your data is yours",
@@ -7484,6 +7508,60 @@
       },
       "final": {
         "title": "Start your next semester with {name}"
+      },
+      "reviews": {
+        "title": "What students say",
+        "lead": "Average rating {avg} of 5 ({n} reviews)",
+        "anonymous": "A MADAR student"
+      },
+      "compare": {
+        "title": "Compare the plans",
+        "feature": "Feature",
+        "price": "Price",
+        "length": "Length",
+        "days": "{n} days",
+        "ai": "AI assistant",
+        "yes": "Included",
+        "no": "Not included"
+      }
+    },
+    "reviews": {
+      "title": "Your opinion of {name}",
+      "loadError": "Could not load your review.",
+      "desc": "Your review shows on the public MADAR website as soon as you publish it. You can edit or delete it at any time.",
+      "rating": "Your rating",
+      "body": "Your review",
+      "bodyHint": "10 to 500 characters ({n})",
+      "bodyRule": "Write 10 to 500 characters.",
+      "nameLegend": "How should your name show?",
+      "withName": "My first name ({name})",
+      "noName": "Without a name",
+      "anonymous": "A MADAR student",
+      "university": "University",
+      "optional": "Optional",
+      "preview": "It will show as: {who}",
+      "publish": "Publish my review",
+      "cancel": "Cancel",
+      "edit": "Edit",
+      "delete": "Delete my review",
+      "saved": "Your review is published. Thank you!",
+      "deleted": "Your review was deleted.",
+      "shownAs": "Shows as: {who}",
+      "hidden": "Hidden",
+      "hiddenDesc": "The team hid your review from the public website. You can edit or delete it.",
+      "starsLabel": "{n} of 5 stars",
+      "wait": {
+        "too_early": "You can write your review one week after your subscription was activated, from {date}.",
+        "trial": "Reviews are for subscribers after the free trial, once a subscription is activated.",
+        "not_active": "Reviews are open to active subscribers."
+      },
+      "errors": {
+        "too_early": "A week has not passed since your subscription was activated.",
+        "trial": "Reviews are for subscribers (not during the free trial).",
+        "not_active": "Reviews are open to active subscribers.",
+        "invalid": "Check the rating and the text (10 to 500 characters).",
+        "network": "Could not save. Check your connection and try again.",
+        "forbidden": "You are not allowed to do this."
       }
     }
   }
