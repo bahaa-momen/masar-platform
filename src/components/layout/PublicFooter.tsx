@@ -24,8 +24,7 @@ const PRODUCT_LINKS: Array<{ to: RouteName | HomeSection; label: string }> = [
   { to: 'faq', label: 'product.landing.nav.faq' },
   { to: 'contact', label: 'product.landing.nav.contact' },
   { to: 'subscribe', label: 'public.nav.subscribe' },
-  { to: 'privacy', label: 'public.footer.privacy' },
-  { to: 'terms', label: 'public.footer.terms' },
+  // Phase 13C (Q-139 amended): the terms and the privacy policy open from the sign-up consent box only
 ];
 
 export function PublicFooter({ restricted = false }: { restricted?: boolean }) {

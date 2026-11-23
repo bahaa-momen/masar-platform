@@ -12,6 +12,7 @@ import { AuthShell } from './AuthShell';
 import { PasswordHints } from './AuthStage';
 import { useProductMode } from '../../lib/productMode';
 import { bindField } from './fieldBinding';
+import { LegalDialog } from './LegalDialog';
 
 const MIN_PASSWORD = 8;
 
@@ -22,6 +23,7 @@ export function RegisterPage() {
   const { service } = useAuth();
   const [failed, setFailed] = useState(false);
   const [checkEmail, setCheckEmail] = useState(false); // Phase 2: confirmation e-mail sent
+  const [legal, setLegal] = useState<'terms' | 'privacy' | null>(null); // Phase 13C: the texts open here (product)
   // Invite codes (product only): a friend's code, filled from the shared link (?invite=CODE)
   const [invite, setInvite] = useState(() => (typeof window === 'undefined' ? '' : (new URLSearchParams(window.location.search).get('invite') ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6)));
   const schema = useMemo(() => ({
@@ -81,10 +83,18 @@ export function RegisterPage() {
         <div className="auth-form__terms">
           <Checkbox name="terms" label={t('auth.register.terms')} checked={f.values.terms === 'true'} error={termsError}
             onChange={(e: ChangeEvent<HTMLInputElement>) => f.setValue('terms', String(e.target.checked))} onBlur={() => f.blur('terms')} />
-          <p className="auth-form__aside">{t('auth.register.termsNote')} <AppLink to="terms">{t('auth.register.termsLink')}</AppLink> · <AppLink to="privacy">{t('auth.register.privacyLink')}</AppLink></p>
+          {product ? (
+            <p className="auth-form__aside">{t('product.legalText.termsNote')}{' '}
+              <button type="button" className="auth-form__legal" onClick={() => setLegal('terms')} data-testid="open-terms">{t('product.legalText.openTerms')}</button>{' · '}
+              <button type="button" className="auth-form__legal" onClick={() => setLegal('privacy')} data-testid="open-privacy">{t('product.legalText.openPrivacy')}</button>
+            </p>
+          ) : (
+            <p className="auth-form__aside">{t('auth.register.termsNote')} <AppLink to="terms">{t('auth.register.termsLink')}</AppLink> · <AppLink to="privacy">{t('auth.register.privacyLink')}</AppLink></p>
+          )}
         </div>
         <Button type="submit" variant="primary" fullWidth loading={f.submitting}>{t('auth.register.submit')}</Button>
       </form>
+      {product && <LegalDialog kind={legal} onClose={() => setLegal(null)} />}
     </AuthShell>
   );
 }

@@ -2,6 +2,8 @@ import { initOffline, keepAccount, keptAccount, offlineAccountIs, wipeOffline } 
 import { forgetPushOnDevice } from '../pwa/push';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AuthError, type AuthService, type Session, type SignUpInput } from '../../src/services/auth/types';
+/** Phase 13C: the date of the terms and privacy texts (product.legalText); change it whenever they change. */
+export const LEGAL_VERSION = '2026-11-23';
 
 /**
  * Phase 2 — the AuthService contract of 1C implemented with Supabase Auth, so the
@@ -162,7 +164,9 @@ export function createSupabaseAuth(client: SupabaseClient, opts: { origin: () =>
         password: input.password,
         options: {
           emailRedirectTo: callback('account'),
-          data: { display_name: input.fullName.trim(), whatsapp: input.phone, language: opts.language(), invite_code: input.inviteCode?.trim().toUpperCase() || null },
+          data: { display_name: input.fullName.trim(), whatsapp: input.phone, language: opts.language(), invite_code: input.inviteCode?.trim().toUpperCase() || null,
+            // Phase 13C: the consent and the version (date) of the texts she read; the database records them
+            terms_accepted: input.acceptedTerms === true, terms_version: LEGAL_VERSION },
         },
       });
       if (error) throw new AuthError('network');

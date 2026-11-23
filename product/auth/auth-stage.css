@@ -124,3 +124,12 @@
 .auth-callback__card .auth-form { padding: 0; border: 0; background: transparent; inline-size: 100%; }
 .auth-callback__links { margin: 0; }
 .auth-callback__links a { color: var(--color-brand); font-weight: var(--weight-semibold); }
+
+/* Phase 13C: the terms and privacy texts (dialog from the sign-up consent box; the same on #privacy / #terms). */
+.pub[data-mode="product"] .legal-text { display: flex; flex-direction: column; gap: var(--space-4); }
+.pub[data-mode="product"] .legal-text__meta { margin: 0; font-size: var(--text-sm); }
+.pub[data-mode="product"] .legal-text__section { display: flex; flex-direction: column; gap: var(--space-1); }
+.pub[data-mode="product"] .legal-text__section p { margin: 0; line-height: 1.8; }
+.pub[data-mode="product"] .legal-text__h { margin: 0; font-size: var(--text-md); font-weight: var(--weight-bold); color: var(--color-ink); }
+.pub[data-mode="product"] .auth-stage .auth-form__terms .auth-form__aside { display: block; margin: var(--space-1) 0 0; }
+.pub[data-mode="product"] .auth-form__legal { background: none; border: 0; padding: 0; font: inherit; color: var(--color-brand); font-weight: var(--weight-semibold); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }

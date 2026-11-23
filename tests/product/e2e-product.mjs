@@ -239,14 +239,23 @@ await test('Public: #design-system is not part of the product (not found)', asyn
   await ctx.close();
 });
 
-await test('Public: privacy and terms show the labelled drafts', async () => {
+await test('Public: privacy and terms show the accepted texts (13C); the sign-up box opens them', async () => {
   const { page, ctx } = await newPage();
   await go(page, '#privacy');
   await page.waitForSelector('[data-testid=legal-privacy]');
-  assert((await title(page)) === tr('product.legal.privacy.title'), 'privacy title');
+  assert((await title(page)) === tr('product.legalText.privacy.title'), 'privacy title');
   await go(page, '#terms');
   await page.waitForSelector('[data-testid=legal-terms]');
   await page.screenshot({ path: `${SHOTS}/02-terms.png` });
+  // Phase 13C: the sign-up consent box opens both texts in a dialog; the footer no longer links them
+  await go(page, '#register');
+  await page.click('[data-testid=open-terms]');
+  await page.waitForSelector('[data-testid=legal-text-terms]');
+  await page.click('[data-testid=legal-close]');
+  await page.click('[data-testid=open-privacy]');
+  await page.waitForSelector('[data-testid=legal-text-privacy]');
+  await page.click('[data-testid=legal-close]');
+  assert(await page.locator('.pub-footer a[href="#privacy"], .pub-footer a[href="#terms"]').count() === 0, 'the footer still links the texts');
   await ctx.close();
 });
 
@@ -5133,7 +5142,7 @@ await test('Operations and D-05 (10D): a student opening a section counts once i
     assert(await o.page.locator('[data-audit]').count() === 1, 'the action filter');
     // the privacy policy says it in general
     await go(s.page, '#privacy');
-    await s.page.waitForFunction((x) => document.querySelector('#main')?.textContent?.includes(x), tr('product.legal.privacy.s4.p').slice(-40), { timeout: 20000 });
+    await s.page.waitForFunction((x) => document.querySelector('#main')?.textContent?.includes(x), tr('product.legalText.privacy.s2p').slice(-40), { timeout: 20000 });
     await o.page.screenshot({ path: `${SHOTS}/97-ops-10d.png` });
     return 'counted, overview, reason required, read, closed, audited, policy';
   } finally {
