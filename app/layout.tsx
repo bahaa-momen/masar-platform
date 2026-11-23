@@ -33,10 +33,10 @@ export const metadata: Metadata = {
   twitter: { card: 'summary_large_image', images: ['/marketing/og.jpg'] },
   robots: { index: false, follow: false }, // test deployment (P2-9): not for search engines yet
   // Phase 11A — installable app: the manifest is app/manifest.ts; these are the icons and the iOS home-screen settings.
-  // The icons (2026-11-19, owner-approved): ?v=2 so browsers fetch the new ones; favicon-32 is the simplified mark for the tab.
+  // The icons (2026-11-23, owner-approved v3: ribbon M): ?v=3 so browsers fetch the new ones; favicon-32 is the simplified mark for the tab.
   icons: {
-    icon: [{ url: '/icons/favicon-32.png?v=2', sizes: '32x32', type: 'image/png' }, { url: '/icons/icon-192.png?v=2', sizes: '192x192', type: 'image/png' }],
-    apple: [{ url: '/icons/apple-touch-icon.png?v=2', sizes: '180x180' }],
+    icon: [{ url: '/icons/favicon-32.png?v=3', sizes: '32x32', type: 'image/png' }, { url: '/icons/icon-192.png?v=3', sizes: '192x192', type: 'image/png' }],
+    apple: [{ url: '/icons/apple-touch-icon.png?v=3', sizes: '180x180' }],
   },
   appleWebApp: { capable: true, title: brand.product.name.ar, statusBarStyle: 'default' },
 };

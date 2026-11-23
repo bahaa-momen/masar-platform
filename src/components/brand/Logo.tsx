@@ -6,7 +6,7 @@ export function LogoMark({ size = 36 }: { size?: number }) {
   // 2026-11-19 (owner): the product shows the approved app icon (public/icons, scripts/pwa-build.mjs); the
   // frozen Phase 1 preview keeps the provisional drawing below. Small sizes use the mark without the cap.
   if (useProductMode()) {
-    const src = size <= 48 ? '/icons/mark-96.png?v=2' : '/icons/icon-192.png?v=2';
+    const src = size <= 48 ? '/icons/mark-96.png?v=3' : '/icons/icon-192.png?v=3';
     return <img className="ui-logo-mark" src={src} width={size} height={size} alt="" aria-hidden="true" draggable={false} style={{ borderRadius: size <= 48 ? '24%' : '22.5%' }} />;
   }
   return (
