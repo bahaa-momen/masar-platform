@@ -12,3 +12,11 @@
 .mfa__note { font-size: var(--text-sm); color: var(--color-muted); }
 .mfa__form { display: flex; flex-direction: column; gap: var(--space-3); }
 .mfa__out { display: flex; justify-content: flex-start; }
+
+/* ---- Icon palette (C-1): the product admin wrapper. display: contents keeps the Phase 1 layout;
+ * the custom properties set on [data-mode="product"] (styles/tokens.css) still reach the admin. The
+ * sidebar keeps the icon's deep green in both modes (brand turns gold in dark mode). ---- */
+.pr-scope { display: contents; }
+.pr-scope[data-mode="product"] .ad-sidebar { background: var(--color-hero-mid); color: var(--color-hero-ink); }
+.pr-scope[data-mode="product"] .ad-nav__link:hover { background: var(--color-hero-glow); }
+.pr-scope[data-mode="product"] .ad-sidebar__foot { border-block-start-color: var(--color-hero-glow); }

@@ -185,3 +185,61 @@
   --shadow-soft: 0 1px 0 rgb(0 0 0 / 0.3);
   --shadow-lift: 0 10px 30px rgb(0 0 0 / 0.45);
 }
+
+/* ---- Icon palette (C-1, option ج, 2026-11-23): the real product only, emerald accent only ----
+ * Matches the v3 icon: cream ground, the icon's deep green for what matters, its gold as accent.
+ * Dark mode = the icon's deep green instead of near-black, cream text, gold for actions.
+ * Scoped to [data-mode="product"] (student app, public/login pages, admin wrapper), which the Phase 1
+ * preview never renders, so the preview is unchanged (G-1). Other accents keep their own colours. */
+:root[data-accent="emerald"] [data-mode="product"] {
+  --color-canvas: #f6f1e4;
+  --color-canvas-2: #eee6d2;
+  --color-hairline: #e3d8bd;
+  --color-hairline-strong: #cdbe98;
+  --color-surface: #fffdf7;
+  --color-muted: #4f5a52;
+  --color-line-strong: #7d806c;
+  --color-brand: #0b4532;
+  --color-brand-hover: #083626;
+  --color-brand-soft: #e2eadb;
+  --color-hero: #0b4532;
+  --color-hero-deep: #062a1f;
+  --color-hero-mid: #0b4532;
+  --color-hero-glow: #12573f;
+  --color-orbit: #d4a24c;
+  --color-hero-gold: #e2b65c;
+  --color-gold-line: #d4a24c;
+  --color-gold-soft: #f6ead0;
+  --color-night: #06301f;
+  --color-night-2: #0b4532;
+  --color-ivory: #f6f1e4;
+}
+:root[data-mode="dark"][data-accent="emerald"] [data-mode="product"] {
+  --color-bg: #052a20;
+  --color-canvas: #052a20;
+  --color-canvas-2: #083528;
+  --color-surface: #0a3a2c;
+  --color-surface-2: #0d4434;
+  --color-hairline: #155240;
+  --color-hairline-strong: #1f6550;
+  --color-line: #155240;
+  --color-line-strong: #6f9a86;
+  --color-ink: #f4ebd0;
+  --color-muted: #c9c3a8;
+  --color-brand: #d4a24c;
+  --color-brand-hover: #e2b765;
+  --color-brand-soft: #2c3d22;
+  --color-on-brand: #1a1305;
+  --color-gold: #e2b965;
+  --color-gold-soft: #2f3a1e;
+  --color-hero: #03211a;
+  --color-hero-deep: #021a14;
+  --color-hero-mid: #063326;
+  --color-hero-glow: #0a3e2f;
+  --color-hero-muted: #e6dcbc;
+  --color-orbit: #e2b965;
+  --color-night: #031d15;
+  --color-night-2: #06301f;
+  --color-ivory: #072f23;
+  --color-focus: #e2b965;
+}

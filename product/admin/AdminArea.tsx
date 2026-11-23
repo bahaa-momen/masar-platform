@@ -21,11 +21,13 @@ const LATER = {} as const;
 /** Phase 2 admin dashboard: two-step verification first (D-09), then the 1E dashboard on real data. */
 export function AdminArea() {
   return (
+    <div className="pr-scope" data-mode="product">
     <MfaGate>
       <AdminApp Provider={LiveAdminStoreProvider} live later={LATER} StaffActions={StaffMfaReset}
         StudentStorage={StudentStorage} StorageQuotaSetting={StorageQuotaSetting} PublicLibrary={PublicLibrary} Announcements={Announcements} StudentAvatar={StudentAvatar} AiSettings={AiSettings} StudentAi={StudentAi}
         TicketExtras={TicketExtras} TicketCategories={TicketCategories} StudentExceptional={StudentExceptional} OpsNumbers={OpsNumbers} DeletionRequests={DeletionRequests} AccessPage={AccessPage} StudentDeletionStart={StudentDeletionStart}
         Pricing={Pricing} PlanPicker={PlanPicker} />
     </MfaGate>
+    </div>
   );
 }
