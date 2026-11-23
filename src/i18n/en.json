@@ -4919,7 +4919,7 @@
         }
       },
       "search": {
-        "open": "Search everything",
+        "open": "Search",
         "title": "Search",
         "label": "Search",
         "hint": "In your courses, lectures, tasks, exams, appointments, files (by name, tags and inside their content), cards, questions, the public library and your ideas.",
