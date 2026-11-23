@@ -40,9 +40,9 @@ insert into public.notification_settings (owner, quiet_on) values (tests.id('dan
 insert into public.tasks (owner, title, due_at) values
   (tests.id('dana'), 'مهمة قريبة 11E', '2026-11-20 15:00+00'),   -- in 5 h (within 24 h)
   (tests.id('dana'), 'مهمة بعيدة 11E', '2026-11-25 15:00+00');   -- in 5 days
-set session_replication_role = replica; -- 12D: the dates are fixed in the past now; skip only the "not in the past" check of the app
+alter table public.reminders disable trigger reminders_row; -- 12D: the fixture dates are in the past now; skip only the "not in the past" check
 insert into public.reminders (owner, remind_at, note) values (tests.id('dana'), '2026-11-20 09:55+00', 'راجع الفصل الثالث 11E');
-set session_replication_role = origin;
+alter table public.reminders enable trigger reminders_row;
 select tests.ok((select count(*) from private.push_due('2026-11-20 10:00+00') d where d.student_id = tests.id('dana') and d.kind = 'task_due' and d.title = 'مهمة قريبة 11E' and d.n = 5) = 1,
   '11E: a task due within her hours is due now, with the hours left');
 select tests.ok((select count(*) from private.push_due('2026-11-20 10:00+00') d where d.title = 'مهمة بعيدة 11E') = 0, '11E: a task due later is not');
@@ -66,9 +66,9 @@ reset role;
 
 -- quiet hours (Q-100 a): 23:00–07:00 in her time zone; held back, sent afterwards while still due
 update public.notification_settings set quiet_on = true, quiet_from = 1380, quiet_to = 420 where owner = tests.id('dana');
-set session_replication_role = replica; -- 12D: the dates are fixed in the past now; skip only the "not in the past" check of the app
+alter table public.reminders disable trigger reminders_row; -- 12D: the fixture dates are in the past now; skip only the "not in the past" check
 insert into public.reminders (owner, remind_at, note) values (tests.id('dana'), '2026-11-20 22:00+00', 'تذكير ليلي 11E'); -- 00:00 in Hebron
-set session_replication_role = origin;
+alter table public.reminders enable trigger reminders_row;
 set role service_role;
 select tests.ok((select count(*) from public.svc_push_take((select s from t11e where k = 'token'), '2026-11-20 22:05+00') x where x.title = 'تذكير ليلي 11E') = 0, 'Q-100 a: nothing during quiet hours');
 select tests.ok((select count(*) from public.svc_push_take((select s from t11e where k = 'token'), '2026-11-21 05:05+00') x where x.title = 'تذكير ليلي 11E') = 1, 'Q-100 a: sent once they end (07:05 in Hebron)');
