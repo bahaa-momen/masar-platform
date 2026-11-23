@@ -10,7 +10,7 @@ import { appHref } from '../../../src/features/app/nav';
 import { AcademicProvider, useAcademic } from '../courses/AcademicProvider';
 import { AcademicGate } from '../courses/parts';
 import {
-  createFolder, deleteFiles, deleteFolder, toAcademicError, updateFile, updateFolder,
+  createFolder, deleteFiles, deleteFolder, trashFiles, toAcademicError, updateFile, updateFolder,
   type AcademicData, type LibFile, type LibFolder,
 } from '../courses/api';
 import { useLectureName } from '../schedule/parts';
@@ -390,8 +390,9 @@ function DeleteDialog({ dialog, data, onClose }: { dialog: Dialog; data: Academi
     if (busy || writeReason) return;
     setBusy(true);
     const code = await act(async () => {
-      if (file) await deleteFiles([file]);
-      else if (folder) { if (unique.length) await deleteFiles(unique); await deleteFolder(folder.id); }
+      // Phase 13A: to the bin (7 days); a folder takes its sub-folders and files along in one batch.
+      if (file) await trashFiles([file.id]);
+      else if (folder) await deleteFolder(folder.id);
     }, t(`${LB}.toast.deleted`));
     setBusy(false);
     if (!code) onClose();

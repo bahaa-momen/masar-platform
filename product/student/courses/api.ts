@@ -584,7 +584,7 @@ export async function updateSemester(id: string, s: Partial<SemesterInput>): Pro
   return toSemester(one(await run(browserClient().from('semesters').update(semesterRow(s)).eq('id', id).select(SEM_COLS)) as Row[]));
 }
 export async function deleteSemester(id: string): Promise<void> {
-  one(await run(browserClient().from('semesters').delete().eq('id', id).select('id')) as Row[]);
+  await toTrash('semesters', [id]);
 }
 
 export async function createCourse(c: CourseInput): Promise<Course> {
@@ -594,7 +594,7 @@ export async function updateCourse(id: string, c: Partial<Course>): Promise<Cour
   return toCourse(one(await run(browserClient().from('courses').update(courseRow(c)).eq('id', id).select(COURSE_COLS)) as Row[]));
 }
 export async function deleteCourse(id: string): Promise<void> {
-  one(await run(browserClient().from('courses').delete().eq('id', id).select('id')) as Row[]);
+  await toTrash('courses', [id]);
 }
 
 export async function createSpecialization(name: string): Promise<Specialization> {
@@ -722,7 +722,7 @@ export async function createRecordedLectures(list: RecordedLecture[]): Promise<n
   return (await run(browserClient().from('lectures').insert(rows).select('id')) as Row[]).length;
 }
 export async function deleteLecture(id: string): Promise<void> {
-  one(await run(browserClient().from('lectures').delete().eq('id', id).select('id')) as Row[]);
+  await toTrash('lectures', [id]);
 }
 
 // ------------------------------------------------------------------ Phase 3B-2: tasks, exams, events, recurrence
@@ -837,7 +837,7 @@ export async function updateTask(id: string, p: TaskPatch): Promise<Task> {
 }
 export async function deleteTask(id: string): Promise<void> {
   if (isTemp(id)) { if (!(await dropTemp(id))) throw new AcademicError('notFound'); return; }
-  one(await run(browserClient().from('tasks').delete().eq('id', id).select('id')) as Row[]);
+  await toTrash('tasks', [id]);
 }
 /** Only the fields a task write may carry, as plain data for the outbox. */
 function taskFields(p: TaskPatch & { status?: TaskStatus }): TaskFields {
@@ -870,7 +870,7 @@ export async function updateExam(id: string, e: Partial<Omit<ExamInput, 'courseI
   return toExam(one(await run(browserClient().from('exams').update(examRow(e)).eq('id', id).select(EXAM_COLS)) as Row[]));
 }
 export async function deleteExam(id: string): Promise<void> {
-  one(await run(browserClient().from('exams').delete().eq('id', id).select('id')) as Row[]);
+  await toTrash('exams', [id]);
 }
 
 const eventRow = (e: EventPatch): Row => {
@@ -894,7 +894,7 @@ export async function updateEvent(id: string, e: EventPatch): Promise<CalEvent> 
   return toEvent(one(await run(browserClient().from('calendar_events').update(eventRow(e)).eq('id', id).select(EVENT_COLS)) as Row[]));
 }
 export async function deleteEvent(id: string): Promise<void> {
-  one(await run(browserClient().from('calendar_events').delete().eq('id', id).select('id')) as Row[]);
+  await toTrash('calendar_events', [id]);
 }
 
 /**
@@ -1289,9 +1289,9 @@ export async function updateFolder(id: string, p: { name?: string; parentId?: st
   if (p.parentId !== undefined) row.parent_id = p.parentId;
   return toFolder(one(await run(browserClient().from('library_folders').update(row).eq('id', id).select(FOLDER_COLS)) as unknown as Row[]));
 }
-/** Deletes a folder (its sub-folders go with it); its files must already be deleted (deleteFiles). */
+/** Phase 13A: the folder, its sub-folders and every file inside go to the bin together (one batch). */
 export async function deleteFolder(id: string): Promise<void> {
-  one(await run(browserClient().from('library_folders').delete().eq('id', id).select('id')) as Row[]);
+  await toTrash('library_folders', [id]);
 }
 
 /** Step 1 of an upload: the file row, 'uploading'; the database decides where its object goes. */
@@ -1336,7 +1336,8 @@ export async function updateFile(id: string, p: { name?: string; folderId?: stri
 }
 /**
  * Q-39 (a): deletes for real — the objects first (so nothing stays stored unseen), then the rows.
- * If removing the objects fails, nothing is deleted from the list and the error is shown.
+ * Phase 13A: only for uploads that never finished (no object to keep); what the student deletes goes
+ * to the bin (trashFiles) and its object is removed when the bin is emptied.
  */
 export async function deleteFiles(list: Array<Pick<LibFile, 'id' | 'storagePath'>>): Promise<void> {
   const db = browserClient();
@@ -1347,6 +1348,46 @@ export async function deleteFiles(list: Array<Pick<LibFile, 'id' | 'storagePath'
     await run(db.from('files').delete().in('id', part.map((f) => f.id)).select('id'));
   }
 }
+/** Phase 13A: the student's own delete — the files go to the bin for 7 days. */
+export async function trashFiles(ids: string[]): Promise<void> {
+  for (let i = 0; i < ids.length; i += 500) await toTrash('files', ids.slice(i, i + 500));
+}
+
+// ------------------------------------------------------------------ Phase 13A: the bin (Q-134 a)
+
+export type TrashKind = 'semesters' | 'courses' | 'lectures' | 'tasks' | 'exams' | 'calendar_events' | 'quick_notes'
+  | 'flashcard_decks' | 'flashcards' | 'practice_questions' | 'files' | 'library_folders';
+export interface TrashBatch { id: string; kind: TrashKind; title: string; itemCount: number; rowCount: number; filePaths: string[]; fileBytes: number; deletedAt: string; expiresAt: string }
+/** Deletes her rows of one kind; the database keeps a copy for 7 days (with what went along with them). */
+async function toTrash(kind: TrashKind, ids: string[]): Promise<string> {
+  return String(await run(browserClient().rpc('trash_delete', { p_kind: kind, p_ids: ids })));
+}
+const toBatch = (r: Row): TrashBatch => ({
+  id: String(r.id), kind: String(r.kind) as TrashKind, title: String(r.title ?? ''), itemCount: Number(r.item_count), rowCount: Number(r.row_count),
+  filePaths: Array.isArray(r.file_paths) ? (r.file_paths as unknown[]).map(String) : [], fileBytes: Number(r.file_bytes ?? 0),
+  deletedAt: String(r.deleted_at), expiresAt: String(r.expires_at),
+});
+/** Her bin, newest first (expired batches included: the page purges them). */
+export async function listTrash(): Promise<TrashBatch[]> {
+  const rows = await run(browserClient().from('trash_batches')
+    .select('id,kind,title,item_count,row_count,file_paths,file_bytes,deleted_at,expires_at').order('deleted_at', { ascending: false }).limit(500)) as Row[];
+  return rows.map(toBatch);
+}
+/** Puts a batch back; `skipped` = rows that could not return (e.g. a reminder whose time has passed). */
+export async function restoreTrash(id: string): Promise<{ restored: number; skipped: number }> {
+  const r = await run(browserClient().rpc('trash_restore', { p_batch: id })) as Row;
+  return { restored: Number(r?.restored ?? 0), skipped: Number(r?.skipped ?? 0) };
+}
+/** Deletes a batch for ever: its stored files first (if removing them fails, nothing is purged). */
+export async function purgeTrash(b: Pick<TrashBatch, 'id' | 'filePaths'>): Promise<void> {
+  const db = browserClient();
+  for (let i = 0; i < b.filePaths.length; i += 500) {
+    const { error } = await db.storage.from(BUCKET).remove(b.filePaths.slice(i, i + 500));
+    if (error) throw toAcademicError(error);
+  }
+  await run(db.rpc('trash_purge', { p_batch: b.id }));
+}
+
 /** A short-lived signed link (5 minutes) to view, or to download under the file's own name. */
 export async function signedLink(f: Pick<LibFile, 'storagePath' | 'name'> & { id?: string }, download: boolean): Promise<string> {
   // Phase 11B (Q-96 a): a file the student kept on this device opens from the device, with or without a connection.
@@ -1624,7 +1665,7 @@ export async function updateDeck(id: string, d: Partial<DeckInput> & { archivedA
 }
 /** Deletes the deck with its cards and their review log (the database cascades). */
 export async function deleteDeck(id: string): Promise<void> {
-  one(await run(browserClient().from('flashcard_decks').delete().eq('id', id).select('id')) as Row[]);
+  await toTrash('flashcard_decks', [id]);
 }
 
 const cardRow = (c: Partial<CardInput>): Row => {
@@ -1646,7 +1687,7 @@ export async function updateCard(id: string, c: Partial<CardInput>): Promise<voi
   one(await run(browserClient().from('flashcards').update(cardRow(c)).eq('id', id).select('id')) as Row[]);
 }
 export async function deleteCards(ids: string[]): Promise<void> {
-  for (let i = 0; i < ids.length; i += 500) await run(browserClient().from('flashcards').delete().in('id', ids.slice(i, i + 500)).select('id'));
+  for (let i = 0; i < ids.length; i += 500) await toTrash('flashcards', ids.slice(i, i + 500));
 }
 /**
  * One answer: the card's new schedule and one log line, together (public.flashcard_review).
@@ -1718,7 +1759,7 @@ export async function updateQuestion(id: string, q: Partial<QuestionInput>): Pro
 }
 /** Deletes the question with its answers (the database cascades). */
 export async function deleteQuestion(id: string): Promise<void> {
-  one(await run(browserClient().from('practice_questions').delete().eq('id', id).select('id')) as Row[]);
+  await toTrash('practice_questions', [id]);
 }
 export async function startAttempt(a: Pick<Attempt, 'scope' | 'courseId' | 'examId' | 'questionCount'>): Promise<Attempt> {
   return toAttempt(await run(browserClient().from('practice_attempts')
@@ -1994,7 +2035,7 @@ export async function updateQuickNote(id: string, p: { body?: string; taskId?: s
 }
 export async function deleteQuickNote(id: string): Promise<void> {
   if (isTemp(id)) { if (!(await dropTemp(id))) throw new AcademicError('notFound'); return; }
-  one(await run(browserClient().from('quick_notes').delete().eq('id', id).select('id')) as Row[]);
+  await toTrash('quick_notes', [id]);
 }
 export async function loadTemplates(): Promise<UserTemplate[]> {
   return (await loadAll('user_templates', TEMPLATE_COLS, 100)).map(toTemplate).sort((a, b) => a.name.localeCompare(b.name));

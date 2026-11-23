@@ -2253,15 +2253,15 @@
           "unsaved": "Unsaved changes."
         },
         "delete": {
-          "courseTitle": "Delete the course “{name}” permanently?",
-          "courseDesc": "The course and all its details and notes will be deleted, with its timetable slots, lectures and exams, and cannot be recovered. Its tasks stay, without a course. To only hide it, archive it.",
-          "confirm": "I understand that deleting is permanent and cannot be undone",
+          "courseTitle": "Delete the course “{name}”?",
+          "courseDesc": "The course moves to “Deleted items” with its timetable slots, lectures and exams; you can restore it as it was within 7 days, then it is deleted for good. Its tasks stay, without a course (and link back if you restore it). To only hide it, archive it.",
+          "confirm": "I understand it is deleted for good after 7 days in “Deleted items”",
           "confirmRequired": "Tick the confirmation box first.",
-          "action": "Delete permanently",
+          "action": "Delete",
           "archiveInstead": "Archive instead",
           "cancel": "Cancel",
-          "semesterTitle": "Delete the semester “{name}” permanently?",
-          "semesterDesc": "The semester has no courses; only it and its notes will be deleted, and this cannot be undone.",
+          "semesterTitle": "Delete the semester “{name}”?",
+          "semesterDesc": "The semester has no courses. It moves with its notes to “Deleted items”; you can restore it within 7 days.",
           "specTitle": "Delete the specialization “{name}”?",
           "specDesc": "No course is deleted: its courses ({n}) become “No specialization”.",
           "specAction": "Delete specialization"
@@ -2271,7 +2271,7 @@
           "saved": "Changes saved.",
           "archived": "Course archived.",
           "unarchived": "Course restored from the archive.",
-          "deleted": "Course deleted permanently.",
+          "deleted": "Course moved to “Deleted items” (7 days).",
           "semesterCreated": "Semester created.",
           "semesterSaved": "Semester saved.",
           "semesterDeleted": "Semester deleted.",
@@ -2667,7 +2667,7 @@
         },
         "delete": {
           "title": "Delete {name}",
-          "desc": "The lecture and its notes will be deleted for good. If you only want it not to count, cancel it instead.",
+          "desc": "The lecture and its notes move to “Deleted items” for 7 days, then are deleted for good. If you only want it not to count, cancel it instead.",
           "cancelInstead": "Cancel the lecture instead"
         },
         "toast": {
@@ -2864,7 +2864,7 @@
         },
         "delete": {
           "title": "Delete “{title}”?",
-          "desc": "The task will be deleted for good. To only hide it, archive it.",
+          "desc": "The task moves to “Deleted items” for 7 days, then is deleted for good. To only hide it, archive it.",
           "archiveInstead": "Archive it instead",
           "oneDesc": "Only this time is deleted from the series, and series edits will not bring it back.",
           "series": "Delete the whole series: its repeats from today on that you have not touched ({n}). The others stay as ordinary tasks."
@@ -2984,7 +2984,7 @@
         },
         "delete": {
           "title": "Delete {name}?",
-          "desc": "The exam and its details will be deleted for good. Its preparation tasks stay, no longer linked to the exam."
+          "desc": "The exam and its details move to “Deleted items” for 7 days. Its preparation tasks stay, unlinked (and link back if you restore it)."
         },
         "toast": {
           "created": "Exam added.",
@@ -3048,7 +3048,7 @@
         "cancelled": "Cancelled",
         "delete": {
           "title": "Delete “{title}”?",
-          "desc": "The event will be deleted for good.",
+          "desc": "The event moves to “Deleted items” for 7 days, then is deleted for good.",
           "cancelInstead": "Cancel it instead",
           "oneDesc": "Only this time is deleted from the series, and series edits will not bring it back.",
           "series": "Delete the whole series: its repeats from today on that you have not touched ({n}). The others stay as ordinary events."
@@ -4163,8 +4163,8 @@
         "moveHint": "A folder cannot go inside itself, and folders go {n} levels deep at most.",
         "deleteFileTitle": "Delete “{name}”",
         "deleteFolderTitle": "Delete folder “{name}”",
-        "deleteFileText": "The file will be deleted from storage for good. It cannot be recovered.",
-        "deleteFolderText": "The folder and everything in it will be deleted for good: {files} files and {folders} sub-folders. It cannot be recovered.",
+        "deleteFileText": "The file moves to “Deleted items” for 7 days, then is removed from storage for good. Until then you can restore it.",
+        "deleteFolderText": "The folder and everything in it move to “Deleted items” together: {files} files and {folders} sub-folders. You can restore it whole within 7 days.",
         "folderCount": "{n} sub-folders · {files} files",
         "folderGone": "This folder was not found — maybe it was deleted. This is the top of the library.",
         "unfinished": "Upload not finished",
@@ -4217,7 +4217,7 @@
           "folderCreated": "Folder created.",
           "renamed": "Renamed.",
           "moved": "Moved.",
-          "deleted": "Deleted for good."
+          "deleted": "Moved to “Deleted items” (7 days)."
         },
         "v": {
           "required": "Type a name.",
@@ -4435,7 +4435,7 @@
           "counts": "Cards: {total} · Due: {due} · New: {fresh}",
           "delete": "Delete",
           "deleteTitle": "Delete the deck “{name}”?",
-          "deleteDesc": "The deck, its cards ({n}) and their review log will be deleted for good. You can archive it instead.",
+          "deleteDesc": "The deck, its cards ({n}) and their review log move to “Deleted items” for 7 days. You can archive it instead.",
           "notFound": "Deck not found",
           "notFoundDesc": "It may have been deleted. Go back to the list of decks."
         },
@@ -4457,7 +4457,7 @@
           "none": "No cards in this deck yet. Add a card, or paste several at once.",
           "noMatch": "No cards match the search.",
           "deleteTitle": "Delete the card?",
-          "deleteDesc": "The card and its review log will be deleted for good."
+          "deleteDesc": "The card and its review log move to “Deleted items” for 7 days."
         },
         "bulk": {
           "open": "Paste several cards",
@@ -4609,7 +4609,7 @@
           "modelHint": "You compare your answer with it and grade yourself after answering.",
           "explanation": "Explanation (optional)",
           "deleteTitle": "Delete the question?",
-          "deleteDesc": "The question and all your answers to it will be deleted for good.",
+          "deleteDesc": "The question and all your answers to it move to “Deleted items” for 7 days.",
           "toast": {
             "added": "Question added.",
             "saved": "Question saved.",
@@ -5015,8 +5015,8 @@
           "emptyTitle": "The box is empty",
           "emptyDesc": "Write the first idea above.",
           "deleteTitle": "Delete the idea",
-          "deleteDesc": "This idea is deleted for good.",
-          "deleteKeepsTask": "This idea is deleted for good. The task you made from it stays.",
+          "deleteDesc": "This idea moves to “Deleted items” for 7 days.",
+          "deleteKeepsTask": "This idea moves to “Deleted items” for 7 days. The task you made from it stays.",
           "text": "Text"
         },
         "verse": {
@@ -5714,6 +5714,50 @@
         "ended": "The view has ended",
         "endedDesc": "The access window ended or the page was reloaded. Go back to the dashboard.",
         "back": "Back to the dashboard"
+      },
+      "trash": {
+        "open": "Deleted items (7 days)",
+        "title": "Deleted items",
+        "desc": "What you delete stays here for 7 days: restore it as it was, or delete it for good now. After 7 days it is deleted for good on its own.",
+        "back": "Back to settings",
+        "loading": "Loading…",
+        "error": "Could not load deleted items.",
+        "empty": "Nothing in deleted items",
+        "emptyDesc": "What you delete from your courses, tasks, files and more stays here for 7 days before it is deleted for good.",
+        "listTitle": "Deleted items ({n})",
+        "emptyAll": "Delete all for good",
+        "untitled": "Untitled",
+        "more": "and {n} more",
+        "deletedAt": "Deleted {date}",
+        "daysLeft": "{n} days left",
+        "withRelated": "with {n} related items",
+        "restore": "Restore",
+        "purge": "Delete for good",
+        "purgeNow": "Delete for good now",
+        "cancel": "Cancel",
+        "confirmTitle": "Delete for good?",
+        "confirmDesc": "This item and what came with it will be deleted for good now, with its files in storage. This cannot be undone.",
+        "confirmAllTitle": "Delete all deleted items for good?",
+        "confirmAllDesc": "The items ({n}) and what came with them will be deleted for good now, with their files in storage. This cannot be undone.",
+        "skipped": "Restored, but {n} related things could not come back (e.g. a reminder whose time passed, or a duplicate name).",
+        "toast": {
+          "restored": "Restored.",
+          "purged": "Deleted for good."
+        },
+        "kinds": {
+          "semesters": "Semester",
+          "courses": "Course",
+          "lectures": "Lecture",
+          "tasks": "Task",
+          "exams": "Exam",
+          "calendar_events": "Event",
+          "quick_notes": "Idea",
+          "flashcard_decks": "Deck",
+          "flashcards": "Card",
+          "practice_questions": "Question",
+          "files": "File",
+          "library_folders": "Folder"
+        }
       }
     },
     "settings": {
