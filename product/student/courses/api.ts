@@ -2054,27 +2054,29 @@ export interface PersonalSpace {
   homeOrder: string[]; homeHidden: string[]; navOrder: string[];
   motivation: string; tasksView: 'open' | 'today' | 'week' | 'all'; calendarView: 'month' | 'week' | 'day';
   showVerses: boolean; showTip: boolean;
+  /** Phase 13D: she hid «start here» on the home page */
+  startHidden: boolean;
 }
 export type PersonalSpaceInput = Omit<PersonalSpace, 'id'>;
 export const DEFAULT_SPACE: PersonalSpace = {
-  id: null, homeOrder: [], homeHidden: [], navOrder: [], motivation: '', tasksView: 'open', calendarView: 'month', showVerses: true, showTip: true,
+  id: null, homeOrder: [], homeHidden: [], navOrder: [], motivation: '', tasksView: 'open', calendarView: 'month', showVerses: true, showTip: true, startHidden: false,
 };
 export interface DailyTip { id: string; body: string; occasion: 'general' | 'ramadan' | 'semester_start' | 'exams' }
 export const DISPLAY_NAME_MAX = 120;
 export const AVATAR_MAX_BYTES = 1048576;
 
-const SPACE_COLS = 'id,home_order,home_hidden,nav_order,motivation,tasks_view,calendar_view,show_verses,show_tip';
+const SPACE_COLS = 'id,home_order,home_hidden,nav_order,motivation,tasks_view,calendar_view,show_verses,show_tip,start_hidden';
 const strs = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
 const toSpace = (r: Row): PersonalSpace => ({
   id: String(r.id), homeOrder: strs(r.home_order), homeHidden: strs(r.home_hidden), navOrder: strs(r.nav_order),
   motivation: String(r.motivation ?? ''),
   tasksView: (['open', 'today', 'week', 'all'].includes(String(r.tasks_view)) ? r.tasks_view : 'open') as PersonalSpace['tasksView'],
   calendarView: (['month', 'week', 'day'].includes(String(r.calendar_view)) ? r.calendar_view : 'month') as PersonalSpace['calendarView'],
-  showVerses: r.show_verses !== false, showTip: r.show_tip !== false,
+  showVerses: r.show_verses !== false, showTip: r.show_tip !== false, startHidden: r.start_hidden === true,
 });
 const spaceRow = (v: PersonalSpaceInput): Row => ({
   home_order: v.homeOrder, home_hidden: v.homeHidden, nav_order: v.navOrder, motivation: v.motivation.trim(),
-  tasks_view: v.tasksView, calendar_view: v.calendarView, show_verses: v.showVerses, show_tip: v.showTip,
+  tasks_view: v.tasksView, calendar_view: v.calendarView, show_verses: v.showVerses, show_tip: v.showTip, start_hidden: v.startHidden === true,
 });
 
 export async function loadSpace(): Promise<PersonalSpace> {

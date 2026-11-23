@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { HelpLink } from '../help/HelpPage';
 import type { ChangeEvent, ReactNode } from 'react';
 import { useApp } from '../../../src/i18n/I18nProvider';
 import { Badge, Button, Card, Select, TextField } from '../../../src/components/ui';
@@ -62,7 +63,7 @@ function GradesPages({ rest, data }: { rest: string[]; data: AcademicData }) {
   ));
   return (
     <>
-      <PageHeader title={t('student.nav.grades')} description={t(`${G}.desc`)} />
+      <PageHeader title={t('student.nav.grades')} description={<>{t(`${G}.desc`)} <HelpLink topic="grades" /></>} />
       <p className="gr-disclaimer" role="note" data-testid="grades-disclaimer"><Icon name="info" size={16} /> {t(`${G}.disclaimer`)}</p>
       <RoutedTabs label={t(`${G}.tabs.label`)} selected={tab} hrefFor={(id) => (id === 'overview' ? appHref('grades') : appHref('grades', id))}
         items={[

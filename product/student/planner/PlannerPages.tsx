@@ -1,4 +1,5 @@
 import { useLayoutEffect, useState } from 'react';
+import { HelpLink } from '../help/HelpPage';
 import type { ChangeEvent, FormEvent, ReactNode } from 'react';
 import { useApp } from '../../../src/i18n/I18nProvider';
 import { Badge, Button, Card, Progress, Select, Stat, TextArea, Table } from '../../../src/components/ui';
@@ -68,7 +69,7 @@ function PlannerPages({ rest, data }: { rest: string[]; data: AcademicData }) {
   ));
   return (
     <>
-      <PageHeader title={t('student.nav.planner')} description={t(`${P}.desc`)} />
+      <PageHeader title={t('student.nav.planner')} description={<>{t(`${P}.desc`)} <HelpLink topic="planner" /></>} />
       <RoutedTabs label={t(`${P}.tabs.label`)} selected={tab} hrefFor={(id) => (id === 'overview' ? appHref('planner') : appHref('planner', id))}
         items={[
           { id: 'overview', label: t(`${P}.tabs.overview`), content: needSem(sem && <Overview data={data} sem={sem} />) },

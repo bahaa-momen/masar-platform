@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { HelpLink } from '../help/HelpPage';
 import type { ChangeEvent, DragEvent, FormEvent } from 'react';
 import { useApp } from '../../../src/i18n/I18nProvider';
 import { Badge, Button, Card, IconButton, Modal, Progress, Select, TextField, useToast } from '../../../src/components/ui';
@@ -153,7 +154,7 @@ function Library({ data, folderId: asked, view, open }: { data: AcademicData; fo
   const pct = Math.min(100, Math.round((used / quota) * 1000) / 10);
   return (
     <>
-      <PageHeader title={t('student.nav.library')} description={t(`${LB}.desc`)}
+      <PageHeader title={t('student.nav.library')} description={<>{t(`${LB}.desc`)} <HelpLink topic="library" /></>}
         actions={<>
           <Button icon="plus" onClick={() => setDialog({ kind: 'folder' })} disabledReason={writeReason ?? (canAddFolder(data.folders, folderId) ? undefined : t(`${LB}.v.depth`, { n: MAX_DEPTH }))} data-testid="add-folder">{t(`${LB}.newFolder`)}</Button>
           <Button variant="primary" icon="upload" onClick={() => picker.current?.click()} disabledReason={writeReason ?? (busy ? t(`${LB}.upload.busy`) : undefined)} data-testid="upload-open">{t(`${LB}.upload.button`)}</Button>

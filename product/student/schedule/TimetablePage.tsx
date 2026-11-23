@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { HelpLink } from '../help/HelpPage';
 import type { ChangeEvent, CSSProperties } from 'react';
 import { useApp } from '../../../src/i18n/I18nProvider';
 import { Badge, Button, Modal, RadioGroup, Segmented, Select } from '../../../src/components/ui';
@@ -171,7 +172,7 @@ export function TimetablePage({ data }: { data: AcademicData }) {
   const n = (x: number) => formatNumber(x, fmt);
 
   const header = (
-    <PageHeader title={t('student.nav.timetable')} description={t(`${T}.desc`)}
+    <PageHeader title={t('student.nav.timetable')} description={<>{t(`${T}.desc`)} <HelpLink topic="timetable" /></>}
       actions={<div className="pc-actions">
         <a className="ui-btn ui-btn--secondary ui-btn-link" href={appHref('calendar', 'week', today)}><span className="ui-btn__label">{t('student.timetable.toCalendar')}</span></a>
         <Button variant="primary" icon="plus" disabledReason={addReason} onClick={() => setForm({ open: true })} data-testid="add-entry">{t(`${T}.add`)}</Button>

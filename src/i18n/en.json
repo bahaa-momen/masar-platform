@@ -5760,6 +5760,80 @@
           "files": "File",
           "library_folders": "Folder"
         }
+      },
+      "help": {
+        "open": "Help: how do I use MADAR?",
+        "title": "Help",
+        "desc": "Short answers about every part of MADAR. Tap a question to see the answer.",
+        "back": "Back to settings",
+        "how": "How?",
+        "more": "Didn't find your answer?",
+        "support": "Contact support",
+        "start": {
+          "title": "Start here",
+          "desc": "{done} of {total} steps done to make MADAR ready for you.",
+          "hide": "Hide",
+          "go": "Start",
+          "done": "done",
+          "semester": "Add your semester",
+          "courses": "Add your courses",
+          "timetable": "Add your classes to the weekly timetable",
+          "task": "Add your first task"
+        },
+        "t": {
+          "start": {
+            "q": "Where do I start?",
+            "a": "Add your semester from “Courses” → “Semesters”, then add your courses.\nThen add each course's classes in the “Weekly timetable”; your lectures then appear by themselves in the calendar and on the home page."
+          },
+          "timetable": {
+            "q": "How do I add my classes to the timetable?",
+            "a": "In “Weekly timetable” tap “Add class”, then choose the course, the day and the start and end times.\nEach class creates its coming lectures. If the time changes, edit the class: the coming lectures you have not touched change too."
+          },
+          "tasks": {
+            "q": "How do I follow my tasks and exams?",
+            "a": "Add a task with the “+” button at the top or from “Tasks”, with its due time, priority and course.\nAdd exams in “Exams”; the countdown to the next one shows on the home page. Overdue tasks show in red."
+          },
+          "planner": {
+            "q": "What is the “Semester planner” for?",
+            "a": "You set the semester's goals and a plan for each week (what to study and when), then compare the plan with what you actually did.\nStart with this week's plan: add short items for each course."
+          },
+          "focus": {
+            "q": "How do I use “Focus sessions”?",
+            "a": "Choose the course and tap “Start”. The timer counts your study time (Pomodoro style if you like), and you can pause it.\nEvery session is saved in your history and in “Progress”."
+          },
+          "grades": {
+            "q": "How do I compute my GPA and what I need in the final?",
+            "a": "Choose your university's grading system, then add each course's components and weights (quizzes, midterm, final) and your marks.\n“What do I need in the final?” computes the mark you need for your target; the GPA is computed from the course credits."
+          },
+          "library": {
+            "q": "How do I organise my files in the library?",
+            "a": "Upload from “Library” → “Upload”, sort into folders, add tags or link the file to a course or lecture.\nSearch finds a file by its name and tags, and by its content when it is a PDF or text."
+          },
+          "review": {
+            "q": "How do I review with cards and questions?",
+            "a": "Create a deck for each course and add question-and-answer cards. “Today's review” shows only the cards that are due; the more you answer right, the further apart they come.\nThe question bank gives you a short quiz and shows your weak points."
+          },
+          "notify": {
+            "q": "How do reminders reach me?",
+            "a": "The bell at the top lists your notifications (tasks due soon, exams, support replies).\nTo get them on your device: “Notifications” → “Notifications on this device” → “Turn on”. You can set quiet hours."
+          },
+          "offline": {
+            "q": "Does MADAR work without internet?",
+            "a": "Install the app from “Settings” → “Install the app”, then turn on “Work offline”.\nYou then see what you opened before, and can add tasks and ideas that are sent when the connection returns."
+          },
+          "trash": {
+            "q": "I deleted something by mistake. How do I get it back?",
+            "a": "Everything you delete goes to “Settings” → “Deleted items” for 7 days.\nTap “Restore” and it comes back as it was, with everything that went with it. After 7 days it is deleted for good."
+          },
+          "subscription": {
+            "q": "How do I renew my subscription?",
+            "a": "Open “My subscription” and tap the WhatsApp button to arrange the payment with the MADAR team; then your subscription is activated.\nWhen a subscription ends your data is not deleted: it stays readable for 72 hours and comes back whole when you renew."
+          },
+          "privacy": {
+            "q": "Who sees my data?",
+            "a": "Your study content is yours alone; the team does not see it.\nYou can export all your data or request account deletion from “Settings” → “My data and privacy”."
+          }
+        }
       }
     },
     "settings": {

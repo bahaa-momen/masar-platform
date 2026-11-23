@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { HelpLink } from '../help/HelpPage';
 import type { ChangeEvent, FormEvent } from 'react';
 import { useApp } from '../../../src/i18n/I18nProvider';
 import { useToast, Badge, Button, Card, TextField } from '../../../src/components/ui';
@@ -56,7 +57,7 @@ function ReviewRoutes({ rest, data }: { rest: string[]; data: AcademicData }) {
   const tab: Tab = (TABS as readonly string[]).includes(rest[0] ?? '') ? (rest[0] as Tab) : 'today';
   return (
     <>
-      <PageHeader title={t('student.nav.review')} description={t(`${R}.desc`)} />
+      <PageHeader title={t('student.nav.review')} description={<>{t(`${R}.desc`)} <HelpLink topic="review" /></>} />
       <RoutedTabs label={t(`${R}.tabs.label`)} selected={tab} hrefFor={(id) => (id === 'today' ? appHref('review') : appHref('review', id))}
         items={[
           { id: 'today', label: t(`${R}.tabs.today`), content: <TodayTab data={data} /> },

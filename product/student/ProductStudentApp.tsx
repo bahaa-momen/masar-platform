@@ -23,6 +23,7 @@ import { ProductAssistant } from './assistant/AssistantPage';
 import { AssistantVisibilityProvider, sectionShown, useAssistantVisible } from './assistant/visibility';
 import { ExportPage } from '../export/ExportPage';
 import { TrashPage } from './trash/TrashPage';
+import { HelpPage } from './help/HelpPage';
 import { OfflineRuntime, OfflineStrip } from '../offline/OfflineUi';
 import { ProductSettingsPage } from './ProductSettingsPage';
 import { ProductCourses } from './courses/CoursesPages';
@@ -202,7 +203,7 @@ function pageFor(path: AppPath): { id: string; node: ReactNode } {
   if (!s) return { id: 'notFound', node: <AppNotFound /> };
   // Phase 11C: "export my data" lives under the settings (#app/settings/export).
   // Phase 13A: "deleted items" also lives under the settings (#app/settings/trash).
-  if (s.id === 'settings') return { id: s.id, node: path.rest[0] === 'export' ? <ExportPage /> : path.rest[0] === 'trash' ? <TrashPage /> : <ProductSettingsPage /> };
+  if (s.id === 'settings') return { id: s.id, node: path.rest[0] === 'export' ? <ExportPage /> : path.rest[0] === 'trash' ? <TrashPage /> : path.rest[0] === 'help' ? <HelpPage topic={path.rest[1]} /> : <ProductSettingsPage /> };
   if (s.id === 'subscription') return { id: s.id, node: <ProductSubscriptionPage /> };
   if (s.id === 'courses') return { id: s.id, node: <ProductCourses rest={path.rest} /> };
   if (s.id === 'timetable') return { id: s.id, node: <ProductTimetable /> };

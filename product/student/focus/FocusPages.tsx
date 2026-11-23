@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
+import { HelpLink } from '../help/HelpPage';
 import type { ChangeEvent, CSSProperties, FormEvent, ReactNode } from 'react';
 import { useApp } from '../../../src/i18n/I18nProvider';
 import { Badge, Button, Card, Progress, Select, Stat, Switch, TextField } from '../../../src/components/ui';
@@ -56,7 +57,7 @@ function FocusPages({ rest, data }: { rest: string[]; data: AcademicData }) {
   const tab: Tab = (TABS as readonly string[]).includes(rest[0] ?? '') ? (rest[0] as Tab) : 'timer';
   return (
     <>
-      <PageHeader title={t('student.nav.focus')} description={t(`${F}.desc`)} />
+      <PageHeader title={t('student.nav.focus')} description={<>{t(`${F}.desc`)} <HelpLink topic="focus" /></>} />
       <RoutedTabs label={t(`${F}.tabs.label`)} selected={tab} hrefFor={(id) => (id === 'timer' ? appHref('focus') : appHref('focus', id))}
         items={[
           { id: 'timer', label: t(`${F}.tabs.timer`), content: <TimerTab data={data} start={start} item={item} /> },

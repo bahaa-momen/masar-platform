@@ -1,0 +1,19 @@
+/* Phase 13D — help and "start here". Tokens only (P-1), logical properties only (P-2). */
+.st-app[data-mode="product"] .hp-list { display: flex; flex-direction: column; gap: var(--space-2); }
+.st-app[data-mode="product"] .hp-item { background: var(--color-surface); border: 1px solid var(--color-line); border-radius: var(--radius-md); }
+.st-app[data-mode="product"] .hp-item[open] { border-color: var(--color-brand); }
+.st-app[data-mode="product"] .hp-item__q { cursor: pointer; padding: var(--space-3) var(--space-4); font-weight: var(--weight-semibold); min-block-size: 44px; display: flex; align-items: center; }
+.st-app[data-mode="product"] .hp-item__q:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; border-radius: var(--radius-md); }
+.st-app[data-mode="product"] .hp-item__a { padding: 0 var(--space-4) var(--space-4); display: flex; flex-direction: column; gap: var(--space-2); }
+.st-app[data-mode="product"] .hp-item__a p { margin: 0; line-height: 1.8; }
+.st-app[data-mode="product"] .hp-link { font-size: var(--text-sm); font-weight: var(--weight-semibold); color: var(--color-brand); white-space: nowrap; }
+.st-app[data-mode="product"] .sh-card { border: 1px solid var(--color-gold-line); background: var(--color-surface); border-radius: var(--radius-lg); padding: var(--space-4) var(--space-5); display: flex; flex-direction: column; gap: var(--space-3); margin-block-end: var(--space-4); }
+.st-app[data-mode="product"] .sh-card__head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.st-app[data-mode="product"] .sh-card__title { margin: 0; font-size: var(--text-lg); font-weight: var(--weight-bold); }
+.st-app[data-mode="product"] .sh-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.st-app[data-mode="product"] .sh-step { display: flex; align-items: center; gap: var(--space-3); min-block-size: 40px; }
+.st-app[data-mode="product"] .sh-step__dot { inline-size: 26px; block-size: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex: none;
+  border: 2px solid var(--color-line-strong); color: var(--color-muted); font-size: var(--text-xs); font-weight: var(--weight-bold); }
+.st-app[data-mode="product"] .sh-step.is-done .sh-step__dot { background: var(--color-brand); border-color: var(--color-brand); color: var(--color-on-brand); }
+.st-app[data-mode="product"] .sh-step.is-done .sh-step__label { color: var(--color-muted); text-decoration: line-through; }
+.st-app[data-mode="product"] .sh-step__label { flex: 1; }

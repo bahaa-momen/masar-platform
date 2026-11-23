@@ -54,6 +54,7 @@ export function ProductSettingsPage() {
         <Card title={t('student.settings.dataTitle')} headingLevel={2}>
           <div className="st-stack">
             <p className="st-small st-muted">{t('product.settings.dataDesc')}</p>
+            <div><a className="ui-btn ui-btn--secondary ui-btn-link" href="#app/settings/help" data-testid="open-help"><span className="ui-btn__label">{t('product.student.help.open')}</span></a></div>
             <div><a className="ui-btn ui-btn--secondary ui-btn-link" href="#app/settings/trash" data-testid="open-trash"><span className="ui-btn__label">{t('product.student.trash.open')}</span></a></div>
             <div><a className="ui-btn ui-btn--secondary ui-btn-link" href="#app/settings/export" data-testid="open-export"><span className="ui-btn__label">{t('product.export.open')}</span></a></div>
             <div><a className="ui-btn ui-btn--secondary ui-btn-link" href="#my-data" data-testid="open-my-data"><span className="ui-btn__label">{t('product.account.myDataOpen')}</span></a></div>

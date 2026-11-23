@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { StartHere } from '../help/StartHere';
 import { useApp } from '../../../src/i18n/I18nProvider';
 import { useAuth } from '../../../src/services/auth';
 import { Badge, Card, Progress } from '../../../src/components/ui';
@@ -258,6 +259,7 @@ export function HomePage({ data }: { data: AcademicData }) {
         )}
       </section>
       <AnnouncementBanner />
+      <StartHere data={data} />
       <HomeStats data={data} lectures={lectures.filter((x) => !x.l.cancelledAt).length} overdue={tasks.overdue} exam={exams[0]} />
       <nav className="pc-actions pp-quick" aria-label={t(`${H}.quickLabel`)}>
         <a className="ui-btn ui-btn--secondary ui-btn--sm ui-btn-link" href={appHref('tasks')}><Icon name="tasks" size={16} /><span className="ui-btn__label">{t('student.nav.tasks')}</span></a>

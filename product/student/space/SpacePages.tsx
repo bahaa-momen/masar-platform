@@ -222,7 +222,7 @@ const draftOf = (s: PersonalSpaceInput): PersonalSpaceInput => ({
   ...s, homeOrder: orderIn(HOME_WIDGETS, s.homeOrder), navOrder: orderIn(NAV_IDS, s.navOrder),
 });
 const DEFAULT_DRAFT: PersonalSpaceInput = {
-  homeOrder: [...HOME_WIDGETS], homeHidden: [], navOrder: [...NAV_IDS], motivation: '', tasksView: 'open', calendarView: 'month', showVerses: true, showTip: true,
+  homeOrder: [...HOME_WIDGETS], homeHidden: [], navOrder: [...NAV_IDS], motivation: '', tasksView: 'open', calendarView: 'month', showVerses: true, showTip: true, startHidden: false,
 };
 
 function Personalize() {
