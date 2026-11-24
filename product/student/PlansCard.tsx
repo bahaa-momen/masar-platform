@@ -49,14 +49,22 @@ export function PlansCard() {
     return best.length ? Math.min(...best) : null;
   };
   const usesCode = (p: Plan): boolean => Boolean(check?.ok && check.prices[p.id] != null && check.prices[p.id] === after(p) && !(p.myPrice != null && p.myPrice <= check.prices[p.id]));
+  // 13H: a student who already has a plan renews it (not "subscribe"), and the other plans are a switch.
+  const kindOf = (p: Plan): 'subscribe' | 'renew' | 'switch' => {
+    if (!data?.current || data.trial) return 'subscribe';
+    return data.current.id === p.id ? 'renew' : 'switch';
+  };
+  const LINE = { subscribe: ['waLine', 'waLineCode'], renew: ['waRenew', 'waRenewCode'], switch: ['waSwitch', 'waSwitchCode'] } as const;
+  const LABEL = { subscribe: 'subscribe', renew: 'renew', switch: 'switchTo' } as const;
   const linkFor = (p: Plan): string | null => {
     if (!channel) return null;
     const a = after(p);
+    const [plain, withCode] = LINE[kindOf(p)];
     const line = a == null
-      ? t(`${T}.waLine`, { plan: name(p), price: formatMoney(p.price, fmt) })
+      ? t(`${T}.${plain}`, { plan: name(p), price: formatMoney(p.price, fmt) })
       : usesCode(p) && check?.ok
-        ? t(`${T}.waLineCode`, { plan: name(p), price: formatMoney(a, fmt), code: check.code })
-        : t(`${T}.waLine`, { plan: name(p), price: formatMoney(a, fmt) });
+        ? t(`${T}.${withCode}`, { plan: name(p), price: formatMoney(a, fmt), code: check.code })
+        : t(`${T}.${plain}`, { plan: name(p), price: formatMoney(a, fmt) });
     return whatsappUrl(channel.whatsapp, planMessage(opening, line));
   };
   const submitCode = async (e: FormEvent) => {
@@ -89,6 +97,7 @@ export function PlansCard() {
               {data.plans.map((p) => {
                 const url = linkFor(p);
                 const mine = data.current?.id === p.id;
+                const label = t(`${T}.${LABEL[kindOf(p)]}`);
                 return (
                   <li key={p.id} className="st-plan" data-plan={p.id} data-mine={mine ? 'true' : undefined}>
                     <div className="st-plan__head">
@@ -101,8 +110,8 @@ export function PlansCard() {
                     {p.myDiscount === 'launch' && <div><Badge tone="gold" data-testid="launch-badge">{t(`${T}.launchBadge`)}</Badge></div>}
                     <p className="st-small st-muted">{t(p.includesAi ? `${T}.withAi` : `${T}.withoutAi`)}</p>
                     {url
-                      ? <a className="ui-btn ui-btn--primary ui-btn-link" href={url} target="_blank" rel="noopener noreferrer" data-testid="plan-whatsapp"><Icon name="chat" /> <span className="ui-btn__label">{t(`${T}.subscribe`)}</span></a>
-                      : <div><Button icon="chat" disabledReason={t(`${T}.noChannel`)}>{t(`${T}.subscribe`)}</Button></div>}
+                      ? <a className={`ui-btn ${kindOf(p) === 'switch' ? 'ui-btn--secondary' : 'ui-btn--primary'} ui-btn-link`} href={url} target="_blank" rel="noopener noreferrer" data-testid="plan-whatsapp" data-kind={kindOf(p)}><Icon name="chat" /> <span className="ui-btn__label">{label}</span></a>
+                      : <div><Button icon="chat" disabledReason={t(`${T}.noChannel`)}>{label}</Button></div>}
                   </li>
                 );
               })}

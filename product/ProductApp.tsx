@@ -20,7 +20,9 @@ import { useAccount } from './auth/ProductAuth';
 import { productStore } from './i18n/store';
 import { LiveContactProvider } from './LiveContact';
 import { ProductLanding } from './public/ProductLanding';
-import { AuthStageExtraContext } from '../src/features/auth/AuthStage';
+import { AuthStageExtraContext, AuthStageHelpContext } from '../src/features/auth/AuthStage';
+import { PublicHeaderExtraContext } from '../src/components/layout/PublicHeader';
+import { HeaderWhatsApp, WhatsAppHelp } from './public/WhatsAppQuick';
 import { LaunchOfferCard } from './pricing/LaunchOfferCard';
 import { useViewAs } from './viewas/state';
 
@@ -102,5 +104,5 @@ export function ProductApp() {
   }
   // Phase 10B: the WhatsApp channels the owner set (subscribe page and account screens)
   // Pricing C (Q-120): the launch announcement above the sign-in / sign-up card
-  return <LiveContactProvider><AuthStageExtraContext.Provider value={LaunchOfferCard}><PublicLayout current={support !== null || myData ? 'account' : route} restricted={restricted}>{page}</PublicLayout></AuthStageExtraContext.Provider></LiveContactProvider>;
+  return <LiveContactProvider><AuthStageExtraContext.Provider value={LaunchOfferCard}><AuthStageHelpContext.Provider value={WhatsAppHelp}><PublicHeaderExtraContext.Provider value={HeaderWhatsApp}><PublicLayout current={support !== null || myData ? 'account' : route} restricted={restricted}>{page}</PublicLayout></PublicHeaderExtraContext.Provider></AuthStageHelpContext.Provider></AuthStageExtraContext.Provider></LiveContactProvider>;
 }

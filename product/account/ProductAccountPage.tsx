@@ -32,6 +32,8 @@ import './account.css';
  * ones the rest of the product and its tests know.
  */
 const A = 'product.account';
+/** 13H: below this, the subscription's end shows its hour too. */
+const CLOCK_WINDOW_MS = 48 * 60 * 60 * 1000;
 type Tone = 'active' | 'expiring' | 'readOnly' | 'locked' | 'none' | 'pending' | 'suspended';
 
 export function ProductAccountPage() {
@@ -158,7 +160,10 @@ function Banner({ screen, access }: { screen: AccountScreen; access: Access }) {
 
 function SubscriptionCard({ tone, access, now }: { tone: Tone; access: Access; now: Date }) {
   const { t, fmt } = useApp();
-  const at = (d: Date) => ({ date: formatDate(d, fmt), clock: formatTime(d, fmt) });
+  // 13H (owner): the date is enough; the hour shows only when it matters — the last 48 hours, and the read-only window
+  const left = access.expiresAt ? access.expiresAt.getTime() - now.getTime() : null;
+  const exact = tone === 'readOnly' || ((tone === 'active' || tone === 'expiring') && left != null && left < CLOCK_WINDOW_MS);
+  const at = (d: Date) => (exact ? t(`${A}.sub.at`, { date: formatDate(d, fmt), clock: formatTime(d, fmt) }) : formatDate(d, fmt));
   let figure: ReactNode = null;
   let bar: number | null = null;
   if ((tone === 'active' || tone === 'expiring') && access.expiresAt) {
@@ -182,10 +187,10 @@ function SubscriptionCard({ tone, access, now }: { tone: Tone; access: Access; n
           </div>
         )}
         <dl className="acc-sub__facts">
-          {(tone === 'active' || tone === 'expiring') && access.expiresAt && <><dt>{t(`${A}.sub.ends`)}</dt><dd>{t(`${A}.sub.at`, at(access.expiresAt))}</dd></>}
-          {(tone === 'readOnly' || tone === 'locked') && access.expiresAt && <><dt>{t(`${A}.sub.ended`)}</dt><dd>{t(`${A}.sub.at`, at(access.expiresAt))}</dd></>}
-          {tone === 'readOnly' && access.readOnlyEndsAt && <><dt>{t(`${A}.sub.readUntil`)}</dt><dd>{t(`${A}.sub.at`, at(access.readOnlyEndsAt))}</dd></>}
-          {tone === 'locked' && access.readOnlyEndsAt && <><dt>{t(`${A}.sub.closedAt`)}</dt><dd>{t(`${A}.sub.at`, at(access.readOnlyEndsAt))}</dd></>}
+          {(tone === 'active' || tone === 'expiring') && access.expiresAt && <><dt>{t(`${A}.sub.ends`)}</dt><dd>{at(access.expiresAt)}</dd></>}
+          {(tone === 'readOnly' || tone === 'locked') && access.expiresAt && <><dt>{t(`${A}.sub.ended`)}</dt><dd>{at(access.expiresAt)}</dd></>}
+          {tone === 'readOnly' && access.readOnlyEndsAt && <><dt>{t(`${A}.sub.readUntil`)}</dt><dd>{at(access.readOnlyEndsAt)}</dd></>}
+          {tone === 'locked' && access.readOnlyEndsAt && <><dt>{t(`${A}.sub.closedAt`)}</dt><dd>{at(access.readOnlyEndsAt)}</dd></>}
         </dl>
         {tone === 'none' && <p>{t('auth.account.locked.noSubscription')}</p>}
         <p className="acc-sub__note">{t(`${A}.sub.note.${tone}`)}</p>

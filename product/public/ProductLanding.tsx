@@ -5,6 +5,7 @@ import { Accordion, Badge } from '../../src/components/ui';
 import { Icon, type IconName } from '../../src/components/icons/Icon';
 import { ButtonLink } from '../../src/components/navigation';
 import { ContactChannels } from '../../src/features/public/ContactChannels';
+import { HeroWhatsApp } from './WhatsAppQuick';
 import { formatNumber } from '../../src/lib/format';
 import { useAuth } from '../../src/services/auth';
 import { brand } from '../../src/config/brand';
@@ -130,6 +131,7 @@ export function ProductLanding() {
               <ButtonLink to={startTo} variant="primary" iconEnd="arrowNext" data-testid="hero-start">{t(session ? `${L}.hero.account` : `${L}.hero.start`)}</ButtonLink>
               <ButtonLink to="tour" className="lp-ghost" data-testid="hero-explore">{t(`${L}.hero.explore`)}</ButtonLink>
             </div>
+            <HeroWhatsApp />
             {trialLine && <p className="lp-hero__note" data-testid="hero-trial"><Icon name="check" size={16} /> {trialLine}</p>}
             <div className="lp-hero__offer"><LaunchOfferCard compact /></div>
           </div>

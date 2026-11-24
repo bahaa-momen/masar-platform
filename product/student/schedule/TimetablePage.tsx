@@ -118,7 +118,7 @@ function Grid({ slots, data, days, today, conflictIds, onOpen }: { slots: Timeta
           {formatWall(`${String(from / 60 + i).padStart(2, '0')}:00`, fmt)}
         </div>
       ))}
-      {days.map((k, i) => <div key={`bg-${k}`} className="st-tt__col" style={{ gridColumn: i + 2, gridRow: `2 / span ${rows}` }} aria-hidden="true" />)}
+      {days.map((k, i) => <div key={`bg-${k}`} className={`st-tt__col ${weekdayOfKey(k) === weekdayOfKey(today) ? 'is-today' : ''}`} style={{ gridColumn: i + 2, gridRow: `2 / span ${rows}` }} aria-hidden="true" />)}
       {slots.map((e) => {
         const col = days.findIndex((k) => weekdayOfKey(k) === e.weekday);
         const r0 = (minutesOf(e.startTime) - from) / SLOT; const r1 = (minutesOf(e.endTime) - from) / SLOT;

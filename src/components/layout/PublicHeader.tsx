@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import type { KeyboardEvent } from 'react';
+import { createContext, useContext, useEffect, useId, useRef, useState } from 'react';
+import type { ComponentType, KeyboardEvent } from 'react';
 import { useApp } from '../../i18n/I18nProvider';
 import { Logo, LogoMark } from '../brand/Logo';
 import { IconButton } from '../ui';
@@ -23,10 +23,14 @@ const PRODUCT_NAV: Array<{ to: RouteName | HomeSection; key: string }> = [
   { to: 'contact', key: 'contact' },
 ];
 
+/** 13H: the product passes a contact button for the header tools; the preview passes none (G-1). */
+export const PublicHeaderExtraContext = createContext<ComponentType | null>(null);
+
 /** Public site header: logo, primary nav, language + theme toggles, auth entry points. Collapses to a disclosure menu on small screens. */
 export function PublicHeader({ current, restricted = false }: { current: RouteName | 'notFound'; restricted?: boolean }) {
   const { t, settings, update, resolvedTheme, brandName } = useApp();
   const product = useProductMode();
+  const Extra = useContext(PublicHeaderExtraContext);
   // Phase 2 (axe, WCAG 2.5.3 label in name): in the product the accessible name starts with the visible text.
   // The preview keeps the approved Phase 1 DOM (G-1).
   const { session } = useAuth();
@@ -95,6 +99,7 @@ export function PublicHeader({ current, restricted = false }: { current: RouteNa
             label={resolvedTheme === 'dark' ? t('public.header.toLight') : t('public.header.toDark')}
             onClick={() => update({ themeMode: resolvedTheme === 'dark' ? 'light' : 'dark' })}
           />
+          {Extra && <Extra />}
           {signedIn
             ? <ButtonLink to="account" variant="primary" className="pub-header__auth">{t('product.header.account')}</ButtonLink>
             : <>

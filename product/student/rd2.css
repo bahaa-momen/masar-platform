@@ -37,11 +37,6 @@
 .st-app[data-mode="product"] .st-cal__day.is-out { background: var(--color-surface-2); }
 /* Days of the other months: muted colour (AA contrast), not transparency (CI axe: colour-contrast). */
 .st-app[data-mode="product"] .st-cal__day.is-out .st-cal__daylink, .st-app[data-mode="product"] .st-cal__day.is-out .st-cal__alt { color: var(--color-muted); font-weight: var(--weight-regular); }
-.st-app[data-mode="product"] .st-cal__day.is-today { box-shadow: inset 0 0 0 2px var(--color-brand); }
-.st-app[data-mode="product"] .st-cal__day.is-today .st-cal__daylink {
-  display: inline-grid; place-items: center; min-inline-size: 26px; block-size: 26px; border-radius: var(--radius-pill);
-  background: var(--color-brand); color: var(--color-on-brand);
-}
 .st-app[data-mode="product"] .st-cal__daylink { text-decoration: none; color: var(--color-ink); font-family: var(--font-display); font-weight: var(--weight-semibold); }
 .st-app[data-mode="product"] .st-cal__alt { font-size: 0.68rem; color: var(--color-muted); }
 .st-app[data-mode="product"] .st-cal__more { text-decoration: none; font-weight: var(--weight-semibold); color: var(--color-brand); }
@@ -143,3 +138,13 @@
 :root[dir="rtl"] .st-app[data-mode="product"] .st-tt__slot { box-shadow: inset -3px 0 0 var(--tone, var(--color-brand)); }
 .st-app[data-mode="product"] .st-tt__slot:hover { background: color-mix(in srgb, var(--tone, var(--color-brand)) 22%, var(--color-surface)); }
 .st-app[data-mode="product"] .st-tt__slot.has-conflict { background: var(--color-danger-soft); box-shadow: inset 0 0 0 1px var(--color-danger); }
+
+/* 13H (owner, 2026-11-24): today is the whole cell in a pale gold, not a small green circle — in the
+   calendar (month and week), the timetable (its column) and the semester planner's week. The word
+   "today" stays for screen readers (aria-label / badge). Rules after the base ones so they win. */
+.st-app[data-mode="product"] { --today-line: var(--color-gold-line, var(--color-gold)); --today-bg: color-mix(in srgb, var(--today-line) 24%, var(--color-surface)); }
+.st-app[data-mode="product"] .st-cal__day.is-today { background: var(--today-bg); box-shadow: inset 0 0 0 2px var(--today-line); }
+.st-app[data-mode="product"] .st-cal__day.is-today .st-cal__daylink { color: var(--color-ink); font-weight: var(--weight-bold); }
+.st-app[data-mode="product"] .st-tt__day.is-today { background: var(--today-bg); color: var(--color-ink); font-weight: var(--weight-bold); box-shadow: inset 0 -2px 0 var(--today-line); }
+.st-app[data-mode="product"] .st-tt__col.is-today { background: color-mix(in srgb, var(--today-line) 12%, transparent); }
+.st-app[data-mode="product"] .pl-day.is-today { background: var(--today-bg); border-color: var(--today-line); box-shadow: inset 0 0 0 1px var(--today-line); }

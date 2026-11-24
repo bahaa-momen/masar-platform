@@ -4947,6 +4947,7 @@ await test('WhatsApp contact (10B): no number → the honest empty state; the ow
     await v.page.waitForSelector('#main', { timeout: 20000 });
     await v.page.waitForTimeout(1200);
     assert(await v.page.locator('[data-testid=whatsapp-link]').count() === 0, 'a WhatsApp link before any number was set');
+    assert(await v.page.locator('[data-testid=header-whatsapp]').count() === 0, '13H: a header WhatsApp button before any number was set');
     await go(o.page, '#admin/contact');
     const box = `[data-testid="contact-${ownerId}"]`;
     await o.page.waitForSelector(`${box} input[name=whatsapp]`, { timeout: 20000 });
@@ -4969,6 +4970,11 @@ await test('WhatsApp contact (10B): no number → the honest empty state; the ow
     await v.page.waitForSelector(`${card} [data-testid=whatsapp-link]`, { timeout: 20000 });
     const href = await v.page.locator(`${card} [data-testid=whatsapp-link]`).getAttribute('href');
     assert(href === `https://wa.me/970590000001?text=${encodeURIComponent(MSG)}`, `link ${href}`);
+    // 13H: the same number in the header, and under the sign-in card
+    assert(await v.page.locator('[data-testid=header-whatsapp]').getAttribute('href') === href, 'the header WhatsApp button');
+    await go(v.page, '#login');
+    await v.page.waitForSelector('[data-testid=auth-whatsapp] a', { timeout: 20000 });
+    assert(await v.page.locator('[data-testid=auth-whatsapp] a').getAttribute('href') === href, 'the WhatsApp line on the sign-in page');
     assert((await v.page.locator(card).innerText()).includes(tr('public.subscribe.laterReply')), 'the "not available now" note is missing');
     assert(await v.page.locator(`${card}[data-mine]`).count() === 0, 'a visitor sees "your supervisor"');
     // a student whose responsible supervisor is the owner (Q-79 a)
@@ -5648,6 +5654,8 @@ await test('Pricing A: the owner adds two plans (validation; audited), the assis
     const text = decodeURIComponent(href.split('?text=')[1] ?? '');
     assert(href.startsWith('https://wa.me/970599123456') && text.includes('أساسي') && /18|١٨/.test(text), `the WhatsApp link: ${href}`);
     assert(await s.page.locator('[data-plan][data-mine=true]').count() === 1, 'her current plan is not marked');
+    // 13H: her own plan says "renew" (with a renewal message), not "subscribe"
+    assert(await s.page.locator('[data-plan][data-mine=true] [data-testid=plan-whatsapp]').getAttribute('data-kind') === 'renew' && text.includes('تجديد'), `her plan is not a renewal: ${text}`);
     await axeScan(s.page, 'pricing-student', found);
     sql(`update public.platform_settings set ai_enabled = true where id = 1`);
     await s.page.reload();

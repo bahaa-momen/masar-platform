@@ -7365,7 +7365,13 @@
         "codeEmpty": "Type the code first.",
         "codeOk": "Code {code} works: the prices above are after the discount, and the code is in the WhatsApp message.",
         "waLineCode": "I would like to subscribe to the \"{plan}\" plan with the discount code {code} (₪{price}).",
-        "launchBadge": "Launch price"
+        "launchBadge": "Launch price",
+        "renew": "Renew my subscription on WhatsApp",
+        "switchTo": "Switch to this plan on WhatsApp",
+        "waRenew": "I would like to renew my subscription to the \"{plan}\" plan (₪{price} a month).",
+        "waRenewCode": "I would like to renew my subscription to the \"{plan}\" plan with the discount code {code} (₪{price}).",
+        "waSwitch": "I would like to switch to the \"{plan}\" plan (₪{price} a month).",
+        "waSwitchCode": "I would like to switch to the \"{plan}\" plan with the discount code {code} (₪{price})."
       },
       "coupon": {
         "errors": {
@@ -7718,6 +7724,11 @@
         "s11h": "Changes",
         "s11p": "If this policy changes we will tell you inside the platform. For any privacy question, use the contact channels on the website."
       }
+    },
+    "contactQuick": {
+      "header": "Contact us on WhatsApp",
+      "question": "Have a question or need help?",
+      "link": "Contact us on WhatsApp"
     }
   }
 }

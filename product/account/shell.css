@@ -58,6 +58,15 @@
 .pub[data-mode="product"] .pub-footer__links a:hover { color: var(--color-brand); text-decoration: underline; text-underline-offset: 3px; }
 .pub[data-mode="product"] .pub-footer__links a:focus-visible { text-decoration: underline; }
 .pub[data-mode="product"] .pub-footer__rights { font-size: var(--text-xs); padding-block: var(--space-4); border-block-start-color: var(--color-line); }
+/* 13H: WhatsApp within reach — header button (icon only on phones), and a quiet line under the hero and the sign-in card */
+/* a round icon button: the menu keeps one line (the word made the five links wrap); its name stays for screen readers and as a tooltip */
+.pub[data-mode="product"] .pub-header__tools .ui-btn.pub-header__wa:not(.ui-icon-btn) { padding-inline: 0; inline-size: 40px; min-inline-size: 40px; justify-content: center; border-radius: var(--radius-pill); color: var(--color-brand); }
+.pub[data-mode="product"] .wa-help { margin: var(--space-3) 0 0; color: var(--color-muted); font-size: var(--text-sm); text-align: center; }
+.pub[data-mode="product"] .lp-hero .wa-help { text-align: start; color: var(--color-night-muted); }
+.pub[data-mode="product"] .lp-hero .wa-help a { color: var(--color-night-ink); text-decoration: underline; text-underline-offset: 3px; }
+.pub[data-mode="product"] .wa-help a { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--color-brand); font-weight: var(--weight-semibold); text-decoration: none; }
+.pub[data-mode="product"] .wa-help a:hover, .pub[data-mode="product"] .wa-help a:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
+
 @media (max-width: 960px) {
   .pub[data-mode="product"] .pub-footer__inner { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-7); }
 }

@@ -23,9 +23,13 @@ const POINTS: Array<{ icon: IconName; key: string }> = [
 /** Pricing C (Q-120): the product passes its launch price announcement, shown above the sign-in / sign-up card. */
 export const AuthStageExtraContext = createContext<ComponentType | null>(null);
 
+/** 13H: the product passes a contact line shown under the card on every sign-in / sign-up / reset page. */
+export const AuthStageHelpContext = createContext<ComponentType | null>(null);
+
 export function AuthStage({ title, lead, footer, offer = false, children }: { title: string; lead?: string; footer?: ReactNode; offer?: boolean; children: ReactNode }) {
   const { t, brandName } = useApp();
   const Extra = useContext(AuthStageExtraContext);
+  const Help = useContext(AuthStageHelpContext);
   return (
     <div className="pub-page auth-page auth-stage" data-testid="auth-stage">
       <div className="pub-container auth-stage__wrap">
@@ -49,6 +53,7 @@ export function AuthStage({ title, lead, footer, offer = false, children }: { ti
             <div className="auth-body">{children}</div>
           </div>
           {footer && <div className="auth-foot auth-stage__foot">{footer}</div>}
+          {Help && <Help />}
         </div>
       </div>
     </div>
