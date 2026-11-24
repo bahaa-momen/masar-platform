@@ -24,14 +24,16 @@ import './landing.css';
  */
 const L = 'product.landing';
 type Lang = 'ar' | 'en';
-const shot = (name: string, lang: Lang) => `/marketing/${name}-${lang}.jpg`;
+// 13G: the captures follow the visitor's theme (light or dark set), so only one set is ever downloaded.
+const shot = (name: string, lang: Lang, dark: boolean) => `/marketing/${name}-${lang}${dark ? '-dark' : ''}.jpg`;
 
 /** A screen in a browser frame (or a phone frame). Real captures with sample data. */
 function Screen({ name, lang, alt, phone = false, eager = false }: { name: string; lang: Lang; alt: string; phone?: boolean; eager?: boolean }) {
+  const dark = useApp().resolvedTheme === 'dark';
   return (
     <figure className={phone ? 'lp-phone' : 'lp-browser'}>
       {!phone && <span className="lp-browser__bar" aria-hidden="true"><i /><i /><i /></span>}
-      <img src={shot(phone ? `m-${name}` : name, lang)} alt={alt} width={phone ? 780 : 1280} height={phone ? 1688 : 800}
+      <img src={shot(phone ? `m-${name}` : name, lang, dark)} alt={alt} width={phone ? 780 : 1280} height={phone ? 1688 : 800}
         loading={eager ? 'eager' : 'lazy'} decoding="async" {...(eager ? { fetchPriority: 'high' as const } : {})} />
     </figure>
   );
