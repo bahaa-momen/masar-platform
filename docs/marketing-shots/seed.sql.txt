@@ -104,5 +104,5 @@ begin
   perform set_config('request.jwt.claims', '', false);
   return u;
 end $f$;
-select pg_temp.seed('layan@demo.madar', 'ليان أحمد', false) as ar, pg_temp.seed('layla@demo.madar', 'Layla Ahmad', true) as en \gset
+select pg_temp.seed('layan@demo.madar', 'سارة خليل', false) as ar, pg_temp.seed('layla@demo.madar', 'Sara Khalil', true) as en \gset
 \echo :ar :en
