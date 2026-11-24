@@ -1,0 +1,4 @@
+for l in ar en; do
+  for r in home courses tasks timetable calendar exams grades; do node shot.mjs $l $r 1280 800 out/$r-$l.png >/dev/null; done
+  node shot.mjs $l home 390 844 out/m-home-$l.png >/dev/null; node shot.mjs $l tasks 390 844 out/m-tasks-$l.png >/dev/null
+done

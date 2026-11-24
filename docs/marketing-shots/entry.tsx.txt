@@ -1,0 +1,59 @@
+import './fonts.css';
+import '/home/claude/masar-platform/src/styles/tokens.css';
+import '/home/claude/masar-platform/src/styles/base.css';
+import '/home/claude/masar-platform/src/styles/components.css';
+import { createRoot } from 'react-dom/client';
+import { useMemo } from 'react';
+import { brand } from '/home/claude/masar-platform/src/config/brand';
+import { AppProvider } from '/home/claude/masar-platform/src/i18n/I18nProvider';
+import { ToastProvider } from '/home/claude/masar-platform/src/components/ui';
+import { AuthProvider } from '/home/claude/masar-platform/src/services/auth';
+import type { AuthService, Session } from '/home/claude/masar-platform/src/services/auth';
+import { ProductModeContext } from '/home/claude/masar-platform/src/lib/productMode';
+import { productStore } from '/home/claude/masar-platform/product/i18n/store';
+import { PRODUCT_TEXT_ALIASES } from '/home/claude/masar-platform/product/textAliases';
+import { ProductAuthProvider } from '/home/claude/masar-platform/product/auth/ProductAuth';
+import type { SupabaseAuth } from '/home/claude/masar-platform/product/auth/supabaseAuth';
+import { setClientOverride } from '/home/claude/masar-platform/product/supabase/client';
+import { PrefsSyncProvider } from '/home/claude/masar-platform/product/student/PrefsSync';
+import { ProductStudentApp } from '/home/claude/masar-platform/product/student/ProductStudentApp';
+import { demoClient, type Demo } from './demoClient';
+import ar from './data-ar.json';
+import en from './data-en.json';
+
+const qs = new URLSearchParams(location.search);
+const lang = (qs.get('lang') === 'en' ? 'en' : 'ar') as 'ar' | 'en';
+const d = (lang === 'en' ? en : ar) as unknown as Demo;
+const client = demoClient(d);
+setClientOverride(client);
+(window as unknown as { demoClient: unknown }).demoClient = client;
+import { calls } from './demoClient';
+(window as unknown as { calls: string[] }).calls = calls;
+
+function Root() {
+  const auth = useMemo<SupabaseAuth>(() => {
+    const session: Session = { user: { id: String(d.user.id), fullName: String(d.user.display_name), email: String(d.user.email), phone: null },
+      accountStatus: 'active', suspensionReason: null, subscriptionExpiresAt: String(d.sub.expires_at) };
+    const no = async () => {};
+    const service: AuthService = { getSession: () => session, onChange: () => () => {}, signIn: no as never, signUp: no as never,
+      requestPasswordReset: no as never, signOut: no as never, updatePassword: no as never };
+    const account = { userId: String(d.user.id), access: 'active' as const, staffRole: null, aal2: false, permissions: [] };
+    return { service, ready: Promise.resolve(), getAccount: () => account, onAccount: () => () => {}, refresh: async () => {}, client } as unknown as SupabaseAuth;
+  }, []);
+  return (
+    <ProductModeContext.Provider value>
+      <AppProvider brandNames={brand.product.name} store={productStore} aliases={PRODUCT_TEXT_ALIASES} initial={{ language: lang, themeMode: (qs.get('theme') as 'light' | 'dark') ?? 'light' }}>
+        <ProductAuthProvider auth={auth}>
+          <AuthProvider service={auth.service}>
+            <ToastProvider>
+              <PrefsSyncProvider>
+                <ProductStudentApp />
+              </PrefsSyncProvider>
+            </ToastProvider>
+          </AuthProvider>
+        </ProductAuthProvider>
+      </AppProvider>
+    </ProductModeContext.Provider>
+  );
+}
+void Promise.all([productStore.ensureArea('student'), lang === 'en' ? productStore.ensureArea('core') : null]).then(() => createRoot(document.getElementById('root')!).render(<Root />));

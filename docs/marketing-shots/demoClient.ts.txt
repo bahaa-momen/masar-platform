@@ -1,0 +1,59 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { tableQuery } from '/home/claude/masar-platform/product/viewas/readonlyClient';
+
+type Row = Record<string, unknown>;
+export type Demo = { user: Row; tables: Record<string, Row[]>; sub: Row };
+const ok = (data: unknown) => ({ data, error: null });
+function doneBuilder(): unknown {
+  const b: unknown = new Proxy(function () {} as object, {
+    get(_t, k) {
+      if (k === 'then') return (f: (r: unknown) => unknown, g?: (e: unknown) => unknown) => Promise.resolve({ data: null, error: null }).then(f, g);
+      return () => b;
+    },
+    apply() { return b; },
+  });
+  return b;
+}
+export const calls: string[] = [];
+export function demoClient(d: Demo, extraRpc: Record<string, unknown> = {}): SupabaseClient {
+  const id = String(d.user.id);
+  const user = { id, email: d.user.email, app_metadata: {}, user_metadata: { display_name: d.user.display_name }, aud: 'authenticated', created_at: '' };
+  const session = { user, access_token: 'x', refresh_token: 'x', expires_in: 3600, token_type: 'bearer' };
+  const rpc: Record<string, unknown> = {
+    my_account: { id, display_name: d.user.display_name, email: d.user.email, whatsapp: null, account_status: 'active', access: 'active',
+      expires_at: d.sub.expires_at, read_only_until: null, staff_role: null, aal2: false, permissions: [] },
+    my_ai_status: { enabled: false }, my_notice_days: 3, launch_offer: { active: false }, file_text_search: [], my_storage_quota: null, usage_ping: null,
+    ...extraRpc,
+  };
+  const c = {
+    from(table: string) {
+      const rows = table === 'profiles' ? [d.user] : (d.tables[table] ?? []);
+      const q = tableQuery(rows as Row[]) as Record<string, unknown>;
+      const writes: Record<string, unknown> = { insert: () => doneBuilder(), update: () => doneBuilder(), upsert: () => doneBuilder(), delete: () => doneBuilder() };
+      const prox: unknown = new Proxy(q, { get(t, k) {
+        if (typeof k === 'string' && k in writes) return writes[k];
+        const v = (t as Record<string | symbol, unknown>)[k];
+        if (v !== undefined) return typeof v === 'function' ? (...a: unknown[]) => { const r = (v as (...x: unknown[]) => unknown)(...a); return r === t ? prox : r; } : v;
+        if (typeof k === 'string') { calls.push('?' + table + '.' + k); return () => prox; }
+        return undefined;
+      } });
+      return prox;
+    },
+    rpc(fn: string) {
+      calls.push(fn);
+      const p = Promise.resolve(ok(fn in rpc ? rpc[fn] : null));
+      return Object.assign(p, { single: () => p, maybeSingle: () => p, select: () => p, abortSignal: () => p, throwOnError: () => p });
+    },
+    auth: {
+      getSession: async () => ok({ session }), getUser: async () => ok({ user }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
+      refreshSession: async () => ok({ session }), signOut: async () => ({ error: null }), updateUser: async () => ok(null),
+      mfa: { getAuthenticatorAssuranceLevel: async () => ok({ currentLevel: 'aal1', nextLevel: 'aal1' }), listFactors: async () => ok({ all: [], totp: [], phone: [] }) },
+    },
+    storage: { from: () => ({ createSignedUrl: async () => ok(null), createSignedUrls: async () => ok([]), list: async () => ok([]) }) },
+    functions: { invoke: async () => ok(null) },
+    channel() { const ch = { on: () => ch, subscribe: () => ch, unsubscribe: async () => 'ok', send: async () => 'ok' }; return ch; },
+    removeChannel: async () => 'ok', removeAllChannels: async () => [],
+  };
+  return c as unknown as SupabaseClient;
+}

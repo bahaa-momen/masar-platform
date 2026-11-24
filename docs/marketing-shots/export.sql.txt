@@ -1,0 +1,16 @@
+create or replace function pg_temp.dump(p_email text) returns jsonb language plpgsql as $f$
+declare u uuid; r record; out jsonb := '{}'; v jsonb;
+begin
+  select id into u from public.profiles where email = p_email;
+  for r in select c.relname from pg_class c join pg_attribute a on a.attrelid = c.oid and a.attname = 'owner' and not a.attisdropped
+            join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' loop
+    execute format('select coalesce(jsonb_agg(to_jsonb(t)), ''[]'') from public.%I t where owner = $1', r.relname) into v using u;
+    out := out || jsonb_build_object(r.relname, v);
+  end loop;
+  return jsonb_build_object('user', (select to_jsonb(p) from public.profiles p where id = u), 'tables', out,
+    'sub', (select to_jsonb(s) from public.subscriptions s where student_id = u));
+end $f$;
+\o data-ar.json
+select pg_temp.dump('layan@demo.madar');
+\o data-en.json
+select pg_temp.dump('layla@demo.madar');

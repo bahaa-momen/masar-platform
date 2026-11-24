@@ -1,0 +1,108 @@
+\set ON_ERROR_STOP on
+set client_min_messages = warning;
+create or replace function pg_temp.seed(p_email text, p_name text, en boolean) returns uuid language plpgsql as $f$
+declare
+  cs uuid[]; gs uuid;
+  u uuid := gen_random_uuid(); sem uuid; c uuid[] := '{}'; cid uuid; te uuid; i int; d date; wk int;
+  names text[]; codes text[]; colors text[] := array['brand','gold','success','danger','warning','neutral']; icons text[] := array['layers','grid','spark','book','chart','flag'];
+  t0 date := current_date; tz text := 'Asia/Hebron';
+begin
+  insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data) values (u, p_email, jsonb_build_object('display_name', p_name, 'language', case when en then 'en' else 'ar' end), '{}');
+  update public.subscriptions set status = 'active', trial = false, starts_at = now() - interval '40 days', expires_at = now() + interval '50 days', duration_days = 90 where student_id = u;
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', u, 'role', 'authenticated', 'aal', 'aal1')::text, false);
+  execute 'set role authenticated';
+  names := case when en then array['Data Structures','Linear Algebra','Computer Networks','Academic Writing','Probability & Statistics','Electric Circuits']
+                else array['هياكل البيانات','الجبر الخطي','شبكات الحاسوب','مهارات الكتابة الأكاديمية','الإحصاء والاحتمالات','أساسيات الدوائر الكهربائية'] end;
+  codes := array['CS 231','MATH 241','CS 351','ENG 102','STAT 201','EE 201'];
+  insert into public.grading_systems (name, kind, is_default, prior_hours, prior_value) values (case when en then 'Percentage (university)' else 'النظام المئوي للجامعة' end, 'percent', true, 45, 84.6) returning id into gs;
+  insert into public.semesters (name, starts_on, ends_on, is_current, grading_system_id) values (case when en then 'First semester 2026/2027' else 'الفصل الأول 2026/2027' end, date '2026-09-06', date '2027-01-21', true, gs) returning id into sem;
+  for i in 1..6 loop
+    insert into public.courses (semester_id, name, code, credits, color, icon, instructors) values (sem, names[i], codes[i], case when i = 4 then 2 else 3 end, colors[i], icons[i],
+      array[case when en then (array['Dr. Sami Haddad','Dr. Lina Odeh','Dr. Omar Khalil','Ms. Rana Saleh','Dr. Yousef Nasser','Dr. Hala Mansour'])[i] else (array['د. سامي حداد','د. لينا عودة','د. عمر خليل','أ. رنا صالح','د. يوسف ناصر','د. هالة منصور'])[i] end]) returning id into cid;
+    c := c || cid;
+  end loop;
+  cs := c;
+  insert into public.notification_settings default values;
+  insert into public.personal_space default values;
+  -- weekly timetable (0 = Sunday)
+  insert into public.timetable_entries (course_id, weekday, start_time, end_time, time_zone, kind, room) values
+    (c[1], 0, '08:00', '09:30', tz, 'lecture', 'B204'), (c[1], 2, '08:00', '09:30', tz, 'lecture', 'B204'),
+    (c[2], 0, '10:00', '11:30', tz, 'lecture', 'A110'), (c[2], 2, '10:00', '11:30', tz, 'lecture', 'A110'),
+    (c[3], 1, '09:00', '10:30', tz, 'lecture', 'C301'), (c[3], 3, '09:00', '10:30', tz, 'lecture', 'C301'),
+    (c[4], 1, '11:00', '12:00', tz, 'tutorial', 'D012'),
+    (c[5], 2, '12:30', '14:00', tz, 'lecture', 'A215'), (c[5], 4, '12:30', '14:00', tz, 'lecture', 'A215'),
+    (c[6], 3, '13:00', '14:30', tz, 'lecture', 'E105'), (c[6], 4, '09:00', '11:00', tz, 'lab', 'Lab 3');
+  -- lectures of the last 3 weeks and this week from the timetable
+  for te, cid, i, d in
+    select e.id, e.course_id, e.weekday, x::date from public.timetable_entries e,
+      generate_series(t0 - 21, t0 + 6, interval '1 day') x where extract(dow from x) = e.weekday order by x, e.start_time loop
+    insert into public.lectures (course_id, timetable_entry_id, source, number, starts_at, duration_minutes, study_status, attendance, studied_at)
+    select cid, te, 'timetable', (select count(*) + 1 from public.lectures l where l.course_id = cid)::smallint,
+      ((d + e.start_time) at time zone tz), (extract(epoch from e.end_time - e.start_time) / 60)::smallint,
+      case when d < t0 - 3 then 'done' when d < t0 then 'in_progress' else 'not_started' end,
+      case when d < t0 then 'attended' else 'unrecorded' end,
+      case when d < t0 - 3 then now() - (t0 - d) * interval '1 day' + interval '5 hours' else null end
+    from public.timetable_entries e where e.id = te;
+  end loop;
+
+  -- lecture titles (topics) by course and number
+  update public.lectures l set title = coalesce((case when en then
+      (array[array['Arrays','Linked lists','Doubly linked lists','Stacks','Queues','Recursion','Trees','Binary search trees','Heaps'],
+             array['Vectors','Matrices','Matrix operations','Determinants','Inverse matrices','Linear systems','Vector spaces','Bases','Eigenvalues'],
+             array['Network models','Physical layer','Data link layer','Ethernet','IP addressing','Subnetting','Routing','TCP and UDP','DNS'],
+             array['Academic style','Paraphrasing','Summaries','Citations','Paragraphs','Arguments','Drafting','Revision','Presentations'],
+             array['Descriptive statistics','Probability rules','Conditional probability','Bayes','Random variables','Binomial','Normal distribution','Sampling','Estimation'],
+             array['Circuit elements','Ohm''s law','Kirchhoff''s laws','Series & parallel','Node analysis','Mesh analysis','Thevenin','Norton','Capacitors']])
+      [array_position(cs, l.course_id)][l.number]
+    else
+      (array[array['المصفوفات','القوائم المترابطة','القوائم المزدوجة','المكدّس','الطابور','الاستدعاء الذاتي','الأشجار','أشجار البحث الثنائية','الكومة'],
+             array['المتجهات','المصفوفات','عمليات المصفوفات','المحدّدات','المصفوفة العكسية','الأنظمة الخطية','الفضاءات المتجهة','الأساس والبعد','القيم الذاتية'],
+             array['نماذج الشبكات','الطبقة الفيزيائية','طبقة ربط البيانات','الإيثرنت','عنونة IP','الشبكات الفرعية','التوجيه','TCP وUDP','نظام DNS'],
+             array['الأسلوب الأكاديمي','إعادة الصياغة','التلخيص','التوثيق','بناء الفقرة','الحجة','المسودة','المراجعة','العرض'],
+             array['الإحصاء الوصفي','قواعد الاحتمال','الاحتمال الشرطي','نظرية بايز','المتغيرات العشوائية','التوزيع ذو الحدين','التوزيع الطبيعي','العيّنات','التقدير'],
+             array['عناصر الدائرة','قانون أوم','قانونا كيرشوف','التوالي والتوازي','تحليل العُقد','تحليل الحلقات','نظرية ثفنن','نظرية نورتن','المكثفات']])
+      [array_position(cs, l.course_id)][l.number] end), l.title)
+   where l.owner = u;
+  -- tasks
+  insert into public.tasks (course_id, title, due_at, priority, status, completed_at) values
+    (c[1], case when en then 'Linked lists exercises' else 'حل تمارين القوائم المترابطة' end, (t0 + 1 + time '23:59') at time zone tz, 'high', 'in_progress', null),
+    (c[2], case when en then 'Determinants homework' else 'واجب المحدّدات' end, (t0 + 2 + time '20:00') at time zone tz, 'medium', 'todo', null),
+    (c[4], case when en then 'First draft of the summary' else 'مسودة الملخص الأول' end, (t0 + 3 + time '12:00') at time zone tz, 'medium', 'todo', null),
+    (c[3], case when en then 'Addressing lab report' else 'تقرير مختبر العنونة' end, (t0 + 5 + time '18:00') at time zone tz, 'high', 'todo', null),
+    (c[5], case when en then 'Review random variables' else 'مراجعة المتغيرات العشوائية' end, (t0 + 6 + time '17:00') at time zone tz, 'low', 'todo', null),
+    (c[6], case when en then 'Kirchhoff laws problem set' else 'مسائل قوانين كيرشوف' end, (t0 - 1 + time '22:00') at time zone tz, 'high', 'todo', null),
+    (c[1], case when en then 'Read chapter 4: stacks' else 'قراءة الفصل الرابع: المكدّس' end, (t0 - 2 + time '20:00') at time zone tz, 'medium', 'done', now() - interval '2 days'),
+    (c[2], case when en then 'Matrices quiz preparation' else 'التحضير لاختبار المصفوفات' end, (t0 - 4 + time '10:00') at time zone tz, 'medium', 'done', now() - interval '4 days'),
+    (null, case when en then 'Renew library card' else 'تجديد بطاقة المكتبة' end, (t0 + 4 + time '13:00') at time zone tz, 'low', 'todo', null);
+  -- exams
+  insert into public.exams (course_id, kind, title, starts_at, duration_minutes, location, readiness) values
+    (c[2], 'midterm', case when en then 'Midterm exam' else 'الامتحان النصفي' end, (t0 + 8 + time '10:00') at time zone tz, 90, 'A110', 60),
+    (c[1], 'quiz', case when en then 'Quiz 3: trees' else 'اختبار قصير 3: الأشجار' end, (t0 + 5 + time '08:00') at time zone tz, 30, 'B204', 40),
+    (c[3], 'midterm', case when en then 'Midterm exam' else 'الامتحان النصفي' end, (t0 + 13 + time '09:00') at time zone tz, 90, 'C301', 25),
+    (c[6], 'project', case when en then 'Circuit design project' else 'مشروع تصميم دائرة' end, (t0 + 20 + time '12:00') at time zone tz, 60, 'Lab 3', 10),
+    (c[5], 'final', case when en then 'Final exam' else 'الامتحان النهائي' end, date '2027-01-12' + time '09:00', 120, 'A215', 0);
+  -- calendar
+  insert into public.calendar_events (kind, title, starts_at, ends_at, location) values
+    ('personal', case when en then 'Study group' else 'جلسة دراسة جماعية' end, (t0 + 1 + time '16:00') at time zone tz, (t0 + 1 + time '18:00') at time zone tz, case when en then 'Library' else 'المكتبة' end),
+    ('milestone', case when en then 'Course withdrawal deadline' else 'آخر موعد للانسحاب' end, (t0 + 9 + time '09:00') at time zone tz, (t0 + 9 + time '10:00') at time zone tz, ''),
+    ('personal', case when en then 'Volunteering' else 'عمل تطوعي' end, (t0 + 4 + time '10:00') at time zone tz, (t0 + 4 + time '13:00') at time zone tz, '');
+  -- grades: components per course
+  for i in 1..6 loop
+    insert into public.grade_components (course_id, name, weight, max_score, score, position) values
+      (c[i], case when en then 'Quizzes' else 'الاختبارات القصيرة' end, 15, 15, (array[13, 12.5, 11, 14, 12, 13.5])[i], 1),
+      (c[i], case when en then 'Midterm' else 'الامتحان النصفي' end, 30, 30, (array[26, 24, null, 27, 22, 25])[i], 2),
+      (c[i], case when en then 'Assignments' else 'الواجبات' end, 15, 15, (array[14, 13, 12, 15, 13, 14])[i], 3),
+      (c[i], case when en then 'Final' else 'الامتحان النهائي' end, 40, 40, (array[35, 32, 30, 36, 31, 33])[i], 4);
+    update public.grade_components set expected = true where course_id = c[i] and position = 4;
+    update public.grade_components set score = 23, expected = true where course_id = c[i] and position = 2 and score is null;
+  end loop;
+  execute 'reset role';
+  -- study sessions this week
+  insert into public.study_sessions (owner, source, status, course_id, started_at, ended_at, active_seconds, time_zone)
+  select u, 'manual', 'finished', c[1 + (k % 6)], (t0 - k + time '19:00') at time zone tz, (t0 - k + time '19:00') at time zone tz + (40 + k * 10) * interval '1 minute', (40 + k * 10) * 60, tz
+    from generate_series(1, 5) k;
+  perform set_config('request.jwt.claims', '', false);
+  return u;
+end $f$;
+select pg_temp.seed('layan@demo.madar', 'ليان أحمد', false) as ar, pg_temp.seed('layla@demo.madar', 'Layla Ahmad', true) as en \gset
+\echo :ar :en

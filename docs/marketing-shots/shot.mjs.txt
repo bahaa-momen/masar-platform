@@ -1,0 +1,14 @@
+import { createRequire } from 'node:module';
+const require = createRequire('/opt/npm-tools/node_modules/');
+const { chromium } = require('playwright');
+const [,, lang = 'ar', route = 'home', w = '1280', h = '800', out = '/home/claude/g13/s.png', theme = 'light'] = process.argv;
+const b = await chromium.launch();
+const mobile = Number(w) < 600;
+const p = await b.newPage({ viewport: { width: Number(w), height: Number(h) }, deviceScaleFactor: mobile ? 2 : 1, locale: lang === 'en' ? 'en-US' : 'ar', timezoneId: 'Asia/Hebron', colorScheme: theme });
+const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
+await p.clock.setFixedTime(new Date(process.env.AT || '2026-11-24T10:20:00+02:00'));
+await p.goto(`http://localhost:8081/?lang=${lang}&theme=${theme}#app/${route}`);
+await p.waitForTimeout(2500);
+await p.screenshot({ path: out });
+console.log('errors:', errs.slice(0, 5)); console.log('rpc:', [...new Set(await p.evaluate(() => window.calls))].join(' '));
+await b.close();

@@ -1,0 +1,11 @@
+import { createRequire } from 'node:module';
+const require = createRequire('/opt/npm-tools/node_modules/');
+const esbuild = require('esbuild');
+await esbuild.build({
+  entryPoints: ['/home/claude/g13/entry.tsx'], bundle: true, outdir: '/home/claude/g13/site/out', format: 'esm', jsx: 'automatic', splitting: true,
+  nodePaths: ['/opt/npm-tools/node_modules', '/home/claude/.npm-global/lib/node_modules'],
+  external: ['/fonts/*', '/gf/*', '/icons/*', '/marketing/*'],
+  define: { 'process.env.NEXT_PUBLIC_SUPABASE_URL': '"http://demo.invalid"', 'process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY': '"demo"', 'process.env.NODE_ENV': '"production"' },
+  loader: { '.png': 'file', '.woff': 'file', '.woff2': 'file', '.svg': 'file', '.jpg': 'file' }, logLevel: 'error', alias: { '@supabase/ssr': '/home/claude/g13/mock-ssr.js' },
+});
+console.log('ok');
