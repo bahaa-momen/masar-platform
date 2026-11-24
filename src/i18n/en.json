@@ -3409,7 +3409,7 @@
         },
         "load": {
           "title": "Workload across the semester's weeks",
-          "desc": "Tasks due, exams and lectures in each week, with planned and actual time. Numbers from your records only, no suggestions (suggestions come in Phase 5).",
+          "desc": "Tasks due, exams and lectures in each week, with planned and actual time. Numbers from your records only.",
           "week": "Week {n}",
           "current": "This week",
           "busiest": "Most deadlines",
@@ -4715,7 +4715,7 @@
             "desc": "What you hide shows here, and you can bring it back."
           }
         },
-        "howItWorks": "Notifications are worked out from your records inside the platform whenever it is open, and refresh every half minute. Nothing arrives while it is closed yet (Phase 11).",
+        "howItWorks": "Notifications are worked out from your records inside the platform whenever it is open, and refresh every half minute. To get them while it is closed, turn on phone notifications in the preferences.",
         "unreadMark": "Unread:",
         "new": "New",
         "openLink": "Open the link",
@@ -4883,7 +4883,7 @@
           "email": "E-mail",
           "push": "Phone and browser notifications while the platform is closed",
           "later": "Not available yet",
-          "channelsHint": "E-mail and phone notifications are built in Phase 11, and will not show as available before they are really tested.",
+          "channelsHint": "E-mail notifications are not available for now. Turn on phone notifications from the card above, on each device separately.",
           "save": "Save preferences",
           "v": {
             "lectureMinutes": "Enter a number from 5 to 120.",
@@ -5854,7 +5854,9 @@
         "p2": "The admin team sees only your account card: name, e-mail, WhatsApp number if you added one and subscription state. Every time the card is opened it is logged.",
         "p3": "An expired subscription deletes nothing."
       },
-      "dataDesc": "Export a copy of all your data and files whenever you like during your subscription. “My data and privacy” shows what we keep, who sees it, and the account deletion request."
+      "dataDesc": "Export a copy of all your data and files whenever you like during your subscription. “My data and privacy” shows what we keep, who sees it, and the account deletion request.",
+      "notifDesc": "Choose what shows in your notifications, when reminders arrive before lectures, tasks and exams, and phone notifications.",
+      "notifOpen": "Notification and reminder preferences"
     },
     "admin": {
       "loadError": "The dashboard data could not be loaded. Reload the page.",

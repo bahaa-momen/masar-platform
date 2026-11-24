@@ -1,11 +1,10 @@
 import { useApp } from '../../src/i18n/I18nProvider';
 import { useAuth } from '../../src/services/auth';
 import { Button, Card, Segmented } from '../../src/components/ui';
-import { PlannedNotice } from '../../src/components/states';
 import { Icon } from '../../src/components/icons/Icon';
 import { DisplaySettings } from '../../src/components/settings/DisplaySettings';
-import { formatNumber } from '../../src/lib/format';
 import { PageHeader } from '../../src/features/app/common';
+import { appHref } from '../../src/features/app/nav';
 import { usePrefsSync, type WeekStart } from './PrefsSync';
 import { InstallCard } from '../pwa/InstallCard';
 import { OfflineCard } from '../offline/OfflineUi';
@@ -18,7 +17,7 @@ const TIME_ZONES = ['Asia/Hebron', 'Asia/Gaza', 'Asia/Amman'] as const;
  * preferences row. Data deletion waits for D-08, so it is described, not offered.
  */
 export function ProductSettingsPage() {
-  const { t, fmt, settings, update } = useApp();
+  const { t, settings, update } = useApp();
   const { service } = useAuth();
   const { loaded, saveState, weekStart, setWeekStart, retry } = usePrefsSync();
   const status = !loaded ? 'loading' : saveState;
@@ -63,7 +62,11 @@ export function ProductSettingsPage() {
           </div>
         </Card>
         <Card title={t('student.settings.notifTitle')} headingLevel={2}>
-          <PlannedNotice title={t('student.planned.title', { n: formatNumber(8, fmt) })} description={t('student.planned.notifications')} />
+          {/* 13I: the notification centre was built in Phase 8A — this card was still the Phase 2 "under construction" note. */}
+          <div className="st-stack">
+            <p className="st-small st-muted">{t('product.settings.notifDesc')}</p>
+            <div><a className="ui-btn ui-btn--secondary ui-btn-link" href={appHref('notifications', 'settings')} data-testid="open-notify-settings"><span className="ui-btn__label">{t('product.settings.notifOpen')}</span></a></div>
+          </div>
         </Card>
       </div>
     </div>
