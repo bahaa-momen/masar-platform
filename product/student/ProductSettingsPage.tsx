@@ -1,7 +1,7 @@
 import { useApp } from '../../src/i18n/I18nProvider';
 import { useAuth } from '../../src/services/auth';
 import { Button, Card, Segmented } from '../../src/components/ui';
-import { Icon } from '../../src/components/icons/Icon';
+import { Icon, type IconName } from '../../src/components/icons/Icon';
 import { DisplaySettings } from '../../src/components/settings/DisplaySettings';
 import { PageHeader } from '../../src/features/app/common';
 import { appHref } from '../../src/features/app/nav';
@@ -53,22 +53,40 @@ export function ProductSettingsPage() {
         <Card title={t('student.settings.dataTitle')} headingLevel={2}>
           <div className="st-stack">
             <p className="st-small st-muted">{t('product.settings.dataDesc')}</p>
-            <div><a className="ui-btn ui-btn--secondary ui-btn-link" href="#app/settings/help" data-testid="open-help"><span className="ui-btn__label">{t('product.student.help.open')}</span></a></div>
-            <div><a className="ui-btn ui-btn--secondary ui-btn-link" href="#app/settings/trash" data-testid="open-trash"><span className="ui-btn__label">{t('product.student.trash.open')}</span></a></div>
-            <div><a className="ui-btn ui-btn--secondary ui-btn-link" href="#app/settings/export" data-testid="open-export"><span className="ui-btn__label">{t('product.export.open')}</span></a></div>
-            <div><a className="ui-btn ui-btn--secondary ui-btn-link" href="#my-data" data-testid="open-my-data"><span className="ui-btn__label">{t('product.account.myDataOpen')}</span></a></div>
-            <div><a className="ui-btn ui-btn--secondary ui-btn-link" href="#account"><span className="ui-btn__label">{t('student.settings.toAccount')}</span></a></div>
-            <div><Button icon="arrowBack" onClick={async () => { await service.signOut(); window.location.hash = '#login'; }}>{t('student.shell.signOut')}</Button></div>
+            {/* 13I (owner): one tidy list of equal rows instead of buttons of five widths */}
+            <nav className="st-setlist" aria-label={t('student.settings.dataTitle')}>
+              <SetRow href="#app/settings/help" icon="help" label={t('product.student.help.open')} testId="open-help" />
+              <SetRow href="#app/settings/trash" icon="trash" label={t('product.student.trash.open')} testId="open-trash" />
+              <SetRow href="#app/settings/export" icon="download" label={t('product.export.open')} testId="open-export" />
+              <SetRow href="#my-data" icon="shield" label={t('product.account.myDataOpen')} testId="open-my-data" />
+              <SetRow href="#account" icon="user" label={t('student.settings.toAccount')} testId="open-account" />
+            </nav>
+            <button type="button" className="st-setlist__out" onClick={async () => { await service.signOut(); window.location.hash = '#login'; }}>
+              <Icon name="arrowBack" size={20} /><span>{t('student.shell.signOut')}</span>
+            </button>
           </div>
         </Card>
         <Card title={t('student.settings.notifTitle')} headingLevel={2}>
           {/* 13I: the notification centre was built in Phase 8A — this card was still the Phase 2 "under construction" note. */}
           <div className="st-stack">
             <p className="st-small st-muted">{t('product.settings.notifDesc')}</p>
-            <div><a className="ui-btn ui-btn--secondary ui-btn-link" href={appHref('notifications', 'settings')} data-testid="open-notify-settings"><span className="ui-btn__label">{t('product.settings.notifOpen')}</span></a></div>
+            <nav className="st-setlist" aria-label={t('student.settings.notifTitle')}>
+              <SetRow href={appHref('notifications', 'settings')} icon="bell" label={t('product.settings.notifOpen')} testId="open-notify-settings" />
+            </nav>
           </div>
         </Card>
       </div>
     </div>
+  );
+}
+
+/** 13I: one row of the settings list — icon, label, and a chevron that points "forward" in either language. */
+function SetRow({ href, icon, label, testId }: { href: string; icon: IconName; label: string; testId: string }) {
+  return (
+    <a className="st-setlist__row" href={href} data-testid={testId}>
+      <span className="st-setlist__icon" aria-hidden="true"><Icon name={icon} size={20} /></span>
+      <span className="st-setlist__label">{label}</span>
+      <Icon name="chevronNext" size={18} className="st-setlist__chev" />
+    </a>
   );
 }
