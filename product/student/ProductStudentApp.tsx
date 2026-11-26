@@ -146,7 +146,8 @@ function Shell({ current, children }: { current: string; children: ReactNode }) 
             <span className="st-sidebar__name">{brandName}</span>
           </a>
         </div>
-        <nav className="st-nav" aria-label={t('student.shell.mainNav')}><NavGroups current={current} idPrefix="side" /></nav>
+        {/* Owner, 2026-11-26: the sidebar items are cards with a tinted icon square, like the phone grid. */}
+        <nav className="st-nav st-nav--cards" aria-label={t('student.shell.mainNav')} data-testid="side-cards"><NavGroups current={current} idPrefix="side" tiles /></nav>
       </aside>
       <div className="st-main-col">
         <header className="st-topbar">

@@ -138,11 +138,32 @@
   border-radius: var(--radius-md); background: var(--color-brand-soft); color: var(--color-brand);
 }
 .st-app .st-nav.st-nav--sheet.st-nav--grid .st-nav__link .st-nav__tile-icon .ui-icon, .st-nav.st-nav--sheet.st-nav--grid .st-nav__link .st-nav__tile-icon .ui-icon { color: inherit; }
-.st-nav.st-nav--grid [data-group="study"] .st-nav__tile-icon,
-.st-nav.st-nav--grid [data-group="performance"] .st-nav__tile-icon { background: var(--color-gold-soft); color: var(--color-gold); }
+.st-nav [data-group="study"] .st-nav__tile-icon,
+.st-nav [data-group="performance"] .st-nav__tile-icon { background: var(--color-gold-soft); color: var(--color-gold); }
 .st-nav.st-nav--sheet.st-nav--grid .st-nav__link.is-current {
   background: var(--color-brand-soft); border-color: var(--color-brand); color: var(--color-brand); font-weight: var(--weight-semibold);
 }
 .st-nav.st-nav--sheet.st-nav--grid .st-nav__link.is-current::after { display: none; }
 .st-nav.st-nav--grid .st-nav__link.is-current .st-nav__tile-icon { background: var(--color-brand); color: var(--color-on-brand); }
 @media (prefers-reduced-motion: reduce) { .st-nav.st-nav--sheet.st-nav--grid .st-nav__link:active { transform: none; } }
+
+/* Owner, 2026-11-26 — the sidebar (computer): every section is a full-width card with a tinted icon
+   square (same tints as the phone grid), the open one outlined with a filled icon. Folded sidebar
+   (tablet or "collapse"): the icon squares only. */
+.st-app .st-nav.st-nav--cards { gap: var(--space-3); }
+.st-app .st-nav.st-nav--cards .st-nav__list { gap: 4px; }
+.st-app .st-nav.st-nav--cards .st-nav__link {
+  gap: var(--space-2); min-block-size: 44px; padding: 4px 6px; border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-md); background: var(--color-bg); font-size: var(--text-sm);
+}
+.st-app .st-nav.st-nav--cards .st-nav__link:hover { background: var(--color-surface-2); border-color: var(--color-line); }
+.st-app .st-nav.st-nav--cards .st-nav__link.is-current { background: var(--color-brand-soft); border-color: var(--color-brand); color: var(--color-brand); }
+.st-app .st-nav.st-nav--cards .st-nav__link.is-current::after { display: none; }
+.st-nav.st-nav--cards .st-nav__tile-icon {
+  display: inline-grid; place-items: center; inline-size: 32px; block-size: 32px; flex: none;
+  border-radius: var(--radius-sm); background: var(--color-brand-soft); color: var(--color-brand);
+}
+.st-app .st-nav.st-nav--cards .st-nav__link .st-nav__tile-icon .ui-icon { color: inherit; }
+.st-nav.st-nav--cards .st-nav__link.is-current .st-nav__tile-icon { background: var(--color-brand); color: var(--color-on-brand); }
+.st-app.is-collapsed .st-nav.st-nav--cards .st-nav__link { padding: 4px; justify-content: center; }
+@media (max-width: 1023px) { .st-app .st-nav.st-nav--cards .st-nav__link { padding: 4px; justify-content: center; } }
