@@ -3116,7 +3116,14 @@
         "customize": "Customise the home page in “My space”",
         "semester": {
           "label": "Semester progress",
-          "passed": "{p} of the semester done"
+          "passed": "{p} of the semester done",
+          "ended": "Semester ended",
+          "upcoming": "Semester not started yet",
+          "lastWeek": "Last week",
+          "left1": "1 week left",
+          "left2": "2 weeks left",
+          "leftFew": "{n} weeks left",
+          "leftMany": "{n} weeks left"
         },
         "coursesAll": "Show all courses ({n})",
         "coursesFewer": "Show fewer",

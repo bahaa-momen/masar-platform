@@ -73,22 +73,37 @@ function unlockAudio(): void {
     if (audio.state === 'suspended') void audio.resume();
   } catch { audio = null; }
 }
+/**
+ * The end-of-interval alert (owner, 2026-11-26: louder and longer): a three-note bell, played three
+ * times (~4.5 s). Each note is a triangle wave with a soft octave on top and a long ring; a compressor
+ * keeps it loud without distortion. On phones that allow it the device also vibrates.
+ */
 function chime(): void {
+  try { navigator.vibrate?.([500, 250, 500, 250, 500]); } catch { /* no vibration */ }
   try {
     if (!audio) return;
-    const t0 = audio.currentTime;
-    [0, 0.35, 0.7].forEach((d, i) => {
-      const o = audio!.createOscillator();
-      const g = audio!.createGain();
-      o.type = 'sine';
-      o.frequency.value = i === 2 ? 880 : 660;
-      g.gain.setValueAtTime(0.0001, t0 + d);
-      g.gain.exponentialRampToValueAtTime(0.25, t0 + d + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.3);
-      o.connect(g).connect(audio!.destination);
-      o.start(t0 + d);
-      o.stop(t0 + d + 0.32);
-    });
+    const ctx = audio;
+    const t0 = ctx.currentTime + 0.02;
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -10; comp.knee.value = 6; comp.ratio.value = 4;
+    const master = ctx.createGain();
+    master.gain.value = 1;
+    master.connect(comp).connect(ctx.destination);
+    const note = (at: number, freq: number) => {
+      ([[freq, 'triangle', 0.9], [freq * 2, 'sine', 0.25]] as const).forEach(([f, type, peak]) => {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = type;
+        o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, at);
+        g.gain.exponentialRampToValueAtTime(peak, at + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, at + 1.1);
+        o.connect(g).connect(master);
+        o.start(at);
+        o.stop(at + 1.15);
+      });
+    };
+    [0, 1.5, 3].forEach((r) => { note(t0 + r, 660); note(t0 + r + 0.22, 830); note(t0 + r + 0.44, 990); });
   } catch { /* no sound available: the visual alert still shows */ }
 }
 

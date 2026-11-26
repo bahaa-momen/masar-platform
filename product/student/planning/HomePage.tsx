@@ -288,23 +288,35 @@ function HeroOrbit() {
   );
 }
 
-/** RD-1: how much of the semester has passed (its own dates and today), the planet on its orbit. */
+/**
+ * How far the semester is, in weeks (owner, 2026-11-26 — replaces the RD-1 bar with a knob, which
+ * looked like a slider to drag): one segment per week; past weeks filled, this week gold, the rest
+ * empty; the dates at both ends and the weeks left in the middle (the chip beside it says "week n of m").
+ */
 function SemesterOrbit({ sem, today }: { sem: Semester; today: string }) {
   const { t, fmt } = useApp();
   const day = (v: string) => Date.parse(`${v}T12:00:00Z`);
   const span = day(sem.endsOn) - day(sem.startsOn);
   const ratio = span > 0 ? Math.max(0, Math.min(1, (day(today) - day(sem.startsOn)) / span)) : 0;
   const short = (v: string) => formatDate(new Date(day(v)), { ...fmt, timeZone: 'UTC' }, 'short');
-  const pct = formatPercent(ratio, fmt);
+  const { total, current } = semesterWeeks(sem, today);
+  const ended = today > sem.endsOn;
+  const done = current !== null ? current - 1 : ended ? total : 0;
+  const left = current !== null ? total - current : 0;
+  const n = (v: number) => formatNumber(v, fmt);
+  const leftText = ended ? t(`${H}.semester.ended`) : current === null ? t(`${H}.semester.upcoming`)
+    : left === 0 ? t(`${H}.semester.lastWeek`) : left === 1 ? t(`${H}.semester.left1`) : left === 2 ? t(`${H}.semester.left2`)
+    : left <= 10 ? t(`${H}.semester.leftFew`, { n: n(left) }) : t(`${H}.semester.leftMany`, { n: n(left) });
   return (
-    <div className="pr-sem__track" data-testid="home-semester" data-ratio={ratio.toFixed(3)}>
-      <div className="pr-sem__bar" role="progressbar" aria-label={t(`${H}.semester.label`)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(ratio * 100)} aria-valuetext={t(`${H}.semester.passed`, { p: pct })}>
-        <span className="pr-sem__fill" style={{ inlineSize: `${ratio * 100}%` }} />
-        <span className="pr-sem__planet" style={{ insetInlineStart: `${ratio * 100}%` }} />
+    <div className="pr-sem__track" data-testid="home-semester" data-ratio={ratio.toFixed(3)} data-weeks={total} data-left={left}>
+      <div className="pr-sem__weeks" role="progressbar" aria-label={t(`${H}.semester.label`)} aria-valuemin={0} aria-valuemax={total} aria-valuenow={current ?? done} aria-valuetext={leftText}>
+        {Array.from({ length: total }, (_, i) => (
+          <span key={i} className={`pr-sem__wk${i < done ? ' is-done' : ''}${current !== null && i === current - 1 ? ' is-now' : ''}`} />
+        ))}
       </div>
       <div className="pr-sem__labels" aria-hidden="true">
         <span className="num">{short(sem.startsOn)}</span>
-        <span>{t(`${H}.semester.passed`, { p: pct })}</span>
+        <span>{leftText}</span>
         <span className="num">{short(sem.endsOn)}</span>
       </div>
     </div>

@@ -181,13 +181,10 @@
 /* Semester progress with the orbit planet. */
 .pr-sem { display: flex; align-items: center; gap: var(--space-3); margin-block-start: var(--space-3); }
 .pr-sem__track { flex: 1; min-inline-size: 0; }
-.pr-sem__bar { position: relative; block-size: 6px; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--color-hero-ink) 14%, transparent); }
-.pr-sem__fill { position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: var(--radius-pill); background: linear-gradient(90deg, var(--color-orbit), var(--color-hero-gold)); }
-.pr-sem__planet {
-  position: absolute; inset-block-start: 50%; inline-size: 12px; block-size: 12px; margin-block-start: -6px; margin-inline-start: -6px;
-  border-radius: var(--radius-pill); background: var(--color-hero-ink);
-  box-shadow: 0 0 0 3px var(--color-orbit), 0 0 12px var(--color-orbit);
-}
+.pr-sem__weeks { display: flex; gap: 3px; block-size: 10px; }
+.pr-sem__wk { flex: 1; min-inline-size: 2px; border-radius: 3px; background: color-mix(in srgb, var(--color-hero-ink) 16%, transparent); }
+.pr-sem__wk.is-done { background: var(--color-orbit); }
+.pr-sem__wk.is-now { background: var(--color-hero-ink); box-shadow: 0 0 0 2px var(--color-hero-gold), 0 0 8px var(--color-orbit); transform: scaleY(1.4); }
 .pr-sem__labels { display: flex; justify-content: space-between; gap: var(--space-2); margin-block-start: 4px; font-size: var(--text-xs); color: var(--color-hero-muted); }
 .pr-sem .pr-week-chip { flex: none; }
 
