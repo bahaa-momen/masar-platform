@@ -92,7 +92,8 @@ function Report({ data, sem }: { data: AcademicData; sem: Semester }) {
       return o.letter ? `${o.letter} · ${value}` : value;
     }
     if (o.kind === 'notCounted') return t(`product.student.grades.notCounted.${o.reason}`);
-    return t(`product.student.grades.missing.${o.reason}`);
+    if (o.kind === 'missing') return t(`product.student.grades.missing.${o.reason}`);
+    return '—';
   };
   return (
     <article className="rp-paper" dir={settings.language === 'ar' ? 'rtl' : 'ltr'} lang={settings.language}>
