@@ -6759,7 +6759,8 @@
       "replySent": "Reply sent. The ticket is now waiting for the student.",
       "studentsDesc": "Account card only: name, contact and status. Supervisors never see any academic content; only the owner can open it, with a written, recorded reason (D-05).",
       "homeTitle": "{name} — Your Academic Universe",
-      "tagline": "Your Academic Universe"
+      "tagline": "Your Academic Universe",
+      "contactNote": "What is written here is what students see on the Subscription page and behind the WhatsApp buttons. Each member's number and hours are set by the owner (or whoever may manage contact), and no number shows that was not written."
     },
     "legal": {
       "draftTitle": "Draft — not yet reviewed by a lawyer",
