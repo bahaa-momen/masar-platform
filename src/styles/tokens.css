@@ -243,3 +243,10 @@
   --color-ivory: #072f23;
   --color-focus: #e2b965;
 }
+
+/* Phase 13I — paper colours of the printable semester report: fixed (light) in every theme, so the
+   preview on screen looks like the saved PDF. */
+:root {
+  --rp-surface: #fffdf7; --rp-card: #ffffff; --rp-ink: #13231c; --rp-muted: #4f5a52; --rp-brand: #0b4532;
+  --rp-hairline: #e3d8bd; --rp-gold: #8a6416; --rp-brand-soft: #e2eadb; --rp-shadow: 0 1px 6px rgb(0 0 0 / 12%);
+}

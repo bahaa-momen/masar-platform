@@ -55,3 +55,65 @@
 }
 .st-app[data-mode="product"] .st-setlist__out:hover { background: var(--color-danger-soft); }
 .st-app[data-mode="product"] .st-setlist__out:focus-visible { outline: 2px solid var(--color-danger); outline-offset: 2px; }
+
+/* Phase 13I — semester report (printable semester report). Paper colours are fixed (light) in both
+   themes so the preview looks like the PDF; on print only .rp-print-root is shown. */
+.rp-controls { display: flex; flex-wrap: wrap; gap: var(--space-3, 12px); align-items: flex-end; }
+.rp-controls .ui-field { min-inline-size: 220px; }
+.rp-preview { overflow-x: auto; border: 1px solid var(--color-hairline); border-radius: var(--radius-md); background: var(--color-surface-2, var(--color-surface)); padding: var(--space-3, 12px); }
+.rp-preview .rp-paper { max-inline-size: 820px; margin-inline: auto; box-shadow: var(--rp-shadow); }
+.rp-print-root { display: none; }
+.rp-paper {
+  background: var(--rp-surface); color: var(--rp-ink); padding: 28px 30px; border-radius: 6px;
+  font-size: 13px; line-height: 1.55; color-scheme: light;
+}
+.rp-paper .num { font-variant-numeric: tabular-nums; }
+.rp-head { display: flex; gap: 14px; align-items: center; padding-block-end: 14px; border-block-end: 3px solid var(--rp-brand); }
+.rp-logo { inline-size: 44px; block-size: 44px; border-radius: 10px; flex: none; }
+.rp-head__text { flex: 1; min-inline-size: 0; }
+.rp-brand { margin: 0; color: var(--rp-gold); font-weight: 700; font-size: 12px; letter-spacing: .02em; }
+.rp-title { margin: 2px 0; color: var(--rp-brand); font-size: 20px; line-height: 1.3; }
+.rp-sub, .rp-date { margin: 0; color: var(--rp-muted); font-size: 12px; }
+.rp-date { align-self: start; white-space: nowrap; }
+.rp-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-block: 16px; }
+.rp-tile { border: 1px solid var(--rp-hairline); border-radius: 8px; padding: 8px 10px; background: var(--rp-card); }
+.rp-tile__label { margin: 0; color: var(--rp-muted); font-size: 11px; }
+.rp-tile__value { margin: 2px 0; color: var(--rp-brand); font-size: 18px; font-weight: 700; }
+.rp-tile__note { margin: 0; color: var(--rp-muted); font-size: 10.5px; }
+.rp-block { margin-block-start: 14px; break-inside: avoid; }
+.rp-block__title { margin: 0 0 6px; font-size: 14px; color: var(--rp-brand); padding-block-end: 4px; border-block-end: 1px solid var(--rp-hairline); }
+.rp-table { inline-size: 100%; border-collapse: collapse; font-size: 12px; }
+.rp-table th { text-align: start; background: var(--rp-brand-soft); color: var(--rp-brand); font-weight: 700; padding: 6px 8px; }
+.rp-table td { padding: 6px 8px; border-block-end: 1px solid var(--rp-hairline); vertical-align: top; }
+.rp-table .is-end { text-align: end; white-space: nowrap; }
+.rp-table tr { break-inside: avoid; }
+.rp-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.rp-list { list-style: none; margin: 0; padding: 0; }
+.rp-tablewrap { overflow-x: auto; }
+.rp-list li > span:last-child { white-space: nowrap; }
+.rp-list li { display: flex; justify-content: space-between; gap: 10px; padding-block: 4px; border-block-end: 1px dashed var(--rp-hairline); }
+.rp-muted { color: var(--rp-muted); }
+.rp-foot { margin-block-start: 18px; padding-block-start: 8px; border-block-start: 1px solid var(--rp-hairline); color: var(--rp-muted); font-size: 10.5px; }
+.rp-foot p { margin: 2px 0; }
+@media (max-width: 640px) {
+  .rp-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rp-cols { grid-template-columns: 1fr; }
+  .rp-head { flex-wrap: wrap; }
+  .rp-head__text { flex-basis: calc(100% - 60px); }
+  .rp-date { order: 3; flex-basis: 100%; white-space: normal; }
+  .rp-paper { padding: 18px 14px; }
+  .rp-preview { padding: 6px; }
+  .rp-preview .rp-table { min-inline-size: 560px; }
+  .rp-controls { flex-direction: column; align-items: stretch; }
+  .rp-actions .ui-btn { inline-size: 100%; }
+}
+@media print {
+  @page { size: A4; margin: 12mm; }
+  :root, :root[data-mode] { color-scheme: light !important; background: var(--rp-card) !important; }
+  :root body { background: var(--rp-card) !important; }
+  body > *:not(.rp-print-root) { display: none !important; }
+  .rp-print-root { display: block !important; }
+  .rp-print-root .rp-paper { background: var(--rp-card); padding: 0; border-radius: 0; box-shadow: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .rp-print-root .rp-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .rp-print-root .rp-cols { grid-template-columns: 1fr 1fr; }
+}

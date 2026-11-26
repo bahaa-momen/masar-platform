@@ -3923,7 +3923,8 @@
           "warnings": "Warnings",
           "stats": "Stats",
           "load": "Workload",
-          "settings": "Warning settings"
+          "settings": "Warning settings",
+          "report": "Semester PDF"
         },
         "note": "Warnings are facts from your records and rough estimates, not judgements. You decide: accept, edit, later, or dismiss.",
         "someOff": "You turned off {n} warning rules.",
@@ -4138,6 +4139,41 @@
           "howShares": "Study share: a course's session time in the last 14 days out of all your study time.",
           "noSemester": "No current semester.",
           "week": "The current week starts {from}."
+        },
+        "report": {
+          "intro": "One tidy page for your semester: grades and average, lecture progress, study time, tasks, exams and goals. Save it as a PDF or print it.",
+          "semester": "Semester",
+          "print": "Save as PDF / Print",
+          "printHint": "In the print window, choose “Save as PDF” as the printer.",
+          "noSemester": "No semesters yet",
+          "noSemesterDesc": "Add a semester and its courses first, then come back to export its report.",
+          "brand": "MADAR — Semester report",
+          "title": "{semester} report",
+          "generated": "Generated on {date}",
+          "summary": "Semester summary",
+          "avg": "Semester average",
+          "avgNone": "No computed grades yet",
+          "estimated": "Estimate — not all grades are official",
+          "credits": "{n} credit hours",
+          "cumulative": "Cumulative average",
+          "cumNone": "Needs a default grading system",
+          "coursesTitle": "Courses",
+          "noCourses": "No courses in this semester.",
+          "colCredits": "Credits",
+          "colResult": "Result",
+          "colLectures": "Lectures studied",
+          "colAbsent": "Absences",
+          "colStudy": "Study time",
+          "examsTitle": "Exams",
+          "noExams": "No exams recorded.",
+          "phase": {
+            "upcoming": "Upcoming",
+            "past": "Done"
+          },
+          "goalsTitle": "Goals",
+          "noGoals": "No goals for this semester.",
+          "footNote": "Figures come from your own records in MADAR. “Estimate” means the grade is computed from the parts you entered, not an official university result.",
+          "footBrand": "MADAR — university life platform"
         }
       },
       "library": {

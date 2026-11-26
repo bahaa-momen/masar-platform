@@ -2162,6 +2162,19 @@ await test('Warnings (5B): overdue tasks → a warning with its evidence and a s
   await page.selectOption('select[name=progress-period]', 'month');
   await W('[data-testid=progress-metrics]');
   await axeScan(page, 'progress-stats', found);
+  // Phase 13I: the semester report — one paper preview, one print-only copy, and on print only that copy shows
+  await go(page, '#app/progress/report');
+  await W('[data-testid=report-preview] .rp-paper');
+  assert(await page.locator('.rp-print-root .rp-paper').count() === 1, 'one print-only copy of the report');
+  assert(await page.locator('[data-testid=report-preview] .rp-table tbody tr').count() >= 1, 'the report lists the semester courses');
+  await page.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; }; });
+  await page.click('[data-testid=report-print]');
+  assert(await page.evaluate(() => window.__printed) === 1, 'the button opens the print window');
+  await page.emulateMedia({ media: 'print' });
+  const shown = await page.evaluate(() => [...document.body.children].filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.className));
+  assert(shown.length === 1 && shown[0] === 'rp-print-root', `only the report prints: ${shown.join(',')}`);
+  await page.emulateMedia({ media: 'screen' });
+  await axeScan(page, 'progress-report', found);
   await go(page, '#app/progress/load');
   await W('[data-testid=load-weeks] li');
   await axeScan(page, 'progress-load', found);

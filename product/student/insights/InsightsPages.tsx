@@ -24,8 +24,9 @@ import { useScaleText } from '../grades/parts';
 import { THRESHOLDS, computeInsights, periodRange, rates, ratio, recentSeconds, viewOf, type Ctx, type Insight, type Period } from './model';
 import { I, InsightCard } from './parts';
 import { reviewActivity } from '../review/practice';
+import { ReportTab } from './ReportTab';
 
-const TABS = ['warnings', 'stats', 'load', 'settings'] as const;
+const TABS = ['warnings', 'stats', 'report', 'load', 'settings'] as const;
 type Tab = (typeof TABS)[number];
 
 /** The warnings of the moment for this student (used by the progress page and the home widget). */
@@ -63,6 +64,7 @@ function ProgressPages({ rest, data }: { rest: string[]; data: AcademicData }) {
         items={[
           { id: 'warnings', label: t(`${I}.tabs.warnings`), content: <WarningsTab data={data} /> },
           { id: 'stats', label: t(`${I}.tabs.stats`), content: <StatsTab data={data} /> },
+          { id: 'report', label: t(`${I}.tabs.report`), content: <ReportTab data={data} /> },
           { id: 'load', label: t(`${I}.tabs.load`), content: <LoadTab data={data} /> },
           { id: 'settings', label: t(`${I}.tabs.settings`), content: <SettingsTab data={data} /> },
         ]} />
