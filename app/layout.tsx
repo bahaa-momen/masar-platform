@@ -28,9 +28,9 @@ export const metadata: Metadata = {
     type: 'website', locale: 'ar_PS', siteName: brand.product.name.ar,
     title: `${brand.product.name.ar} | ${brand.product.name.en} — ${brand.product.tagline.ar}`,
     description: ar.product.meta.description,
-    images: [{ url: '/marketing/og.jpg', width: 1200, height: 630, alt: brand.product.description.ar }],
+    images: [{ url: '/marketing/og.jpg?v=2', width: 1200, height: 630, alt: brand.product.description.ar }],
   },
-  twitter: { card: 'summary_large_image', images: ['/marketing/og.jpg'] },
+  twitter: { card: 'summary_large_image', images: ['/marketing/og.jpg?v=2'] },
   robots: { index: false, follow: false }, // test deployment (P2-9): not for search engines yet
   // Phase 11A — installable app: the manifest is app/manifest.ts; these are the icons and the iOS home-screen settings.
   // The icons (2026-11-23, owner-approved v3: ribbon M): ?v=3 so browsers fetch the new ones; favicon-32 is the simplified mark for the tab.
