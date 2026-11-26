@@ -70,30 +70,30 @@ function useAppPath(): AppPath | null {
   return path;
 }
 
-function NavLink({ id, current, onNavigate }: { id: SectionId; current: boolean; onNavigate?: () => void }) {
+function NavLink({ id, current, onNavigate, tile = false }: { id: SectionId; current: boolean; onNavigate?: () => void; tile?: boolean }) {
   const { t } = useApp();
   const s = sectionById(id)!;
   return (
     <a href={appHref(id)} className={cx('st-nav__link', current && 'is-current')} aria-current={current ? 'page' : undefined}
       onClick={onNavigate} data-section={id}>
-      <Icon name={s.icon} size={20} />
+      {tile ? <span className="st-nav__tile-icon"><Icon name={s.icon} size={22} /></span> : <Icon name={s.icon} size={20} />}
       <span className="st-nav__label">{t(`student.nav.${id}`)}</span>
       {!PRODUCT_LIVE.has(id) && <span className="st-nav__soon">{t('student.nav.soon')}</span>}
     </a>
   );
 }
 
-function NavGroups({ current, onNavigate, idPrefix }: { current: string; onNavigate?: () => void; idPrefix: string }) {
+function NavGroups({ current, onNavigate, idPrefix, tiles = false }: { current: string; onNavigate?: () => void; idPrefix: string; tiles?: boolean }) {
   const { t } = useApp();
   const { space } = useSpace();
   const assistantOn = useAssistantVisible(); // 11H: off = no menu entry
   return (
     <>
       {GROUPS.map((g) => (
-        <div key={g.id} className="st-nav__group" role="group" aria-labelledby={`${idPrefix}-${g.id}`}>
+        <div key={g.id} className="st-nav__group" data-group={g.id} role="group" aria-labelledby={`${idPrefix}-${g.id}`}>
           <p id={`${idPrefix}-${g.id}`} className="st-nav__group-title">{t(`student.groups.${g.id}`)}</p>
           <ul className="st-nav__list">
-            {sortGroup(g.sections.map((s) => s.id), space.navOrder).filter((id) => sectionShown(id, assistantOn)).map((id) => <li key={id}><NavLink id={id} current={current === id} onNavigate={onNavigate} /></li>)}
+            {sortGroup(g.sections.map((s) => s.id), space.navOrder).filter((id) => sectionShown(id, assistantOn)).map((id) => <li key={id}><NavLink id={id} current={current === id} onNavigate={onNavigate} tile={tiles} /></li>)}
           </ul>
         </div>
       ))}
@@ -190,8 +190,9 @@ function Shell({ current, children }: { current: string; children: ReactNode }) 
         </ul>
       </nav>
       <Modal open={moreOpen} onClose={() => setMoreOpen(false)} title={t('student.shell.moreTitle')}>
-        <nav className="st-nav st-nav--sheet" aria-label={t('student.shell.moreTitle')}>
-          <NavGroups current={current} onNavigate={() => setMoreOpen(false)} idPrefix="more" />
+        {/* Owner, 2026-11-26: on the phone the "all sections" sheet is a grid of icon tiles, not a long list. */}
+        <nav className="st-nav st-nav--sheet st-nav--grid" aria-label={t('student.shell.moreTitle')} data-testid="more-grid">
+          <NavGroups current={current} onNavigate={() => setMoreOpen(false)} idPrefix="more" tiles />
         </nav>
       </Modal>
     </div>
