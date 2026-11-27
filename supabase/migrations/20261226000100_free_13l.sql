@@ -340,73 +340,13 @@ grant execute on function public.public_pricing() to anon, authenticated;
 
 -- ---------------------------------------------------------------- push: a free student keeps her reminders (13K's list, with 'free' readable)
 
-create or replace function private.push_due(p_now timestamptz) returns table (student_id uuid, key text, kind text, title text, n integer, link text)
-language sql stable security definer set search_path = public, pg_temp as $$
-  with st as (
-    select p.id, coalesce(ns.disabled, '{}'::text[]) as disabled,
-           coalesce(ns.lecture_minutes, 15) as lecture_minutes, coalesce(ns.task_hours, 24) as task_hours,
-           coalesce(ns.exam_days, '{7,3,1}'::smallint[]) as exam_days,
-           private.access_state(p.id) in ('active', 'free', 'read_only') as readable
-      from public.profiles p
-      left join public.notification_settings ns on ns.owner = p.id
-     where p.deleted_at is null
-       and exists (select 1 from public.push_subscriptions s where s.student_id = p.id)
-       and not exists (select 1 from public.staff_members m where m.user_id = p.id)
-  )
-  -- her own reminders (missed during quiet hours or an outage: still sent for 12 hours)
-  select r.owner, 'reminder:' || r.id || ':' || to_char(r.remind_at at time zone 'UTC', 'YYYYMMDDHH24MI'), 'reminder',
-         coalesce(nullif(btrim(t.title), ''), nullif(btrim(e.title), ''), nullif(btrim(l.title), ''), nullif(btrim(ev.title), ''), r.note), 0, '#app/notifications'
-    from public.reminders r join st on st.id = r.owner and st.readable and not ('reminders' = any(st.disabled))
-    left join public.tasks t on t.id = r.task_id
-    left join public.exams e on e.id = r.exam_id
-    left join public.lectures l on l.id = r.lecture_id
-    left join public.calendar_events ev on ev.id = r.event_id
-   where r.remind_at <= p_now and r.remind_at > p_now - interval '12 hours'
-  union all
-  -- tasks due within her chosen hours
-  select t.owner, 'task:' || t.id || ':due:' || to_char(t.due_at at time zone 'UTC', 'YYYYMMDDHH24MI'), 'task_due', t.title,
-         greatest(1, ceil(extract(epoch from (t.due_at - p_now)) / 3600))::int, '#app/tasks/' || t.id
-    from public.tasks t join st on st.id = t.owner and st.readable and not ('tasks' = any(st.disabled))
-   where t.status <> 'done' and t.archived_at is null and t.due_at > p_now and t.due_at <= p_now + make_interval(hours => st.task_hours)
-  union all
-  -- lectures starting within her chosen minutes
-  select l.owner, 'lecture:' || l.id || ':' || to_char(l.starts_at at time zone 'UTC', 'YYYYMMDDHH24MI'), 'lecture_soon',
-         coalesce(nullif(l.title, ''), c.name), greatest(1, ceil(extract(epoch from (l.starts_at - p_now)) / 60))::int, '#app/lectures/' || l.id
-    from public.lectures l join st on st.id = l.owner and st.readable and not ('lectures' = any(st.disabled))
-    join public.courses c on c.id = l.course_id
-   where l.cancelled_at is null and l.starts_at > p_now and l.starts_at <= p_now + make_interval(mins => st.lecture_minutes)
-  union all
-  -- exams, once per threshold (the smallest one the time left is within)
-  select x.owner, 'exam:' || x.id || ':' || x.d || 'd', 'exam_soon', x.title, x.days_left, '#app/exams/' || x.id
-    from (
-      select e.owner, e.id, e.title, ceil(extract(epoch from (e.starts_at - p_now)) / 86400)::int as days_left,
-             (select min(d) from unnest(st.exam_days) d where e.starts_at - p_now <= make_interval(days => d)) as d
-        from public.exams e join st on st.id = e.owner and st.readable and not ('exams' = any(st.disabled))
-       where e.starts_at > p_now and e.starts_at <= p_now + interval '31 days'
-    ) x
-   where x.d is not null
-  union all
-  -- a support reply she has not opened (Q-107 a; in every account state)
-  select k.student_id, 'ticket:' || k.id || ':' || to_char(k.last_staff_at at time zone 'UTC', 'YYYYMMDDHH24MISS'), 'ticket_reply', k.subject, 0, '#support/' || k.id
-    from public.support_tickets k join st on st.id = k.student_id
-   where k.last_staff_at is not null and k.last_staff_at > k.student_seen_at and k.last_staff_at > p_now - interval '7 days' and k.status <> 'closed'
-  union all
-  -- the subscription ends soon (the owner's reminder days)
-  select s.student_id, 'sub:' || to_char(s.expires_at at time zone 'UTC', 'YYYYMMDDHH24MI') || ':' || y.d || 'd', 'sub_expiring', '',
-         ceil(extract(epoch from (s.expires_at - p_now)) / 86400)::int, '#app/subscription'
-    from public.subscriptions s join st on st.id = s.student_id
-    cross join lateral (select min(d) as d from unnest(coalesce((select ps.reminder_days from public.platform_settings ps where ps.id = 1), array[7,3,1])) d where s.expires_at - p_now <= make_interval(days => d)) y
-   where s.status = 'active' and s.expires_at > p_now and y.d is not null
-  union all
-  -- 13K: the owner decided on her payment receipt (approved or rejected; once, for 7 days, in every state)
-  select q.student_id, 'pay:' || q.id || ':' || q.status, 'pay_' || q.status, '', 0, '#app/subscription'
-    from public.payment_requests q join st on st.id = q.student_id
-   where q.status in ('approved', 'rejected') and q.decided_at > p_now - interval '7 days'
-  union all
-  -- a test she asked for
-  select q.student_id, 'test:' || q.id, 'test', '', 0, '#app/notifications/settings'
-    from public.push_tests q join st on st.id = q.student_id
-   where q.requested_at > p_now - interval '1 hour';
-$$;
-
+do $$
+declare v_def text := pg_get_functiondef('private.push_due(timestamptz)'::regprocedure);
+begin
+  -- 13K's push_due exactly as it is, with 'free' read as readable (one phrase changes; checked below)
+  if position($q$in ('active', 'read_only') as readable$q$ in v_def) = 0 then
+    raise exception '13L: push_due is not the 13K version';
+  end if;
+  execute replace(v_def, $q$in ('active', 'read_only') as readable$q$, $q$in ('active', 'free', 'read_only') as readable$q$);
+end $$;
 revoke all on function private.push_due(timestamptz) from public, anon, authenticated;
