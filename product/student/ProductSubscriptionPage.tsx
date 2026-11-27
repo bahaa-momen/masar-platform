@@ -8,6 +8,7 @@ import { PlansCard } from './PlansCard';
 import { InviteCard } from './InviteCard';
 import { ReviewCard } from '../reviews/ReviewCard';
 import { LiveContactProvider } from '../LiveContact';
+import { FreeLimits, useIsFree, useMyLimits } from '../pricing/FreeLimits';
 
 /**
  * Same as the approved 1D subscription page (src/features/app/pages/Mine.tsx → SubscriptionPage), copied so the
@@ -20,21 +21,27 @@ export function ProductSubscriptionPage() {
   const now = useNow(30000);
   const exp = access.expiresAt;
   const days = exp ? Math.max(0, Math.ceil((exp.getTime() - now.getTime()) / 864e5)) : null;
-  const tone = access.state === 'readOnly' ? 'warning' : access.expiringSoon ? 'gold' : 'success';
+  // 13L: on the free plan there is no end date (the session carries a far one): her plan and counters instead
+  const free = useIsFree();
+  const limits = useMyLimits();
+  const tone = free ? 'brand' : access.state === 'readOnly' ? 'warning' : access.expiringSoon ? 'gold' : 'success';
   const stateKey = access.state === 'readOnly' ? 'readOnly' : access.expiringSoon ? 'expiring' : 'active';
   return (
     <div className="st-page" data-page="subscription">
       <PageHeader title={t('student.nav.subscription')} description={t('student.sub.desc')} />
       <div className="st-grid">
-        <Card title={t('student.sub.summary')} headingLevel={2} actions={<Badge tone={tone}>{t(`student.sub.state.${stateKey}`)}</Badge>}>
-          <dl className="st-dl" data-testid="sub-summary">
+        <Card title={t('student.sub.summary')} headingLevel={2} actions={<Badge tone={tone}>{free ? t('product.pricing.free.badge') : t(`student.sub.state.${stateKey}`)}</Badge>}>
+          <dl className="st-dl" data-testid="sub-summary" data-free={free ? 'true' : undefined}>
             <dt>{t('student.sub.account')}</dt><dd>{session?.user.fullName}</dd>
             <dt>{t('student.sub.email')}</dt><dd><bdi dir="ltr" className="st-email">{session?.user.email}</bdi></dd>
-            {exp && <><dt>{t('student.sub.expires')}</dt><dd>{formatDate(exp, fmt)} · {formatTime(exp, fmt)}</dd></>}
-            {days !== null && access.state === 'full' && <><dt>{t('student.sub.daysLeft')}</dt><dd>{formatNumber(days, fmt)}</dd></>}
+            {free && <><dt>{t('product.pricing.free.planLabel')}</dt><dd>{t('product.pricing.free.name')}</dd></>}
+            {!free && exp && <><dt>{t('student.sub.expires')}</dt><dd>{formatDate(exp, fmt)} · {formatTime(exp, fmt)}</dd></>}
+            {!free && days !== null && access.state === 'full' && <><dt>{t('student.sub.daysLeft')}</dt><dd>{formatNumber(days, fmt)}</dd></>}
             {access.state === 'readOnly' && access.msLeft !== null && <><dt>{t('student.sub.readLeft')}</dt><dd>{formatDuration(access.msLeft, fmt)}</dd></>}
           </dl>
-          <p className="st-small st-muted st-mt">{t('student.sub.realClock')}</p>
+          {free && <p className="st-small st-mt" data-testid="free-note">{t('product.pricing.free.studentNote')}</p>}
+          {limits && <div className="st-mt"><FreeLimits limits={limits} upgrade={false} /></div>}
+          {!free && <p className="st-small st-muted st-mt">{t('student.sub.realClock')}</p>}
         </Card>
         {/* Pricing A: the plans, her plan, and subscribing on WhatsApp */}
         {/* the student app is outside the public pages' contact provider: load the owner's numbers here */}

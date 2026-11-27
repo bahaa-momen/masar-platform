@@ -13,6 +13,7 @@ import { formatMoney } from '../pricing/money';
 import { LaunchOfferCard } from '../pricing/LaunchOfferCard';
 import { checkCoupon, cleanCode, loadMyPayRequests, loadMyPlans, loadPayMethods, planMessage, type CouponCheck, type MyPlans, type PayMethod, type PayRequest, type Plan } from '../pricing/api';
 import { PayDialog, PayStatus } from './PayParts';
+import { FreePlanCard, useIsFree, useMyLimits } from '../pricing/FreeLimits';
 
 /**
  * Pricing A — "My subscription": the plans the owner shows (the assistant plan only while the assistant
@@ -50,6 +51,9 @@ export function PlansCard() {
     return () => { alive = false; };
   }, [client, tick]);
   const waiting = lastReq?.status === 'pending';
+  // 13L: on the free plan her plan is "Free forever"; the plan she had before is only her last one
+  const free = useIsFree();
+  const limits = useMyLimits();
 
   const en = settings.language === 'en';
   const name = (p: { nameAr: string; nameEn: string }) => (en ? p.nameEn : p.nameAr);
@@ -103,9 +107,14 @@ export function PlansCard() {
           {data.trial && data.trialEndsAt && (
             <p className="st-trial" data-testid="trial-note">{t(`${T}.trialNote`, { date: formatDate(new Date(data.trialEndsAt), fmt) })}</p>
           )}
+          {free && limits && (
+            <FreePlanCard mine storageMb={Math.round(limits.storageQuota / 1048576)} fileMb={Math.round(limits.fileMax / 1048576)}
+              aiUses={limits.aiLimit ?? 0} aiEnabled={limits.aiEnabled} />
+          )}
+          {free && <p className="st-small" data-testid="free-upgrade-note">{t('product.pricing.free.upgradeNote')}</p>}
           {data.current && (
             <p data-testid="my-plan">
-              {t(`${T}.yourPlan`, { plan: name(data.current) })}
+              {t(free ? 'product.pricing.free.lastPlan' : `${T}.yourPlan`, { plan: name(data.current) })}
               {data.current.amount != null && <> · {t(`${T}.agreed`, { n: formatMoney(data.current.amount, fmt) })}</>}
             </p>
           )}
@@ -114,7 +123,7 @@ export function PlansCard() {
             <ul className="st-plans" data-testid="plans-list">
               {data.plans.map((p) => {
                 const url = linkFor(p);
-                const mine = data.current?.id === p.id;
+                const mine = !free && data.current?.id === p.id;
                 const label = t(`${T}.${LABEL[kindOf(p)]}`);
                 return (
                   <li key={p.id} className="st-plan" data-plan={p.id} data-mine={mine ? 'true' : undefined}>

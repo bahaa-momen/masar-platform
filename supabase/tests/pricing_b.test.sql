@@ -10,7 +10,9 @@ create temp table tpb (k text primary key, u uuid, j jsonb);
 grant all on tpb to authenticated, service_role;
 
 -- ---------------------------------------------------------------- the trial
-select tests.ok((select trial_enabled and trial_days = 7 from public.platform_settings where id = 1), 'pricing B: the trial is on, 7 days by default (Q-109)');
+-- 13L (owner, 2026-11-27): the trial is off for new sign-ups; the switch stays in the admin, so its rules are still tested with it on.
+select tests.ok((select not trial_enabled and trial_days = 7 from public.platform_settings where id = 1), '13L: the trial is off after the free plan (7 days kept as the setting)');
+update public.platform_settings set trial_enabled = true where id = 1;
 
 -- a self-registered student: nothing until her e-mail is confirmed
 insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data) values (gen_random_uuid(), 'tala.pb@test.local', '{"display_name":"Tala"}', '{}');
@@ -146,5 +148,8 @@ set role authenticated;
 select tests.throws($$insert into public.coupon_redemptions (coupon_id, student_id, subscription_id, plan_id, price, amount, actor_id) select id, id, id, id, 1, 1, id from public.coupons limit 1$$,
   'permission denied', 'pricing B: no direct writes');
 reset role;
+
+-- 13L: back to the owner's setting
+update public.platform_settings set trial_enabled = false where id = 1;
 
 select format('PASS: %s assertions', count(*)) as result from tests.log;

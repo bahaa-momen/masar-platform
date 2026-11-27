@@ -3,7 +3,7 @@ import { forgetPushOnDevice } from '../pwa/push';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AuthError, type AuthService, type Session, type SignUpInput } from '../../src/services/auth/types';
 /** Phase 13C: the date of the terms and privacy texts (product.legalText); change it whenever they change. */
-export const LEGAL_VERSION = '2026-11-23';
+export const LEGAL_VERSION = '2026-11-27';
 
 /**
  * Phase 2 — the AuthService contract of 1C implemented with Supabase Auth, so the
@@ -18,7 +18,8 @@ export type StaffRole = 'owner' | 'admin' | 'supervisor';
 /** Extra facts the product needs besides the 1C Session (staff role, AAL2, permissions). */
 export interface Account {
   userId: string;
-  access: 'pending' | 'active' | 'read_only' | 'locked' | 'suspended' | 'deactivated';
+  /** 13L: 'free' = the free plan (a new student, or after a paid subscription ended): she reads and writes. */
+  access: 'pending' | 'free' | 'active' | 'read_only' | 'locked' | 'suspended' | 'deactivated';
   staffRole: StaffRole | null;
   aal2: boolean;
   permissions: string[];
@@ -50,8 +51,18 @@ export interface SupabaseAuth {
 
 const iso = (v: string | null): string | null => (v ? new Date(v).toISOString() : null);
 
+/**
+ * 13L: the free plan has no end. The 1C contract (accessFor) knows only an end date, so a free account is
+ * given this far date: full access, never "expiring soon". Pages that show a date check isFreeAccess first.
+ */
+export const FREE_UNTIL = '9999-12-31T00:00:00.000Z';
+export const isFreeAccess = (access: Account['access'] | null | undefined): boolean => access === 'free';
+
 /** my_account() → the 1C Session (the pages' contract). */
 export function toSession(a: MyAccount, suspensionReason: string | null): Session {
+  if (a.access === 'free') {
+    return { user: { id: a.id, fullName: a.display_name, email: a.email, phone: a.whatsapp }, accountStatus: 'active', suspensionReason: null, subscriptionExpiresAt: FREE_UNTIL };
+  }
   return {
     user: { id: a.id, fullName: a.display_name, email: a.email, phone: a.whatsapp },
     accountStatus: a.access === 'pending' ? 'pending' : a.access === 'suspended' ? 'suspended' : a.account_status === 'pending' ? 'pending' : 'active',

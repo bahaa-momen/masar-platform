@@ -93,10 +93,13 @@ select tests.login('eli');
 set role authenticated;
 select tests.ok(tests.count('select id from public.public_library_items') = 1, 'Q-47: every subscriber sees it (Eli too)');
 reset role;
+-- 13L: a new account is on the free plan now (it reads and writes her own); the gate is tested with a suspended one.
+update public.profiles set status = 'suspended' where id = tests.id('fay');
 select tests.login('fay');
 set role authenticated;
-select tests.ok(tests.count('select id from public.public_library_items') = 0, 'D-04 6C: a pending account sees nothing');
+select tests.ok(tests.count('select id from public.public_library_items') = 0, 'D-04 6C: a suspended account sees nothing');
 reset role;
+update public.profiles set status = 'pending' where id = tests.id('fay');
 set role anon;
 select tests.throws($$select id from public.public_library_items$$, 'permission denied', 'anon 6C: no access');
 reset role;
@@ -148,21 +151,25 @@ insert into public.public_library_saves (item_id) values (tests.id('pl1'));
 reset role;
 
 -- ---------------------------------------------------------------- 6. read-only and locked (D-04)
+-- 13L (owner's decision 2026-11-27): no read-only after expiry; she is back on the free plan and keeps
+-- reading and writing (the write rules are the paid ones; the free limits are tested in free_13l).
 update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = tests.id('dana') and status = 'active';
+select tests.ok(private.access_state(tests.id('dana')) = 'free', '13L academic_6c: after expiry dana is on the free plan');
 select tests.login('dana');
 set role authenticated;
 select tests.ok(tests.count('select id from public.public_library_items') = 1 and tests.count('select * from public.public_library_saves') = 1
   and tests.count($$select * from storage.objects where bucket_id = 'public-library'$$) = 1, 'D-04 6C: read-only can browse, preview and download');
-select tests.ok(tests.affected('delete from public.public_library_saves') = 0, 'D-04 6C: …but not change her shortcuts');
 reset role;
-update public.subscriptions set expires_at = now() - interval '73 hours' where student_id = tests.id('dana') and status = 'active';
+-- 13L: 'locked' no longer exists for students; an account the owner suspends is what reads nothing now.
+update public.profiles set status = 'suspended' where id = tests.id('dana');
 select tests.login('dana');
 set role authenticated;
 select tests.ok(tests.count('select id from public.public_library_items') + tests.count('select * from public.public_library_saves')
-  + tests.count($$select * from storage.objects where bucket_id = 'public-library'$$) = 0, 'D-04 6C: locked sees nothing');
+  + tests.count($$select * from storage.objects where bucket_id = 'public-library'$$) = 0, '13L/D-04 6C: suspended sees nothing');
 reset role;
-select tests.ok((select count(*) from public.public_library_saves where owner = tests.id('dana')) = 1, 'D-04 6C: locked deletes nothing');
+select tests.ok((select count(*) from public.public_library_saves where owner = tests.id('dana')) = 1, '13L/D-04 6C: suspended deletes nothing');
 update public.subscriptions set expires_at = now() + interval '30 days' where student_id = tests.id('dana') and status = 'active';
+update public.profiles set status = 'active' where id = tests.id('dana');
 
 -- ---------------------------------------------------------------- 7. the limit (Q-44 a)
 select tests.login('sup', 'aal2');

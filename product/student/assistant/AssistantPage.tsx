@@ -4,7 +4,7 @@ import { Button, Card, Progress, useToast } from '../../../src/components/ui';
 import { ErrorState, Skeleton } from '../../../src/components/states';
 import { PageHeader } from '../../../src/features/app/common';
 import { appHref } from '../../../src/features/app/nav';
-import { formatDate, formatPercent } from '../../../src/lib/format';
+import { formatDate, formatNumber, formatPercent } from '../../../src/lib/format';
 import { aiConfigured, loadAiStatus, setAiConsent, type AiStatus } from '../courses/api';
 import { assistantState, type AssistantState } from './model';
 import { GenerateCard } from './Generate';
@@ -112,6 +112,11 @@ function Usage({ st, busy, onWithdraw }: { st: AiStatus; busy: boolean; onWithdr
   const stop = st.budgetReached ? 'budget' : month >= 1 ? 'month' : day >= 1 ? 'day' : null;
   return (
     <Card title={t(`${AS}.usage.title`)} headingLevel={2} data-testid="ai-usage" data-month={Math.round(month * 100)} data-day={Math.round(day * 100)} data-stop={stop ?? ''}>
+      {/* 13L: on the free plan the database counts uses, not cost */}
+      {st.free && st.freeLimit != null && (
+        <p data-testid="ai-free-uses">{t('product.pricing.free.aiLine', { used: formatNumber(st.freeUsed ?? 0, fmt), total: formatNumber(st.freeLimit, fmt) })}
+          {' '}<a href="#app/subscription">{t('product.pricing.free.upgrade')}</a></p>
+      )}
       <Progress value={month * 100} label={t(`${AS}.usage.month`)} valueText={formatPercent(month, fmt)} tone={month >= 0.8 ? 'gold' : 'brand'} />
       <Progress value={day * 100} label={t(`${AS}.usage.day`)} valueText={formatPercent(day, fmt)} tone={day >= 0.8 ? 'gold' : 'brand'} />
       <p className="st-small st-muted">{t(`${AS}.usage.resets`, { month: when(st.monthResetsAt), day: when(st.dayResetsAt) })}</p>

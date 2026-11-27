@@ -128,13 +128,14 @@ export type UploadCheck = { name: string; mime: string; size: number } | { error
  * file, the 2 GB left (counting the files picked before it in the same batch), and the name made
  * unique in that folder.
  */
-export function planUploads(picked: Array<{ name: string; size: number }>, existingNames: string[], used: number, quota: number = QUOTA_BYTES): UploadCheck[] {
+export function planUploads(picked: Array<{ name: string; size: number }>, existingNames: string[], used: number, quota: number = QUOTA_BYTES, maxFile: number = MAX_FILE_BYTES): UploadCheck[] {
   const taken = [...existingNames];
   let room = quota - used;
   return picked.map((p) => {
     const t = typeOf(p.name);
     if (!t) return { error: 'type' as const };
-    if (p.size > MAX_FILE_BYTES) return { error: 'size' as const };
+    // 13L: her plan's file limit (10 MB on the free plan by default, 50 MB paid)
+    if (p.size > Math.min(maxFile, MAX_FILE_BYTES)) return { error: 'size' as const };
     if (p.size > room) return { error: 'quota' as const };
     const name = uniqueName(p.name.replace(/[/\\\u0000-\u001f]/g, '_'), taken);
     if (!name) return { error: 'empty' as const };

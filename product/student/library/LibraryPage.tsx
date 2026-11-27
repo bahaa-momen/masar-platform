@@ -6,6 +6,7 @@ import { Badge, Button, Card, IconButton, Modal, Progress, Select, TextField, us
 import { EmptyState } from '../../../src/components/states';
 import { Icon, type IconName } from '../../../src/components/icons/Icon';
 import { formatDate, localeTag } from '../../../src/lib/format';
+import { useIsFree, useMyLimits } from '../../pricing/FreeLimits';
 import { PageHeader } from '../../../src/features/app/common';
 import { appHref } from '../../../src/features/app/nav';
 import { AcademicProvider, useAcademic } from '../courses/AcademicProvider';
@@ -84,6 +85,10 @@ function Library({ data, folderId: asked, view, open }: { data: AcademicData; fo
   const [pubOpen, setPubOpen] = useState<PublicItem | null>(null);
   const results = useMemo(() => (searching ? searchFiles(data, q) : []), [searching, data, q]);
   const quota = data.storageQuota;
+  // 13L: her plan's limits (the file limit is 10 MB on the free plan by default)
+  const limits = useMyLimits();
+  const free = useIsFree();
+  const maxFile = limits?.fileMax ?? 52428800;
   const { writeReason, reload } = useAcademic();
   const toast = useToast();
   const locale = localeTag(fmt.lang, fmt.numerals);
@@ -119,7 +124,7 @@ function Library({ data, folderId: asked, view, open }: { data: AcademicData; fo
   /** Q-35 / Q-38: checked before anything is sent; then one file at a time (row → object → finalize). */
   const startUpload = async (picked: File[]) => {
     if (!picked.length || writeReason) return;
-    const plan = planUploads(picked.map((f) => ({ name: f.name, size: f.size })), [...files.map((f) => f.name), ...folders.map((f) => f.name)], used, quota);
+    const plan = planUploads(picked.map((f) => ({ name: f.name, size: f.size })), [...files.map((f) => f.name), ...folders.map((f) => f.name)], used, quota, maxFile);
     const batch: Array<Upload & { file: File; plan: (typeof plan)[number] }> = picked.map((file, i) => ({
       key: `${Date.now()}-${i}-${file.name}`, name: 'name' in plan[i] ? (plan[i] as { name: string }).name : file.name, size: file.size, sent: 0,
       state: 'error' in plan[i] ? 'error' : 'waiting', error: 'error' in plan[i] ? (plan[i] as { error: string }).error : undefined, ctrl: new AbortController(), file, plan: plan[i],
@@ -165,7 +170,8 @@ function Library({ data, folderId: asked, view, open }: { data: AcademicData; fo
         <Progress value={pct} label={t(`${LB}.space.title`)} tone={pct >= 90 ? 'gold' : 'brand'}
           valueText={t(`${LB}.space.line`, { used: formatBytes(used, locale), total: formatBytes(quota, locale) })} />
         {used > quota && <p className="lb-error st-small" role="alert" data-testid="space-over">{t(`${LB}.space.over`)}</p>}
-        <p className="st-small st-muted">{t(`${LB}.space.line`, { used: formatBytes(used, locale), total: formatBytes(quota, locale) })} · {t(`${LB}.space.perFile`, { size: formatBytes(52428800, locale) })}</p>
+        <p className="st-small st-muted">{t(`${LB}.space.line`, { used: formatBytes(used, locale), total: formatBytes(quota, locale) })} · {t(`${LB}.space.perFile`, { size: formatBytes(maxFile, locale) })}</p>
+        {free && <div><a className="ui-btn ui-btn--secondary ui-btn--sm ui-btn-link" href="#app/subscription" data-testid="library-upgrade"><span className="ui-btn__label">{t('product.pricing.free.upgradeSpace')}</span></a></div>}
       </Card>
 
       <nav className="lb-views" aria-label={t(`${LB}.views.label`)}>
@@ -199,7 +205,7 @@ function Library({ data, folderId: asked, view, open }: { data: AcademicData; fo
       </nav>
       {wanted && !folder && <p className="st-small st-muted" role="status">{t(`${LB}.folderGone`)}</p>}
 
-      {uploads.length > 0 && <UploadList uploads={uploads} locale={locale} onCancel={(k) => { const u = uploads.find((x) => x.key === k); u?.ctrl.abort(); if (u?.state === 'waiting') setU(k, { state: 'cancelled' }); }}
+      {uploads.length > 0 && <UploadList uploads={uploads} locale={locale} maxFile={maxFile} quota={quota} onCancel={(k) => { const u = uploads.find((x) => x.key === k); u?.ctrl.abort(); if (u?.state === 'waiting') setU(k, { state: 'cancelled' }); }}
         onClear={() => setUploads((l) => l.filter((u) => u.state === 'waiting' || u.state === 'sending'))} />}
 
       <div className={`lb-drop${dragging ? ' is-dragging' : ''}`} data-testid="library-drop"
@@ -264,7 +270,7 @@ function Library({ data, folderId: asked, view, open }: { data: AcademicData; fo
   );
 }
 
-function UploadList({ uploads, locale, onCancel, onClear }: { uploads: Upload[]; locale: string; onCancel: (key: string) => void; onClear: () => void }) {
+function UploadList({ uploads, locale, maxFile, quota, onCancel, onClear }: { uploads: Upload[]; locale: string; maxFile: number; quota: number; onCancel: (key: string) => void; onClear: () => void }) {
   const { t } = useApp();
   const finished = uploads.every((u) => u.state !== 'waiting' && u.state !== 'sending');
   return (
@@ -280,7 +286,7 @@ function UploadList({ uploads, locale, onCancel, onClear }: { uploads: Upload[];
             </div>
             {u.state === 'sending' && <Progress value={u.size ? Math.round((u.sent / u.size) * 100) : 0} label={t(`${LB}.upload.progress`, { name: u.name })} />}
             <p className={`st-small ${u.state === 'error' ? 'lb-error' : 'st-muted'}`} role={u.state === 'error' ? 'alert' : undefined}>
-              {u.state === 'error' ? t(u.error?.startsWith('server.') ? `product.student.courses.errors.${u.error.slice(7)}` : `${LB}.upload.err.${u.error ?? 'type'}`) : t(`${LB}.upload.state.${u.state}`)}
+              {u.state === 'error' ? t(u.error?.startsWith('server.') ? `product.student.courses.errors.${u.error.slice(7)}` : `${LB}.upload.err.${u.error ?? 'type'}`, { size: formatBytes(maxFile, locale), total: formatBytes(quota, locale) }) : t(`${LB}.upload.state.${u.state}`)}
             </p>
           </li>
         ))}

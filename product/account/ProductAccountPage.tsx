@@ -18,6 +18,7 @@ import { AuthShell } from '../../src/features/auth/AuthShell';
 import { appHref } from '../../src/features/app/nav';
 import { cx } from '../../src/lib/cx';
 import { daysUntil, firstNameOf, initialsOf, ownAvatarUrl } from './avatar';
+import { FreeLimits, useIsFree, useMyLimits } from '../pricing/FreeLimits';
 import './account.css';
 
 /**
@@ -34,7 +35,7 @@ import './account.css';
 const A = 'product.account';
 /** 13H: below this, the subscription's end shows its hour too. */
 const CLOCK_WINDOW_MS = 48 * 60 * 60 * 1000;
-type Tone = 'active' | 'expiring' | 'readOnly' | 'locked' | 'none' | 'pending' | 'suspended';
+type Tone = 'active' | 'expiring' | 'readOnly' | 'locked' | 'none' | 'pending' | 'suspended' | 'free';
 
 export function ProductAccountPage() {
   const { t } = useApp();
@@ -58,7 +59,9 @@ const toneOf = (screen: AccountScreen, access: Access): Tone =>
 
 function AccountView({ session, screen, access, now }: { session: Session; screen: AccountScreen; access: Access; now: Date }) {
   const { t, settings } = useApp();
-  const tone = toneOf(screen, access);
+  // 13L: the free plan (no end date) has its own card
+  const free = useIsFree();
+  const tone: Tone = free && screen === 'app' ? 'free' : toneOf(screen, access);
   const title = screen === 'pending' ? t('auth.account.pending.title') : screen === 'suspended' ? t('auth.account.suspended.title')
     : screen === 'readOnly' ? t('auth.account.readOnly.title') : screen === 'locked' ? t('auth.account.locked.title')
       : t(`${A}.greeting`, { name: firstNameOf(session.user.fullName) || session.user.fullName });
@@ -138,7 +141,7 @@ function Avatar({ session }: { session: Session }) {
   );
 }
 
-const CHIP_ICON: Record<Tone, IconName> = { active: 'check', expiring: 'clock', readOnly: 'eye', locked: 'lock', none: 'lock', pending: 'clock', suspended: 'alert' };
+const CHIP_ICON: Record<Tone, IconName> = { active: 'check', expiring: 'clock', readOnly: 'eye', locked: 'lock', none: 'lock', pending: 'clock', suspended: 'alert', free: 'check' };
 function StatusChip({ tone }: { tone: Tone }) {
   const { t } = useApp();
   return <span className={cx('acc-chip', `acc-chip--${tone}`)} data-testid="account-status" data-tone={tone}><Icon name={CHIP_ICON[tone]} size={16} />{t(`${A}.status.${tone}`)}</span>;
@@ -160,6 +163,22 @@ function Banner({ screen, access }: { screen: AccountScreen; access: Access }) {
 
 function SubscriptionCard({ tone, access, now }: { tone: Tone; access: Access; now: Date }) {
   const { t, fmt } = useApp();
+  const limits = useMyLimits();
+  if (tone === 'free') {
+    return (
+      <section className="acc-sub acc-sub--active" aria-labelledby="acc-sub-title" data-testid="account-subscription" data-free="true">
+        <div className="acc-sub__band">
+          <h2 id="acc-sub-title" className="acc-sub__title">{t(`${A}.sub.title`)}</h2>
+          <span className="acc-sub__state">{t('product.pricing.free.badge')}</span>
+        </div>
+        <div className="acc-sub__body">
+          <p className="acc-sub__figure"><span className="acc-sub__num acc-sub__num--sm" data-testid="account-free">{t('product.pricing.free.name')}</span></p>
+          {limits && <FreeLimits limits={limits} compact />}
+          <p className="acc-sub__note">{t('product.pricing.free.accountNote')}</p>
+        </div>
+      </section>
+    );
+  }
   // 13H (owner): the date is enough; the hour shows only when it matters — the last 48 hours, and the read-only window
   const left = access.expiresAt ? access.expiresAt.getTime() - now.getTime() : null;
   const exact = tone === 'readOnly' || ((tone === 'active' || tone === 'expiring') && left != null && left < CLOCK_WINDOW_MS);

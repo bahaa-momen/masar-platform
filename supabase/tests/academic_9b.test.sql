@@ -139,16 +139,21 @@ set role authenticated;
 select tests.throws($$select public.ai_reserve('chat', 1000, 'claude-haiku-5-5')$$, 'forbidden', 'staff 9B: staff do not use the student assistant');
 select tests.throws(format($q$select public.admin_student_ai_cap_set(%L, 10, '')$q$, tests.id('dana')), 'forbidden', 'staff 9B: only settings.manage sets a student''s limit');
 reset role;
+-- 13L: a new account is on the free plan now (it reads and writes her own); the gate is tested with a suspended one.
+update public.profiles set status = 'suspended' where id = tests.id('fay');
 select tests.login('fay');
 set role authenticated;
-select tests.throws($$select public.ai_consent_set(true)$$, 'forbidden', 'gate 9B: a pending student cannot consent');
+select tests.throws($$select public.ai_consent_set(true)$$, 'forbidden', 'gate 9B: a suspended student cannot consent');
 select tests.throws($$select public.ai_reserve('chat', 1000, 'claude-haiku-5-5')$$, 'ai:readonly', 'gate 9B: nor use the assistant');
 reset role;
+update public.profiles set status = 'pending' where id = tests.id('fay');
+-- 13L (owner's decision 2026-11-27): no read-only after expiry; she is back on the free plan and keeps
+-- reading and writing (the write rules are the paid ones; the free limits are tested in free_13l).
 update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = tests.id('dana') and status = 'active';
+select tests.ok(private.access_state(tests.id('dana')) = 'free', '13L academic_9b: after expiry dana is on the free plan');
 select tests.login('dana');
 set role authenticated;
-select tests.ok(not (public.my_ai_status()->>'can_use')::boolean, 'D-04 9B: read-only: she is told the assistant stops');
-select tests.throws($$select public.ai_reserve('chat', 1000, 'claude-haiku-5-5')$$, 'ai:readonly', 'D-04 9B: read-only stops the assistant');
+select tests.ok((public.my_ai_status()->>'can_use')::boolean and (public.my_ai_status()->>'free')::boolean, '13L 9B: after expiry she is told the free assistant uses apply');
 select public.ai_consent_set(false);
 select tests.ok(not (public.my_ai_status()->>'consented')::boolean, 'D-04 9B: she can still withdraw her consent');
 reset role;

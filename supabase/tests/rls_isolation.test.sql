@@ -102,7 +102,7 @@ select tests.ok((select whatsapp from public.profiles where id = tests.id('alice
 select tests.ok((select whatsapp is null from public.profiles where id = tests.id('bob')), 'signup: invalid WhatsApp dropped, never invented');
 select tests.ok((select status from public.subscriptions where student_id = tests.id('alice')) = 'pending', 'signup: pending subscription');
 select tests.ok((select language from public.student_preferences where user_id = tests.id('bob')) = 'en', 'signup: preferences row with chosen language');
-select tests.ok(private.access_state(tests.id('alice')) = 'pending', 'D-04: pending before activation');
+select tests.ok(private.access_state(tests.id('alice')) = 'free', '13L: a new account is on the free plan before any activation');
 select tests.ok((select count(*) from public.audit_log where action = 'account.register') = 6, 'audit: each registration logged');
 
 -- ---------------------------------------------------------------- 2. owner bootstrap (P2-6)
@@ -137,7 +137,7 @@ select tests.throws(format($q$update public.profiles set created_by = null where
 select tests.throws(format($q$delete from public.profiles where id = %L$q$, tests.id('bob')), 'permission denied', 'isolation: no deletes at all');
 select tests.ok(tests.count('select * from public.subscriptions') = 0, 'self: subscriptions table hidden (admin notes stay internal)');
 select tests.throws(format($q$insert into public.subscriptions (student_id, status, expires_at) values (%L, 'active', now() + interval '1 year')$q$, tests.id('alice')), 'permission denied', 'self: cannot write a subscription');
-select tests.ok((public.my_account() ->> 'access') = 'pending', 'self: my_account reports pending');
+select tests.ok((public.my_account() ->> 'access') = 'free', '13L self: my_account reports free');
 select tests.ok((public.my_account() ? 'admin_notes') = false, 'self: my_account has no admin notes');
 select tests.ok(tests.count('select * from public.student_preferences') = 1, 'prefs: Alice reads only hers');
 select tests.ok(tests.affected(format($q$update public.student_preferences set theme_mode = 'dark' where user_id = %L$q$, tests.id('bob'))) = 0, 'prefs: Alice cannot change Bob''s');
@@ -207,34 +207,45 @@ set role authenticated;
 insert into tests.notes (body) values ('Alice note 1');
 select tests.ok(tests.count('select * from tests.notes') = 1, 'gate: active student writes and reads her content');
 reset role;
+-- 13L: Bob was never activated: he is on the free plan and writes his own content — and only his own
 select tests.login('bob');
 set role authenticated;
-select tests.throws($$insert into tests.notes (body) values ('Bob note')$$, 'row-level security', 'gate: pending student cannot write');
-select tests.ok(tests.count('select * from tests.notes') = 0, 'isolation: Bob cannot read Alice''s note');
+insert into tests.notes (body) values ('Bob note');
+select tests.ok(tests.count('select * from tests.notes') = 1 and tests.count($$select * from tests.notes where body = 'Bob note'$$) = 1, '13L gate: a free student writes and reads his own content');
+select tests.ok(tests.count($$select * from tests.notes where body = 'Alice note 1'$$) = 0, 'isolation: Bob cannot read Alice''s note');
 select tests.throws(format($q$insert into tests.notes (owner, body) values (%L, 'forged')$q$, tests.id('alice')), 'row-level security', 'isolation: Bob cannot write as Alice');
-select tests.ok(tests.affected('delete from tests.notes') = 0, 'isolation: Bob cannot delete Alice''s note');
+select tests.ok(tests.affected($$delete from tests.notes where body = 'Alice note 1'$$) = 0, 'isolation: Bob cannot delete Alice''s note');
 reset role;
+-- the gate itself: an account the owner suspends reads and writes nothing
+update public.profiles set status = 'suspended' where id = tests.id('bob');
+select tests.login('bob');
+set role authenticated;
+select tests.throws($$insert into tests.notes (body) values ('Bob 2')$$, 'row-level security', 'gate: a suspended student cannot write');
+select tests.ok(tests.count('select * from tests.notes') = 0, 'gate: a suspended student reads nothing');
+reset role;
+update public.profiles set status = 'pending' where id = tests.id('bob');
 
--- time travel: expired 1 hour ago → read-only (exactly 72 h, D-04c)
+-- time travel (13L, owner's decision 2026-11-27): expiry → back to the free plan, never "read only", never closed
 update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = tests.id('alice') and status = 'active';
-select tests.ok(private.access_state(tests.id('alice')) = 'read_only', 'D-04: read-only right after expiry');
+select tests.ok(private.access_state(tests.id('alice')) = 'free', '13L: free right after expiry');
 select tests.login('alice');
 set role authenticated;
-select tests.ok(tests.count('select * from tests.notes') = 1, 'D-04: read-only can still read');
-select tests.throws($$insert into tests.notes (body) values ('late')$$, 'row-level security', 'D-04: read-only cannot write');
-select tests.ok(tests.affected($$update tests.notes set body = 'edit'$$) = 0, 'D-04: read-only cannot edit');
+select tests.ok(tests.count('select * from tests.notes') = 1, '13L: after expiry she still reads');
+insert into tests.notes (body) values ('late');
+select tests.ok(tests.affected($$update tests.notes set body = 'late 2' where body = 'late'$$) = 1, '13L: after expiry she still writes and edits');
+select tests.ok(tests.affected($$delete from tests.notes where body = 'late 2'$$) = 1, '13L: …and deletes her own');
 select tests.ok(tests.affected($$update public.student_preferences set language = 'en'$$) = 1, 'D-04: language/theme still changeable');
-select tests.ok((public.my_account() ->> 'access') = 'read_only', 'self: my_account reports read_only');
+select tests.ok((public.my_account() ->> 'access') = 'free', '13L self: my_account reports free');
 reset role;
-update public.subscriptions set expires_at = now() - interval '71 hours 59 minutes' where student_id = tests.id('alice') and status = 'active';
-select tests.ok(private.access_state(tests.id('alice')) = 'read_only', 'D-04: still read-only at 71h59m');
 update public.subscriptions set expires_at = now() - interval '72 hours 1 minute' where student_id = tests.id('alice') and status = 'active';
-select tests.ok(private.access_state(tests.id('alice')) = 'locked', 'D-04: locked after 72 hours');
+select tests.ok(private.access_state(tests.id('alice')) = 'free', '13L: still free after 72 hours (no locking)');
+update public.subscriptions set expires_at = now() - interval '400 days' where student_id = tests.id('alice') and status = 'active';
+select tests.ok(private.access_state(tests.id('alice')) = 'free', '13L: still free a year later');
 select tests.login('alice');
 set role authenticated;
-select tests.ok(tests.count('select * from tests.notes') = 0, 'D-04: locked hides content');
+select tests.ok(tests.count('select * from tests.notes') = 1, '13L: a year later her content is all there');
 reset role;
-select tests.ok((select count(*) from tests.notes where owner = tests.id('alice')) = 1, 'D-04: locked content is kept, never deleted');
+select tests.ok((select count(*) from tests.notes where owner = tests.id('alice')) = 1, 'D-04: content is kept, never deleted');
 
 -- renewal of an expired subscription starts now and restores everything
 select tests.login('admin', 'aal2');

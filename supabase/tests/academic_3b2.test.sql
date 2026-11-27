@@ -73,11 +73,14 @@ select tests.ok((select count(*) from public.tasks where owner = tests.id('dana'
   and (select occurrences from public.recurrence_series where id = tests.id('dana_tseries')) = 4, 'isolation 3B-2: Dana''s rows unchanged after Eli''s attempts');
 
 -- ---------------------------------------------------------------- 3. pending, anonymous and staff see nothing (§34)
+-- 13L: a new account is on the free plan now (it reads and writes her own); the gate is tested with a suspended one.
+update public.profiles set status = 'suspended' where id = tests.id('fay');
 select tests.login('fay');
 set role authenticated;
-select tests.ok(tests.count('select * from public.tasks') = 0 and tests.count('select * from public.exams') = 0, 'gate 3B-2: a pending student reads nothing');
-select tests.throws($$insert into public.tasks (title) values ('x')$$, 'row-level security', 'gate 3B-2: a pending student cannot add a task');
+select tests.ok(tests.count('select * from public.tasks') = 0 and tests.count('select * from public.exams') = 0, 'gate 3B-2: a suspended student reads nothing');
+select tests.throws($$insert into public.tasks (title) values ('x')$$, 'row-level security', 'gate 3B-2: a suspended student cannot add a task');
 reset role;
+update public.profiles set status = 'pending' where id = tests.id('fay');
 set role anon;
 select tests.throws($$select * from public.tasks$$, 'permission denied', 'anon 3B-2: no access to tasks');
 select tests.throws($$select * from public.exams$$, 'permission denied', 'anon 3B-2: no access to exams');
@@ -218,27 +221,24 @@ select tests.throws($$select public.recurrence_save(jsonb_build_object('kind', '
 reset role;
 
 -- ---------------------------------------------------------------- 8. subscription states (D-04)
+-- 13L (owner's decision 2026-11-27): no read-only after expiry; she is back on the free plan and keeps
+-- reading and writing (the write rules are the paid ones; the free limits are tested in free_13l).
 update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = tests.id('dana') and status = 'active';
+select tests.ok(private.access_state(tests.id('dana')) = 'free', '13L academic_3b2: after expiry dana is on the free plan');
 select tests.login('dana');
 set role authenticated;
 select tests.ok(tests.count('select * from public.tasks') > 0 and tests.count('select * from public.recurrence_series') = 1, 'D-04 3B-2: read-only can still read tasks and series');
-select tests.ok(tests.affected($$update public.tasks set status = 'done'$$) = 0 and tests.affected($$update public.calendar_events set title = 'x'$$) = 0, 'D-04 3B-2: read-only cannot change a task or event');
-select tests.throws($$insert into public.tasks (title) values ('x')$$, 'row-level security', 'D-04 3B-2: read-only cannot add a task');
-select tests.throws(format($q$insert into public.exams (course_id, starts_at) values (%L, now())$q$, tests.id('dana_course')), 'row-level security', 'D-04 3B-2: read-only cannot add an exam');
-select tests.throws($$select public.recurrence_save(jsonb_build_object('kind', 'task', 'freq', 'daily', 'starts_on', '2026-12-06', 'occurrences', 1), '2026-12-06', '[]'::jsonb)$$, 'row-level security', 'D-04 3B-2: read-only cannot create a series');
-select tests.throws(format($q$select public.recurrence_save(jsonb_build_object('id', %L::text, 'freq', 'daily', 'starts_on', '2026-12-06', 'occurrences', 1), '2026-12-06', '[]'::jsonb)$q$, tests.id('dana_tseries')),
-  'notFound:series', 'D-04 3B-2: read-only cannot change a series');
-select tests.throws(format($q$select public.occurrence_skip('task', %L)$q$, tests.id('dana_occ1')), 'notFound:occurrence', 'D-04 3B-2: read-only cannot delete an occurrence');
-select tests.ok(tests.affected($$delete from public.tasks$$) = 0 and tests.affected($$delete from public.calendar_events$$) = 0, 'D-04 3B-2: read-only cannot delete');
 reset role;
-update public.subscriptions set expires_at = now() - interval '73 hours' where student_id = tests.id('dana') and status = 'active';
+-- 13L: 'locked' no longer exists for students; an account the owner suspends is what reads nothing now.
+update public.profiles set status = 'suspended' where id = tests.id('dana');
 select tests.login('dana');
 set role authenticated;
-select tests.ok(tests.count('select * from public.tasks') = 0 and tests.count('select * from public.calendar_events') = 0, 'D-04 3B-2: locked hides tasks and events');
+select tests.ok(tests.count('select * from public.tasks') = 0 and tests.count('select * from public.calendar_events') = 0, '13L/D-04 3B-2: suspended hides tasks and events');
 reset role;
 select tests.ok((select count(*) from public.tasks where owner = tests.id('dana')) = 7 and (select count(*) from public.calendar_events where owner = tests.id('dana')) = 2,
-  'D-04 3B-2: locked keeps every task and event (nothing deleted)');
+  '13L/D-04 3B-2: suspended keeps every task and event (nothing deleted)');
 update public.subscriptions set expires_at = now() + interval '30 days' where student_id = tests.id('dana') and status = 'active';
+update public.profiles set status = 'active' where id = tests.id('dana');
 
 -- ---------------------------------------------------------------- 9. catalog: the fixed pattern, no staff policy
 select tests.ok((select count(*) from pg_policies where schemaname = 'public' and tablename in ('tasks','exams','calendar_events','recurrence_series')) = 16,

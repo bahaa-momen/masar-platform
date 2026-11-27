@@ -329,7 +329,7 @@ export type AcademicErrorCode =
   | 'sessionOpen' | 'overlap' | 'weekOverlap' | 'limit' | 'invalid' | 'notFound' | 'network' | 'unknown'
   | 'duplicateSystem' | 'duplicateScenario' | 'oneResult' | 'oneTarget' | 'weights' | 'finalTwice' | 'boundaries' | 'retake' | 'scenarioScores'
   | 'answered'
-  | 'duplicateName' | 'alreadyLinked' | 'storageFull' | 'folderDepth' | 'folderCycle' | 'folderNotEmpty' | 'uploadFailed'
+  | 'duplicateName' | 'alreadyLinked' | 'storageFull' | 'fileTooBig' | 'folderDepth' | 'folderCycle' | 'folderNotEmpty' | 'uploadFailed'
   | 'alreadySaved'
   | 'duplicateDeck' | 'cardLecture' | 'deckLectures' | 'stale'
   | 'questionLecture' | 'attemptClosed' | 'makeup';
@@ -370,6 +370,7 @@ export function toAcademicError(e: PostgrestError | Error | unknown): AcademicEr
       return new AcademicError('notFound', msg);
     case '22023':
       if (msg.includes('limit:storage')) return new AcademicError('storageFull', msg);
+      if (msg.includes('limit:file')) return new AcademicError('fileTooBig', msg);
       if (msg.includes('invalid:folder_depth')) return new AcademicError('folderDepth', msg);
       if (msg.includes('invalid:folder_cycle')) return new AcademicError('folderCycle', msg);
       if (msg.includes('invalid:card_lecture')) return new AcademicError('cardLecture', msg);
@@ -1440,6 +1441,8 @@ export async function downloadFile(f: Pick<LibFile, 'storagePath'>): Promise<Blo
 export interface AiStatus {
   enabled: boolean; consented: boolean; canUse: boolean; budgetReached: boolean;
   monthUsed: number; monthCap: number; dayUsed: number; dayCap: number; monthResetsAt: string; dayResetsAt: string;
+  /** 13L: on the free plan, a number of uses a month (counted by the database). */
+  free?: boolean; freeUsed?: number | null; freeLimit?: number | null;
 }
 export async function loadAiStatus(): Promise<AiStatus> {
   const r = await run(browserClient().rpc('my_ai_status')) as unknown as Row;
@@ -1447,6 +1450,7 @@ export async function loadAiStatus(): Promise<AiStatus> {
     enabled: Boolean(r.enabled), consented: Boolean(r.consented), canUse: Boolean(r.can_use), budgetReached: Boolean(r.budget_reached),
     monthUsed: Number(r.month_used_micros ?? 0), monthCap: Number(r.month_cap_micros ?? 0), dayUsed: Number(r.day_used_micros ?? 0), dayCap: Number(r.day_cap_micros ?? 0),
     monthResetsAt: String(r.month_resets_at), dayResetsAt: String(r.day_resets_at),
+    free: r.free === true, freeUsed: r.free_used == null ? null : Number(r.free_used), freeLimit: r.free_limit == null ? null : Number(r.free_limit),
   };
 }
 export async function setAiConsent(on: boolean): Promise<void> {

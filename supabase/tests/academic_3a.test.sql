@@ -16,7 +16,7 @@ insert into tests.ids select split_part(email, '@', 1), id from auth.users where
 update public.subscriptions set status = 'active', starts_at = now(), expires_at = now() + interval '30 days'
  where student_id in (tests.id('dana'), tests.id('eli'));
 update public.profiles set status = 'active' where id in (tests.id('dana'), tests.id('eli'));
-select tests.ok(private.access_state(tests.id('dana')) = 'active' and private.access_state(tests.id('fay')) = 'pending', '3A setup: Dana and Eli active, Fay pending');
+select tests.ok(private.access_state(tests.id('dana')) = 'active' and private.access_state(tests.id('fay')) = 'free', '3A setup: Dana and Eli active, Fay new (13L: free, not pending)');
 
 -- ---------------------------------------------------------------- 2. Dana builds her semester
 select tests.login('dana');
@@ -55,11 +55,14 @@ reset role;
 select tests.ok((select name from public.courses where id = tests.id('dana_course')) = 'Circuits 1', 'isolation 3A: Dana''s course unchanged after Eli''s attempts');
 
 -- ---------------------------------------------------------------- 4. pending, anonymous and staff see nothing (§34)
+-- 13L: a new account is on the free plan now (it reads and writes her own); the gate is tested with a suspended one.
+update public.profiles set status = 'suspended' where id = tests.id('fay');
 select tests.login('fay');
 set role authenticated;
-select tests.ok(tests.count('select * from public.semesters') = 0, 'gate 3A: a pending student reads nothing');
-select tests.throws($$insert into public.semesters (name, starts_on, ends_on) values ('x', '2026-09-01', '2027-01-01')$$, 'row-level security', 'gate 3A: a pending student cannot write');
+select tests.ok(tests.count('select * from public.semesters') = 0, 'gate 3A: a suspended student reads nothing');
+select tests.throws($$insert into public.semesters (name, starts_on, ends_on) values ('x', '2026-09-01', '2027-01-01')$$, 'row-level security', 'gate 3A: a suspended student cannot write');
 reset role;
+update public.profiles set status = 'pending' where id = tests.id('fay');
 set role anon;
 select tests.throws($$select * from public.courses$$, 'permission denied', 'anon 3A: no access to courses');
 select tests.throws($$select * from public.semesters$$, 'permission denied', 'anon 3A: no access to semesters');
@@ -129,23 +132,24 @@ delete from public.semesters where name ~ '^S[0-9]+$';
 reset role;
 
 -- ---------------------------------------------------------------- 9. subscription states (D-04)
+-- 13L (owner's decision 2026-11-27): no read-only after expiry; she is back on the free plan and keeps
+-- reading and writing (the write rules are the paid ones; the free limits are tested in free_13l).
 update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = tests.id('dana') and status = 'active';
+select tests.ok(private.access_state(tests.id('dana')) = 'free', '13L academic_3a: after expiry dana is on the free plan');
 select tests.login('dana');
 set role authenticated;
 select tests.ok(tests.count('select * from public.courses') = 1 and tests.count('select * from public.semesters') = 2, 'D-04 3A: read-only can still read courses and semesters');
-select tests.throws(format($q$insert into public.courses (semester_id, name) values (%L, 'late')$q$, tests.id('dana_sem')), 'row-level security', 'D-04 3A: read-only cannot add a course');
-select tests.ok(tests.affected($$update public.courses set name = 'edit'$$) = 0, 'D-04 3A: read-only cannot edit a course');
-select tests.ok(tests.affected($$update public.semesters set is_current = true$$) = 0, 'D-04 3A: read-only cannot change the current semester');
-select tests.ok(tests.affected($$delete from public.courses$$) = 0, 'D-04 3A: read-only cannot delete');
 reset role;
-update public.subscriptions set expires_at = now() - interval '73 hours' where student_id = tests.id('dana') and status = 'active';
+-- 13L: 'locked' no longer exists for students; an account the owner suspends is what reads nothing now.
+update public.profiles set status = 'suspended' where id = tests.id('dana');
 select tests.login('dana');
 set role authenticated;
-select tests.ok(tests.count('select * from public.courses') = 0, 'D-04 3A: locked hides the courses');
+select tests.ok(tests.count('select * from public.courses') = 0, '13L/D-04 3A: suspended hides the courses');
 reset role;
 select tests.ok((select count(*) from public.courses where owner = tests.id('dana')) = 1
-  and (select count(*) from public.semesters where owner = tests.id('dana')) = 2, 'D-04 3A: locked keeps every course and semester (nothing deleted)');
+  and (select count(*) from public.semesters where owner = tests.id('dana')) = 2, '13L/D-04 3A: suspended keeps every course and semester (nothing deleted)');
 update public.subscriptions set expires_at = now() + interval '30 days' where student_id = tests.id('dana') and status = 'active';
+update public.profiles set status = 'active' where id = tests.id('dana');
 select tests.throws(format($q$delete from auth.users where id = %L$q$, tests.id('dana')), 'foreign key', 'retention 3A: an account with courses cannot be deleted by cascade');
 
 -- ---------------------------------------------------------------- 10. catalog: the fixed pattern, no staff policy

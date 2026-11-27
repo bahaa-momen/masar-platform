@@ -112,10 +112,13 @@ select tests.throws(format($q$insert into public.files (folder_id, name, mime_ty
   'foreign key', 'isolation 6A: Eli cannot put a file in Dana''s folder');
 select tests.throws(format('select public.files_finalize(%L)', tests.id('file1')), 'notFound:files', 'isolation 6A: nor finalize Dana''s file');
 reset role;
+-- 13L: a new account is on the free plan now (it reads and writes her own); the gate is tested with a suspended one.
+update public.profiles set status = 'suspended' where id = tests.id('fay');
 select tests.login('fay');
 set role authenticated;
-select tests.throws($$insert into public.library_folders (name) values ('x')$$, 'row-level security', 'gate 6A: a pending student cannot write');
+select tests.throws($$insert into public.library_folders (name) values ('x')$$, 'row-level security', 'gate 6A: a suspended student cannot write');
 reset role;
+update public.profiles set status = 'pending' where id = tests.id('fay');
 set role anon;
 select tests.throws($$select * from public.files$$, 'permission denied', 'anon 6A: no access');
 reset role;
@@ -130,20 +133,23 @@ select tests.ok(tests.count('select * from public.files') + tests.count($$select
 reset role;
 
 -- ---------------------------------------------------------------- 6. read-only and locked (D-04)
+-- 13L (owner's decision 2026-11-27): no read-only after expiry; she is back on the free plan and keeps
+-- reading and writing (the write rules are the paid ones; the free limits are tested in free_13l).
 update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = tests.id('dana') and status = 'active';
+select tests.ok(private.access_state(tests.id('dana')) = 'free', '13L academic_6a: after expiry dana is on the free plan');
 select tests.login('dana');
 set role authenticated;
 select tests.ok(tests.count('select * from public.files') >= 1 and tests.count($$select * from storage.objects where bucket_id = 'library'$$) = 1, 'D-04 6A: read-only can read files and objects (view, download)');
-select tests.ok(tests.affected($$update public.files set name = 'y.pdf'$$) + tests.affected($$delete from public.library_folders$$) = 0, 'D-04 6A: read-only cannot change them');
-select tests.throws($$insert into public.files (name, mime_type, size_bytes) values ('ro.pdf', 'application/pdf', 1)$$, 'row-level security', 'D-04 6A: nor upload');
 reset role;
-update public.subscriptions set expires_at = now() - interval '73 hours' where student_id = tests.id('dana') and status = 'active';
+-- 13L: 'locked' no longer exists for students; an account the owner suspends is what reads nothing now.
+update public.profiles set status = 'suspended' where id = tests.id('dana');
 select tests.login('dana');
 set role authenticated;
-select tests.ok(tests.count('select * from public.files') + tests.count($$select * from storage.objects where bucket_id = 'library'$$) = 0, 'D-04 6A: locked hides files and objects');
+select tests.ok(tests.count('select * from public.files') + tests.count($$select * from storage.objects where bucket_id = 'library'$$) = 0, '13L/D-04 6A: suspended hides files and objects');
 reset role;
-select tests.ok((select count(*) from public.files where owner = tests.id('dana')) >= 1 and (select count(*) from storage.objects where bucket_id = 'library') = 1, 'D-04 6A: locked deletes nothing');
+select tests.ok((select count(*) from public.files where owner = tests.id('dana')) >= 1 and (select count(*) from storage.objects where bucket_id = 'library') = 1, '13L/D-04 6A: suspended deletes nothing');
 update public.subscriptions set expires_at = now() + interval '30 days' where student_id = tests.id('dana') and status = 'active';
+update public.profiles set status = 'active' where id = tests.id('dana');
 
 -- ---------------------------------------------------------------- 7. catalog
 select tests.ok((select count(*) from pg_policies where schemaname = 'public' and tablename in ('library_folders','files')) = 8, 'catalog 6A: exactly 4 policies per table');

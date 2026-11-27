@@ -157,11 +157,14 @@ select tests.ok((select count(*) from public.plan_items where owner = tests.id('
   'isolation 4B: Dana''s rows unchanged after Eli''s attempts');
 
 -- ---------------------------------------------------------------- 6. pending, anonymous and staff see nothing (§34)
+-- 13L: a new account is on the free plan now (it reads and writes her own); the gate is tested with a suspended one.
+update public.profiles set status = 'suspended' where id = tests.id('fay');
 select tests.login('fay');
 set role authenticated;
-select tests.ok(tests.count('select * from public.weekly_plans') = 0, 'gate 4B: a pending student reads nothing');
-select tests.throws($$insert into public.weekly_plans (week_start) values ('2026-12-05')$$, 'row-level security', 'gate 4B: a pending student cannot plan a week');
+select tests.ok(tests.count('select * from public.weekly_plans') = 0, 'gate 4B: a suspended student reads nothing');
+select tests.throws($$insert into public.weekly_plans (week_start) values ('2026-12-05')$$, 'row-level security', 'gate 4B: a suspended student cannot plan a week');
 reset role;
+update public.profiles set status = 'pending' where id = tests.id('fay');
 set role anon;
 select tests.throws($$select * from public.semester_goals$$, 'permission denied', 'anon 4B: no access to goals');
 select tests.throws($$select * from public.weekly_plans$$, 'permission denied', 'anon 4B: no access to plans');
@@ -224,23 +227,23 @@ delete from public.weekly_plans where week_start = '2027-02-06';
 reset role;
 
 -- ---------------------------------------------------------------- 9. subscription states (D-04)
+-- 13L (owner's decision 2026-11-27): no read-only after expiry; she is back on the free plan and keeps
+-- reading and writing (the write rules are the paid ones; the free limits are tested in free_13l).
 update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = tests.id('dana') and status = 'active';
+select tests.ok(private.access_state(tests.id('dana')) = 'free', '13L academic_4b: after expiry dana is on the free plan');
 select tests.login('dana');
 set role authenticated;
 select tests.ok(tests.count('select * from public.weekly_plans') = 3 and tests.count('select * from public.semester_goals') > 0, 'D-04 4B: read-only can still read plans and goals');
-select tests.ok(tests.affected($$update public.plan_items set status = 'done'$$) = 0 and tests.affected($$update public.weekly_plans set note = 'x'$$) = 0
-  and tests.affected($$update public.semester_goals set notes = 'x'$$) = 0, 'D-04 4B: read-only cannot change a plan, an item or a goal');
-select tests.throws($$insert into public.weekly_plans (week_start) values ('2027-04-03')$$, 'row-level security', 'D-04 4B: read-only cannot add a week');
-select tests.throws(format($q$select public.plan_copy(%L, '2027-04-03', false)$q$, tests.id('w1')), 'row-level security', 'D-04 4B: read-only cannot copy a week');
-select tests.ok(tests.affected($$delete from public.plan_items$$) + tests.affected($$delete from public.semester_goals$$) = 0, 'D-04 4B: read-only cannot delete');
 reset role;
-update public.subscriptions set expires_at = now() - interval '73 hours' where student_id = tests.id('dana') and status = 'active';
+-- 13L: 'locked' no longer exists for students; an account the owner suspends is what reads nothing now.
+update public.profiles set status = 'suspended' where id = tests.id('dana');
 select tests.login('dana');
 set role authenticated;
-select tests.ok(tests.count('select * from public.weekly_plans') + tests.count('select * from public.plan_items') + tests.count('select * from public.semester_goals') = 0, 'D-04 4B: locked hides plans, items and goals');
+select tests.ok(tests.count('select * from public.weekly_plans') + tests.count('select * from public.plan_items') + tests.count('select * from public.semester_goals') = 0, '13L/D-04 4B: suspended hides plans, items and goals');
 reset role;
-select tests.ok((select count(*) from public.plan_items where owner = tests.id('dana')) = 13, 'D-04 4B: locked keeps every item (nothing deleted)');
+select tests.ok((select count(*) from public.plan_items where owner = tests.id('dana')) = 13, '13L/D-04 4B: suspended keeps every item (nothing deleted)');
 update public.subscriptions set expires_at = now() + interval '30 days' where student_id = tests.id('dana') and status = 'active';
+update public.profiles set status = 'active' where id = tests.id('dana');
 
 -- ---------------------------------------------------------------- 10. catalog: the fixed pattern, no staff policy
 select tests.ok((select count(*) from pg_policies where schemaname = 'public' and tablename in ('semester_goals','weekly_plans','plan_items')) = 12,

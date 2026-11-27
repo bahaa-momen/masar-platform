@@ -50,11 +50,13 @@ reset role;
 set role anon;
 select tests.throws($$select id from public.ai_messages$$, 'permission denied', 'anon 9D: no access');
 reset role;
+-- 13L (owner's decision 2026-11-27): no read-only after expiry; she is back on the free plan and keeps
+-- reading and writing (the write rules are the paid ones; the free limits are tested in free_13l).
 update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = tests.id('dana') and status = 'active';
+select tests.ok(private.access_state(tests.id('dana')) = 'free', '13L academic_9d: after expiry dana is on the free plan');
 select tests.login('dana');
 set role authenticated;
 select tests.ok(tests.count('select id from public.ai_conversations') = 200, 'D-04 9D: read-only reads her conversations');
-select tests.throws($$insert into public.ai_conversations (title) values ('x')$$, 'row-level security', 'D-04 9D: read-only starts none');
 reset role;
 update public.subscriptions set expires_at = now() + interval '30 days' where student_id = tests.id('dana') and status = 'active';
 select tests.login('dana');

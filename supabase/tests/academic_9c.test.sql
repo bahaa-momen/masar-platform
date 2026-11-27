@@ -61,18 +61,22 @@ select tests.throws($$select id from public.ai_summaries$$, 'permission denied',
 reset role;
 
 -- ---------------------------------------------------------------- 4. read-only and locked (D-04)
+-- 13L (owner's decision 2026-11-27): no read-only after expiry; she is back on the free plan and keeps
+-- reading and writing (the write rules are the paid ones; the free limits are tested in free_13l).
 update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = tests.id('dana') and status = 'active';
+select tests.ok(private.access_state(tests.id('dana')) = 'free', '13L academic_9c: after expiry dana is on the free plan');
 select tests.login('dana');
 set role authenticated;
 select tests.ok(tests.count('select id from public.ai_summaries') = 1, 'D-04 9C: read-only still reads her summaries');
-select tests.throws($$insert into public.ai_summaries (title, body) values ('t', 'b')$$, 'row-level security', 'D-04 9C: read-only cannot save one');
 reset role;
-update public.subscriptions set expires_at = now() - interval '73 hours' where student_id = tests.id('dana') and status = 'active';
+-- 13L: 'locked' no longer exists for students; an account the owner suspends is what reads nothing now.
+update public.profiles set status = 'suspended' where id = tests.id('dana');
 select tests.login('dana');
 set role authenticated;
-select tests.ok(tests.count('select id from public.ai_summaries') = 0, 'D-04 9C: locked hides them');
+select tests.ok(tests.count('select id from public.ai_summaries') = 0, '13L/D-04 9C: suspended hides them');
 reset role;
 update public.subscriptions set expires_at = now() + interval '30 days' where student_id = tests.id('dana') and status = 'active';
+update public.profiles set status = 'active' where id = tests.id('dana');
 
 -- ---------------------------------------------------------------- 5. the source file deleted: items kept, link cleared, label kept
 select tests.login('dana');

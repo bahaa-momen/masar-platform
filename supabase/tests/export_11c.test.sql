@@ -66,22 +66,27 @@ select tests.ok(public.export_account()::text !~ 'تذكرة 11C', '11C: and not
 reset role;
 
 -- ---------------------------------------------------------------- D-04: the 72 read-only hours still export; after them, nothing
+-- 13L (owner's decision 2026-11-27): no read-only after expiry; she is back on the free plan and keeps
+-- reading and writing (the write rules are the paid ones; the free limits are tested in free_13l).
 update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = tests.id('dana') and status = 'active';
+select tests.ok(private.access_state(tests.id('dana')) = 'free', '13L export_11c: after expiry dana is on the free plan');
 select tests.login('dana');
 set role authenticated;
-select tests.ok((public.export_plan() ->> 'allowed')::boolean and public.export_plan() ->> 'state' = 'read_only', 'Q-92 a: export is allowed in the read-only hours');
+select tests.ok((public.export_plan() ->> 'allowed')::boolean and public.export_plan() ->> 'state' = 'free', 'Q-92 a / 13L: export is allowed on the free plan');
 select tests.ok(public.export_rows('specializations')::text ~ 'تخصص دانا 11C' and (public.export_account() -> 'profile') is not null, 'Q-92 a: rows and account are exported in the read-only hours');
 reset role;
-update public.subscriptions set expires_at = now() - interval '73 hours' where student_id = tests.id('dana') and status = 'active';
+-- 13L: 'locked' no longer exists for students; an account the owner suspends is what reads nothing now.
+update public.profiles set status = 'suspended' where id = tests.id('dana');
 select tests.login('dana');
 set role authenticated;
-select tests.ok(not (public.export_plan() ->> 'allowed')::boolean and public.export_plan() ->> 'state' = 'locked' and jsonb_array_length(public.export_plan() -> 'tables') = 0,
-  'Q-92 a: after the 72 hours the plan says "not allowed" and lists nothing');
-select tests.throws($$select public.export_rows('specializations')$$, 'state:locked', 'Q-92 a: no rows after the 72 hours');
+select tests.ok(not (public.export_plan() ->> 'allowed')::boolean and public.export_plan() ->> 'state' = 'suspended' and jsonb_array_length(public.export_plan() -> 'tables') = 0,
+  'Q-92 a: for a suspended account the plan says "not allowed" and lists nothing');
+select tests.throws($$select public.export_rows('specializations')$$, 'state:locked', 'Q-92 a: no rows for a suspended account');
 select tests.throws($$select public.export_account()$$, 'state:locked', 'Q-92 a: nor the account part');
 reset role;
-select tests.ok((select count(*) from public.specializations where owner = tests.id('dana') and name = 'تخصص دانا 11C') = 1, 'D-04: nothing was deleted by the expiry');
+select tests.ok((select count(*) from public.specializations where owner = tests.id('dana') and name = 'تخصص دانا 11C') = 1, '13L/D-04: nothing was deleted by the expiry');
 update public.subscriptions set expires_at = now() + interval '30 days' where student_id = tests.id('dana') and status = 'active';
+update public.profiles set status = 'active' where id = tests.id('dana');
 
 -- Q-106: an administratively suspended account does not export
 update public.profiles set status = 'suspended' where id = tests.id('dana');

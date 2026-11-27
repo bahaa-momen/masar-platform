@@ -19,7 +19,7 @@ type Summary = {
   usage7: Record<string, number>; usage30: Record<string, number>;
   staff: Array<{ id: string; role: string; active: boolean; available: boolean; students: number; expiring7: number; tickets: number }>;
 };
-const STATES = ['active', 'read_only', 'locked', 'pending', 'suspended', 'deactivated', 'none'];
+const STATES = ['active', 'free', 'read_only', 'locked', 'pending', 'suspended', 'deactivated', 'none'];
 
 export function OpsNumbers() {
   const { t, fmt, staffName } = useAdminText();

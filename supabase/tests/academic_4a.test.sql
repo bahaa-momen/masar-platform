@@ -211,12 +211,15 @@ select tests.ok((select note from public.study_sessions where id = tests.id('s1'
   'isolation 4A: Dana''s rows unchanged after Eli''s attempts');
 
 -- ---------------------------------------------------------------- 6. pending, anonymous and staff see nothing (§34)
+-- 13L: a new account is on the free plan now (it reads and writes her own); the gate is tested with a suspended one.
+update public.profiles set status = 'suspended' where id = tests.id('fay');
 select tests.login('fay');
 set role authenticated;
-select tests.ok(tests.count('select * from public.study_sessions') = 0, 'gate 4A: a pending student reads nothing');
-select tests.throws($$insert into public.study_sessions (course_id) values (null)$$, 'row-level security', 'gate 4A: a pending student cannot start a session');
-select tests.throws($$insert into public.focus_settings (focus_minutes) values (25)$$, 'row-level security', 'gate 4A: a pending student cannot save settings');
+select tests.ok(tests.count('select * from public.study_sessions') = 0, 'gate 4A: a suspended student reads nothing');
+select tests.throws($$insert into public.study_sessions (course_id) values (null)$$, 'row-level security', 'gate 4A: a suspended student cannot start a session');
+select tests.throws($$insert into public.focus_settings (focus_minutes) values (25)$$, 'row-level security', 'gate 4A: a suspended student cannot save settings');
 reset role;
+update public.profiles set status = 'pending' where id = tests.id('fay');
 set role anon;
 select tests.throws($$select * from public.study_sessions$$, 'permission denied', 'anon 4A: no access to sessions');
 select tests.throws($$select * from public.session_pauses$$, 'permission denied', 'anon 4A: no access to pauses');
@@ -266,21 +269,23 @@ select tests.login('dana');
 set role authenticated;
 insert into public.study_sessions (course_id) values (null);
 reset role;
+-- 13L (owner's decision 2026-11-27): no read-only after expiry; she is back on the free plan and keeps
+-- reading and writing (the write rules are the paid ones; the free limits are tested in free_13l).
 update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = tests.id('dana') and status = 'active';
+select tests.ok(private.access_state(tests.id('dana')) = 'free', '13L academic_4a: after expiry dana is on the free plan');
 select tests.login('dana');
 set role authenticated;
 select tests.ok(tests.count('select * from public.study_sessions') > 0 and tests.count('select * from public.focus_settings') = 1, 'D-04 4A: read-only can still read sessions and settings');
-select tests.ok(tests.affected($$update public.study_sessions set status = 'finished'$$) = 0 and tests.affected($$update public.focus_settings set sound = false$$) = 0, 'D-04 4A: read-only cannot change a session or settings');
-select tests.throws($$insert into public.study_sessions (source, started_at, ended_at) values ('manual', now() - interval '40 days', now() - interval '39 days 23 hours')$$, 'row-level security', 'D-04 4A: read-only cannot add a session');
-select tests.ok(tests.affected($$delete from public.study_sessions$$) = 0, 'D-04 4A: read-only cannot delete');
 reset role;
-update public.subscriptions set expires_at = now() - interval '73 hours' where student_id = tests.id('dana') and status = 'active';
+-- 13L: 'locked' no longer exists for students; an account the owner suspends is what reads nothing now.
+update public.profiles set status = 'suspended' where id = tests.id('dana');
 select tests.login('dana');
 set role authenticated;
-select tests.ok(tests.count('select * from public.study_sessions') = 0 and tests.count('select * from public.session_pauses') = 0, 'D-04 4A: locked hides sessions and pauses');
+select tests.ok(tests.count('select * from public.study_sessions') = 0 and tests.count('select * from public.session_pauses') = 0, '13L/D-04 4A: suspended hides sessions and pauses');
 reset role;
-select tests.ok((select count(*) from public.study_sessions where owner = tests.id('dana')) = 6, 'D-04 4A: locked keeps every session (nothing deleted)');
+select tests.ok((select count(*) from public.study_sessions where owner = tests.id('dana')) = 6, '13L/D-04 4A: suspended keeps every session (nothing deleted)');
 update public.subscriptions set expires_at = now() + interval '30 days' where student_id = tests.id('dana') and status = 'active';
+update public.profiles set status = 'active' where id = tests.id('dana');
 delete from public.study_sessions where owner = tests.id('dana') and status <> 'finished';
 
 -- ---------------------------------------------------------------- 10. catalog: the fixed pattern, no staff policy

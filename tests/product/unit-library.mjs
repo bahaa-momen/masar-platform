@@ -188,6 +188,10 @@ test('Q-37 by course: specialization → course → lecture → files, from link
 test('Q-41: the upload check uses the limit the owner set', () => {
   const MB = 1024 * 1024;
   assert.deepEqual(m.planUploads([{ name: 'x.pdf', size: 10 * MB }], [], 0, 5 * MB), [{ error: 'quota' }]);
+  // 13L: the plan's file limit (10 MB on the free plan), never above the bucket's 50 MB
+  assert.deepEqual(m.planUploads([{ name: 'x.pdf', size: 10 * MB + 1 }], [], 0, 200 * MB, 10 * MB), [{ error: 'size' }]);
+  assert.equal('name' in m.planUploads([{ name: 'x.pdf', size: 10 * MB }], [], 0, 200 * MB, 10 * MB)[0], true);
+  assert.deepEqual(m.planUploads([{ name: 'x.pdf', size: 51 * MB }], [], 0, 2000 * MB, 100 * MB), [{ error: 'size' }]);
   assert.equal(m.planUploads([{ name: 'x.pdf', size: 10 * MB }], [], 0, 20 * MB)[0].name, 'x.pdf');
 });
 

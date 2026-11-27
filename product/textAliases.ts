@@ -24,4 +24,13 @@ export const PRODUCT_TEXT_ALIASES: Record<string, string> = {
   // Public website (W-3, 2026-11-17): the product's tagline
   'public.titles.home': 'product.alias.homeTitle',
   'app.tagline': 'product.alias.tagline',
+  // 13L (owner, 2026-11-27): expiry → back to the free plan, never "read only" (the preview keeps its wording)
+  'states.expiringDesc': 'product.alias.expiringDesc',
+  'student.access.expiringDesc': 'product.alias.studentExpiringDesc',
+  'public.faq.a5': 'product.alias.faqA5',
+  'public.subscribe.expiryText': 'product.alias.expiryText',
+  'admin.sub.view.pending': 'product.alias.subViewPending',
+  'admin.sub.view.readOnly': 'product.alias.subViewReadOnly',
+  'admin.sub.view.locked': 'product.alias.subViewLocked',
+  'admin.sub.d04': 'product.alias.subD04',
 };
