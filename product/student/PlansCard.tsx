@@ -8,6 +8,7 @@ import { formatDate } from '../../src/lib/format';
 import { whatsappUrl } from '../../src/lib/whatsapp';
 import { LiveContactContext } from '../../src/features/public/ContactChannels';
 import { useProductAuth } from '../auth/ProductAuth';
+import { useAuth } from '../../src/services/auth';
 import { formatMoney } from '../pricing/money';
 import { LaunchOfferCard } from '../pricing/LaunchOfferCard';
 import { checkCoupon, cleanCode, loadMyPlans, planMessage, type CouponCheck, type MyPlans, type Plan } from '../pricing/api';
@@ -23,6 +24,7 @@ const T = 'product.pricing.student';
 export function PlansCard() {
   const { t, fmt, settings, brandName } = useApp();
   const { client } = useProductAuth();
+  const { session } = useAuth();
   const live = useContext(LiveContactContext);
   const [data, setData] = useState<MyPlans | null>(null);
   const [failed, setFailed] = useState(false);
@@ -65,7 +67,9 @@ export function PlansCard() {
       : usesCode(p) && check?.ok
         ? t(`${T}.${withCode}`, { plan: name(p), price: formatMoney(a, fmt), code: check.code })
         : t(`${T}.${plain}`, { plan: name(p), price: formatMoney(a, fmt) });
-    return whatsappUrl(channel.whatsapp, planMessage(opening, line));
+    // Phase 13J (owner, 2026-11-27): her name and e-mail ride along, so the account is found at once
+    const who = session ? t(`${T}.waWho`, { name: session.user.fullName.trim() || '—', email: session.user.email }) : '';
+    return whatsappUrl(channel.whatsapp, planMessage(opening, who ? `${line}\n${who}` : line));
   };
   const submitCode = async (e: FormEvent) => {
     e.preventDefault();

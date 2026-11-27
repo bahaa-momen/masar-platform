@@ -185,17 +185,17 @@ function Inner() {
  * Phase 1E admin dashboard (#admin/...). With no props: the labelled in-memory simulation (preview).
  * Phase 2 passes the live store (real tables and RPCs) and `live`.
  */
-export function AdminApp({ Provider = AdminStoreProvider, live = false, later = {}, StaffActions, StudentStorage, StorageQuotaSetting, PublicLibrary, Announcements, StudentAvatar, AiSettings, StudentAi, TicketExtras, TicketCategories, StudentExceptional, OpsNumbers, DeletionRequests, AccessPage, StudentDeletionStart, Pricing, PlanPicker, Reviews }: {
+export function AdminApp({ Provider = AdminStoreProvider, live = false, later = {}, StaffActions, StudentStorage, StorageQuotaSetting, PublicLibrary, Announcements, StudentAvatar, AiSettings, StudentAi, StudentPhone, TicketExtras, TicketCategories, StudentExceptional, OpsNumbers, DeletionRequests, AccessPage, StudentDeletionStart, Pricing, PlanPicker, Reviews }: {
   Provider?: ComponentType<{ children: ReactNode }>; live?: boolean; later?: AdminMode['later']; StaffActions?: AdminMode['StaffActions'];
   StudentStorage?: AdminMode['StudentStorage']; StorageQuotaSetting?: AdminMode['StorageQuotaSetting'];
   PublicLibrary?: AdminMode['PublicLibrary']; Announcements?: AdminMode['Announcements']; StudentAvatar?: AdminMode['StudentAvatar'];
-  AiSettings?: AdminMode['AiSettings']; StudentAi?: AdminMode['StudentAi'];
+  AiSettings?: AdminMode['AiSettings']; StudentAi?: AdminMode['StudentAi']; StudentPhone?: AdminMode['StudentPhone'];
   TicketExtras?: AdminMode['TicketExtras']; TicketCategories?: AdminMode['TicketCategories'];
   StudentExceptional?: AdminMode['StudentExceptional']; OpsNumbers?: AdminMode['OpsNumbers']; DeletionRequests?: AdminMode['DeletionRequests']; AccessPage?: AdminMode['AccessPage']; StudentDeletionStart?: AdminMode['StudentDeletionStart'];
   Pricing?: AdminMode['Pricing']; PlanPicker?: AdminMode['PlanPicker']; Reviews?: AdminMode['Reviews'];
 } = {}) {
   return (
-    <ModeContext.Provider value={{ live, later, StaffActions, StudentStorage, StorageQuotaSetting, PublicLibrary, Announcements, StudentAvatar, AiSettings, StudentAi, TicketExtras, TicketCategories, StudentExceptional, OpsNumbers, DeletionRequests, AccessPage, StudentDeletionStart, Pricing, PlanPicker, Reviews }}>
+    <ModeContext.Provider value={{ live, later, StaffActions, StudentStorage, StorageQuotaSetting, PublicLibrary, Announcements, StudentAvatar, AiSettings, StudentAi, StudentPhone, TicketExtras, TicketCategories, StudentExceptional, OpsNumbers, DeletionRequests, AccessPage, StudentDeletionStart, Pricing, PlanPicker, Reviews }}>
       <Provider>
         <Inner />
       </Provider>

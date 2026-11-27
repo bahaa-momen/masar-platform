@@ -151,7 +151,7 @@ function DeleteDialog({ st, onClose }: { st: Student; onClose: () => void }) {
  * shown here. Opening the page records an "admin access" entry in the audit log.
  */
 export function StudentDetail({ id }: { id: string }) {
-  const { StudentStorage, StudentAvatar, StudentAi, StudentExceptional, StudentDeletionStart } = useAdminMode();
+  const { StudentStorage, StudentAvatar, StudentAi, StudentPhone, StudentExceptional, StudentDeletionStart } = useAdminMode();
   const { t, tx, when, day, staffName, fmt } = useAdminText();
   const { state, now, dispatch, actorId, can } = useAdmin();
   const product = useProductMode(); // Phase 2: deletion waits for D-08
@@ -185,7 +185,7 @@ export function StudentDetail({ id }: { id: string }) {
           <dl className="ad-dl">
             <dt>{t('admin.students.name')}</dt><dd>{tx(st.name)}</dd>
             <dt>{t('admin.students.email')}</dt><dd dir="ltr">{st.email}</dd>
-            <dt>{t('admin.students.phone')}</dt><dd dir="ltr">{st.phone ?? '—'}</dd>
+            <dt>{t('admin.students.phone')}</dt>{StudentPhone ? <dd><StudentPhone studentId={st.id} phone={st.phone} /></dd> : <dd dir="ltr">{st.phone ?? '—'}</dd>}
             <dt>{t('admin.students.account')}</dt><dd><StudentStatusBadge status={st.status} />{st.suspensionReason ? ` ${tx(st.suspensionReason)}` : ''}</dd>
             <dt>{t('admin.nav.subscriptions')}</dt><dd>{current ? <SubBadge view={subView(current, now, soon)} /> : t('admin.students.noSub')}</dd>
             <dt>{t('admin.students.created')}</dt><dd>{day(st.createdAt)} · {staffName(st.createdBy)}</dd>

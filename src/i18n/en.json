@@ -1236,7 +1236,8 @@
           "delete_reject": "Account deletion request rejected",
           "invite_join": "Signed up with an invite code",
           "invite_reward": "Invite reward",
-          "invite_capped": "Invite reward above the monthly limit"
+          "invite_capped": "Invite reward above the monthly limit",
+          "whatsapp": "Change a student's WhatsApp number"
         },
         "sub": {
           "create": "Subscription created",
@@ -5071,7 +5072,7 @@
           "title": "Today's tip"
         },
         "profile": {
-          "title": "Your picture and name",
+          "title": "Your photo, name and number",
           "name": "Your name as shown in the platform",
           "add": "Add a picture",
           "change": "Change picture",
@@ -5080,7 +5081,10 @@
           "badImage": "The picture could not be read. Choose a JPEG, PNG or WebP file.",
           "picSaved": "Picture saved.",
           "picRemoved": "Picture removed.",
-          "nameSaved": "Name saved."
+          "nameSaved": "Name saved.",
+          "phone": "WhatsApp number (optional)",
+          "phoneHint": "International format, e.g. +970599123456. It helps the team find your account when you ask to subscribe or renew; no one else sees it.",
+          "phoneSaved": "Number saved."
         },
         "widgets": {
           "notices": "Notifications",
@@ -6746,6 +6750,19 @@
           "auth": "Sign-in",
           "other": "Other"
         }
+      },
+      "studentPhone": {
+        "chat": "Open chat",
+        "edit": "Edit",
+        "add": "Add number",
+        "title": "Student's WhatsApp number",
+        "label": "WhatsApp number",
+        "hint": "International format, e.g. +970599123456. The change is recorded in the audit log.",
+        "save": "Save",
+        "clear": "Remove number",
+        "saved": "Number saved.",
+        "cleared": "Number removed.",
+        "failed": "Could not save the number. Try again."
       }
     },
     "mfa": {
@@ -7417,7 +7434,8 @@
         "waRenew": "I would like to renew my subscription to the \"{plan}\" plan (₪{price} a month).",
         "waRenewCode": "I would like to renew my subscription to the \"{plan}\" plan with the discount code {code} (₪{price}).",
         "waSwitch": "I would like to switch to the \"{plan}\" plan (₪{price} a month).",
-        "waSwitchCode": "I would like to switch to the \"{plan}\" plan with the discount code {code} (₪{price})."
+        "waSwitchCode": "I would like to switch to the \"{plan}\" plan with the discount code {code} (₪{price}).",
+        "waWho": "Name: {name} — E-mail: {email}"
       },
       "coupon": {
         "errors": {

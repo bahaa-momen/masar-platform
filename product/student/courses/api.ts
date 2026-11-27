@@ -2105,6 +2105,17 @@ export async function updateDisplayName(name: string): Promise<void> {
   one(await run(browserClient().from('profiles').update({ display_name: name.trim() }).eq('id', uid).select('id')) as Row[]);
 }
 
+/**
+ * Phase 13J: her WhatsApp number on the account card (a column she may change, like her name) — so the
+ * owner finds her account when she asks for a subscription or a renewal. null clears it.
+ */
+export async function updateWhatsapp(phone: string | null): Promise<void> {
+  const { data } = await browserClient().auth.getSession();
+  const uid = data.session?.user.id;
+  if (!uid) throw new AcademicError('unknown', 'no session');
+  one(await run(browserClient().from('profiles').update({ whatsapp: phone }).eq('id', uid).select('id')) as Row[]);
+}
+
 const avatarPath = async (): Promise<string> => {
   const { data } = await browserClient().auth.getSession();
   const uid = data.session?.user.id;

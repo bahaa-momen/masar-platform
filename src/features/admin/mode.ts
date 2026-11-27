@@ -29,6 +29,8 @@ export interface AdminMode {
   AiSettings?: ComponentType;
   /** Phase 9B (Q-72 a), product only: a student's AI use this month (a percentage) and her own limit. */
   StudentAi?: ComponentType<{ studentId: string }>;
+  /** Phase 13J, product only: the student's WhatsApp number on her card — a chat link, and set/clear for users.create. */
+  StudentPhone?: ComponentType<{ studentId: string; phone: string | null }>;
   /** Phase 10C (Q-81 a, Q-82), product only: a ticket's category and the student's attachments. */
   TicketExtras?: ComponentType<{ ticketId: string }>;
   /** Phase 10C (Q-82), product only: the owner's ticket categories (rename, hide, add). */

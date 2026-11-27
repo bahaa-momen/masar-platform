@@ -15,7 +15,8 @@ import {
   type AcademicErrorCode, type QuickNote,
 } from '../courses/api';
 import { taskFromNote } from '../templates/model';
-import { DISPLAY_NAME_MAX, removeAvatar, updateDisplayName, uploadAvatar, type PersonalSpaceInput } from '../courses/api';
+import { DISPLAY_NAME_MAX, removeAvatar, updateDisplayName, updateWhatsapp, uploadAvatar, type PersonalSpaceInput } from '../courses/api';
+import { normalisePhone, rules } from '../../../src/lib/validation';
 import { useSpace } from './SpaceProvider';
 import { Avatar, SP, toAvatarBlob } from './parts';
 import { CAL_VIEWS, HOME_WIDGETS, MOTIVATION_MAX, NAV_IDS, TASK_VIEWS, move, orderIn, sortGroup } from './model';
@@ -169,6 +170,20 @@ function ProfileCard() {
   const [busy, setBusy] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
   useEffect(() => { setName(session?.user.fullName ?? ''); }, [session?.user.fullName]);
+  // Phase 13J: her WhatsApp number — editable even when read-only, since it is how she renews
+  const [phone, setPhone] = useState(session?.user.phone ?? '');
+  const [phoneTried, setPhoneTried] = useState(false);
+  useEffect(() => { setPhone(session?.user.phone ?? ''); }, [session?.user.phone]);
+  const phoneErr = rules.intlPhone()(phone, {});
+  const phoneSame = (normalisePhone(phone) ?? null) === (session?.user.phone ?? null);
+  const savePhone = async (e: FormEvent) => {
+    e.preventDefault();
+    setPhoneTried(true);
+    if (phoneErr || busy || phoneSame) return;
+    setBusy('phone');
+    try { await updateWhatsapp(normalisePhone(phone)); await auth.refresh(); toast.show(t(`${SP}.profile.phoneSaved`), 'success'); setPhoneTried(false); } catch (x) { fail(x); }
+    setBusy(null);
+  };
   const nameErr = !name.trim() ? 'required' : name.trim().length > DISPLAY_NAME_MAX ? 'tooLong' : undefined;
   const fail = (e: unknown) => toast.show(t(`product.student.courses.errors.${toAcademicError(e).code}`), 'error');
   const saveName = async (e: FormEvent) => {
@@ -212,6 +227,11 @@ function ProfileCard() {
           <TextField name="display-name" label={t(`${SP}.profile.name`)} value={name} maxLength={DISPLAY_NAME_MAX} autoComplete="name"
             error={tried && nameErr ? t(`product.student.planning.v.${nameErr}`) : undefined} onChange={(ev: ChangeEvent<HTMLInputElement>) => setName(ev.target.value)} />
           <div><Button type="submit" variant="primary" loading={busy === 'name'} disabledReason={writeReason} data-testid="name-save">{t(`${SP}.save`)}</Button></div>
+        </form>
+        <form noValidate onSubmit={savePhone} className="st-stack sp-profile__name" data-testid="phone-form">
+          <TextField name="whatsapp" type="tel" dir="ltr" inputMode="tel" autoComplete="tel" label={t(`${SP}.profile.phone`)} hint={t(`${SP}.profile.phoneHint`)} value={phone}
+            error={phoneTried && phoneErr ? t(phoneErr.key, phoneErr.vars) : undefined} onChange={(ev: ChangeEvent<HTMLInputElement>) => setPhone(ev.target.value)} />
+          <div><Button type="submit" variant="primary" loading={busy === 'phone'} disabled={phoneSame} data-testid="phone-save">{t(`${SP}.save`)}</Button></div>
         </form>
       </div>
     </Card>
