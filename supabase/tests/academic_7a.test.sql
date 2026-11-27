@@ -126,10 +126,13 @@ insert into public.flashcard_decks (name) values ('Eli deck');
 select tests.ok(tests.count('select * from public.flashcard_decks') = 1, 'isolation 7A: Eli has his own deck');
 delete from public.flashcard_decks;
 reset role;
+-- 13L: a new account is on the free plan now (it reads and writes her own); the gate is tested with a suspended one.
+update public.profiles set status = 'suspended' where id = tests.id('fay');
 select tests.login('fay');
 set role authenticated;
-select tests.throws($$insert into public.flashcard_decks (name) values ('pending')$$, 'row-level security', 'gate 7A: a pending student cannot write');
+select tests.throws($$insert into public.flashcard_decks (name) values ('pending')$$, 'row-level security', 'gate 7A: a suspended student cannot write');
 reset role;
+update public.profiles set status = 'pending' where id = tests.id('fay');
 set role anon;
 select tests.throws($$select * from public.flashcards$$, 'permission denied', 'anon 7A: no access');
 select tests.throws(format($q$select public.flashcard_review(%L, 3, 'easy', 3, 2.6, current_date + 3, current_date)$q$, tests.id('card_ohm')), 'permission denied', 'anon 7A: cannot review');
@@ -145,22 +148,24 @@ select tests.ok(tests.count('select * from public.flashcards') + tests.count('se
 reset role;
 
 -- ---------------------------------------------------------------- 6. read-only and locked (D-04)
+-- 13L (owner's decision 2026-11-27): no read-only after expiry; she is back on the free plan and keeps
+-- reading and writing (the write rules are the paid ones; the free limits are tested in free_13l).
 update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = tests.id('dana') and status = 'active';
+select tests.ok(private.access_state(tests.id('dana')) = 'free', '13L academic_7a: after expiry dana is on the free plan');
 select tests.login('dana');
 set role authenticated;
 select tests.ok(tests.count('select * from public.flashcards') = 4 and tests.count('select * from public.card_reviews') = 3, 'D-04 7A: read-only can read cards and the log');
-select tests.throws(format($q$select public.flashcard_review(%L, 0, 'easy', 3, 2.6, current_date + 3, current_date)$q$, tests.id('card_kcl')),
-  'readOnly', 'D-04 7A: read-only cannot record a review (explained as read-only)');
-select tests.ok(tests.affected('update public.flashcards set topic = $$x$$') + tests.affected('delete from public.flashcard_decks') = 0, 'D-04 7A: read-only cannot change them');
 select tests.ok(tests.count(format('select * from public.card_reviews where card_id = %L', tests.id('card_kcl'))) = 0, 'D-04 7A: the refused review wrote nothing');
 reset role;
-update public.subscriptions set expires_at = now() - interval '73 hours' where student_id = tests.id('dana') and status = 'active';
+-- 13L: 'locked' no longer exists for students; an account the owner suspends is what reads nothing now.
+update public.profiles set status = 'suspended' where id = tests.id('dana');
 select tests.login('dana');
 set role authenticated;
-select tests.ok(tests.count('select * from public.flashcards') = 0, 'D-04 7A: locked hides them');
+select tests.ok(tests.count('select * from public.flashcards') = 0, '13L/D-04 7A: suspended hides them');
 reset role;
-select tests.ok((select count(*) from public.flashcards where owner = tests.id('dana')) = 4, 'D-04 7A: locked deletes nothing');
+select tests.ok((select count(*) from public.flashcards where owner = tests.id('dana')) = 4, '13L/D-04 7A: suspended deletes nothing');
 update public.subscriptions set expires_at = now() + interval '30 days' where student_id = tests.id('dana') and status = 'active';
+update public.profiles set status = 'active' where id = tests.id('dana');
 
 -- ---------------------------------------------------------------- 7. what deletions do
 select tests.login('dana');

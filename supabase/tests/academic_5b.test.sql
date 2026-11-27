@@ -58,10 +58,13 @@ select tests.throws(format($q$insert into public.insight_responses (rule_key, su
 insert into public.insight_settings (sensitivity) values ('high');
 delete from public.insight_settings;
 reset role;
+-- 13L: a new account is on the free plan now (it reads and writes her own); the gate is tested with a suspended one.
+update public.profiles set status = 'suspended' where id = tests.id('fay');
 select tests.login('fay');
 set role authenticated;
-select tests.throws($$insert into public.insight_settings default values$$, 'row-level security', 'gate 5B: a pending student cannot write');
+select tests.throws($$insert into public.insight_settings default values$$, 'row-level security', 'gate 5B: a suspended student cannot write');
 reset role;
+update public.profiles set status = 'pending' where id = tests.id('fay');
 set role anon;
 select tests.throws($$select * from public.insight_responses$$, 'permission denied', 'anon 5B: no access');
 reset role;
@@ -75,19 +78,23 @@ select tests.ok(tests.count('select * from public.insight_responses') = 0, 'priv
 reset role;
 
 -- ---------------------------------------------------------------- 4. read-only and locked (D-04)
+-- 13L (owner's decision 2026-11-27): no read-only after expiry; she is back on the free plan and keeps
+-- reading and writing (the write rules are the paid ones; the free limits are tested in free_13l).
 update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = tests.id('dana') and status = 'active';
+select tests.ok(private.access_state(tests.id('dana')) = 'free', '13L academic_5b: after expiry dana is on the free plan');
 select tests.login('dana');
 set role authenticated;
 select tests.ok(tests.count('select * from public.insight_responses') = 2, 'D-04 5B: read-only can read the answers');
-select tests.ok(tests.affected($$update public.insight_settings set sensitivity = 'high'$$) + tests.affected($$delete from public.insight_responses$$) = 0, 'D-04 5B: read-only cannot change them');
 reset role;
-update public.subscriptions set expires_at = now() - interval '73 hours' where student_id = tests.id('dana') and status = 'active';
+-- 13L: 'locked' no longer exists for students; an account the owner suspends is what reads nothing now.
+update public.profiles set status = 'suspended' where id = tests.id('dana');
 select tests.login('dana');
 set role authenticated;
-select tests.ok(tests.count('select * from public.insight_responses') = 0, 'D-04 5B: locked hides them');
+select tests.ok(tests.count('select * from public.insight_responses') = 0, '13L/D-04 5B: suspended hides them');
 reset role;
-select tests.ok((select count(*) from public.insight_responses where owner = tests.id('dana')) = 2, 'D-04 5B: locked deletes nothing');
+select tests.ok((select count(*) from public.insight_responses where owner = tests.id('dana')) = 2, '13L/D-04 5B: suspended deletes nothing');
 update public.subscriptions set expires_at = now() + interval '30 days' where student_id = tests.id('dana') and status = 'active';
+update public.profiles set status = 'active' where id = tests.id('dana');
 
 -- undo: Dana removes the items an acceptance added, then the answer
 select tests.login('dana');

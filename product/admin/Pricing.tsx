@@ -10,7 +10,7 @@ import { useProductAuth } from '../auth/ProductAuth';
 import {
   NAME_MAX, OFFER_VARS, TEXT_MAX, TRIAL_MAX_DAYS, cleanCode, endOfDay, fillOffer, groupActivate, incomeReport, loadCoupons, loadPlansAdmin, loadPricingSettings, loadTrial,
   parsePrice, previewPrice, saveCoupon, saveGroup, saveLaunch, savePlan, saveTrial,
-  toPricingError, validateCoupon, validatePlan, loadInviteAdmin, saveInvite, type InviteAdmin, type Coupon, type CouponError, type CouponKind, type GroupSettings, type IncomeReport, type LaunchSettings, type Plan,
+  toPricingError, validateCoupon, validatePlan, loadInviteAdmin, saveInvite, loadFreeSettings, saveFreeSettings, parseFree, FREE_LIMITS, type InviteAdmin, type Coupon, type CouponError, type CouponKind, type GroupSettings, type IncomeReport, type LaunchSettings, type Plan,
 } from '../pricing/api';
 import { formatMoney } from '../pricing/money';
 import { PayMethodsCard } from './Payments';
@@ -57,6 +57,7 @@ export function Pricing() {
         <p className="ad-small ad-muted">{t(`${T}.aiNote`)}</p>
         <p className="ad-small ad-muted">{t(`${T}.snapshotNote`)}</p>
         <PayMethodsCard />
+        <FreeCard />
         <TrialCard />
         <CouponsCard />
         <LaunchAndGroup plans={list ?? []} />
@@ -191,6 +192,59 @@ export function PlanPicker({ subId, value, onChange }: { subId: string; value: s
 }
 
 // ---------------------------------------------------------------- Pricing B: the free trial (Q-109)
+
+// ---------------------------------------------------------------- 13L: the free plan's limits
+
+function FreeCard() {
+  const { t, fmt } = useApp();
+  const { client } = useProductAuth();
+  const toast = useToast();
+  const [v, setV] = useState({ storageMb: '200', fileMb: '10', aiUses: '3' });
+  const [students, setStudents] = useState<number | null>(null);
+  const [loaded, setLoaded] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [bad, setBad] = useState<'storageMb' | 'fileMb' | 'aiUses' | null>(null);
+  useEffect(() => {
+    let alive = true;
+    loadFreeSettings(client).then((x) => {
+      if (!alive) return;
+      setV({ storageMb: String(x.storageMb), fileMb: String(x.fileMb), aiUses: String(x.aiUses) }); setStudents(x.students); setLoaded(true);
+    }).catch(() => { if (alive) setLoaded(false); });
+    return () => { alive = false; };
+  }, [client]);
+  const save = async () => {
+    if (busy) return;
+    const p = parseFree(v);
+    if (!p.ok) { setBad(p.field); return; }
+    setBad(null); setBusy(true);
+    try { await saveFreeSettings(client, p.value); toast.show(t(`${T}.free.saved`), 'success'); }
+    catch (e) { toast.show(t(`${T}.errors.${toPricingError(e)}`), 'error'); }
+    setBusy(false);
+  };
+  const field = (k: 'storageMb' | 'fileMb' | 'aiUses') => (
+    <TextField name={`free-${k}`} dir="ltr" inputMode="numeric" label={t(`${T}.free.${k}`)} value={v[k]} data-testid={`free-${k}`}
+      onChange={(e: ChangeEvent<HTMLInputElement>) => { setV({ ...v, [k]: e.target.value.replace(/[^\d\u0660-\u0669]/g, '') }); setBad(null); }}
+      error={bad === k ? t(`${T}.free.range.${k}`, { min: formatNumber(FREE_LIMITS[k === 'storageMb' ? 'storage' : k === 'fileMb' ? 'file' : 'ai'][0], fmt), max: formatNumber(FREE_LIMITS[k === 'storageMb' ? 'storage' : k === 'fileMb' ? 'file' : 'ai'][1], fmt) }) : undefined} />
+  );
+  return (
+    <Card title={t(`${T}.free.title`)} headingLevel={2} data-testid="free-card">
+      <div className="ad-stack">
+        <p className="ad-small ad-muted">{t(`${T}.free.desc`)}</p>
+        {loaded === false && <p className="ad-callout" role="alert">{t(`${T}.loadError`)}</p>}
+        {loaded && (
+          <>
+            {students != null && <p className="ad-small" data-testid="free-students">{t(`${T}.free.students`, { n: formatNumber(students, fmt) })}</p>}
+            {field('storageMb')}
+            {field('fileMb')}
+            {field('aiUses')}
+            <p className="ad-small ad-muted">{t(`${T}.free.paidNote`)}</p>
+            <div><Button variant="primary" loading={busy} onClick={() => { void save(); }} data-testid="free-save">{t(`${T}.save`)}</Button></div>
+          </>
+        )}
+      </div>
+    </Card>
+  );
+}
 
 function TrialCard() {
   const { t } = useApp();

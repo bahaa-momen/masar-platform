@@ -67,11 +67,13 @@ select tests.login('owner', 'aal2');
 set role authenticated;
 select tests.ok(tests.count($$select id from public.lectures where watched_at is not null or published_on is not null$$) = 0, 'privacy L-2A: the owner reads none of her lectures');
 reset role;
+-- 13L (owner's decision 2026-11-27): no read-only after expiry; she is back on the free plan and keeps
+-- reading and writing (the write rules are the paid ones; the free limits are tested in free_13l).
 update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = tests.id('dana') and status = 'active';
+select tests.ok(private.access_state(tests.id('dana')) = 'free', '13L academic_l2a: after expiry dana is on the free plan');
 select tests.login('dana');
 set role authenticated;
 select tests.ok(tests.count(format($q$select id from public.lectures where id = %L and study_status = 'in_progress'$q$, tests.id('l2a_w2'))) = 1, 'D-04 L-2A: read-only still reads her lectures');
-select tests.ok(tests.affected(format($q$update public.lectures set watched_at = now() where id = %L$q$, tests.id('l2a_w2'))) = 0, 'D-04 L-2A: read-only marks nothing watched');
 reset role;
 update public.subscriptions set expires_at = now() + interval '30 days' where student_id = tests.id('dana') and status = 'active';
 

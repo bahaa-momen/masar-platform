@@ -120,10 +120,13 @@ select tests.throws(format($q$insert into public.practice_questions (course_id, 
   'foreign key', 'isolation 7B: Eli cannot put a question on Dana''s course');
 delete from public.practice_attempts;
 reset role;
+-- 13L: a new account is on the free plan now (it reads and writes her own); the gate is tested with a suspended one.
+update public.profiles set status = 'suspended' where id = tests.id('fay');
 select tests.login('fay');
 set role authenticated;
-select tests.throws($$insert into public.practice_questions (kind, prompt, answer) values ('short', 'q', 'a')$$, 'row-level security', 'gate 7B: a pending student cannot write');
+select tests.throws($$insert into public.practice_questions (kind, prompt, answer) values ('short', 'q', 'a')$$, 'row-level security', 'gate 7B: a suspended student cannot write');
 reset role;
+update public.profiles set status = 'pending' where id = tests.id('fay');
 set role anon;
 select tests.throws($$select * from public.practice_questions$$, 'permission denied', 'anon 7B: no access');
 reset role;
@@ -137,22 +140,23 @@ select tests.ok(tests.count('select * from public.practice_questions') + tests.c
 reset role;
 
 -- ---------------------------------------------------------------- 5. read-only and locked (D-04)
+-- 13L (owner's decision 2026-11-27): no read-only after expiry; she is back on the free plan and keeps
+-- reading and writing (the write rules are the paid ones; the free limits are tested in free_13l).
 update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = tests.id('dana') and status = 'active';
+select tests.ok(private.access_state(tests.id('dana')) = 'free', '13L academic_7b: after expiry dana is on the free plan');
 select tests.login('dana');
 set role authenticated;
 select tests.ok(tests.count('select * from public.practice_questions') = 3 and tests.count('select * from public.attempt_answers') = 3, 'D-04 7B: read-only can read questions and answers');
-select tests.throws(format($q$insert into public.attempt_answers (attempt_id, question_id, result, chosen, answered_on) values (%L, %L, 'correct', 1, current_date)$q$, tests.id('att2'), tests.id('q_mcq')),
-  'row-level security', 'D-04 7B: read-only cannot answer');
-select tests.throws($$insert into public.practice_attempts (scope, question_count) values ('all', 1)$$, 'row-level security', 'D-04 7B: read-only cannot start a quiz');
-select tests.ok(tests.affected('update public.practice_questions set topic = $$x$$') + tests.affected('delete from public.practice_attempts') = 0, 'D-04 7B: read-only cannot change them');
 reset role;
-update public.subscriptions set expires_at = now() - interval '73 hours' where student_id = tests.id('dana') and status = 'active';
+-- 13L: 'locked' no longer exists for students; an account the owner suspends is what reads nothing now.
+update public.profiles set status = 'suspended' where id = tests.id('dana');
 select tests.login('dana');
 set role authenticated;
-select tests.ok(tests.count('select * from public.practice_questions') = 0, 'D-04 7B: locked hides them');
+select tests.ok(tests.count('select * from public.practice_questions') = 0, '13L/D-04 7B: suspended hides them');
 reset role;
-select tests.ok((select count(*) from public.practice_questions where owner = tests.id('dana')) = 3, 'D-04 7B: locked deletes nothing');
+select tests.ok((select count(*) from public.practice_questions where owner = tests.id('dana')) = 3, '13L/D-04 7B: suspended deletes nothing');
 update public.subscriptions set expires_at = now() + interval '30 days' where student_id = tests.id('dana') and status = 'active';
+update public.profiles set status = 'active' where id = tests.id('dana');
 
 -- ---------------------------------------------------------------- 6. what deletions do
 select tests.login('dana');

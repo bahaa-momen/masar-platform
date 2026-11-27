@@ -1285,7 +1285,8 @@
           "trial": "Free trial setting",
           "launch": "Launch price setting",
           "group": "Group price setting",
-          "invite": "Invite code setting"
+          "invite": "Invite code setting",
+          "free": "Free plan limits"
         },
         "account": {
           "register": "Account created"
@@ -2074,7 +2075,8 @@
         "locked": "Stopped",
         "none": "No subscription",
         "pending": "Awaiting activation",
-        "suspended": "Suspended"
+        "suspended": "Suspended",
+        "free": "Free forever"
       },
       "sub": {
         "title": "Your subscription",
@@ -2086,11 +2088,12 @@
         "closedAt": "Access closed on",
         "at": "{date}, at {clock}",
         "note": {
-          "active": "Renewal is arranged with the administration, and nothing of yours is ever deleted because a subscription ends.",
-          "expiring": "Renew before the date to keep writing without a break. Nothing of yours is deleted.",
+          "active": "Renew from “My subscription”. When a subscription ends you are back on the free plan, and nothing of yours is ever deleted.",
+          "expiring": "Renew before the date to keep your plan's limits. If it ends you are back on the free plan and keep writing and organising; nothing is deleted.",
           "readOnly": "During this window you can read and export your data; no adding or editing until you renew.",
           "locked": "Access is stopped until you renew, and all your data is kept.",
-          "none": "Your subscription starts after you agree it with the administration."
+          "none": "Your subscription starts after you agree it with the administration.",
+          "free": "All your organising is free with no end, and nothing is deleted."
         }
       },
       "actionsTitle": "Quick actions",
@@ -2319,7 +2322,7 @@
           "scenarioScores": "Scenario percentages must be 0 to 100, for this semester's courses.",
           "answered": "You already answered this warning. Your data was reloaded.",
           "duplicateName": "There is already a file or folder with this name here. Choose another name.",
-          "storageFull": "Your space is full (2 GB). Delete files you no longer need, then try again.",
+          "storageFull": "Your space is full. Delete files you do not need, or subscribe to a plan for more space.",
           "folderDepth": "Not possible: folders go 8 levels deep at most.",
           "folderCycle": "A folder cannot move inside itself or one of its sub-folders.",
           "folderNotEmpty": "The folder still has files in it. Reload the page and try again.",
@@ -2332,7 +2335,8 @@
           "stale": "This card just changed (perhaps on another device). The page was refreshed; answer again.",
           "questionLecture": "This lecture is not of the question's course.",
           "attemptClosed": "This quiz is over; start a new one.",
-          "makeup": "That cancelled lecture is not in this course (or is no longer cancelled)."
+          "makeup": "That cancelled lecture is not in this course (or is no longer cancelled).",
+          "fileTooBig": "The file is bigger than your plan's one-file limit. Paid plans take files up to 50 MB."
         },
         "load": {
           "title": "Your courses could not be loaded",
@@ -4262,8 +4266,8 @@
           },
           "err": {
             "type": "Type not allowed. Allowed: PDF, images, Word, PowerPoint and Excel, text, audio, video.",
-            "size": "The file is over 50 MB. For a long video, put its YouTube link on the lecture.",
-            "quota": "Not enough space left for this file (the limit is 2 GB).",
+            "size": "The file is bigger than {size} (your plan's one-file limit). For a long video, use a YouTube link in the lecture.",
+            "quota": "Not enough space left for this file (your limit is {total}).",
             "empty": "The file name is not valid."
           }
         },
@@ -5359,7 +5363,8 @@
             "pickLecture": "Pick a lecture.",
             "pages": "Enter two valid page numbers within the file (from ≤ to).",
             "other": "Couldn't make the draft.",
-            "ai_plan": "Your current plan does not include the assistant. Ask for the \"With the assistant\" plan on \"My subscription\"."
+            "ai_plan": "Your current plan does not include the assistant. Ask for the \"With the assistant\" plan on \"My subscription\".",
+            "ai_free": "You used this month's free assistant uses. They renew on the 1st, or upgrade from “My subscription”."
           },
           "draftBadge": "Draft",
           "draftNote": "Nothing is saved yet. Edit what you like, untick what you don't want, then save.",
@@ -5478,7 +5483,8 @@
             "loadList": "Could not load your conversations.",
             "loadMessages": "Could not load this conversation.",
             "other": "Could not send the question.",
-            "ai_plan": "Your current plan does not include the assistant. Ask for the \"With the assistant\" plan on \"My subscription\"."
+            "ai_plan": "Your current plan does not include the assistant. Ask for the \"With the assistant\" plan on \"My subscription\".",
+            "ai_free": "You used this month's free assistant uses. They renew on the 1st, or upgrade from “My subscription”."
           }
         }
       },
@@ -5882,7 +5888,7 @@
           },
           "subscription": {
             "q": "How do I renew my subscription?",
-            "a": "Open “My subscription” and tap the WhatsApp button to arrange the payment with the MADAR team; then your subscription is activated.\nWhen a subscription ends your data is not deleted: it stays readable for 72 hours and comes back whole when you renew."
+            "a": "Open “My subscription”, pick a plan, pay and send the receipt (or use WhatsApp); then your subscription is activated.\nWhen a subscription ends you are back on the free plan automatically: all your organising stays and works, and nothing is deleted."
           },
           "privacy": {
             "q": "Who sees my data?",
@@ -6344,7 +6350,8 @@
           "pending": "Pending activation",
           "suspended": "Suspended",
           "deactivated": "Deactivated",
-          "none": "No subscription"
+          "none": "No subscription",
+          "free": "Free"
         },
         "supportTitle": "Support, feedback and storage",
         "open": "Tickets waiting for support",
@@ -6904,7 +6911,15 @@
       "studentsDesc": "Account card only: name, contact and status. Supervisors never see any academic content; only the owner can open it, with a written, recorded reason (D-05).",
       "homeTitle": "{name} — Your Academic Universe",
       "tagline": "Your Academic Universe",
-      "contactNote": "What is written here is what students see on the Subscription page and behind the WhatsApp buttons. Each member's number and hours are set by the owner (or whoever may manage contact), and no number shows that was not written."
+      "contactNote": "What is written here is what students see on the Subscription page and behind the WhatsApp buttons. Each member's number and hours are set by the owner (or whoever may manage contact), and no number shows that was not written.",
+      "expiringDesc": "Your subscription ends on {date}. Renew before then to keep your plan's limits; after it ends you are back on the free plan and keep writing and organising, and nothing is deleted.",
+      "studentExpiringDesc": "It ends on {date}, your local time. After that you are back on the free plan and keep all your data.",
+      "faqA5": "Your data is never deleted because a subscription ends. After it ends you are back on the free plan: all your data stays and you keep organising, writing and exporting; the free plan's limits apply to new files and the AI assistant. Renewing restores your plan's limits at once.",
+      "expiryText": "Nothing of yours is deleted because a subscription ends. After it ends you are back on the free plan: all your organising stays and works, and the free plan's limits apply to new files and the AI assistant. Renewing restores your plan's limits at once.",
+      "subViewPending": "Free — not subscribed yet",
+      "subViewReadOnly": "Ended — back on free",
+      "subViewLocked": "Ended — on free",
+      "subD04": "After it ends the student is back on the free plan (reads and writes within the free limits); renewing restores the plan's limits at once and nothing is deleted."
     },
     "legal": {
       "draftTitle": "Draft — not yet reviewed by a lawyer",
@@ -7034,7 +7049,7 @@
       "back": "Back to settings",
       "loading": "Checking what can be exported…",
       "closedTitle": "Export is not available now",
-      "closed": "Export is available while your content is readable: during the subscription and for 72 hours after it ends. Your data is kept and nothing was deleted; export returns with renewal.",
+      "closed": "Export is available as long as your account is not suspended: on the free plan and during a subscription. Your data is kept and nothing was deleted.",
       "dataTitle": "1. Your data",
       "dataDesc": "Courses, lectures, tasks, exams, calendar, plans, study sessions, grades, flashcards, notes and assistant conversations, with your account, subscription and support tickets. Files appear here by their details only (name, size, type, folder), not their content.",
       "summary": "You now have {rows} records in {kinds} kinds of data.",
@@ -7061,7 +7076,7 @@
       "aboutTitle": "What to know before exporting",
       "about": {
         "own": "The export holds your own data only and is prepared with your own account; the administration team does not see it.",
-        "when": "Available during the subscription and for 72 hours after it ends. After that it is locked until renewal, with nothing deleted.",
+        "when": "Always available, on the free plan and during a subscription, unless the account is suspended.",
         "notIn": "Not included: the support team's internal notes and the administration's records about your account. Texts extracted automatically for search appear as they are in your data.",
         "keep": "The downloaded file becomes your responsibility: keep it somewhere safe, especially on a shared device."
       },
@@ -7103,7 +7118,7 @@
       },
       "export": {
         "title": "A copy of my data",
-        "desc": "Download all your data and files whenever you like during your subscription and for 72 hours after it ends.",
+        "desc": "Download all your data and files whenever you like, on the free plan or during a subscription.",
         "open": "Export my data"
       },
       "delete": {
@@ -7335,7 +7350,7 @@
         "willRecordCoupon": "₪{n} instead of ₪{price} (with the code) will be recorded for {days} days. The database sets the price.",
         "trial": {
           "title": "Free trial",
-          "desc": "Starts by itself when a student who signed up herself confirms her e-mail, once per account, without the assistant. Students added by the administration do not get it.",
+          "desc": "Since the free plan (2026-11-27) the trial is off: every new sign-up starts on the free plan at once, and anyone already on a trial finishes it. Turning it on gives a new sign-up some days on the paid plan, then the free plan.",
           "enabled": "The free trial is on",
           "days": "Trial length in days",
           "daysRange": "1 to {max} days.",
@@ -7489,6 +7504,21 @@
             "cap": "0 to 50.",
             "paid": "1 to 12."
           }
+        },
+        "free": {
+          "title": "Free plan",
+          "desc": "The limits of every student on the free plan: new sign-ups, and anyone whose subscription ended. Nothing is ever deleted; if their files are above the limit they all stay and only new uploads stop.",
+          "storageMb": "Space (MB)",
+          "fileMb": "One file (MB)",
+          "aiUses": "Assistant uses a month (0 = no assistant)",
+          "range": {
+            "storageMb": "From {min} to {max} MB.",
+            "fileMb": "From {min} to {max} MB, and not above the space.",
+            "aiUses": "From {min} to {max}."
+          },
+          "students": "On the free plan now: {n} students",
+          "paidNote": "Paid plans keep their limits: the general space in “Settings”, one file up to 50 MB, and the assistant's monthly amount.",
+          "saved": "Free plan limits saved."
         }
       },
       "student": {
@@ -7506,7 +7536,7 @@
         "noChannel": "The administration has not added a WhatsApp number yet.",
         "manual": "Payment and activation are done by hand on WhatsApp with the administration.",
         "waLine": "I would like to subscribe to the \"{plan}\" plan (₪{price} a month).",
-        "trialNote": "You are on the free trial until {date}. Then choose a plan and subscribe on WhatsApp; your data stays as it is.",
+        "trialNote": "You are on the free trial until {date}. Then you are back on the free plan automatically, or subscribe to keep a paid plan's limits; your data stays as it is.",
         "codeLabel": "Have a discount code?",
         "codeCheck": "Check the code",
         "codeEmpty": "Type the code first.",
@@ -7615,6 +7645,36 @@
           "forbidden": "A request cannot be sent from this account.",
           "network": "Could not send. Check the connection and try again."
         }
+      },
+      "free": {
+        "badge": "Free forever",
+        "name": "Free plan",
+        "yours": "Your plan now",
+        "planLabel": "Plan",
+        "price": "₪{n}",
+        "forever": "free forever, no end date",
+        "mb": "{n} MB",
+        "gb": "{n} GB",
+        "f": {
+          "organise": "All the organising: courses, timetable, tasks, exams, GPA, progress, review, focus and the semester report — and it works offline",
+          "storage": "Files up to {size} (one file up to {file})",
+          "ai": "AI assistant: {n} uses a month",
+          "aiSoon": "AI assistant: {n} uses a month (coming soon)",
+          "keep": "Nothing is ever deleted, and you can upgrade any time"
+        },
+        "storage": "Your file space",
+        "storageLine": "{used} of {total} used",
+        "fileLine": "One file up to {size}",
+        "over": "Your files are above your current plan's limit. They are all kept, but nothing new can be uploaded until you renew or delete some.",
+        "aiLine": "You used {used} of {total} assistant uses this month",
+        "aiResets": "renews on {date}",
+        "upgrade": "Upgrade your plan",
+        "upgradeSpace": "Need more space? Upgrade",
+        "studentNote": "You are on the free plan: all your organising works with no end date. Subscribe to a paid plan for more space, bigger files and the AI assistant.",
+        "accountNote": "All your organising is free with no end, and nothing is deleted. For more space and the assistant, pick a plan in “My subscription”.",
+        "upgradeNote": "To upgrade: pick a plan below and pay; you move to it as soon as it is activated. When a subscription ends you are back on the free plan automatically, and nothing is deleted.",
+        "lastPlan": "Your last plan: {plan}",
+        "start": "Start free"
       }
     },
     "landing": {
@@ -7761,7 +7821,7 @@
       },
       "pricing": {
         "title": "Plans and pricing",
-        "lead": "Clear monthly plans in shekels, no hidden fees.",
+        "lead": "Start free with no end date, and move to a monthly plan in shekels whenever you need more space or the AI assistant.",
         "per": "a month",
         "loading": "Loading the plans…",
         "failed": "Could not load the plans right now. Contact us on WhatsApp for the prices.",
@@ -7777,8 +7837,9 @@
         "subscribe": "Subscribe on WhatsApp",
         "trial": "A free {n}-day trial when you sign up, no card needed.",
         "manual": "Subscribing and renewing are done by hand on WhatsApp with the platform team.",
-        "keep": "An ended subscription never deletes your data.",
-        "popular": "Most requested"
+        "keep": "When a subscription ends you are back on the free plan, and nothing of yours is deleted.",
+        "popular": "Most requested",
+        "openApp": "Open the app"
       },
       "privacy": {
         "title": "Your data is yours",
@@ -7830,7 +7891,9 @@
         "days": "{n} days",
         "ai": "AI assistant",
         "yes": "Included",
-        "no": "Not included"
+        "no": "Not included",
+        "storage": "Files",
+        "uses": "{n} uses a month"
       }
     },
     "reviews": {
@@ -7891,7 +7954,7 @@
         "s3h": "Subscription and payment",
         "s3p": "A new account starts “waiting for activation”. Subscribing and renewing are done by hand over WhatsApp with the MADAR team, at the prices shown on the pricing page. A free trial may be offered for the stated days. Any question about an amount you paid is handled with the support team.",
         "s4h": "When a subscription ends",
-        "s4p": "Your data is never deleted because a subscription ended. After it ends your data stays read-only for 72 hours and you can export it; then access is closed until you renew, and everything comes back as it was.",
+        "s4p": "Your data is never deleted because a subscription ended. After it ends you are back on the free plan: all your data stays, you can read, edit and export it, and the free plan's limits apply to new files and the AI assistant.",
         "s5h": "Acceptable use",
         "s5p": "Use the platform for your studies. Do not upload unlawful content or content that infringes others' rights, and do not try to reach other people's data or disrupt the service. On misuse the team may suspend the account and will tell you why.",
         "s6h": "Your content",

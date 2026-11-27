@@ -54,11 +54,13 @@ reset role;
 set role anon;
 select tests.throws($$select id from public.lecture_reviews$$, 'permission denied', 'anon L-2C: no access');
 reset role;
+-- 13L (owner's decision 2026-11-27): no read-only after expiry; she is back on the free plan and keeps
+-- reading and writing (the write rules are the paid ones; the free limits are tested in free_13l).
 update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = tests.id('dana') and status = 'active';
+select tests.ok(private.access_state(tests.id('dana')) = 'free', '13L academic_l2c: after expiry dana is on the free plan');
 select tests.login('dana');
 set role authenticated;
 select tests.ok(tests.count('select id from public.lecture_reviews') = 2, 'D-04 L-2C: read-only reads her log');
-select tests.throws(format($q$select public.lecture_review_record(%L, 'good', 1, null)$q$, tests.id('l2c_done')), 'notFound', 'D-04 L-2C: read-only records no review');
 reset role;
 update public.subscriptions set expires_at = now() + interval '30 days' where student_id = tests.id('dana') and status = 'active';
 

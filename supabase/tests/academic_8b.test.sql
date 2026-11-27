@@ -55,10 +55,13 @@ insert into public.tasks (title, time_zone) values ('Eli task', 'Asia/Hebron');
 select tests.throws(format($q$insert into public.quick_notes (body, task_id) values ('x', %L)$q$, tests.id('dana_task')), 'foreign key', 'isolation 8B: Eli cannot link his idea to Dana''s task');
 delete from public.tasks where title = 'Eli task';
 reset role;
+-- 13L: a new account is on the free plan now (it reads and writes her own); the gate is tested with a suspended one.
+update public.profiles set status = 'suspended' where id = tests.id('fay');
 select tests.login('fay');
 set role authenticated;
-select tests.throws($$insert into public.quick_notes (body) values ('x')$$, 'row-level security', 'gate 8B: a pending student cannot write');
+select tests.throws($$insert into public.quick_notes (body) values ('x')$$, 'row-level security', 'gate 8B: a suspended student cannot write');
 reset role;
+update public.profiles set status = 'pending' where id = tests.id('fay');
 set role anon;
 select tests.throws($$select * from public.quick_notes$$, 'permission denied', 'anon 8B: no access');
 reset role;
@@ -72,20 +75,23 @@ select tests.ok(tests.count('select * from public.quick_notes') + tests.count('s
 reset role;
 
 -- ---------------------------------------------------------------- 4. read-only and locked (D-04)
+-- 13L (owner's decision 2026-11-27): no read-only after expiry; she is back on the free plan and keeps
+-- reading and writing (the write rules are the paid ones; the free limits are tested in free_13l).
 update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = tests.id('dana') and status = 'active';
+select tests.ok(private.access_state(tests.id('dana')) = 'free', '13L academic_8b: after expiry dana is on the free plan');
 select tests.login('dana');
 set role authenticated;
 select tests.ok(tests.count('select * from public.quick_notes') = 2 and tests.count('select * from public.user_templates') = 1, 'D-04 8B: read-only reads them');
-select tests.throws($$insert into public.quick_notes (body) values ('x')$$, 'row-level security', 'D-04 8B: read-only cannot add an idea');
-select tests.ok(tests.affected('update public.user_templates set name = $$x$$') + tests.affected('delete from public.quick_notes') = 0, 'D-04 8B: nor change them');
 reset role;
-update public.subscriptions set expires_at = now() - interval '73 hours' where student_id = tests.id('dana') and status = 'active';
+-- 13L: 'locked' no longer exists for students; an account the owner suspends is what reads nothing now.
+update public.profiles set status = 'suspended' where id = tests.id('dana');
 select tests.login('dana');
 set role authenticated;
-select tests.ok(tests.count('select * from public.quick_notes') = 0, 'D-04 8B: locked hides them');
+select tests.ok(tests.count('select * from public.quick_notes') = 0, '13L/D-04 8B: suspended hides them');
 reset role;
-select tests.ok((select count(*) from public.quick_notes where owner = tests.id('dana')) = 2, 'D-04 8B: locked deletes nothing');
+select tests.ok((select count(*) from public.quick_notes where owner = tests.id('dana')) = 2, '13L/D-04 8B: suspended deletes nothing');
 update public.subscriptions set expires_at = now() + interval '30 days' where student_id = tests.id('dana') and status = 'active';
+update public.profiles set status = 'active' where id = tests.id('dana');
 select tests.login('dana');
 set role authenticated;
 delete from public.quick_notes;

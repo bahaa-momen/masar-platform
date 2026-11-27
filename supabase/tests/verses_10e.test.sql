@@ -61,7 +61,10 @@ reset role;
 select tests.ok((select count(*) from public.audit_log where target_kind = 'verse' and target_id = (select id::text from v10e)) = 3
   and exists (select 1 from public.audit_log where action = 'verse.create' and target_id = (select id::text from v10e)), '10E: create + 2 edits audited');
 -- read-only (D-04) still reads them; locked reads none
+-- 13L (owner's decision 2026-11-27): no read-only after expiry; she is back on the free plan and keeps
+-- reading and writing (the write rules are the paid ones; the free limits are tested in free_13l).
 update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = tests.id('dana') and status = 'active';
+select tests.ok(private.access_state(tests.id('dana')) = 'free', '13L verses_10e: after expiry dana is on the free plan');
 select tests.login('dana');
 set role authenticated;
 select tests.ok(tests.count('select id from public.section_verses') = 8, 'D-04 10E: read-only still reads the verses');

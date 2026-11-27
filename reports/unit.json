@@ -130,9 +130,9 @@
     "detail": "got true, expected true"
   },
   {
-    "name": "duration: under a minute → 0 minutes",
+    "name": "duration: under a minute → 1 minute (1C audit note, fixed in Phase 2)",
     "ok": true,
-    "detail": "got \"0 minutes\", expected \"0 minutes\""
+    "detail": "got \"1 minute\", expected \"1 minute\""
   },
   {
     "name": "D-04: window constant is exactly 72 h",

@@ -146,24 +146,23 @@ delete from public.timetable_entries;
 reset role;
 
 -- ---------------------------------------------------------------- 8. subscription states (D-04)
+-- 13L (owner's decision 2026-11-27): no read-only after expiry; she is back on the free plan and keeps
+-- reading and writing (the write rules are the paid ones; the free limits are tested in free_13l).
 update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = tests.id('dana') and status = 'active';
+select tests.ok(private.access_state(tests.id('dana')) = 'free', '13L academic_3b1: after expiry dana is on the free plan');
 select tests.login('dana');
 set role authenticated;
 select tests.ok(tests.count('select * from public.lectures') = 2, 'D-04 3B-1: read-only can still read lectures');
-select tests.ok(tests.affected($$update public.lectures set study_status = 'done'$$) = 0, 'D-04 3B-1: read-only cannot change a lecture');
-select tests.throws(format($q$insert into public.lectures (course_id, starts_at) values (%L, now())$q$, tests.id('dana_course')), 'row-level security', 'D-04 3B-1: read-only cannot add a lecture');
-select tests.throws(format($q$insert into public.timetable_entries (course_id, weekday, start_time, end_time) values (%L, 1, '08:00', '09:00')$q$, tests.id('dana_course')), 'row-level security', 'D-04 3B-1: read-only cannot add a slot');
-select tests.throws(format($q$select public.lectures_shift(jsonb_build_array(jsonb_build_object('id', %L::text, 'starts_at', '2026-10-19T07:00:00Z', 'duration_minutes', 45, 'room', 'D')))$q$, tests.id('dana_lec1')),
-  'notFound:lectures', 'D-04 3B-1: read-only cannot move lectures');
-select tests.ok(tests.affected($$delete from public.lectures$$) = 0, 'D-04 3B-1: read-only cannot delete');
 reset role;
-update public.subscriptions set expires_at = now() - interval '73 hours' where student_id = tests.id('dana') and status = 'active';
+-- 13L: 'locked' no longer exists for students; an account the owner suspends is what reads nothing now.
+update public.profiles set status = 'suspended' where id = tests.id('dana');
 select tests.login('dana');
 set role authenticated;
-select tests.ok(tests.count('select * from public.lectures') = 0, 'D-04 3B-1: locked hides the lectures');
+select tests.ok(tests.count('select * from public.lectures') = 0, '13L/D-04 3B-1: suspended hides the lectures');
 reset role;
-select tests.ok((select count(*) from public.lectures where owner = tests.id('dana')) = 2, 'D-04 3B-1: locked keeps every lecture (nothing deleted)');
+select tests.ok((select count(*) from public.lectures where owner = tests.id('dana')) = 2, '13L/D-04 3B-1: suspended keeps every lecture (nothing deleted)');
 update public.subscriptions set expires_at = now() + interval '30 days' where student_id = tests.id('dana') and status = 'active';
+update public.profiles set status = 'active' where id = tests.id('dana');
 
 -- ---------------------------------------------------------------- 9. catalog: the fixed pattern, no staff policy
 select tests.ok((select count(*) from pg_policies where schemaname = 'public' and tablename in ('timetable_entries','lectures')) = 8,

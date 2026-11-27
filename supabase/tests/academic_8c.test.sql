@@ -51,10 +51,13 @@ reset role;
 set role anon;
 select tests.throws($$select * from public.personal_space$$, 'permission denied', 'anon 8C: no access');
 reset role;
+-- 13L: a new account is on the free plan now (it reads and writes her own); the gate is tested with a suspended one.
+update public.profiles set status = 'suspended' where id = tests.id('fay');
 select tests.login('fay');
 set role authenticated;
-select tests.throws($$insert into public.personal_space (motivation) values ('x')$$, 'row-level security', 'gate 8C: a pending student cannot write');
+select tests.throws($$insert into public.personal_space (motivation) values ('x')$$, 'row-level security', 'gate 8C: a suspended student cannot write');
 reset role;
+update public.profiles set status = 'pending' where id = tests.id('fay');
 
 -- ---------------------------------------------------------------- 3. daily tips (Q-65 c)
 select tests.ok((select count(*) from public.daily_tips) = 24 and (select count(distinct occasion) from public.daily_tips) = 4, 'tips: the first set of 24 tips, four occasions');
@@ -88,20 +91,23 @@ select tests.ok(tests.count('select id from public.daily_tips') = 24, 'tips: a t
 reset role;
 
 -- ---------------------------------------------------------------- 4. read-only and locked (D-04)
+-- 13L (owner's decision 2026-11-27): no read-only after expiry; she is back on the free plan and keeps
+-- reading and writing (the write rules are the paid ones; the free limits are tested in free_13l).
 update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = tests.id('dana') and status = 'active';
+select tests.ok(private.access_state(tests.id('dana')) = 'free', '13L academic_8c: after expiry dana is on the free plan');
 select tests.login('dana');
 set role authenticated;
 select tests.ok(tests.count('select * from public.personal_space') = 1 and tests.count($$select * from storage.objects where bucket_id = 'avatars'$$) = 1
   and tests.count('select id from public.daily_tips') = 24, 'D-04 8C: read-only reads her space, her picture and the tips');
-select tests.ok(tests.affected('update public.personal_space set motivation = $$x$$') = 0, 'D-04 8C: read-only cannot change her space');
-select tests.ok(tests.affected(format($q$update storage.objects set name = name where bucket_id = 'avatars' and name = %L$q$, tests.id('dana')::text || '/avatar')) = 0, 'D-04 8C: read-only cannot replace her picture');
 reset role;
-update public.subscriptions set expires_at = now() - interval '73 hours' where student_id = tests.id('dana') and status = 'active';
+-- 13L: 'locked' no longer exists for students; an account the owner suspends is what reads nothing now.
+update public.profiles set status = 'suspended' where id = tests.id('dana');
 select tests.login('dana');
 set role authenticated;
-select tests.ok(tests.count('select * from public.personal_space') + tests.count('select id from public.daily_tips') = 0, 'D-04 8C: locked hides them');
+select tests.ok(tests.count('select * from public.personal_space') + tests.count('select id from public.daily_tips') = 0, '13L/D-04 8C: suspended hides them');
 reset role;
 update public.subscriptions set expires_at = now() + interval '30 days' where student_id = tests.id('dana') and status = 'active';
+update public.profiles set status = 'active' where id = tests.id('dana');
 select tests.login('dana');
 set role authenticated;
 delete from public.personal_space;

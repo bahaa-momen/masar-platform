@@ -84,19 +84,23 @@ select tests.ok(tests.count('select id from public.file_texts') = 0, 'privacy 9A
 reset role;
 
 -- ---------------------------------------------------------------- 5. read-only and locked (D-04)
+-- 13L (owner's decision 2026-11-27): no read-only after expiry; she is back on the free plan and keeps
+-- reading and writing (the write rules are the paid ones; the free limits are tested in free_13l).
 update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = tests.id('dana') and status = 'active';
+select tests.ok(private.access_state(tests.id('dana')) = 'free', '13L academic_9a: after expiry dana is on the free plan');
 select tests.login('dana');
 set role authenticated;
 select tests.ok((select count(*) from public.file_text_search('كيرشوف')) = 1, 'D-04 9A: read-only still searches');
-select tests.ok(tests.affected('update public.file_texts set truncated = true') + tests.affected('delete from public.file_texts') = 0, 'D-04 9A: read-only cannot change or delete a text');
 reset role;
-update public.subscriptions set expires_at = now() - interval '73 hours' where student_id = tests.id('dana') and status = 'active';
+-- 13L: 'locked' no longer exists for students; an account the owner suspends is what reads nothing now.
+update public.profiles set status = 'suspended' where id = tests.id('dana');
 select tests.login('dana');
 set role authenticated;
-select tests.ok(tests.count('select id from public.file_texts') = 0 and (select count(*) from public.file_text_search('كيرشوف')) = 0, 'D-04 9A: locked hides them');
+select tests.ok(tests.count('select id from public.file_texts') = 0 and (select count(*) from public.file_text_search('كيرشوف')) = 0, '13L/D-04 9A: suspended hides them');
 reset role;
-select tests.ok((select count(*) from public.file_texts where owner = tests.id('dana')) = 3, 'D-04 9A: locked deletes nothing');
+select tests.ok((select count(*) from public.file_texts where owner = tests.id('dana')) = 3, '13L/D-04 9A: suspended deletes nothing');
 update public.subscriptions set expires_at = now() + interval '30 days' where student_id = tests.id('dana') and status = 'active';
+update public.profiles set status = 'active' where id = tests.id('dana');
 
 -- ---------------------------------------------------------------- 6. deleting the file deletes its text
 select tests.login('dana');

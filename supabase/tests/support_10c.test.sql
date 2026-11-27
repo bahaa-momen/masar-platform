@@ -38,7 +38,7 @@ select tests.throws(format($q$select public.support_reply(%L, 'x')$q$, (select v
 reset role;
 
 -- Q-77 a: a pending, then a suspended account can still open a ticket
-select tests.ok(private.access_state(tests.id('fay10c')) = 'pending', '10C: Fay is pending');
+select tests.ok(private.access_state(tests.id('fay10c')) = 'free', '10C: Fay is new (13L: on the free plan)');
 select tests.login('fay10c');
 set role authenticated;
 select tests.ok((public.support_open((select id from public.ticket_categories where position = 1), 'تفعيل الحساب', 'متى يُفعَّل حسابي؟') ->> 'ticket') is not null, 'Q-77 a: a pending account opens a ticket');

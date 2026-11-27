@@ -136,11 +136,13 @@ select tests.throws($$select public.trash_restore((select (v #>> '{}')::uuid fro
 reset role;
 select private.trash_expire();
 select tests.ok(not exists (select 1 from public.trash_batches where id = (select (v #>> '{}')::uuid from t13a where k = 'tbatch')), '13A expiry: the daily clean-up removes it');
--- read-only (expired subscription): no deleting, no restoring
+-- without write access: no deleting, no restoring (13L: a new account is free and may write; a suspended one may not)
+update public.profiles set status = 'suspended' where id = tests.id('bob');
 select tests.login('bob');
 set role authenticated;
-select tests.throws($$select public.trash_delete('tasks', array[gen_random_uuid()])$$, 'readOnly', '13A read-only: a student without write access (here: not yet activated) cannot use the bin');
+select tests.throws($$select public.trash_delete('tasks', array[gen_random_uuid()])$$, 'readOnly', '13A read-only: a student without write access (here: suspended) cannot use the bin');
 reset role;
+update public.profiles set status = 'pending' where id = tests.id('bob');
 select tests.ok(not has_function_privilege('anon', 'public.trash_delete(text, uuid[])', 'execute') and not has_function_privilege('anon', 'public.trash_restore(uuid)', 'execute'),
   '13A visitors: the bin functions are closed to visitors');
 select tests.logout();

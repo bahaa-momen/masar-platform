@@ -107,11 +107,14 @@ select tests.ok(tests.count('select * from public.notification_states') = 1, 'is
 delete from public.notification_states;
 reset role;
 select tests.ok((select read_at is not null from public.notification_states where owner = tests.id('dana') and key = 'review:2026-11-20'), 'isolation 8A: Dana''s marker is untouched');
+-- 13L: a new account is on the free plan now (it reads and writes her own); the gate is tested with a suspended one.
+update public.profiles set status = 'suspended' where id = tests.id('fay');
 select tests.login('fay');
 set role authenticated;
-select tests.throws($$insert into public.reminders (remind_at, note) values (now() + interval '1 day', 'x')$$, 'row-level security', 'gate 8A: a pending student cannot write');
+select tests.throws($$insert into public.reminders (remind_at, note) values (now() + interval '1 day', 'x')$$, 'row-level security', 'gate 8A: a suspended student cannot write');
 select tests.throws($$select public.notification_mark(array['review:1'], 'read')$$, 'row-level security', 'gate 8A: nor mark');
 reset role;
+update public.profiles set status = 'pending' where id = tests.id('fay');
 set role anon;
 select tests.throws($$select * from public.reminders$$, 'permission denied', 'anon 8A: no access to reminders');
 select tests.throws($$select * from public.announcements$$, 'permission denied', 'anon 8A: nor to announcements');
@@ -179,10 +182,13 @@ select tests.login('eli');
 set role authenticated;
 select tests.ok(tests.count('select id from public.announcements') = 1, 'students: every subscriber reads it');
 reset role;
+-- 13L: a new account is on the free plan now (it reads and writes her own); the gate is tested with a suspended one.
+update public.profiles set status = 'suspended' where id = tests.id('fay');
 select tests.login('fay');
 set role authenticated;
-select tests.ok(tests.count('select id from public.announcements') = 0, 'gate 8A: a pending student reads none');
+select tests.ok(tests.count('select id from public.announcements') = 0, 'gate 8A: a suspended student reads none');
 reset role;
+update public.profiles set status = 'pending' where id = tests.id('fay');
 
 -- edit and stop; the owner grants the permission to the supervisor
 select tests.login('owner', 'aal2');
@@ -208,22 +214,24 @@ reset role;
 
 -- ---------------------------------------------------------------- 7. read-only and locked (D-04)
 update public.announcements set starts_at = now() - interval '1 hour' where id = tests.id('ann_later');
+-- 13L (owner's decision 2026-11-27): no read-only after expiry; she is back on the free plan and keeps
+-- reading and writing (the write rules are the paid ones; the free limits are tested in free_13l).
 update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = tests.id('dana') and status = 'active';
+select tests.ok(private.access_state(tests.id('dana')) = 'free', '13L academic_8a: after expiry dana is on the free plan');
 select tests.login('dana');
 set role authenticated;
 select tests.ok(tests.count('select * from public.reminders') = 5 and tests.count('select * from public.notification_settings') = 1
   and tests.count('select id from public.announcements') = 1, 'D-04 8A: read-only reads reminders, settings and announcements');
-select tests.throws($$insert into public.reminders (remind_at, note) values (now() + interval '1 day', 'x')$$, 'row-level security', 'D-04 8A: read-only cannot add a reminder');
-select tests.throws($$select public.notification_mark(array['review:9'], 'read')$$, 'row-level security', 'D-04 8A: nor mark a notification');
-select tests.ok(tests.affected('update public.notification_settings set browser = false') + tests.affected('delete from public.reminders') = 0, 'D-04 8A: nor change them');
 reset role;
-update public.subscriptions set expires_at = now() - interval '73 hours' where student_id = tests.id('dana') and status = 'active';
+-- 13L: 'locked' no longer exists for students; an account the owner suspends is what reads nothing now.
+update public.profiles set status = 'suspended' where id = tests.id('dana');
 select tests.login('dana');
 set role authenticated;
-select tests.ok(tests.count('select * from public.reminders') + tests.count('select id from public.announcements') = 0, 'D-04 8A: locked hides them');
+select tests.ok(tests.count('select * from public.reminders') + tests.count('select id from public.announcements') = 0, '13L/D-04 8A: suspended hides them');
 reset role;
-select tests.ok((select count(*) from public.reminders where owner = tests.id('dana')) = 5, 'D-04 8A: locked deletes nothing');
+select tests.ok((select count(*) from public.reminders where owner = tests.id('dana')) = 5, '13L/D-04 8A: suspended deletes nothing');
 update public.subscriptions set expires_at = now() + interval '30 days' where student_id = tests.id('dana') and status = 'active';
+update public.profiles set status = 'active' where id = tests.id('dana');
 
 -- ---------------------------------------------------------------- 8. what deletions do
 select tests.login('dana');

@@ -82,10 +82,12 @@ select tests.ok((select count(*) from private.push_due(now()) d where d.kind = '
 update public.support_tickets set student_seen_at = now() + interval '1 second' where id = (select u from t11e where k = 'ticket');
 select tests.ok((select count(*) from private.push_due(now()) d where d.kind = 'ticket_reply') = 0, 'Q-107 a: not once she opened it');
 
--- D-04: closed content sends nothing about it
+-- D-04 / 13L: closed content sends nothing about it (a suspended account; an expired one is free and keeps her reminders)
 update public.subscriptions set expires_at = (:'t0'::timestamptz + interval '-19 days') where student_id = tests.id('dana') and status = 'active';
+update public.profiles set status = 'suspended' where id = tests.id('dana');
 select tests.ok((select count(*) from private.push_due((:'t0'::timestamptz + interval '0 minutes')) d where d.student_id = tests.id('dana') and d.kind in ('task_due', 'reminder', 'lecture_soon', 'exam_soon')) = 0,
   'D-04: nothing about her content once it is closed');
+update public.profiles set status = 'active' where id = tests.id('dana');
 update public.subscriptions set expires_at = now() + interval '30 days' where student_id = tests.id('dana') and status = 'active';
 
 -- a test she asks for

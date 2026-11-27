@@ -161,11 +161,14 @@ select tests.ok((select count(*) from public.grade_components where owner = test
   'isolation 5A: Dana''s rows unchanged; Eli''s default did not touch Dana''s');
 
 -- ---------------------------------------------------------------- 6. pending, anonymous and staff see nothing (§34)
+-- 13L: a new account is on the free plan now (it reads and writes her own); the gate is tested with a suspended one.
+update public.profiles set status = 'suspended' where id = tests.id('fay');
 select tests.login('fay');
 set role authenticated;
-select tests.ok(tests.count('select * from public.grading_systems') = 0, 'gate 5A: a pending student reads nothing');
-select tests.throws($$insert into public.grading_systems (name, kind, boundaries) values ('x', 'percent', '[]')$$, 'row-level security', 'gate 5A: a pending student cannot add a system');
+select tests.ok(tests.count('select * from public.grading_systems') = 0, 'gate 5A: a suspended student reads nothing');
+select tests.throws($$insert into public.grading_systems (name, kind, boundaries) values ('x', 'percent', '[]')$$, 'row-level security', 'gate 5A: a suspended student cannot add a system');
 reset role;
+update public.profiles set status = 'pending' where id = tests.id('fay');
 set role anon;
 select tests.throws($$select * from public.grade_components$$, 'permission denied', 'anon 5A: no access to components');
 select tests.throws($$select * from public.grading_systems$$, 'permission denied', 'anon 5A: no access to systems');
@@ -194,23 +197,24 @@ select tests.ok((select retake_of is null from public.course_results where cours
 reset role;
 
 -- ---------------------------------------------------------------- 8. subscription states (D-04)
+-- 13L (owner's decision 2026-11-27): no read-only after expiry; she is back on the free plan and keeps
+-- reading and writing (the write rules are the paid ones; the free limits are tested in free_13l).
 update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = tests.id('dana') and status = 'active';
+select tests.ok(private.access_state(tests.id('dana')) = 'free', '13L academic_5a: after expiry dana is on the free plan');
 select tests.login('dana');
 set role authenticated;
 select tests.ok(tests.count('select * from public.grade_components') = 3 and tests.count('select * from public.grading_systems') = 1, 'D-04 5A: read-only can still read grades');
-select tests.ok(tests.affected($$update public.grade_components set score = 1 where name = 'Midterm'$$) + tests.affected($$update public.grading_systems set name = 'x'$$)
-  + tests.affected($$update public.gpa_targets set target = 1$$) = 0, 'D-04 5A: read-only cannot change grades');
-select tests.throws($$insert into public.gpa_targets (target) values (1)$$, 'row-level security', 'D-04 5A: read-only cannot add a target');
-select tests.ok(tests.affected($$delete from public.grade_components$$) + tests.affected($$delete from public.grade_scenarios$$) = 0, 'D-04 5A: read-only cannot delete');
 reset role;
-update public.subscriptions set expires_at = now() - interval '73 hours' where student_id = tests.id('dana') and status = 'active';
+-- 13L: 'locked' no longer exists for students; an account the owner suspends is what reads nothing now.
+update public.profiles set status = 'suspended' where id = tests.id('dana');
 select tests.login('dana');
 set role authenticated;
 select tests.ok(tests.count('select * from public.grade_components') + tests.count('select * from public.grading_systems') + tests.count('select * from public.course_results') = 0,
-  'D-04 5A: locked hides grades');
+  '13L/D-04 5A: suspended hides grades');
 reset role;
-select tests.ok((select count(*) from public.grade_components where owner = tests.id('dana')) = 3, 'D-04 5A: locked keeps every component (nothing deleted)');
+select tests.ok((select count(*) from public.grade_components where owner = tests.id('dana')) = 3, '13L/D-04 5A: suspended keeps every component (nothing deleted)');
 update public.subscriptions set expires_at = now() + interval '30 days' where student_id = tests.id('dana') and status = 'active';
+update public.profiles set status = 'active' where id = tests.id('dana');
 
 -- ---------------------------------------------------------------- 9. catalog: the fixed pattern, no staff policy
 select tests.ok((select count(*) from pg_policies where schemaname = 'public'

@@ -22,11 +22,11 @@ export function pageRange(from: string, to: string, pages: number): { ok: boolea
 }
 
 /** Phase 9C — the text key of a generation error (the function's codes, and the form's own). */
-const KNOWN = ['ai:month', 'ai:day', 'ai:budget', 'ai:consent', 'ai:readonly', 'ai:off', 'ai:plan', 'invalid:noText', 'invalid:tooLong', 'not_found',
+const KNOWN = ['ai:free', 'ai:month', 'ai:day', 'ai:budget', 'ai:consent', 'ai:readonly', 'ai:off', 'ai:plan', 'invalid:noText', 'invalid:tooLong', 'not_found',
   'provider', 'provider_timeout', 'provider_format', 'not_configured', 'unreachable', 'pickFile', 'pickLecture', 'pages'];
 export const draftError = (code: string): string => (KNOWN.includes(code) ? code.replace(':', '_') : 'other');
 
 /** Phase 9D — the text key of a conversation error (the function's codes, and the page's own). */
-const CHAT_KNOWN = ['ai:month', 'ai:day', 'ai:budget', 'ai:consent', 'ai:readonly', 'ai:off', 'ai:plan', 'invalid:noText', 'invalid:tooLong', 'invalid:request', 'not_found',
+const CHAT_KNOWN = ['ai:free', 'ai:month', 'ai:day', 'ai:budget', 'ai:consent', 'ai:readonly', 'ai:off', 'ai:plan', 'invalid:noText', 'invalid:tooLong', 'invalid:request', 'not_found',
   'provider', 'provider_timeout', 'not_configured', 'unreachable', 'pages', 'tooLong', 'loadList', 'loadMessages'];
 export const chatError = (code: string): string => (CHAT_KNOWN.includes(code) ? code.replace(':', '_') : 'other');

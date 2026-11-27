@@ -41,7 +41,7 @@ export function corsHeaders(origin: string | null): Record<string, string> {
 /** HTTP status for an error code the database or the handler raises. */
 export function statusOf(code: string): number {
   if (code === 'auth') return 401;
-  if (code === 'ai:month' || code === 'ai:day' || code === 'ai:budget') return 429;
+  if (code === 'ai:month' || code === 'ai:day' || code === 'ai:budget' || code === 'ai:free') return 429;
   if (code === 'ai:off' || code === 'ai:plan' || code === 'ai:consent' || code === 'ai:readonly' || code === 'forbidden' || code === 'mfa_required') return 403;
   if (code === 'not_configured') return 503;
   if (code === 'provider' || code === 'provider_timeout' || code === 'provider_format') return 502;
@@ -51,7 +51,7 @@ export function statusOf(code: string): number {
 }
 
 /** The known error codes only: anything else from the database becomes 'server' (no internal text leaks). */
-const KNOWN = /^(ai:(off|plan|consent|readonly|month|day|budget)|forbidden|mfa_required|invalid:[A-Za-z]+|not_found)$/;
+const KNOWN = /^(ai:(off|plan|consent|readonly|month|day|budget|free)|forbidden|mfa_required|invalid:[A-Za-z]+|not_found)$/;
 export function pgCode(body: unknown): string {
   const m = typeof body === 'object' && body !== null ? String((body as { message?: unknown }).message ?? '') : '';
   return KNOWN.test(m) ? m : 'server';
