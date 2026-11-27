@@ -120,7 +120,7 @@ function Problems({ open, onClose }: { open: boolean; onClose: () => void }) {
 }
 
 /** Settings: turn offline work on or off for THIS device, with what that means said plainly. */
-export function OfflineCard() {
+export function OfflineCard({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = {}) {
   const { t, fmt } = useApp();
   const { session } = useAuth();
   const toast = useToast();
@@ -145,7 +145,7 @@ export function OfflineCard() {
     toast.show(t(`${P}.card.turnedOff`), 'success');
   };
   return (
-    <Card title={t(`${P}.card.title`)} headingLevel={2}>
+    <Card title={t(`${P}.card.title`)} headingLevel={headingLevel}>
       <div className="st-stack" data-testid="offline-card" data-enabled={state.enabled ? 'yes' : 'no'}>
         <p className="st-small st-muted">{t(`${P}.card.desc`)}</p>
         <ul className="off-list st-small">

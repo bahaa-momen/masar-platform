@@ -250,3 +250,6 @@
   --rp-surface: #fffdf7; --rp-card: #ffffff; --rp-ink: #13231c; --rp-muted: #4f5a52; --rp-brand: #0b4532;
   --rp-hairline: #e3d8bd; --rp-gold: #8a6416; --rp-brand-soft: #e2eadb; --rp-shadow: 0 1px 6px rgb(0 0 0 / 12%);
 }
+
+/* Owner, 2026-11-27 — the colour dot beside each accent choice in Settings (the light brand colour of each accent). */
+:root { --swatch-emerald: #0d5c46; --swatch-sapphire: #1d4f8c; --swatch-plum: #6a3577; --swatch-sand: #c9a46a; }

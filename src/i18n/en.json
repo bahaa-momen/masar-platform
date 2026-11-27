@@ -5903,7 +5903,17 @@
       },
       "dataDesc": "Export a copy of all your data and files whenever you like during your subscription. “My data and privacy” shows what we keep, who sees it, and the account deletion request.",
       "notifDesc": "Choose what shows in your notifications, when reminders arrive before lectures, tasks and exams, and phone notifications.",
-      "notifOpen": "Notification and reminder preferences"
+      "notifOpen": "Notification and reminder preferences",
+      "sx": {
+        "look": "Look and language",
+        "lookDesc": "The platform's language, light or dark mode, and your colour.",
+        "time": "Numbers, calendar and time",
+        "timeDesc": "Number style, main calendar, your time zone and the first day of your week.",
+        "device": "The app on your device",
+        "deviceDesc": "Install MADAR as an app and let it work offline.",
+        "privacyDesc": "What the team sees and what it does not.",
+        "auto": "every change is saved automatically"
+      }
     },
     "admin": {
       "loadError": "The dashboard data could not be loaded. Reload the page.",

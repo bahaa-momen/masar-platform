@@ -10,7 +10,7 @@ import './pwa.css';
  * the browser's own dialog where there is one, the Share-menu steps on iPhone/iPad, and otherwise
  * says plainly where the browser keeps its install command, if it has one.
  */
-export function InstallCard() {
+export function InstallCard({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = {}) {
   const { t, brandName } = useApp();
   const way = useInstallWay();
   const [busy, setBusy] = useState(false);
@@ -22,7 +22,7 @@ export function InstallCard() {
   };
 
   return (
-    <Card title={t('product.pwa.install.title')} headingLevel={2}>
+    <Card title={t('product.pwa.install.title')} headingLevel={headingLevel}>
       <div className="st-stack" data-testid="install-card" data-way={way}>
         {way === 'installed' ? (
           <p className="pwa-installed" role="status"><Icon name="check" size={18} /> <span>{t('product.pwa.install.installed')}</span></p>

@@ -1,6 +1,8 @@
+import { useId, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useApp } from '../../src/i18n/I18nProvider';
 import { useAuth } from '../../src/services/auth';
-import { Button, Card, Segmented } from '../../src/components/ui';
+import { Button, Segmented } from '../../src/components/ui';
 import { Icon, type IconName } from '../../src/components/icons/Icon';
 import { DisplaySettings } from '../../src/components/settings/DisplaySettings';
 import { PageHeader } from '../../src/features/app/common';
@@ -22,37 +24,41 @@ export function ProductSettingsPage() {
   const { loaded, saveState, weekStart, setWeekStart, retry } = usePrefsSync();
   const status = !loaded ? 'loading' : saveState;
 
+  // Owner, 2026-11-27: one column of folding sections (icon, title, a line of explanation), the choices
+  // laid out side by side, and the save state as a line at the bottom — same controls, same testids.
   return (
     <div className="st-page" data-page="settings">
       <PageHeader title={t('student.nav.settings')} description={t('product.settings.desc')} />
-      <p className="st-small st-muted" role="status" aria-live="polite" data-testid="prefs-status" data-state={status}>
-        {status === 'error'
-          ? <>{t('product.settings.saveError')} <Button size="sm" variant="ghost" onClick={retry}>{t('product.settings.retry')}</Button></>
-          : t(`product.settings.status.${status}`)}
-      </p>
-      <div className="st-grid">
-        <Card title={t('product.settings.displayTitle')} headingLevel={2}>
-          <DisplaySettings namePrefix="prod-" />
-        </Card>
-        <Card title={t('product.settings.timeTitle')} headingLevel={2}>
-          <div className="st-stack">
+      <div className="sx-list">
+        <Section id="look" icon="sun" title={t('product.settings.sx.look')} desc={t('product.settings.sx.lookDesc')}>
+          <div className="sx-row"><DisplaySettings namePrefix="prod-" fields={['lang', 'theme', 'accent']} /></div>
+        </Section>
+        <Section id="time" icon="calendar" title={t('product.settings.sx.time')} desc={t('product.settings.sx.timeDesc')}>
+          <div className="sx-row">
+            <DisplaySettings namePrefix="prod-" fields={['numerals', 'calendar']} />
             <Segmented legend={t('student.sim.timeZone')} name="prod-tz" value={settings.timeZone} onChange={(v) => update({ timeZone: v })}
               options={TIME_ZONES.map((z) => ({ value: z, label: t(`student.tz.${z.split('/')[1]}`) }))} />
             <Segmented legend={t('student.sim.weekStart')} name="prod-week" value={String(weekStart)} onChange={(v) => setWeekStart(Number(v) as WeekStart)}
               options={[6, 0, 1].map((d) => ({ value: String(d), label: t(`student.weekdays.long.${d}`) }))} />
           </div>
-        </Card>
-        <InstallCard />
-        <OfflineCard />
-        <Card title={t('product.settings.privacyTitle')} headingLevel={2}>
+        </Section>
+        <Section id="notify" icon="bell" title={t('student.settings.notifTitle')} desc={t('product.settings.notifDesc')}>
+          {/* 13I: the notification centre was built in Phase 8A — its own page holds the detailed choices. */}
+          <nav className="st-setlist" aria-label={t('student.settings.notifTitle')}>
+            <SetRow href={appHref('notifications', 'settings')} icon="bell" label={t('product.settings.notifOpen')} testId="open-notify-settings" />
+          </nav>
+        </Section>
+        <Section id="device" icon="download" title={t('product.settings.sx.device')} desc={t('product.settings.sx.deviceDesc')}>
+          <div className="sx-pair"><InstallCard headingLevel={3} /><OfflineCard headingLevel={3} /></div>
+        </Section>
+        <Section id="privacy" icon="shield" title={t('product.settings.privacyTitle')} desc={t('product.settings.sx.privacyDesc')}>
           <ul className="st-checks">
             {['p1', 'p2', 'p3'].map((k) => <li key={k}><Icon name="shield" size={16} /> {t(`product.settings.privacy.${k}`)}</li>)}
           </ul>
           <a className="st-link-sm" href="#privacy">{t('student.settings.privacyLink')}</a>
-        </Card>
-        <Card title={t('student.settings.dataTitle')} headingLevel={2}>
+        </Section>
+        <Section id="data" icon="user" title={t('student.settings.dataTitle')} desc={t('product.settings.dataDesc')}>
           <div className="st-stack">
-            <p className="st-small st-muted">{t('product.settings.dataDesc')}</p>
             {/* 13I (owner): one tidy list of equal rows instead of buttons of five widths */}
             <nav className="st-setlist" aria-label={t('student.settings.dataTitle')}>
               <SetRow href="#app/settings/help" icon="help" label={t('product.student.help.open')} testId="open-help" />
@@ -65,18 +71,37 @@ export function ProductSettingsPage() {
               <Icon name="arrowBack" size={20} /><span>{t('student.shell.signOut')}</span>
             </button>
           </div>
-        </Card>
-        <Card title={t('student.settings.notifTitle')} headingLevel={2}>
-          {/* 13I: the notification centre was built in Phase 8A — this card was still the Phase 2 "under construction" note. */}
-          <div className="st-stack">
-            <p className="st-small st-muted">{t('product.settings.notifDesc')}</p>
-            <nav className="st-setlist" aria-label={t('student.settings.notifTitle')}>
-              <SetRow href={appHref('notifications', 'settings')} icon="bell" label={t('product.settings.notifOpen')} testId="open-notify-settings" />
-            </nav>
-          </div>
-        </Card>
+        </Section>
+        <p className="sx-status" role="status" aria-live="polite" data-testid="prefs-status" data-state={status}>
+          <span className="sx-status__icon" aria-hidden="true"><Icon name={status === 'error' ? 'alert' : 'check'} size={16} /></span>
+          {status === 'error'
+            ? <span>{t('product.settings.saveError')} <Button size="sm" variant="ghost" onClick={retry}>{t('product.settings.retry')}</Button></span>
+            : <span>{t(`product.settings.status.${status}`)}{status === 'saved' ? ` · ${t('product.settings.sx.auto')}` : ''}</span>}
+        </p>
       </div>
     </div>
+  );
+}
+
+/** Owner, 2026-11-27: a folding settings section — icon square, title and one line (open by default; no browser storage, P-6). */
+function Section({ id, icon, title, desc, children }: { id: string; icon: IconName; title: string; desc: string; children: ReactNode }) {
+  const [open, setOpen] = useState(true);
+  const bodyId = useId();
+  const toggle = () => setOpen((v) => !v);
+  return (
+    <section className={`sx-sec${open ? ' is-open' : ''}`} data-testid={`settings-${id}`} aria-labelledby={`${bodyId}-h`}>
+      <h2 className="sx-sec__h">
+        <button type="button" className="sx-sec__head" id={`${bodyId}-h`} aria-expanded={open} aria-controls={bodyId} onClick={toggle}>
+          <span className="sx-sec__icon" aria-hidden="true"><Icon name={icon} size={22} /></span>
+          <span className="sx-sec__text">
+            <span className="sx-sec__title">{title}</span>
+            <span className="sx-sec__desc">{desc}</span>
+          </span>
+          <Icon name="chevronDown" size={20} className="sx-sec__chev" />
+        </button>
+      </h2>
+      <div className="sx-sec__body" id={bodyId} hidden={!open}>{children}</div>
+    </section>
   );
 }
 
