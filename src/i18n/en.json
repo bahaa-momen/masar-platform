@@ -1215,7 +1215,8 @@
         "verse": "Section verse",
         "access": "Exceptional access",
         "plan": "Plan",
-        "coupon": "Coupon"
+        "coupon": "Coupon",
+        "payment": "Payment"
       },
       "actions": {
         "student": {
@@ -1324,6 +1325,13 @@
         "coupon": {
           "create": "Coupon added",
           "update": "Coupon edited"
+        },
+        "payment": {
+          "method_add": "Add a payment method",
+          "method_edit": "Edit a payment method",
+          "approve": "Activate a subscription from a payment receipt",
+          "reject": "Reject a payment receipt",
+          "receipts_removed": "Remove receipt pictures older than a year"
         }
       }
     },
@@ -6773,6 +6781,72 @@
         "saved": "Number saved.",
         "cleared": "Number removed.",
         "failed": "Could not save the number. Try again."
+      },
+      "payMethods": {
+        "title": "Payment methods",
+        "desc": "The ways students see they can pay (e.g. PalPay or Jawwal Pay). Type the number and name exactly — students will transfer to them.",
+        "loadError": "Could not load the payment methods.",
+        "empty": "No payment methods yet. Without one, students do not see «Pay and send the receipt»; only WhatsApp remains.",
+        "loading": "Loading…",
+        "on": "Shown",
+        "off": "Off",
+        "edit": "Edit",
+        "add": "Add a payment method",
+        "addTitle": "Add a payment method",
+        "editTitle": "Edit the payment method",
+        "save": "Save",
+        "saved": "Payment method saved.",
+        "saveError": "Could not save. Try again.",
+        "nameAr": "Name in Arabic",
+        "nameHint": "e.g. PalPay, Jawwal Pay, Bank of Palestine.",
+        "nameEn": "Name in English (optional)",
+        "nameEnHint": "Shown in English; if empty, the Arabic name is shown.",
+        "account": "Wallet or account number",
+        "accountHint": "As the student types it when transferring.",
+        "holder": "Receiver's name (optional)",
+        "noteAr": "Short instructions in Arabic (optional)",
+        "noteEn": "Instructions in English (optional)",
+        "sort": "Order",
+        "sortError": "A number from 0 to 999.",
+        "enabled": "Shown to students",
+        "required": "Required.",
+        "tooLong": "Too long."
+      },
+      "payRequests": {
+        "title": "Payment receipts ({n} waiting)",
+        "loadError": "Could not load the payment receipts.",
+        "none": "No receipts.",
+        "noneWaiting": "No receipts waiting for review.",
+        "ref": "Transfer number:",
+        "reason": "Reason:",
+        "receipt": "Receipt",
+        "receiptRemoved": "Picture removed (a year old)",
+        "approve": "Activate",
+        "reject": "Reject",
+        "showAll": "Show all receipts",
+        "showWaiting": "Waiting only",
+        "viewOnly": "Only the owner and the manager can activate or reject.",
+        "viewError": "Could not open the receipt.",
+        "state": {
+          "pending": "Waiting",
+          "approved": "Activated",
+          "rejected": "Rejected",
+          "withdrawn": "Withdrawn"
+        },
+        "approveTitle": "Activate the subscription from this receipt",
+        "approveBody": "Make sure the money arrived first. The student's subscription will be activated (or renewed) on «{plan}» the usual way; the expected amount is {amount} (the price is computed again on activation).",
+        "approveConfirm": "Money arrived — activate",
+        "note": "Internal note (optional)",
+        "approved": "Subscription activated.",
+        "rejectTitle": "Reject the receipt",
+        "reasonLabel": "Reason (the student sees it)",
+        "reasonHint": "e.g. the money has not arrived, or the picture is unclear.",
+        "reasonNeeded": "Type the reason first.",
+        "rejectConfirm": "Reject",
+        "rejected": "Receipt rejected; the student will be notified with the reason.",
+        "errState": "This request or subscription changed. Refresh the page.",
+        "errForbidden": "You do not have permission for this.",
+        "errOther": "Could not do it. Try again."
       }
     },
     "mfa": {
@@ -7480,6 +7554,67 @@
         "used": "Days added to your subscription",
         "days": "{n} days",
         "rules": "You cannot invite yourself. At most {cap} rewards a month."
+      },
+      "pay": {
+        "button": {
+          "subscribe": "Pay and send the receipt",
+          "renew": "Renew: pay and send the receipt",
+          "switch": "Switch: pay and send the receipt"
+        },
+        "orWhatsapp": "Or via WhatsApp",
+        "waiting": "You have a receipt under review. Wait for the decision or withdraw it first.",
+        "manualNote": "Payment is manual: transfer the amount by one of the ways, send the receipt, and we activate your subscription after checking it.",
+        "title": "Pay and send the receipt",
+        "cancel": "Cancel",
+        "send": "Send for review",
+        "withCode": "with code {code}",
+        "step1": "Transfer {amount} by one of the ways below.",
+        "step2": "Take a picture of the receipt or copy the transfer number.",
+        "step3": "Send it here; we activate your subscription after checking it and notify you.",
+        "method": "Payment method",
+        "copy": "Copy",
+        "copied": "Number copied.",
+        "holder": "Name: {name}",
+        "file": {
+          "label": "Receipt picture",
+          "hint": "An image or PDF, up to 5 MB. Or type the transfer number instead.",
+          "remove": "Remove",
+          "type": "Not accepted: an image (JPG, PNG or WEBP) or a PDF only.",
+          "size": "The file is larger than 5 MB.",
+          "pick": "Choose the receipt",
+          "change": "Change the picture"
+        },
+        "reference": "Transfer number (optional)",
+        "referenceHint": "The number shown in the transfer message.",
+        "note": "Note (optional)",
+        "sent": "Receipt sent. We will check it and activate your subscription soon.",
+        "withdrawn": "Request withdrawn.",
+        "withdraw": "Withdraw",
+        "reason": "Reason:",
+        "sentOn": "Sent on {date} · {amount}",
+        "state": {
+          "pending": "Under review",
+          "approved": "Activated",
+          "rejected": "Needs another look",
+          "withdrawn": "Withdrawn"
+        },
+        "stateDesc": {
+          "pending": "We received your receipt; we will check it and activate your subscription soon.",
+          "approved": "We checked your receipt and activated your subscription. Thank you.",
+          "rejected": "We could not confirm the payment. Read the reason, then send a new receipt.",
+          "withdrawn": ""
+        },
+        "errors": {
+          "pickMethod": "Choose the payment method you used.",
+          "proof": "Attach the receipt picture or type the transfer number.",
+          "open": "You already have a receipt under review.",
+          "method": "This method is no longer available. Choose another.",
+          "plan": "This plan is no longer available.",
+          "receipt": "Could not upload the receipt. Check its type and size, then try again.",
+          "state": "A request cannot be sent for this account now. Contact us.",
+          "forbidden": "A request cannot be sent from this account.",
+          "network": "Could not send. Check the connection and try again."
+        }
       }
     },
     "landing": {

@@ -132,6 +132,7 @@ export function SubscriptionsPage() {
   const { t, tx, when, staffName, fmt } = useAdminText();
   const { state, now, actorId } = useAdmin();
   const product = useProductMode();
+  const { PaymentRequests } = useAdminMode(); // Phase 13K, product only
   const [filter, setFilter] = useState<'all' | SubView>('all');
   // Phase 10A (Q-78 a), product only: "my students" = those whose responsible supervisor is me
   const [mine, setMine] = useState(false);
@@ -155,6 +156,7 @@ export function SubscriptionsPage() {
 
   return (
     <AdminPage title={t('admin.nav.subscriptions')} description={t('admin.sub.desc', { days: soon })} badge={<SimTag />}>
+      {PaymentRequests && <PaymentRequests />}
       <div className="ad-filters">
         <Select label={t('admin.sub.filter')} value={filter} onChange={(e: Change) => setFilter(e.currentTarget.value as 'all' | SubView)} name="filter"
           options={FILTERS.map((f) => ({ value: f, label: `${f === 'all' ? t('admin.common.all') : t(`admin.sub.view.${f}`)} (${formatNumber(counts[f] ?? 0, fmt)})` }))} />

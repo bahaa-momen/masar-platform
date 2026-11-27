@@ -333,3 +333,138 @@ export async function loadPublicPricing(sb: SupabaseClient): Promise<PublicPrici
     })),
   };
 }
+
+// ---------------------------------------------------------------- 13K: paying without a chat
+
+/** A way to pay the owner typed in the admin (PalPay, Jawwal Pay, a bank…). Nothing here is invented. */
+export interface PayMethod { id: string; nameAr: string; nameEn: string; account: string; holder: string | null; noteAr: string | null; noteEn: string | null; enabled: boolean; sort: number }
+export type PayStatus = 'pending' | 'approved' | 'rejected' | 'withdrawn';
+export interface PayRequest {
+  id: string; studentId: string; planId: string; methodName: string; amount: number; code: string | null; reference: string | null; note: string | null;
+  receiptPath: string | null; receiptRemoved: boolean; status: PayStatus; rejectReason: string | null; decidedAt: string | null; createdAt: string;
+}
+export const RECEIPT_BUCKET = 'receipts';
+export const RECEIPT_MAX = 5 * 1024 * 1024;
+export const RECEIPT_TYPES: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf' };
+export const REFERENCE_MAX = 80;
+export const ACCOUNT_MAX = 80;
+export type PayError = 'open' | 'proof' | 'method' | 'plan' | 'receipt' | 'state' | 'forbidden' | 'network';
+
+const toMethod = (r: Row): PayMethod => ({
+  id: String(r.id), nameAr: String(r.name_ar ?? ''), nameEn: String(r.name_en ?? ''), account: String(r.account ?? ''),
+  holder: r.holder == null ? null : String(r.holder), noteAr: r.note_ar == null ? null : String(r.note_ar), noteEn: r.note_en == null ? null : String(r.note_en),
+  enabled: r.enabled !== false, sort: Number(r.sort ?? 0),
+});
+const toRequest = (r: Row): PayRequest => ({
+  id: String(r.id), studentId: String(r.student_id), planId: String(r.plan_id), methodName: String(r.method_name ?? ''), amount: Number(r.amount ?? 0),
+  code: r.code == null ? null : String(r.code), reference: r.reference == null ? null : String(r.reference), note: r.note == null ? null : String(r.note),
+  receiptPath: r.receipt_path == null ? null : String(r.receipt_path), receiptRemoved: r.receipt_removed_at != null,
+  status: String(r.status) as PayStatus, rejectReason: r.reject_reason == null ? null : String(r.reject_reason),
+  decidedAt: r.decided_at == null ? null : String(r.decided_at), createdAt: String(r.created_at),
+});
+const REQ_COLS = 'id, student_id, plan_id, method_name, amount, code, reference, note, receipt_path, receipt_removed_at, status, reject_reason, decided_at, created_at';
+
+/** The database's refusal, as one word for the screen. */
+export function payErrorOf(e: unknown): PayError {
+  const m = String((e as { message?: unknown })?.message ?? e ?? '');
+  if (m.includes('pay:open')) return 'open';
+  if (m.includes('invalid:proof')) return 'proof';
+  if (m.includes('invalid:method')) return 'method';
+  if (m.includes('invalid:plan')) return 'plan';
+  if (m.includes('invalid:receipt') || m.includes('mime') || m.includes('size') || m.includes('Payload')) return 'receipt';
+  if (m.includes('forbidden') || m.includes('42501')) return 'forbidden';
+  if (m === 'state' || m.includes('55000')) return 'state';
+  return 'network';
+}
+
+/** A receipt the student picked: the right kind and size, or why not. */
+export function receiptProblem(f: { type: string; size: number }): 'type' | 'size' | null {
+  if (!RECEIPT_TYPES[f.type]) return 'type';
+  if (f.size <= 0 || f.size > RECEIPT_MAX) return 'size';
+  return null;
+}
+
+/** The enabled methods (a student) or all of them (pricing.manage) — row security decides. */
+export async function loadPayMethods(sb: SupabaseClient): Promise<PayMethod[]> {
+  const { data, error } = await sb.from('payment_methods').select('id, name_ar, name_en, account, holder, note_ar, note_en, enabled, sort, created_at')
+    .order('sort').order('created_at');
+  if (error) throw error;
+  return ((data ?? []) as Row[]).map(toMethod);
+}
+
+export async function savePayMethod(sb: SupabaseClient, id: string | null, m: Omit<PayMethod, 'id'>): Promise<string> {
+  const { data, error } = await sb.rpc('admin_payment_method_save', {
+    p_id: id, p_name_ar: m.nameAr.trim(), p_name_en: m.nameEn.trim(), p_account: m.account.trim(), p_holder: m.holder?.trim() || null,
+    p_note_ar: m.noteAr?.trim() || null, p_note_en: m.noteEn?.trim() || null, p_enabled: m.enabled, p_sort: m.sort,
+  });
+  if (error) throw error;
+  return String(data);
+}
+
+/** Her own requests, newest first (row security: only hers). */
+export async function loadMyPayRequests(sb: SupabaseClient): Promise<PayRequest[]> {
+  const { data, error } = await sb.from('payment_requests').select(REQ_COLS).order('created_at', { ascending: false }).limit(10);
+  if (error) throw error;
+  return ((data ?? []) as Row[]).map(toRequest);
+}
+
+/**
+ * «I paid»: the picture goes to her own folder first (`{her id}/{new id}.{ext}`), then the request.
+ * A picture whose request failed is removed again, so nothing is left behind.
+ */
+export async function sendPayRequest(sb: SupabaseClient, v: { planId: string; methodId: string; code: string | null; reference: string; note: string; file: File | null }): Promise<string> {
+  let path: string | null = null;
+  if (v.file) {
+    const { data: s } = await sb.auth.getSession();
+    const uid = s.session?.user.id;
+    if (!uid) throw new Error('forbidden');
+    path = `${uid}/${crypto.randomUUID()}.${RECEIPT_TYPES[v.file.type]}`;
+    const up = await sb.storage.from(RECEIPT_BUCKET).upload(path, v.file, { contentType: v.file.type, upsert: false });
+    if (up.error) throw up.error;
+  }
+  const { data, error } = await sb.rpc('my_payment_request', {
+    p_plan: v.planId, p_method: v.methodId, p_code: v.code, p_reference: v.reference.trim() || null, p_note: v.note.trim() || null, p_receipt: path,
+  });
+  if (error) {
+    if (path) await sb.storage.from(RECEIPT_BUCKET).remove([path]).catch(() => undefined);
+    throw error;
+  }
+  return String(data);
+}
+
+export async function withdrawPayRequest(sb: SupabaseClient, id: string): Promise<void> {
+  const { error } = await sb.rpc('my_payment_request_withdraw', { p_id: id });
+  if (error) throw error;
+}
+
+/** Staff: the requests (waiting first), and a short-lived link to a receipt. */
+export async function loadPayRequestsAdmin(sb: SupabaseClient): Promise<PayRequest[]> {
+  const { data, error } = await sb.from('payment_requests').select(REQ_COLS).order('created_at', { ascending: false }).limit(300);
+  if (error) throw error;
+  return ((data ?? []) as Row[]).map(toRequest).sort((a, b) => Number(b.status === 'pending') - Number(a.status === 'pending'));
+}
+export async function receiptUrl(sb: SupabaseClient, path: string): Promise<string> {
+  const { data, error } = await sb.storage.from(RECEIPT_BUCKET).createSignedUrl(path, 300);
+  if (error || !data) throw error ?? new Error('network');
+  return data.signedUrl;
+}
+export async function approvePay(sb: SupabaseClient, id: string, note: string): Promise<void> {
+  const { error } = await sb.rpc('admin_payment_approve', { p_id: id, p_note: note.trim() || null });
+  if (error) throw error;
+}
+export async function rejectPay(sb: SupabaseClient, id: string, reason: string): Promise<void> {
+  const { error } = await sb.rpc('admin_payment_reject', { p_id: id, p_reason: reason.trim() });
+  if (error) throw error;
+}
+/** The owner's decision: receipt pictures are kept a year. The app removes the old objects, then marks them. */
+export async function removeOldReceipts(sb: SupabaseClient): Promise<number> {
+  const { data, error } = await sb.rpc('admin_receipts_expired');
+  if (error) throw error;
+  const rows = ((data ?? []) as Row[]).map((r) => ({ id: String(r.id), path: String(r.receipt_path) }));
+  if (!rows.length) return 0;
+  const rm = await sb.storage.from(RECEIPT_BUCKET).remove(rows.map((r) => r.path));
+  if (rm.error) throw rm.error;
+  const { data: n, error: e2 } = await sb.rpc('admin_receipts_removed', { p_ids: rows.map((r) => r.id) });
+  if (e2) throw e2;
+  return Number(n ?? 0);
+}

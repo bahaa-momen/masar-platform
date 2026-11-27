@@ -212,3 +212,25 @@
   .st-app .sx-row .ui-segmented:has(input[name="prod-accent"]) .ui-segmented__opt label { justify-content: center; inline-size: 100%; border-radius: var(--radius-sm); }
 }
 @media (prefers-reduced-motion: reduce) { .st-app .sx-sec__chev { transition: none; } }
+
+/* Phase 13K — paying without a chat: her latest request on the plans card, and the pay dialog. */
+.pay-status { display: grid; gap: var(--space-1); padding: var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--color-hairline); background: var(--color-surface-2); }
+.pay-status.is-pending { border-color: var(--color-warning, var(--color-gold)); }
+.pay-status.is-approved { border-color: var(--color-success, var(--color-brand)); }
+.pay-status.is-rejected { border-color: var(--color-danger); }
+.pay-status__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.pay-status p { margin: 0; }
+.pay-sum { margin: 0; font-size: var(--text-lg); }
+.pay-steps { margin: 0; padding-inline-start: 1.2em; display: grid; gap: 2px; }
+.pay-methods { border: 0; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.pay-method { display: flex; gap: var(--space-2); align-items: flex-start; padding: var(--space-3); border: 1px solid var(--color-hairline); border-radius: var(--radius-md); cursor: pointer; background: var(--color-surface); }
+.pay-method.is-on { border-color: var(--color-brand); background: var(--color-brand-soft); }
+.pay-method input { margin-block-start: 4px; accent-color: var(--color-brand); }
+.pay-method__body { display: grid; gap: 2px; min-inline-size: 0; }
+.pay-method__name { font-weight: var(--weight-bold); }
+.pay-method__acct { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-lg); font-variant-numeric: tabular-nums; }
+.pay-copy, .pay-link { background: none; border: 0; padding: 2px 6px; color: var(--color-brand); font: inherit; font-size: var(--text-sm); text-decoration: underline; cursor: pointer; border-radius: var(--radius-sm); }
+.pay-copy:focus-visible, .pay-link:focus-visible { outline: 2px solid var(--color-brand); }
+.pay-file { display: grid; gap: var(--space-1); }
+.pay-file p { margin: 0; }
+.pay-error { margin: 0; color: var(--color-danger); font-size: var(--text-sm); }

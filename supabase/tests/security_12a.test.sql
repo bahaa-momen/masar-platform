@@ -43,7 +43,8 @@ grant select on tests.staff_tables to authenticated;
 insert into tests.staff_tables values
   ('subscriptions'), ('coupon_redemptions'), ('launch_holders'), ('invite_codes'), ('staff_members'),
   ('staff_permissions'), ('deletion_requests'), ('exceptional_access'), ('support_tickets'),
-  ('ticket_attachments'), ('feedback'), ('storage_quota_overrides'), ('ai_cap_overrides');
+  ('ticket_attachments'), ('feedback'), ('storage_quota_overrides'), ('ai_cap_overrides'),
+  ('payment_requests'); -- 13K: payment requests are administrative (a plan, an amount, a receipt), not academic content
 
 -- ---------------------------------------------------------------- 0. seed
 -- Earlier files clean up some tables; give one student ("dana") rows in them so the sweep is not empty there.

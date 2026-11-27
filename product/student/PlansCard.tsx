@@ -11,7 +11,8 @@ import { useProductAuth } from '../auth/ProductAuth';
 import { useAuth } from '../../src/services/auth';
 import { formatMoney } from '../pricing/money';
 import { LaunchOfferCard } from '../pricing/LaunchOfferCard';
-import { checkCoupon, cleanCode, loadMyPlans, planMessage, type CouponCheck, type MyPlans, type Plan } from '../pricing/api';
+import { checkCoupon, cleanCode, loadMyPayRequests, loadMyPlans, loadPayMethods, planMessage, type CouponCheck, type MyPlans, type PayMethod, type PayRequest, type Plan } from '../pricing/api';
+import { PayDialog, PayStatus } from './PayParts';
 
 /**
  * Pricing A — "My subscription": the plans the owner shows (the assistant plan only while the assistant
@@ -37,6 +38,18 @@ export function PlansCard() {
     loadMyPlans(client).then((d) => { if (alive) setData(d); }).catch(() => { if (alive) setFailed(true); });
     return () => { alive = false; };
   }, [client]);
+  // 13K: the ways to pay the owner typed, and her latest «I paid»
+  const [methods, setMethods] = useState<PayMethod[]>([]);
+  const [lastReq, setLastReq] = useState<PayRequest | null>(null);
+  const [paying, setPaying] = useState<Plan | null>(null);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    loadPayMethods(client).then((m) => { if (alive) setMethods(m.filter((x) => x.enabled)); }).catch(() => undefined);
+    loadMyPayRequests(client).then((r) => { if (alive) setLastReq(r[0] ?? null); }).catch(() => undefined);
+    return () => { alive = false; };
+  }, [client, tick]);
+  const waiting = lastReq?.status === 'pending';
 
   const en = settings.language === 'en';
   const name = (p: { nameAr: string; nameEn: string }) => (en ? p.nameEn : p.nameAr);
@@ -86,6 +99,7 @@ export function PlansCard() {
       {data && (
         <div className="st-stack">
           <LaunchOfferCard compact />
+          <PayStatus req={lastReq} onChanged={() => setTick((n) => n + 1)} />
           {data.trial && data.trialEndsAt && (
             <p className="st-trial" data-testid="trial-note">{t(`${T}.trialNote`, { date: formatDate(new Date(data.trialEndsAt), fmt) })}</p>
           )}
@@ -113,8 +127,14 @@ export function PlansCard() {
                       : <p className="st-plan__price" data-testid="plan-after"><s className="st-muted">{t('product.pricing.price', { n: formatMoney(p.price, fmt) })}</s> {t('product.pricing.perMonth', { n: formatMoney(after(p) ?? 0, fmt) })}</p>}
                     {p.myDiscount === 'launch' && <div><Badge tone="gold" data-testid="launch-badge">{t(`${T}.launchBadge`)}</Badge></div>}
                     <p className="st-small st-muted">{t(p.includesAi ? `${T}.withAi` : `${T}.withoutAi`)}</p>
+                    {/* 13K: pay and send the receipt (when the owner has set a way to pay); WhatsApp stays as the other way */}
+                    {methods.length > 0 && (
+                      <div><Button variant={kindOf(p) === 'switch' ? 'secondary' : 'primary'} icon="upload" onClick={() => setPaying(p)}
+                        disabledReason={waiting ? t('product.pricing.pay.waiting') : undefined} data-testid="plan-pay" data-kind={kindOf(p)}>
+                        {t(`product.pricing.pay.button.${kindOf(p)}`)}</Button></div>
+                    )}
                     {url
-                      ? <a className={`ui-btn ${kindOf(p) === 'switch' ? 'ui-btn--secondary' : 'ui-btn--primary'} ui-btn-link`} href={url} target="_blank" rel="noopener noreferrer" data-testid="plan-whatsapp" data-kind={kindOf(p)}><Icon name="chat" /> <span className="ui-btn__label">{label}</span></a>
+                      ? <a className={`ui-btn ${methods.length > 0 || kindOf(p) === 'switch' ? 'ui-btn--secondary' : 'ui-btn--primary'} ui-btn-link`} href={url} target="_blank" rel="noopener noreferrer" data-testid="plan-whatsapp" data-kind={kindOf(p)}><Icon name="chat" /> <span className="ui-btn__label">{methods.length > 0 ? t('product.pricing.pay.orWhatsapp') : label}</span></a>
                       : <div><Button icon="chat" disabledReason={t(`${T}.noChannel`)}>{label}</Button></div>}
                   </li>
                 );
@@ -130,8 +150,12 @@ export function PlansCard() {
             </form>
           )}
           {check?.ok && <p className="st-small" role="status" data-testid="coupon-ok">{t(`${T}.codeOk`, { code: check.code })}</p>}
-          <p className="st-small st-muted">{t(`${T}.manual`)}</p>
+          <p className="st-small st-muted">{t(methods.length > 0 ? 'product.pricing.pay.manualNote' : `${T}.manual`)}</p>
         </div>
+      )}
+      {paying && (
+        <PayDialog plan={paying} amount={after(paying) ?? paying.price} code={usesCode(paying) && check?.ok ? check.code : null} methods={methods}
+          open={Boolean(paying)} onClose={() => setPaying(null)} onSent={() => { setPaying(null); setTick((n) => n + 1); }} />
       )}
     </Card>
   );

@@ -1,0 +1,7 @@
+/* Phase 13K — payment methods and payment receipts in the admin. */
+.pay-admin-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.pay-admin-list > li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: var(--space-3);
+  padding: var(--space-3); border: 1px solid var(--color-hairline); border-radius: var(--radius-md); background: var(--color-surface); }
+.pay-admin-list > li[data-state="pending"] { border-color: var(--color-warning); }
+.pay-admin-list__main { display: grid; gap: 2px; min-inline-size: 0; flex: 1 1 260px; }
+.pay-admin-list__acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }

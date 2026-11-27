@@ -13,6 +13,7 @@ import {
   toPricingError, validateCoupon, validatePlan, loadInviteAdmin, saveInvite, type InviteAdmin, type Coupon, type CouponError, type CouponKind, type GroupSettings, type IncomeReport, type LaunchSettings, type Plan,
 } from '../pricing/api';
 import { formatMoney } from '../pricing/money';
+import { PayMethodsCard } from './Payments';
 
 /**
  * Pricing A — the owner's plans (pricing.manage: the owner, and whoever she grants it to, Q-116 b).
@@ -55,6 +56,7 @@ export function Pricing() {
         )}
         <p className="ad-small ad-muted">{t(`${T}.aiNote`)}</p>
         <p className="ad-small ad-muted">{t(`${T}.snapshotNote`)}</p>
+        <PayMethodsCard />
         <TrialCard />
         <CouponsCard />
         <LaunchAndGroup plans={list ?? []} />
