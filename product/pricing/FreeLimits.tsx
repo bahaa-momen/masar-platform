@@ -81,6 +81,7 @@ export function FreePlanCard({ storageMb, fileMb, aiUses, aiEnabled, mine = fals
         <li>{t(`${F}.f.organise`)}</li>
         <li>{t(`${F}.f.storage`, { size: size(storageMb), file: size(fileMb) })}</li>
         {aiUses > 0 && <li>{aiEnabled ? t(`${F}.f.ai`, { n: formatNumber(aiUses, fmt) }) : t(`${F}.f.aiSoon`, { n: formatNumber(aiUses, fmt) })}</li>}
+        <li>{t(`${F}.f.noLibrary`)}</li>
         <li>{t(`${F}.f.keep`)}</li>
       </ul>
       {cta}
