@@ -132,7 +132,7 @@ export function SubscriptionsPage() {
   const { t, tx, when, staffName, fmt } = useAdminText();
   const { state, now, actorId } = useAdmin();
   const product = useProductMode();
-  const { PaymentRequests } = useAdminMode(); // Phase 13K, product only
+  const { PaymentRequests, SubReduce } = useAdminMode(); // Phase 13K / 13L, product only
   const [filter, setFilter] = useState<'all' | SubView>('all');
   // Phase 10A (Q-78 a), product only: "my students" = those whose responsible supervisor is me
   const [mine, setMine] = useState(false);
@@ -187,6 +187,7 @@ export function SubscriptionsPage() {
             <p className="ad-cell-main"><SubBadge view={subView(managed, now, soon)} /> {t('admin.sub.endsAt', { date: when(managed.expiresAt, 'long') })}</p>
             {managed.adminNotes && <p className="ad-small"><strong>{t('admin.sub.adminNotes')}:</strong> {tx(managed.adminNotes)}</p>}
             <SubActions sub={managed} />
+            {SubReduce && ['active', 'expiring'].includes(subView(managed, now, soon)) && <SubReduce subId={managed.id} expiresAt={managed.expiresAt} />}
             <SubHistory subId={managed.id} />
           </div>
         </Modal>

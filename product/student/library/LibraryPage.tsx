@@ -182,8 +182,15 @@ function Library({ data, folderId: asked, view, open }: { data: AcademicData; fo
           </a>
         ))}
       </nav>
-      {view === 'public' && <PublicView data={data} />}
-      {view === 'saved' && <SavedView data={data} />}
+      {/* 13L (owner, 19:11): the official library is for subscribers only */}
+      {free && (view === 'public' || view === 'saved') && (
+        <Card title={t('product.pricing.free.libraryTitle')} headingLevel={2} data-testid="library-paid-only">
+          <p>{t('product.pricing.free.libraryDesc')}</p>
+          <div className="st-mt"><a className="ui-btn ui-btn--primary ui-btn--sm ui-btn-link" href="#app/subscription"><span className="ui-btn__label">{t('product.pricing.free.upgrade')}</span></a></div>
+        </Card>
+      )}
+      {!free && view === 'public' && <PublicView data={data} />}
+      {!free && view === 'saved' && <SavedView data={data} />}
       {own && view !== 'courses' && <SearchBar q={query} onChange={setQuery} tags={allTags(data.files)} hideFav={view === 'favorites'} />}
       {view === 'courses' && <ByCourseView data={data} lectureName={lectureName} onOpen={(f) => setDialog({ kind: 'preview', file: f })} />}
       {searching && <Results files={results} data={data} locale={locale} onOpen={(f) => setDialog({ kind: 'preview', file: f })} onDetails={(f) => setDialog({ kind: 'details', file: f })} onDownload={(f) => { void download(f); }} fav={view === 'favorites'} />}

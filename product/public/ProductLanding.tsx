@@ -93,6 +93,7 @@ function CompareTable({ pricing, lang }: { pricing: PublicPricing; lang: Lang })
             <tr><th scope="row">{t(`${L}.compare.price`)}</th><td>{t('product.pricing.price', { n: formatMoney(0, fmt) })}</td>{plans.map((p) => <td key={p.id}>{t('product.pricing.price', { n: formatMoney(p.price, fmt) })}</td>)}</tr>
             <tr><th scope="row">{t(`${L}.compare.length`)}</th><td>{t('product.pricing.free.badge')}</td>{plans.map((p) => <td key={p.id}>{t(`${L}.compare.days`, { n: formatNumber(p.durationDays, fmt) })}</td>)}</tr>
             {[1, 2, 3, 4].map((n) => <tr key={n}><th scope="row">{t(`${L}.pricing.f${n}`)}</th><td>{yes}</td>{plans.map((p) => <td key={p.id}>{yes}</td>)}</tr>)}
+            <tr><th scope="row">{t(`${L}.compare.library`)}</th><td>{no}</td>{plans.map((p) => <td key={p.id}>{yes}</td>)}</tr>
             <tr><th scope="row">{t(`${L}.compare.storage`)}</th><td>{t('product.pricing.free.f.storage', { size: size(free.storageMb), file: size(free.fileMb) })}</td>
               {plans.map((p) => <td key={p.id}>{t('product.pricing.free.f.storage', { size: size(free.paidStorageMb), file: size(50) })}</td>)}</tr>
             <tr><th scope="row">{t(`${L}.compare.ai`)}</th><td>{free.aiUses > 0 ? t(`${L}.compare.uses`, { n: formatNumber(free.aiUses, fmt) }) : no}{free.aiUses > 0 && !pricing.aiEnabled && <> <Badge tone="gold">{t(`${L}.soon.badge`)}</Badge></>}</td>{plans.map((p) => <td key={p.id}>{p.includesAi ? (p.available ? yes : <Badge tone="gold">{t(`${L}.soon.badge`)}</Badge>) : no}</td>)}</tr>
@@ -275,6 +276,7 @@ export function ProductLanding() {
                   <p className="lp-plan__price"><span className="lp-plan__amount">{t('product.pricing.price', { n: formatMoney(p.price, fmt) })}</span> <span className="lp-plan__per">{t(`${L}.pricing.per`)}</span></p>
                   <ul className="lp-plan__list">
                     {[1, 2, 3, 4].map((n) => <li key={n}><Icon name="check" size={16} />{t(`${L}.pricing.f${n}`)}</li>)}
+                    <li><Icon name="check" size={16} />{t(`${L}.compare.library`)}</li>
                     <li className={p.includesAi ? '' : 'lp-plan__no'}><Icon name={p.includesAi ? 'spark' : 'x'} size={16} />{t(p.includesAi ? `${L}.pricing.ai` : `${L}.pricing.noAi`)}</li>
                   </ul>
                   {p.available

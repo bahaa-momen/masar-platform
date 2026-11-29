@@ -93,7 +93,12 @@ select tests.login('eli');
 set role authenticated;
 select tests.ok(tests.count('select id from public.public_library_items') = 1, 'Q-47: every subscriber sees it (Eli too)');
 reset role;
--- 13L: a new account is on the free plan now (it reads and writes her own); the gate is tested with a suspended one.
+-- 13L (owner, 19:11): the public library is for subscribers only — a free account (never subscribed) sees nothing
+select tests.login('fay');
+set role authenticated;
+select tests.ok((public.my_account() ->> 'access') = 'free' and tests.count('select id from public.public_library_items') = 0, '13L 6C: a free account sees no public item');
+select tests.throws(format('insert into public.public_library_saves (item_id) values (%L)', tests.id('pl1')), 'notFound:public_library_items', '13L 6C: …and cannot save one');
+reset role;
 update public.profiles set status = 'suspended' where id = tests.id('fay');
 select tests.login('fay');
 set role authenticated;
@@ -157,8 +162,9 @@ update public.subscriptions set expires_at = now() - interval '1 hour' where stu
 select tests.ok(private.access_state(tests.id('dana')) = 'free', '13L academic_6c: after expiry dana is on the free plan');
 select tests.login('dana');
 set role authenticated;
-select tests.ok(tests.count('select id from public.public_library_items') = 1 and tests.count('select * from public.public_library_saves') = 1
-  and tests.count($$select * from storage.objects where bucket_id = 'public-library'$$) = 1, 'D-04 6C: read-only can browse, preview and download');
+select tests.ok(tests.count('select id from public.public_library_items') = 0
+  and tests.count($$select * from storage.objects where bucket_id = 'public-library'$$) = 0, '13L 6C: after expiry (free) the public library is closed — subscribers only');
+select tests.ok(tests.count('select * from public.public_library_saves') = 1, '13L 6C: …her shortcut is kept (nothing deleted), and opens again when she renews');
 reset role;
 -- 13L: 'locked' no longer exists for students; an account the owner suspends is what reads nothing now.
 update public.profiles set status = 'suspended' where id = tests.id('dana');

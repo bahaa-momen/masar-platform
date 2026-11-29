@@ -1031,7 +1031,8 @@
         "extend": "Extend",
         "suspend": "Suspend",
         "deactivate": "Deactivate",
-        "note": "Admin notes"
+        "note": "Admin notes",
+        "reduce": "Days taken off"
       },
       "dialog": {
         "create": "Create a subscription for {name}",
@@ -1251,7 +1252,8 @@
           "plan": "Subscription plan chosen",
           "trial": "Free trial started",
           "group": "Group activation",
-          "invite_reward": "Invite reward days added"
+          "invite_reward": "Invite reward days added",
+          "reduce": "Days taken off a subscription"
         },
         "ticket": {
           "reply": "Ticket reply",
@@ -6854,6 +6856,21 @@
         "errState": "This request or subscription changed. Refresh the page.",
         "errForbidden": "You do not have permission for this.",
         "errOther": "Could not do it. Try again."
+      },
+      "reduce": {
+        "open": "Take days off",
+        "explain": "To correct a mistake (an extension by error, a wrong duration). It takes days off the end date, is outside the income, and is recorded with the reason. More days than are left end it now and the student is back on the free plan; nothing is deleted.",
+        "days": "Days",
+        "daysErr": "From 1 to 3650 days.",
+        "note": "Reason (required)",
+        "noteErr": "Write a reason of at least 3 characters.",
+        "newEnd": "The end becomes {to} (was {from})",
+        "endsNow": "More days than are left: the subscription ends now and the student is back on the free plan.",
+        "confirm": "Take the days off",
+        "done": "Days taken off and recorded in the subscription history.",
+        "errState": "Not possible: the subscription is not running or has ended.",
+        "errForbidden": "This needs the “manage subscriptions” permission.",
+        "errOther": "Could not take the days off. Try again."
       }
     },
     "mfa": {
@@ -7660,7 +7677,8 @@
           "storage": "Files up to {size} (one file up to {file})",
           "ai": "AI assistant: {n} uses a month",
           "aiSoon": "AI assistant: {n} uses a month (coming soon)",
-          "keep": "Nothing is ever deleted, and you can upgrade any time"
+          "keep": "Nothing is ever deleted, and you can upgrade any time",
+          "noLibrary": "The public library is for subscribers only"
         },
         "storage": "Your file space",
         "storageLine": "{used} of {total} used",
@@ -7670,11 +7688,13 @@
         "aiResets": "renews on {date}",
         "upgrade": "Upgrade your plan",
         "upgradeSpace": "Need more space? Upgrade",
-        "studentNote": "You are on the free plan: all your organising works with no end date. Subscribe to a paid plan for more space, bigger files and the AI assistant.",
-        "accountNote": "All your organising is free with no end, and nothing is deleted. For more space and the assistant, pick a plan in “My subscription”.",
+        "studentNote": "You are on the free plan: all your organising works with no end date. Subscribe to a paid plan for more space, bigger files, the public library and the AI assistant.",
+        "accountNote": "All your organising is free with no end, and nothing is deleted. For more space, the public library and the assistant, pick a plan in “My subscription”.",
         "upgradeNote": "To upgrade: pick a plan below and pay; you move to it as soon as it is activated. When a subscription ends you are back on the free plan automatically, and nothing is deleted.",
         "lastPlan": "Your last plan: {plan}",
-        "start": "Start free"
+        "start": "Start free",
+        "libraryTitle": "The public library is for subscribers",
+        "libraryDesc": "The official files MADAR publishes are part of the paid plans. Subscribe to browse them and save them to your library. Anything you saved before is kept and comes back as soon as you renew."
       }
     },
     "landing": {
@@ -7893,7 +7913,8 @@
         "yes": "Included",
         "no": "Not included",
         "storage": "Files",
-        "uses": "{n} uses a month"
+        "uses": "{n} uses a month",
+        "library": "Public library (official files from MADAR)"
       }
     },
     "reviews": {

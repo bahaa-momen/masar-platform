@@ -201,5 +201,41 @@ insert into public.tasks (owner, title, due_at) values (tests.id('nourFL'), 'ت�
 select tests.ok((select count(*) from private.push_due(now()) d where d.student_id = tests.id('nourFL') and d.kind = 'task_due' and d.title = 'تسليم قريب') = 1,
   '13L: a free student still gets her task reminders');
 
+-- ---------------------------------------------------------------- «خصم أيام» (admin_sub_reduce)
+insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data) values (gen_random_uuid(), 'sama.fl@test.local', '{"display_name":"Sama"}', '{}');
+insert into tests.ids select 'samaFL', id from auth.users where email = 'sama.fl@test.local';
+update auth.users set email_confirmed_at = now() where id = tests.id('samaFL');
+select tests.login('owner', 'aal2');
+set role authenticated;
+select public.admin_sub_activate((select id from public.subscriptions where student_id = tests.id('samaFL') and status = 'pending'), 30, 'paid');
+insert into t13l (k, u) select 'samaSub', id from public.subscriptions where student_id = tests.id('samaFL') and status = 'active';
+insert into t13l (k, j) select 'samaEnd', to_jsonb(expires_at) from public.subscriptions where id = (select u from t13l where k = 'samaSub');
+select tests.throws(format('select public.admin_sub_reduce(%L, 5, %L)', (select u from t13l where k = 'samaSub'), ' '), 'invalid:note', '13L reduce: a reason is required');
+select tests.throws(format('select public.admin_sub_reduce(%L, 0, %L)', (select u from t13l where k = 'samaSub'), 'خطأ تمديد'), 'invalid:days', '13L reduce: at least one day');
+select public.admin_sub_reduce((select u from t13l where k = 'samaSub'), 10, 'تمديد بالخطأ');
+reset role;
+select tests.ok((select expires_at from public.subscriptions where id = (select u from t13l where k = 'samaSub'))
+                 = (select (j #>> '{}')::timestamptz from t13l where k = 'samaEnd') - interval '10 days', '13L reduce: 10 days off the end date');
+select tests.ok(private.access_state(tests.id('samaFL')) = 'active', '13L reduce: still active with days left');
+select tests.ok((select count(*) from public.subscription_events where subscription_id = (select u from t13l where k = 'samaSub') and action = 'reduce' and note = 'تمديد بالخطأ') = 1,
+  '13L reduce: written in her history with the reason');
+select tests.ok((select count(*) from public.audit_log where action = 'sub.reduce' and target_id = (select u from t13l where k = 'samaSub')::text) = 1, '13L reduce: audited');
+-- a supervisor without subscriptions.manage, and the student herself, cannot
+select tests.login('samaFL');
+set role authenticated;
+select tests.throws(format('select public.admin_sub_reduce(%L, 1, %L)', (select u from t13l where k = 'samaSub'), 'xxx'), 'mfa_required', '13L reduce: a student cannot');
+reset role;
+-- more days than are left: it ends now → free, nothing deleted
+insert into public.tasks (owner, title) values (tests.id('samaFL'), 'مهمة سما');
+select tests.login('owner', 'aal2');
+set role authenticated;
+select tests.ok((public.admin_sub_reduce((select u from t13l where k = 'samaSub'), 400, 'إنهاء تصحيح') ->> 'ended')::boolean, '13L reduce: more than what is left ends it now');
+select tests.throws(format('select public.admin_sub_reduce(%L, 1, %L)', (select u from t13l where k = 'samaSub'), 'مرة ثانية'), 'state', '13L reduce: an ended subscription cannot be reduced');
+reset role;
+select tests.ok(private.access_state(tests.id('samaFL')) = 'free', '13L reduce: …and she is back on the free plan');
+select tests.ok((select count(*) from public.tasks where owner = tests.id('samaFL')) = 1, '13L reduce: nothing of hers is deleted');
+select tests.ok((select count(*) from public.subscription_events where subscription_id = (select u from t13l where k = 'samaSub') and action in ('activate','renew')) = 1,
+  '13L reduce: no new payment row (outside the income)');
+
 select tests.logout();
 select format('PASS: %s assertions', count(*)) as result from tests.log;
