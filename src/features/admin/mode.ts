@@ -33,6 +33,8 @@ export interface AdminMode {
   StudentPhone?: ComponentType<{ studentId: string; phone: string | null }>;
   /** Phase 13K, product only: the payment receipts students sent (top of Subscriptions). */
   PaymentRequests?: ComponentType;
+  /** Phase 13L, product only: "take days off" — take days off a running subscription (subscriptions.manage, with a reason). */
+  SubReduce?: ComponentType<{ subId: string; expiresAt: string | null }>;
   /** Phase 10C (Q-81 a, Q-82), product only: a ticket's category and the student's attachments. */
   TicketExtras?: ComponentType<{ ticketId: string }>;
   /** Phase 10C (Q-82), product only: the owner's ticket categories (rename, hide, add). */

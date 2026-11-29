@@ -1031,7 +1031,8 @@
         "extend": "Extend",
         "suspend": "Suspend",
         "deactivate": "Deactivate",
-        "note": "Admin notes"
+        "note": "Admin notes",
+        "reduce": "Days taken off"
       },
       "dialog": {
         "create": "Create a subscription for {name}",
@@ -1251,7 +1252,8 @@
           "plan": "Subscription plan chosen",
           "trial": "Free trial started",
           "group": "Group activation",
-          "invite_reward": "Invite reward days added"
+          "invite_reward": "Invite reward days added",
+          "reduce": "Days taken off a subscription"
         },
         "ticket": {
           "reply": "Ticket reply",
@@ -6854,6 +6856,21 @@
         "errState": "This request or subscription changed. Refresh the page.",
         "errForbidden": "You do not have permission for this.",
         "errOther": "Could not do it. Try again."
+      },
+      "reduce": {
+        "open": "Take days off",
+        "explain": "To correct a mistake (an extension by error, a wrong duration). It takes days off the end date, is outside the income, and is recorded with the reason. More days than are left end it now and the student is back on the free plan; nothing is deleted.",
+        "days": "Days",
+        "daysErr": "From 1 to 3650 days.",
+        "note": "Reason (required)",
+        "noteErr": "Write a reason of at least 3 characters.",
+        "newEnd": "The end becomes {to} (was {from})",
+        "endsNow": "More days than are left: the subscription ends now and the student is back on the free plan.",
+        "confirm": "Take the days off",
+        "done": "Days taken off and recorded in the subscription history.",
+        "errState": "Not possible: the subscription is not running or has ended.",
+        "errForbidden": "This needs the “manage subscriptions” permission.",
+        "errOther": "Could not take the days off. Try again."
       }
     },
     "mfa": {
