@@ -5553,7 +5553,9 @@
           "makeQuiz": "Quiz me on it",
           "tools": "Answer tools",
           "detach": "Remove the file",
-          "placeholder": "Ask about a course, a file, or what to review today…"
+          "placeholder": "Ask about a course, a file, or what to review today…",
+          "fullOn": "Full screen",
+          "fullOff": "Exit full screen"
         },
         "tabs": {
           "label": "Assistant sections",
