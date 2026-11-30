@@ -23,4 +23,11 @@
 /* 13M-3: «why isn't it free» — a quiet link beside each upgrade button */
 .fr-why { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0; border: 0; background: none; color: var(--color-brand); font: inherit; font-size: var(--text-sm); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .fr-why:hover, .fr-why:focus-visible { color: var(--color-ink); }
-.fr-why__list { margin: 0; padding-inline-start: var(--space-5); display: grid; gap: var(--space-3); line-height: 1.7; }
+/* the explanation: three cards in the app's own style (icon in a tinted square, a short title, the line) */
+.fr-why__body { display: grid; gap: var(--space-4); }
+.fr-why__lead { margin: 0; color: var(--color-muted); line-height: 1.7; }
+.fr-why__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+.fr-why__item { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--color-line); border-inline-start: 4px solid var(--tone); border-radius: var(--radius-md); background: color-mix(in srgb, var(--tone) 6%, var(--color-surface)); }
+.fr-why__icon { flex: none; display: grid; place-items: center; inline-size: 44px; block-size: 44px; border-radius: var(--radius-md); color: var(--tone); background: color-mix(in srgb, var(--tone) 16%, var(--color-surface)); }
+.fr-why__text { display: grid; gap: var(--space-1); line-height: 1.7; min-inline-size: 0; }
+.fr-why__h { font-size: var(--text-md); color: var(--color-ink); }

@@ -7788,7 +7788,12 @@
         "close": "Got it",
         "p1": "Every question to the assistant costs us: we pay the AI company for each answer.",
         "p2": "Your files are kept and backed up every week on paid servers.",
-        "p3": "Your subscription keeps MADAR open for free to those who cannot pay."
+        "p3": "Your subscription keeps MADAR open for free to those who cannot pay.",
+        "lead": "Organising in MADAR is free for you, but some things cost us real money every month:",
+        "p1h": "The AI assistant",
+        "p2h": "Keeping your files",
+        "p3h": "MADAR for everyone",
+        "plans": "See the plans"
       }
     },
     "landing": {

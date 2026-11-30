@@ -113,7 +113,7 @@ export function PlansCard() {
               aiUses={limits.aiLimit ?? 0} aiEnabled={limits.aiEnabled} courses={limits.coursesLimit ?? undefined} />
           )}
           {free && <p className="st-small" data-testid="free-upgrade-note">{t('product.pricing.free.upgradeNote')}</p>}
-          <p><WhyPaid /></p>
+          <p><WhyPaid toPlans={false} /></p>
           {data.current && (
             <p data-testid="my-plan">
               {t(free ? 'product.pricing.free.lastPlan' : `${T}.yourPlan`, { plan: name(data.current) })}
