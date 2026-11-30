@@ -234,3 +234,7 @@
 .pay-file { display: grid; gap: var(--space-1); }
 .pay-file p { margin: 0; }
 .pay-error { margin: 0; color: var(--color-danger); font-size: var(--text-sm); }
+/* 13N (CI 2026-11-30, axe in the evening): a finished item of today's timeline was dimmed with opacity 0.75
+   (Phase 1 style), which took its time and badge under 4.5:1. In the product it keeps full contrast; its
+   "done" badge already says it is finished. */
+.st-app[data-mode="product"] .st-timeline__item.is-done { opacity: 1; }
