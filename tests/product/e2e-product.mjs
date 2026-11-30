@@ -505,8 +505,10 @@ let courseA = '';
 async function axeScan(page, label, found) {
   await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') });
   const r = await page.evaluate(async () => (await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } })).violations
-    .map((v) => ({ id: v.id, impact: v.impact, n: v.nodes.length, sample: v.nodes[0]?.target?.join(' ') })));
+    .map((v) => ({ id: v.id, impact: v.impact, n: v.nodes.length, sample: v.nodes[0]?.target?.join(' '), why: (v.nodes[0]?.any?.[0]?.message || '').slice(0, 160) })));
   r.forEach((v) => found.push({ screen: label, ...v }));
+  // 13L: name each serious finding in the log (the failing line only lists ids)
+  r.filter((v) => v.impact === 'serious' || v.impact === 'critical').forEach((v) => console.log(`      [axe ${label}] ${v.id} ×${v.n}: ${v.sample} — ${v.why}`));
 }
 const waitClosed = (page, testid) => page.waitForSelector(`[data-testid=${testid}]`, { state: 'detached', timeout: 15000 });
 const disabled = async (page, sel) => (await page.locator(sel).first().getAttribute('aria-disabled')) === 'true';
@@ -4769,13 +4771,14 @@ await test('WhatsApp contact (10B): no number → the honest empty state; the ow
     await v.page.waitForSelector(`${card} [data-testid=whatsapp-link]`, { timeout: 20000 });
     const href = await v.page.locator(`${card} [data-testid=whatsapp-link]`).getAttribute('href');
     assert(href === `https://wa.me/970590000001?text=${encodeURIComponent(MSG)}`, `link ${href}`);
+    // (fixed with 13L: these two read the subscribe card, so they come before leaving the page)
+    assert((await v.page.locator(card).innerText()).includes(tr('public.subscribe.laterReply')), 'the "not available now" note is missing');
+    assert(await v.page.locator(`${card}[data-mine]`).count() === 0, 'a visitor sees "your supervisor"');
     // 13H: the same number in the header, and under the sign-in card
     assert(await v.page.locator('[data-testid=header-whatsapp]').getAttribute('href') === href, 'the header WhatsApp button');
     await go(v.page, '#login');
     await v.page.waitForSelector('[data-testid=auth-whatsapp] a', { timeout: 20000 });
     assert(await v.page.locator('[data-testid=auth-whatsapp] a').getAttribute('href') === href, 'the WhatsApp line on the sign-in page');
-    assert((await v.page.locator(card).innerText()).includes(tr('public.subscribe.laterReply')), 'the "not available now" note is missing');
-    assert(await v.page.locator(`${card}[data-mine]`).count() === 0, 'a visitor sees "your supervisor"');
     // a student whose responsible supervisor is the owner (Q-79 a)
     sql(`update public.profiles set responsible = '${ownerId}' where id = '${studentId}'`);
     s = await newPage();
