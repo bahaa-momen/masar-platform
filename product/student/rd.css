@@ -260,6 +260,8 @@
 .st-app[data-mode="product"] .ui-menu__item { border-radius: var(--radius-sm); min-block-size: 40px; }
 /* The account button shows the student's photo, or her initials (RD-1, owner's note 2026-11-18). */
 .st-app[data-mode="product"] .pr-acct { display: inline-flex; }
+/* 13L: the name in the account button in ink — gold on the pale gold was 4.49:1 (axe asks 4.5) */
+.st-app[data-mode="product"] .pr-acct > .ui-menu > .ui-btn > .ui-btn__label { color: var(--color-ink); }
 .st-app[data-mode="product"] .pr-acct > .ui-menu > .ui-btn > .ui-icon { display: none; }
 .st-app[data-mode="product"] .pr-acct > .ui-menu > .ui-btn::before {
   content: var(--pr-initial, ''); inline-size: 30px; block-size: 30px; border-radius: var(--radius-pill); flex: none;
