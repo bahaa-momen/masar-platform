@@ -16,6 +16,7 @@ import { LaunchOfferCard } from '../pricing/LaunchOfferCard';
 import { loadPublicReviews, type PublicReviews } from '../reviews/api';
 import '../reviews/reviews.css';
 import './landing.css';
+import { WhyPaid } from '../pricing/WhyPaid';
 
 /**
  * The product's public website (the owner's brief, decisions W-1…W-8, 2026-11-17). The Phase 1 preview keeps its
@@ -296,6 +297,7 @@ export function ProductLanding() {
             {trialLine && <p data-testid="pricing-trial"><Icon name="check" size={16} /> {trialLine}</p>}
             <p><Icon name="chat" size={16} /> {t(`${L}.pricing.manual`)}</p>
             <p><Icon name="shield" size={16} /> {t(`${L}.pricing.keep`)}</p>
+            <p><WhyPaid /></p>
           </div>
           <LaunchOfferCard />
         </div>

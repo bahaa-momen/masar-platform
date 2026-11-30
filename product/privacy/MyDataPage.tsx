@@ -44,6 +44,8 @@ export function MyDataPage() {
             {(['account', 'content', 'files', 'assistant', 'support', 'usage'] as const).map((k) => <li key={k}>{t(`${P}.kept.${k}`)}</li>)}
           </ul>
           <p className="md-muted">{t(`${P}.kept.not`)}</p>
+          {/* 13M-R (owner, 2026-11-30): 12 months without signing in → deleted, after two e-mail warnings */}
+          <p data-testid="my-data-retention">{t(`${P}.kept.retention`)}</p>
         </Card>
         <Card title={t(`${P}.who.title`)} headingLevel={2}>
           <ul className="md-list">

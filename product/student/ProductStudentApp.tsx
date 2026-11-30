@@ -52,6 +52,7 @@ import './rd.css';
 import './rd2.css';
 import './rd3.css';
 import './rd4.css';
+import { WhyPaid } from '../pricing/WhyPaid';
 
 /**
  * Phase 2 student app (P2-2): the real structure with NO sample data. Live sections (PRODUCT_LIVE)
@@ -110,7 +111,7 @@ function Banners() {
   const limits = useMyLimits();
   // 12C: the owner viewing this student's pages has her own banner (product/viewas) instead of the read-only one
   if (viewAs()) return null;
-  const toPlans = (label: string) => <a className="ui-btn ui-btn--secondary ui-btn--sm ui-btn-link" href={appHref('subscription')} data-testid="free-subscribe"><span className="ui-btn__label">{label}</span></a>;
+  const toPlans = (label: string) => <><a className="ui-btn ui-btn--secondary ui-btn--sm ui-btn-link" href={appHref('subscription')} data-testid="free-subscribe"><span className="ui-btn__label">{label}</span></a><WhyPaid /></>;
   // 13M-1: the owner stopped the free plan and she has no paid time — read only, no end date
   if (closed) {
     return (

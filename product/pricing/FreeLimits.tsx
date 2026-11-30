@@ -11,6 +11,7 @@ import { loadMyLimits, type MyLimits } from './api';
 import { LIMITS_EVENT } from './limitsEvent';
 
 export { LIMITS_EVENT, refreshLimits } from './limitsEvent';
+import { WhyPaid } from './WhyPaid';
 import './free.css';
 
 /**
@@ -75,6 +76,7 @@ export function FreeLimits({ limits, upgrade = true, compact = false }: { limits
           <span className="ui-btn__label">{t(`${F}.upgrade`)}</span>
         </a>
       )}
+      {upgrade && limits.tier === 'free' && <WhyPaid />}
     </div>
   );
 }

@@ -6073,6 +6073,10 @@ await test('13M-1 free plan v2: above the course limit the free student sees "ch
     assert(sql(`select count(*) from public.audit_log where action = 'settings.free_switch'`) >= '1', 'the switch is not audited');
     await go(s.page, '#app/home');
     await s.page.waitForSelector('[data-testid=free-ending]', { timeout: 20000 });
+    // 13M-3: beside the upgrade button, «why isn't it entirely free» opens its three points
+    await s.page.click('[data-testid=free-ending] [data-testid=why-paid]');
+    await s.page.waitForSelector('[data-testid=why-paid-dialog] li:nth-child(3)', { timeout: 10000 });
+    await s.page.click('[data-testid=why-paid-close]');
     // ---- the 3 days pass
     sql(`update public.platform_settings set free_off_at = now() - interval '1 minute' where id = 1`);
     const before = sql(`select count(*) from public.courses where owner = '${studentId}'`);

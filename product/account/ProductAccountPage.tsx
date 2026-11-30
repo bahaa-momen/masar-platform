@@ -20,6 +20,7 @@ import { cx } from '../../src/lib/cx';
 import { daysUntil, firstNameOf, initialsOf, ownAvatarUrl } from './avatar';
 import { FreeLimits, useIsClosed, useIsFree, useMyLimits } from '../pricing/FreeLimits';
 import './account.css';
+import { WhyPaid } from '../pricing/WhyPaid';
 
 /**
  * The owner's redesign brief (2026-11-17) — the student's account page in the product only.
@@ -190,7 +191,7 @@ function SubscriptionCard({ tone, access, now }: { tone: Tone; access: Access; n
         </div>
         <div className="acc-sub__body">
           <p className="acc-sub__note">{t('product.pricing.free.closedNote')}</p>
-          <div><a className="ui-btn ui-btn--primary ui-btn--sm ui-btn-link" href={appHref('subscription')} data-testid="account-subscribe"><span className="ui-btn__label">{t('product.pricing.free.subscribe')}</span></a></div>
+          <div><a className="ui-btn ui-btn--primary ui-btn--sm ui-btn-link" href={appHref('subscription')} data-testid="account-subscribe"><span className="ui-btn__label">{t('product.pricing.free.subscribe')}</span></a> <WhyPaid /></div>
         </div>
       </section>
     );

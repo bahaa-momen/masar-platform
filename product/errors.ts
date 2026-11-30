@@ -5,7 +5,7 @@
  * page content, never something the student typed. At most 10 lines per page load, each message once.
  * The database also limits each account to 30 lines an hour and keeps lines 30 days.
  */
-export const APP_VERSION = '0.69.1-13m';
+export const APP_VERSION = '0.69.2-13m';
 
 export type ErrorArea = 'public' | 'student' | 'admin' | 'auth' | 'other';
 

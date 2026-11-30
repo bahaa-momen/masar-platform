@@ -3,7 +3,7 @@ import { forgetPushOnDevice } from '../pwa/push';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AuthError, type AuthService, type Session, type SignUpInput } from '../../src/services/auth/types';
 /** Phase 13C: the date of the terms and privacy texts (product.legalText); change it whenever they change. */
-export const LEGAL_VERSION = '2026-11-27';
+export const LEGAL_VERSION = '2026-11-30';
 
 /**
  * Phase 2 — the AuthService contract of 1C implemented with Supabase Auth, so the
