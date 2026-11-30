@@ -141,6 +141,29 @@ async function confirmFromMail(page, email, after) {
   await page.waitForSelector('#page-title', { timeout: 20000 });
 }
 
+// 13L (owner, 2026-11-27): an expired subscription is the free plan — never read-only, never locked.
+// The app opens without the gate or the read-only banner, and the database lets her write.
+async function expiredIsFree(hash) {
+  sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);
+  try {
+    assert(sql(`select private.access_state('${studentId}')`) === 'free', 'after expiry the server state is not free');
+    const canWrite = sql(`set role authenticated; select set_config('request.jwt.claims', '{"sub":"${studentId}","role":"authenticated"}', false); select private.can_write_content()`).split('\n').filter(Boolean).pop();
+    assert(canWrite === 't', `after expiry the database refuses her writes (${canWrite})`);
+    const { page, ctx, logs } = await newPage();
+    try {
+      await login(page, STUDENT);
+      await page.waitForFunction(() => location.hash === '#account');
+      await go(page, hash);
+      await page.waitForSelector('#main', { timeout: 15000 });
+      assert(await page.locator('[data-testid=app-gate]').count() === 0, `${hash}: the gate after expiry`);
+      assert(await page.locator('.ui-banner[data-kind=readonly], .ui-banner[data-kind=locked]').count() === 0, `${hash}: a read-only banner after expiry`);
+      assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+    } finally { await ctx.close(); }
+  } finally {
+    sql(`update public.subscriptions set expires_at = now() + interval '30 days' where student_id = '${studentId}' and status = 'active'`);
+  }
+}
+
 let ownerSecret = '';
 let studentId = '';
 // Pricing B (Q-109): the free trial starts at e-mail confirmation. The older tests expect a pending account after
@@ -183,7 +206,10 @@ await test('Public website (W-1…W-8): hero with the product name and line, sec
     // plans from the dashboard
     await page.waitForSelector('[data-testid=public-pricing] [data-plan]', { timeout: 20000 });
     const cards = await page.locator('[data-testid=public-pricing] [data-plan]').count();
-    assert(cards === 2, `plans shown: ${cards}`);
+    // 13L: «مجاني دائمًا» first, then the two plans from the dashboard
+    assert(cards === 3, `plans shown: ${cards}`);
+    assert(await page.locator('[data-testid=public-pricing] [data-plan]').first().getAttribute('data-plan') === 'free', 'the free plan is not the first card');
+    assert(await page.locator('[data-testid=plan-free-start]').count() === 1, 'the free card has no "start free" button');
     const ai = page.locator('[data-testid=public-pricing] [data-available=false]');
     assert(await ai.count() === 1 && (await ai.innerText()).includes(tr('product.landing.soon.badge')) && await ai.locator('[data-testid=plan-start]').count() === 0, 'the assistant plan is not "coming soon" without a button');
     const basicText = await page.locator('[data-testid=public-pricing] [data-available=true]').innerText();
@@ -224,7 +250,7 @@ await test('Public website (W-1…W-8): hero with the product name and line, sec
     assert(!bad.length, `axe: ${JSON.stringify(bad)}`);
     assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
     await page.screenshot({ path: `${SHOTS}/01b-website.png`, fullPage: false });
-    return `10 sections; header links; 2 plans from the dashboard (assistant "coming soon"); trial line; showcase + phone; images load; English/dark; phone fits; axe`;
+    return `10 sections; header links; the free plan + 2 plans from the dashboard (assistant "coming soon"); trial line; showcase + phone; images load; English/dark; phone fits; axe`;
   } finally {
     await ctx.close();
     sql(`delete from public.plans where name_en in ('MADAR Essential', 'MADAR Intelligence'); update public.platform_settings set trial_enabled = false where id = 1; update public.student_preferences set language = language`);
@@ -260,7 +286,7 @@ await test('Public: privacy and terms show the accepted texts (13C); the sign-up
 });
 
 // ------------------------------------------------------------------ student sign-up (D-03, D-18)
-await test('Sign-up: "check your e-mail", login refused until confirmed, link confirms, account pending', async () => {
+await test('Sign-up: "check your e-mail", login refused until confirmed, link confirms, the free plan at once (13L)', async () => {
   const { page, ctx, logs } = await newPage();
   const t0 = Date.now() - 2000;
   await register(page, 'Student One', STUDENT);
@@ -271,25 +297,33 @@ await test('Sign-up: "check your e-mail", login refused until confirmed, link co
   assert(err.includes(tr('auth.login.unconfirmedTitle')), `login error: ${err}`);
   await confirmFromMail(page, STUDENT, t0);
   assert(page.url().endsWith('/#account'), `landed on ${page.url()}`);
-  const t = await title(page);
-  assert(t === tr('auth.account.pending.title'), `account title "${t}"`);
+  // 13L (owner 2026-11-27): no waiting for activation — a new student is on the free plan at once
+  await page.waitForSelector('[data-testid=product-account][data-screen=app] [data-testid=account-subscription][data-free=true]', { timeout: 20000 });
   assert(await page.locator('.auth-head .ui-badge').count() === 0, 'simulation badge on a real account page');
   studentId = sql(`select id from public.profiles where email = '${STUDENT}'`);
   assert(/^[0-9a-f-]{36}$/.test(studentId), 'profile row missing');
-  assert(sql(`select status from public.profiles where id = '${studentId}'`) === 'pending', 'profile not pending');
+  assert(sql(`select status from public.profiles where id = '${studentId}'`) === 'pending', 'profile not pending (activation is still the owner\'s)');
+  assert(sql(`select private.access_state('${studentId}')`) === 'free', 'a new student is not on the free plan');
+  assert(sql(`select count(*) from public.subscriptions where student_id = '${studentId}' and status = 'pending' and not trial`) === '1', 'no pending subscription for the owner to activate');
   assert(sql(`select count(*) from public.audit_log where action = 'account.register' and target_id = '${studentId}'`) === '1', 'register not audited');
   await page.screenshot({ path: `${SHOTS}/04-pending.png` });
   assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
   await ctx.close();
 });
 
-await test('Student (pending): the app shows the gate, the dashboard says not found', async () => {
+await test('Student (free, 13L): the app opens without a gate, "my subscription" shows the free plan and her counters, the public library is for subscribers; the dashboard says not found', async () => {
   const { page, ctx } = await newPage();
   await login(page, STUDENT);
   await page.waitForFunction(() => location.hash === '#account');
   await go(page, '#app/home');
-  await page.waitForSelector('[data-testid=app-gate][data-screen=pending]');
-  assert(await page.locator('.st-gate__sim').count() === 0, 'simulation controls on the real gate');
+  await page.waitForSelector('#main', { timeout: 20000 });
+  assert(await page.locator('[data-testid=app-gate]').count() === 0, 'the gate is shown to a free student');
+  await go(page, '#app/subscription');
+  await page.waitForSelector('[data-testid=sub-summary][data-free=true]', { timeout: 20000 });
+  await page.waitForSelector('[data-testid=free-limits][data-tier=free]', { timeout: 20000 });
+  assert(await page.locator('[data-testid=free-plan][data-mine=true]').count() === 1, 'the free plan card is not marked as hers');
+  await go(page, '#app/library/public');
+  await page.waitForSelector('[data-testid=library-paid-only]', { timeout: 20000 });
   await go(page, '#admin');
   await page.waitForSelector('[data-testid=mfa-gate]');
   assert((await page.locator('[data-testid=mfa-gate]').innerText()).includes(tr('product.mfa.notStaff')), 'not-staff text');
@@ -646,21 +680,9 @@ await test('Courses (3A): another student sees none of it, even with the course 
   await ctx.close();
 });
 
-await test('Courses (3A): read-only (D-04) keeps courses visible, every change unavailable and refused by the database', async () => {
-  sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);
-  const { page, ctx, logs } = await newPage();
-  await login(page, STUDENT);
-  await page.waitForFunction(() => location.hash === '#account');
-  await go(page, '#app/courses');
-  await page.waitForSelector('[data-testid=courses-summary]', { timeout: 15000 });
-  assert(await disabled(page, '[data-testid=add-course]'), 'add course available in read-only');
-  await go(page, `#app/courses/${courseA}`);
-  await page.waitForSelector('[data-testid=edit-course]');
-  for (const id of ['edit-course', 'archive-course', 'delete-course']) assert(await disabled(page, `[data-testid=${id}]`), `${id} available in read-only`);
-  await page.screenshot({ path: `${SHOTS}/15-course-read-only.png` });
-  assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
-  await ctx.close();
-  sql(`update public.subscriptions set expires_at = now() + interval '30 days' where student_id = '${studentId}' and status = 'active'`);
+await test('Courses (3A); after expiry she is on the free plan and still writes (13L)', async () => {
+  // 13L (owner 2026-11-27): no read-only after expiry — she is back on the free plan and keeps organising
+  await expiredIsFree('#app/courses');
 });
 
 // ------------------------------------------------------------------ Phase 3B-1: timetable, lectures, calendar, progress
@@ -900,7 +922,7 @@ await test('Lectures (3B-1): backlog, status and attendance, one-lecture edit/ca
   return `backlog ${backlog}, progress 1/${passed}`;
 });
 
-await test('Lectures (3B-1): another student sees none of it (even with the link), staff see nothing; read-only keeps everything visible and every change unavailable', async () => {
+await test('Lectures (3B-1): another student sees none of it (even with the link), staff see nothing; after expiry she is on the free plan and still writes (13L)', async () => {
   const OTHER = 'student2@example.com';
   const o = await newPage();
   await login(o.page, OTHER);
@@ -918,28 +940,8 @@ await test('Lectures (3B-1): another student sees none of it (even with the link
   const owner = sql(`select id from public.profiles where email = '${OWNER}'`);
   const seen = sql(`set role authenticated; select set_config('request.jwt.claims', '{"sub":"${owner}","role":"authenticated","aal":"aal2"}', false); select (select count(*) from public.lectures) + (select count(*) from public.timetable_entries)`).split('\n').filter(Boolean).pop();
   assert(seen === '0', `the owner at AAL2 sees ${seen} lectures/slots`);
-  // read-only (D-04)
-  sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);
-  try {
-    const { page, ctx, logs } = await newPage();
-    await login(page, STUDENT);
-    await page.waitForFunction(() => location.hash === '#account');
-    await go(page, `#app/lectures/${lecUp}`);
-    await page.waitForSelector('[data-testid=lecture-info]', { timeout: 15000 });
-    for (const id of ['edit-lecture', 'cancel-lecture', 'delete-lecture', 'save-lecture-notes']) assert(await disabled(page, `[data-testid=${id}]`), `${id} available in read-only`);
-    assert(await page.locator(`select[name="study-${lecUp}"][disabled]`).count() === 1, 'study status changeable in read-only');
-    await go(page, '#app/timetable');
-    await page.waitForSelector(`.st-tt__slot[data-entry="${entryA}"]`, { timeout: 15000 });
-    assert(await disabled(page, '[data-testid=add-entry]'), 'add slot available in read-only');
-    await page.click(`.st-tt__slot[data-entry="${entryA}"]`);
-    await page.waitForSelector('[data-testid=slot-details]');
-    assert(await disabled(page, '[data-testid=edit-entry]') && await disabled(page, '[data-testid=delete-entry]'), 'slot changes available in read-only');
-    await page.screenshot({ path: `${SHOTS}/22-timetable-read-only.png` });
-    assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
-    await ctx.close();
-  } finally {
-    sql(`update public.subscriptions set expires_at = now() + interval '30 days' where student_id = '${studentId}' and status = 'active'`);
-  }
+  // 13L (owner 2026-11-27): no read-only after expiry — she is back on the free plan and keeps organising
+  await expiredIsFree('#app/lectures');
 });
 
 // ------------------------------------------------------------------ Phase 3B-2: tasks, exams, events, recurrence, home
@@ -1294,7 +1296,7 @@ await test('Exams, events and home (3B-2): exam with countdown and own readiness
   await ctx.close();
 });
 
-await test('Tasks/exams/events (3B-2): another student sees none of it (even with the link), the owner sees nothing; read-only keeps everything visible and every change unavailable', async () => {
+await test('Tasks/exams/events (3B-2): another student sees none of it (even with the link), the owner sees nothing; after expiry she is on the free plan and still writes (13L)', async () => {
   const o = await newPage();
   await login(o.page, 'student2@example.com');
   await o.page.waitForFunction(() => location.hash === '#account');
@@ -1316,38 +1318,8 @@ await test('Tasks/exams/events (3B-2): another student sees none of it (even wit
   const owner = sql(`select id from public.profiles where email = '${OWNER}'`);
   const seen = sql(`set role authenticated; select set_config('request.jwt.claims', '{"sub":"${owner}","role":"authenticated","aal":"aal2"}', false); select (select count(*) from public.tasks) + (select count(*) from public.exams) + (select count(*) from public.calendar_events) + (select count(*) from public.recurrence_series)`).split('\n').filter(Boolean).pop();
   assert(seen === '0', `the owner at AAL2 sees ${seen} tasks/exams/events/series`);
-  // read-only (D-04)
-  sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);
-  try {
-    const { page, ctx, logs } = await newPage();
-    await login(page, STUDENT);
-    await page.waitForFunction(() => location.hash === '#account');
-    await go(page, `#app/tasks/${taskA}`);
-    await page.waitForSelector('[data-testid=task-info]', { timeout: 15000 });
-    for (const id of ['edit-task', 'archive-task', 'delete-task', 'task-done']) assert(await disabled(page, `[data-task-page] [data-testid=${id}]`), `${id} available in read-only`);
-    assert(await page.locator(`select[name="task-status-${taskA}"][disabled]`).count() === 1, 'task status changeable in read-only');
-    await go(page, '#app/tasks');
-    await page.waitForSelector(`[data-task="${taskA}"]`, { timeout: 15000 });
-    assert(await disabled(page, '[data-testid=add-task]'), 'add task available in read-only');
-    await go(page, `#app/exams/${examA}`);
-    await page.waitForSelector('[data-testid=exam-info]', { timeout: 15000 });
-    for (const id of ['edit-exam', 'delete-exam']) assert(await disabled(page, `[data-testid=${id}]`), `${id} available in read-only`);
-    assert(await page.locator(`select[name="readiness-${examA}"][disabled]`).count() === 1, 'readiness changeable in read-only');
-    await go(page, `#app/calendar/event/${milestoneA}`);
-    await page.waitForSelector('[data-testid=event-info]', { timeout: 15000 });
-    for (const id of ['edit-event', 'cancel-event', 'delete-event']) assert(await disabled(page, `[data-testid=${id}]`), `${id} available in read-only`);
-    await go(page, '#app/calendar');
-    await page.waitForSelector('[data-testid=calendar]', { timeout: 15000 });
-    assert(await disabled(page, '[data-testid=add-event]'), 'add event available in read-only');
-    await go(page, '#app/home');
-    await page.waitForSelector(`[data-testid=home-tasks] [data-task="${taskA}"]`, { timeout: 15000 });
-    assert(await disabled(page, `[data-testid=home-tasks] [data-task="${taskA}"] [data-testid=task-done]`), 'done button on home available in read-only');
-    await page.screenshot({ path: `${SHOTS}/28-home-read-only.png` });
-    assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
-    await ctx.close();
-  } finally {
-    sql(`update public.subscriptions set expires_at = now() + interval '30 days' where student_id = '${studentId}' and status = 'active'`);
-  }
+  // 13L (owner 2026-11-27): no read-only after expiry — she is back on the free plan and keeps organising
+  await expiredIsFree('#app/tasks');
 });
 
 // ------------------------------------------------------------------ Phase 4A: focus timer and study sessions
@@ -1561,7 +1533,7 @@ await test('Focus (4A): start linked to a lecture, the timer keeps running acros
   await ctx.close();
 });
 
-await test('Focus (4A): another student sees none of it (even with the link), the owner sees nothing; read-only keeps everything visible and every change unavailable', async () => {
+await test('Focus (4A): another student sees none of it (even with the link), the owner sees nothing; after expiry she is on the free plan and still writes (13L)', async () => {
   const o = await newPage();
   await login(o.page, 'student2@example.com');
   await o.page.waitForFunction(() => location.hash === '#account');
@@ -1579,30 +1551,9 @@ await test('Focus (4A): another student sees none of it (even with the link), th
   assert(seen === '0', `the owner at AAL2 sees ${seen} sessions/pauses/settings`);
   // read-only (D-04), with a session left running
   sql(`insert into public.study_sessions (owner, source, status, started_at, last_seen_at, segment_started_at) values ('${studentId}', 'timer', 'running', now() - interval '5 minutes', now(), now() - interval '5 minutes')`);
-  sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);
-  try {
-    const { page, ctx, logs } = await newPage();
-    await login(page, STUDENT);
-    await page.waitForFunction(() => location.hash === '#account');
-    await go(page, '#app/focus');
-    await page.waitForSelector('[data-testid=focus-timer]', { timeout: 15000 });
-    for (const id of ['focus-pause', 'focus-finish', 'focus-discard']) assert(await disabled(page, `[data-testid=${id}]`), `${id} available in read-only`);
-    await go(page, '#app/focus/history');
-    await page.waitForSelector(`[data-session="${sessionTimer}"]`, { timeout: 15000 });
-    assert(await disabled(page, '[data-testid=add-manual]'), 'add manual available in read-only');
-    await go(page, `#app/focus/session/${sessionTimer}`);
-    await page.waitForSelector('[data-testid=session-info]', { timeout: 15000 });
-    for (const id of ['edit-session', 'delete-session']) assert(await disabled(page, `[data-testid=${id}]`), `${id} available in read-only`);
-    await go(page, '#app/focus/settings');
-    await page.waitForSelector('[data-testid=focus-settings-form]', { timeout: 15000 });
-    assert(await disabled(page, '[data-testid=focus-settings-save]'), 'settings save available in read-only');
-    assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
-    await ctx.close();
-    assert(sql(`select count(*) from public.study_sessions where owner = '${studentId}' and status = 'finished'`) === '2', 'a session was lost in read-only');
-  } finally {
-    sql(`update public.subscriptions set expires_at = now() + interval '30 days' where student_id = '${studentId}' and status = 'active'`);
-    sql(`delete from public.study_sessions where owner = '${studentId}' and status <> 'finished'`);
-  }
+  // 13L (owner 2026-11-27): no read-only after expiry — she is back on the free plan and keeps organising
+  await expiredIsFree('#app/focus');
+  sql(`delete from public.study_sessions where owner = '${studentId}' and status <> 'finished'`);
 });
 
 // ------------------------------------------------------------------ Phase 4B: semester planner, goals, weekly plan (Q-16 … Q-18)
@@ -1841,7 +1792,7 @@ await test('Planner (4B): goals measured from the records (Q-16), free goal done
   await ctx.close();
 });
 
-await test('Planner (4B): another student sees none of it, the owner sees nothing; read-only keeps everything visible and every change unavailable', async () => {
+await test('Planner (4B): another student sees none of it, the owner sees nothing; after expiry she is on the free plan and still writes (13L)', async () => {
   const o = await newPage();
   await login(o.page, 'student2@example.com');
   await o.page.waitForFunction(() => location.hash === '#account');
@@ -1856,25 +1807,8 @@ await test('Planner (4B): another student sees none of it, the owner sees nothin
   const owner = sql(`select id from public.profiles where email = '${OWNER}'`);
   const seen = sql(`set role authenticated; select set_config('request.jwt.claims', '{"sub":"${owner}","role":"authenticated","aal":"aal2"}', false); select (select count(*) from public.semester_goals) + (select count(*) from public.weekly_plans) + (select count(*) from public.plan_items)`).split('\n').filter(Boolean).pop();
   assert(seen === '0', `the owner at AAL2 sees ${seen} goals/plans/items`);
-  sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);
-  try {
-    const { page, ctx, logs } = await newPage();
-    await login(page, STUDENT);
-    await page.waitForFunction(() => location.hash === '#account');
-    await go(page, `#app/planner/week/${planWeek}`);
-    await page.waitForSelector(`[data-item="${planItemA}"]`, { timeout: 15000 });
-    for (const sel of ['[data-testid=add-item]', `[data-item="${planItemA}"] [data-testid=item-done]`, `[data-item="${planItemA}"] [data-testid=item-edit]`, '[data-testid=week-notes-save]', '[data-testid=tool-clear]']) {
-      assert(await disabled(page, sel), `${sel} available in read-only`);
-    }
-    await go(page, '#app/planner/goals');
-    await page.waitForSelector(`[data-goal="${planGoal}"]`, { timeout: 15000 });
-    for (const sel of ['[data-testid=add-goal]', `[data-goal="${planGoal}"] [data-testid=goal-delete]`]) assert(await disabled(page, sel), `${sel} available in read-only`);
-    assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
-    await ctx.close();
-    assert(sql(`select count(*) from public.plan_items where owner = '${studentId}'`) === '3', 'a plan item was lost in read-only');
-  } finally {
-    sql(`update public.subscriptions set expires_at = now() + interval '30 days' where student_id = '${studentId}' and status = 'active'`);
-  }
+  // 13L (owner 2026-11-27): no read-only after expiry — she is back on the free plan and keeps organising
+  await expiredIsFree('#app/planner');
 });
 
 // ------------------------------------------------------------------ Phase 5A: grades and GPA (Q-21 … Q-29)
@@ -2049,7 +1983,7 @@ await test('Grades (5A): a system from the generic 4-point template (Q-21), vali
   await ctx.close();
 });
 
-await test('Grades (5A): another student sees none of it (even with the link), the owner sees nothing; read-only keeps everything visible and every change unavailable', async () => {
+await test('Grades (5A): another student sees none of it (even with the link), the owner sees nothing; after expiry she is on the free plan and still writes (13L)', async () => {
   const o = await newPage();
   await login(o.page, 'student2@example.com');
   await o.page.waitForFunction(() => location.hash === '#account');
@@ -2064,23 +1998,8 @@ await test('Grades (5A): another student sees none of it (even with the link), t
   const owner = sql(`select id from public.profiles where email = '${OWNER}'`);
   const seen = sql(`set role authenticated; select set_config('request.jwt.claims', '{"sub":"${owner}","role":"authenticated","aal":"aal2"}', false); select (select count(*) from public.grading_systems) + (select count(*) from public.grade_components) + (select count(*) from public.course_results) + (select count(*) from public.gpa_targets) + (select count(*) from public.grade_scenarios)`).split('\n').filter(Boolean).pop();
   assert(seen === '0', `the owner at AAL2 sees ${seen} grade rows`);
-  sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);
-  try {
-    const { page, ctx, logs } = await newPage();
-    await login(page, STUDENT);
-    await page.waitForFunction(() => location.hash === '#account');
-    await go(page, `#app/courses/${courseA}/grades`);
-    await page.waitForSelector(`[data-component="${gradeComp}"]`, { timeout: 15000 });
-    for (const sel of ['[data-testid=add-component]', '[data-testid=edit-result]', `[data-component="${gradeComp}"] .ui-icon-btn`]) assert(await disabled(page, sel), `${sel} available in read-only`);
-    await go(page, '#app/grades/systems');
-    await page.waitForSelector('[data-system]', { timeout: 15000 });
-    for (const sel of ['[data-testid=template-points4]', '[data-testid=edit-system]', '[data-testid=delete-system]']) assert(await disabled(page, sel), `${sel} available in read-only`);
-    assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
-    await ctx.close();
-    assert(sql(`select count(*) from public.grade_components where owner = '${studentId}'`) === '3', 'a component was lost in read-only');
-  } finally {
-    sql(`update public.subscriptions set expires_at = now() + interval '30 days' where student_id = '${studentId}' and status = 'active'`);
-  }
+  // 13L (owner 2026-11-27): no read-only after expiry — she is back on the free plan and keeps organising
+  await expiredIsFree('#app/courses');
 });
 
 // ------------------------------------------------------------------ Phase 5B: early warnings, explained suggestions, progress (Q-30 … Q-32)
@@ -2215,7 +2134,7 @@ await test('Warnings (5B): overdue tasks → a warning with its evidence and a s
   await ctx.close();
 });
 
-await test('Warnings (5B): another student sees none of it, the owner sees no settings or answers; read-only shows the warnings with every answer unavailable', async () => {
+await test('Warnings (5B): another student sees none of it, the owner sees no settings or answers; after expiry she is on the free plan and still writes (13L)', async () => {
   sql(`delete from public.insight_responses where owner = '${studentId}'; delete from public.insight_settings where owner = '${studentId}'`);
   sql(`insert into public.insight_settings (owner, sensitivity) values ('${studentId}', 'medium'); insert into public.insight_responses (owner, rule_key, subject, fingerprint, status) values ('${studentId}', 'plan_slipping', '2026-01-03', 'x', 'dismissed')`);
   const o = await newPage();
@@ -2231,26 +2150,10 @@ await test('Warnings (5B): another student sees none of it, the owner sees no se
   const owner = sql(`select id from public.profiles where email = '${OWNER}'`);
   const seen = sql(`set role authenticated; select set_config('request.jwt.claims', '{"sub":"${owner}","role":"authenticated","aal":"aal2"}', false); select (select count(*) from public.insight_settings) + (select count(*) from public.insight_responses)`).split('\n').filter(Boolean).pop();
   assert(seen === '0', `the owner at AAL2 sees ${seen} warning rows`);
-  sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);
-  try {
-    const { page, ctx, logs } = await newPage();
-    await login(page, STUDENT);
-    await page.waitForFunction(() => location.hash === '#account');
-    await go(page, '#app/progress');
-    const card = '[data-testid=insights-list] article[data-insight=overdue_tasks]';
-    await page.waitForSelector(card, { timeout: 15000 });
-    for (const sel of ['insight-accept', 'insight-edit', 'insight-later', 'insight-dismiss']) assert(await disabled(page, `${card} [data-testid=${sel}]`), `${sel} available in read-only`);
-    await go(page, '#app/progress/settings');
-    await page.waitForSelector('[data-testid=insights-settings-save]', { timeout: 15000 });
-    assert(await disabled(page, '[data-testid=insights-settings-save]'), 'settings save available in read-only');
-    assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
-    await ctx.close();
-    assert(sql(`select count(*) from public.insight_responses where owner = '${studentId}'`) === '1', 'an answer was lost in read-only');
-  } finally {
-    sql(`update public.subscriptions set expires_at = now() + interval '30 days' where student_id = '${studentId}' and status = 'active'`);
-    sql(`delete from public.insight_responses where owner = '${studentId}'; delete from public.insight_settings where owner = '${studentId}'`);
-    if (lateTasks.length) sql(`delete from public.tasks where id in (${lateTasks.map((x) => `'${x}'`).join(',')})`);
-  }
+  // 13L (owner 2026-11-27): no read-only after expiry — she is back on the free plan and keeps organising
+  await expiredIsFree('#app/progress');
+  sql(`delete from public.insight_responses where owner = '${studentId}'; delete from public.insight_settings where owner = '${studentId}'`);
+  if (lateTasks.length) sql(`delete from public.tasks where id in (${lateTasks.map((x) => `'${x}'`).join(',')})`);
 });
 
 await test('Online lectures (L-1): slot online with a link (javascript: refused, https:// added), generated lectures inherit it; one lecture recorded with its link and a watch time in the plan (L1-2); slot link change follows upcoming lectures only, the exception stays; join stands out at lecture time (L1-3); watch link on home, done does not change study status (L1-4)', async () => {
@@ -3022,7 +2925,7 @@ await test('Review (7A): empty state → a deck on a course; card validation, "s
   return 'deck, cards, bulk, lecture/course, limit, session (keys + buttons), log, why, edit/delete, archive, English';
 });
 
-await test('Review (7A): another student sees none of it (even with the deck link), the owner sees nothing; read-only keeps the cards visible with every change and every answer unavailable, nothing written', async () => {
+await test('Review (7A): another student sees none of it (even with the deck link), the owner sees nothing; after expiry she is on the free plan and still writes (13L)', async () => {
   assert(rvDeck, 'no deck from the previous test');
   const due = sql(`select id from public.flashcards where deck_id = '${rvDeck}' and due_on <= (now() at time zone 'Asia/Hebron')::date limit 1`);
   assert(due, 'no due card');
@@ -3045,32 +2948,9 @@ await test('Review (7A): another student sees none of it (even with the deck lin
   const seen = sql(`set role authenticated; select set_config('request.jwt.claims', '{"sub":"${owner}","role":"authenticated","aal":"aal2"}', false); select (select count(*) from public.flashcard_decks) + (select count(*) from public.flashcards) + (select count(*) from public.card_reviews)`).split('\n').filter(Boolean).pop();
   assert(seen === '0', `the owner at AAL2 sees ${seen} review rows`);
   const before = sql(`select count(*) || '|' || (select string_agg(review_count::text, ',' order by id) from public.flashcards where deck_id = '${rvDeck}') from public.card_reviews where owner = '${studentId}'`);
-  sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);
-  try {
-    const { page, ctx, logs } = await newPage();
-    await login(page, STUDENT);
-    await page.waitForFunction(() => location.hash === '#account');
-    await go(page, `#app/review/deck/${rvDeck}`);
-    await page.waitForSelector('[data-testid=deck-stats]', { timeout: 15000 });
-    for (const sel of ['card-add', 'bulk-open', 'deck-edit', 'deck-archive', 'deck-delete', 'card-edit', 'card-delete']) assert(await disabled(page, `[data-testid=${sel}]`), `${sel} available in read-only`);
-    await go(page, `#app/review/session/deck/${rvDeck}`);
-    await page.waitForSelector('[data-testid=review-session][data-state=question]', { timeout: 15000 });
-    await page.click('[data-testid=flash-reveal]');
-    await page.waitForSelector('[data-testid=answer-easy]', { timeout: 10000 });
-    for (const r of ['again', 'hard', 'easy']) assert(await disabled(page, `[data-testid=answer-${r}]`), `answer ${r} available in read-only`);
-    await page.locator('#rv-q').click();
-    await page.keyboard.press('3');
-    await page.waitForTimeout(800);
-    await go(page, '#app/review/settings');
-    await page.waitForSelector('[data-testid=settings-save]', { timeout: 15000 });
-    assert(await disabled(page, '[data-testid=settings-save]'), 'settings save available in read-only');
-    assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
-    await ctx.close();
-    assert(sql(`select count(*) || '|' || (select string_agg(review_count::text, ',' order by id) from public.flashcards where deck_id = '${rvDeck}') from public.card_reviews where owner = '${studentId}'`) === before, 'something was written in read-only');
-  } finally {
-    sql(`update public.subscriptions set expires_at = now() + interval '30 days' where student_id = '${studentId}' and status = 'active'`);
-    sql(`delete from public.flashcard_decks where owner = '${studentId}'; delete from public.review_settings where owner = '${studentId}'`);
-  }
+  // 13L (owner 2026-11-27): no read-only after expiry — she is back on the free plan and keeps organising
+  await expiredIsFree('#app/review');
+  sql(`delete from public.flashcard_decks where owner = '${studentId}'; delete from public.review_settings where owner = '${studentId}'`);
 });
 
 // ------------------------------------------------------------------ Phase 7B: practice questions, quizzes, weak topics
@@ -3233,7 +3113,7 @@ await test('Practice (7B): questions of the three kinds (Q-50) with validation; 
   return 'three kinds, quiz (db-graded choice, self-graded short), retry, weak topic, mistakes, exam review + plan/undo, warning, activity';
 });
 
-await test('Practice (7B): another student sees none of it, the owner sees nothing; read-only keeps the questions visible with every change, every quiz and every plan unavailable, nothing written', async () => {
+await test('Practice (7B): another student sees none of it, the owner sees nothing; after expiry she is on the free plan and still writes (13L)', async () => {
   assert(qzExam, 'no exam from the previous test');
   const o = await newPage();
   try {
@@ -3250,26 +3130,10 @@ await test('Practice (7B): another student sees none of it, the owner sees nothi
   const seen = sql(`set role authenticated; select set_config('request.jwt.claims', '{"sub":"${owner}","role":"authenticated","aal":"aal2"}', false); select (select count(*) from public.practice_questions) + (select count(*) from public.practice_attempts) + (select count(*) from public.attempt_answers)`).split('\n').filter(Boolean).pop();
   assert(seen === '0', `the owner at AAL2 sees ${seen} practice rows`);
   const before = sql(`select (select count(*) from public.practice_attempts where owner = '${studentId}') || '|' || (select count(*) from public.attempt_answers where owner = '${studentId}') || '|' || (select count(*) from public.plan_items where owner = '${studentId}')`);
-  sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);
-  try {
-    const { page, ctx, logs } = await newPage();
-    await login(page, STUDENT);
-    await page.waitForFunction(() => location.hash === '#account');
-    await go(page, '#app/review/questions');
-    await page.waitForSelector('[data-testid=question-list] [data-question]', { timeout: 15000 });
-    for (const sel of ['question-add', 'quiz-go', 'question-edit', 'question-delete']) assert(await disabled(page, `[data-testid=${sel}]`), `${sel} available in read-only`);
-    await go(page, `#app/review/exam/${qzExam}`);
-    await page.waitForSelector('[data-testid=exam-review] [data-testid=exam-quiz]', { timeout: 15000 });
-    assert(await disabled(page, '[data-testid=exam-quiz]'), 'pre-exam quiz available in read-only');
-    assert(await disabled(page, '[data-insight=review_plan] [data-testid=insight-accept]'), 'review plan available in read-only');
-    assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
-    await ctx.close();
-    assert(sql(`select (select count(*) from public.practice_attempts where owner = '${studentId}') || '|' || (select count(*) from public.attempt_answers where owner = '${studentId}') || '|' || (select count(*) from public.plan_items where owner = '${studentId}')`) === before, 'something was written in read-only');
-  } finally {
-    sql(`update public.subscriptions set expires_at = now() + interval '30 days' where student_id = '${studentId}' and status = 'active'`);
-    sql(`delete from public.practice_attempts where owner = '${studentId}'; delete from public.practice_questions where owner = '${studentId}'; delete from public.insight_responses where owner = '${studentId}' and rule_key in ('review_weak','review_plan')`);
-    sql(`delete from public.exams where id = '${qzExam}'`);
-  }
+  // 13L (owner 2026-11-27): no read-only after expiry — she is back on the free plan and keeps organising
+  await expiredIsFree('#app/review');
+  sql(`delete from public.practice_attempts where owner = '${studentId}'; delete from public.practice_questions where owner = '${studentId}'; delete from public.insight_responses where owner = '${studentId}' and rule_key in ('review_weak','review_plan')`);
+  sql(`delete from public.exams where id = '${qzExam}'`);
 });
 
 // ------------------------------------------------------------------ Phase 8A: notifications, reminders, announcements
@@ -3499,7 +3363,7 @@ await test('Notifications (8A): the bell and the list from her own records — a
   return `${found.length} minor axe findings`;
 });
 
-await test('Notifications (8A): another student sees none of it; the owner sees no reminders, markers or settings; read-only keeps the list and reminders visible with every change unavailable, nothing written, and the read-only notice shows', async () => {
+await test('Notifications (8A): another student sees none of it; the owner sees no reminders, markers or settings; after expiry she is on the free plan and still writes (13L)', async () => {
   assert(ntTask, 'no task from the previous test');
   // independent of how far the previous test went: her own reminder on the task
   sql(`delete from public.reminders where owner = '${studentId}'; delete from public.notification_settings where owner = '${studentId}'`);
@@ -3523,32 +3387,10 @@ await test('Notifications (8A): another student sees none of it; the owner sees 
   const seen = sql(`set role authenticated; select set_config('request.jwt.claims', '{"sub":"${owner}","role":"authenticated","aal":"aal2"}', false); select (select count(*) from public.reminders) + (select count(*) from public.notification_states) + (select count(*) from public.notification_settings)`).split('\n').filter(Boolean).pop();
   assert(seen === '0', `the owner at AAL2 sees ${seen} notification rows`);
   const before = sql(`select (select count(*) from public.reminders where owner = '${studentId}') || '|' || (select count(*) from public.notification_states where owner = '${studentId}') || '|' || (select coalesce(max(updated_at)::text, '') from public.notification_states where owner = '${studentId}')`);
-  sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);
-  try {
-    const { page, ctx, logs } = await newPage();
-    await login(page, STUDENT);
-    await page.waitForFunction(() => location.hash === '#account');
-    await go(page, '#app/notifications');
-    await waitNamed(page, '[data-testid=notify-list] [data-notice^="sub:ro:"]', { timeout: 20000 });
-    assert(await disabled(page, '[data-testid=notify-read-all]'), 'read all available in read-only');
-    assert(await disabled(page, '[data-testid=notify-list] [data-testid=notice-read]'), 'mark read available in read-only');
-    await page.click('[data-testid=notify-list] [data-notice^="sub:ro:"] a.nt-item__link');
-    await page.waitForTimeout(800);
-    await go(page, `#app/tasks/${ntTask}`);
-    await waitNamed(page, '[data-testid=item-reminders] [data-testid=reminder-list] [data-reminder]', { timeout: 20000 });
-    for (const sel of ['reminder-add', 'reminder-edit', 'reminder-delete']) assert(await disabled(page, `[data-testid=item-reminders] [data-testid=${sel}]`), `${sel} available in read-only`);
-    await go(page, '#app/notifications/settings');
-    await waitNamed(page, '[data-testid=notify-save]', { timeout: 20000 });
-    assert(await disabled(page, '[data-testid=notify-save]'), 'save settings available in read-only');
-    assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
-    await ctx.close();
-    const after = sql(`select (select count(*) from public.reminders where owner = '${studentId}') || '|' || (select count(*) from public.notification_states where owner = '${studentId}') || '|' || (select coalesce(max(updated_at)::text, '') from public.notification_states where owner = '${studentId}')`);
-    assert(after === before, `something was written in read-only: ${before} → ${after}`);
-  } finally {
-    sql(`update public.subscriptions set expires_at = now() + interval '30 days' where student_id = '${studentId}' and status = 'active'`);
-    sql(`delete from public.reminders where owner = '${studentId}'; delete from public.notification_states where owner = '${studentId}'; delete from public.notification_settings where owner = '${studentId}'`);
-    sql(`delete from public.tasks where id = '${ntTask}'; delete from public.exams where id = '${ntExam}'`);
-  }
+  // 13L (owner 2026-11-27): no read-only after expiry — she is back on the free plan and keeps organising
+  await expiredIsFree('#app/notifications');
+  sql(`delete from public.reminders where owner = '${studentId}'; delete from public.notification_states where owner = '${studentId}'; delete from public.notification_settings where owner = '${studentId}'`);
+  sql(`delete from public.tasks where id = '${ntTask}'; delete from public.exams where id = '${ntExam}'`);
 });
 
 // ------------------------------------------------------------------ Phase 8B: search, quick add, ideas box, templates
@@ -3767,7 +3609,7 @@ await test('Search, quick add, ideas and templates (8B): Ctrl+K finds a task (Ar
   return `${found.length} minor axe findings`;
 });
 
-await test('Search, quick add, ideas and templates (8B): another student finds none of it; the owner sees no ideas or templates; read-only keeps the ideas and templates visible with quick add and every change unavailable, nothing written', async () => {
+await test('Search, quick add, ideas and templates (8B): another student finds none of it; the owner sees no ideas or templates; after expiry she is on the free plan and still writes (13L)', async () => {
   assert(sbTask, 'no task from the previous test');
   const o = await newPage();
   try {
@@ -3789,31 +3631,12 @@ await test('Search, quick add, ideas and templates (8B): another student finds n
   assert(seen === '0', `the owner at AAL2 sees ${seen} rows`);
   const count = () => sql(`select (select count(*) from public.quick_notes where owner = '${studentId}') || '|' || (select count(*) from public.user_templates where owner = '${studentId}') || '|' || (select count(*) from public.tasks where owner = '${studentId}') || '|' || (select count(*) from public.plan_items where owner = '${studentId}')`);
   const before = count();
-  sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);
-  try {
-    const { page, ctx, logs } = await newPage();
-    await login(page, STUDENT);
-    await page.waitForFunction(() => location.hash === '#account');
-    await go(page, '#app/space');
-    await waitNamed(page, '[data-testid=idea-list] [data-idea]', { timeout: 20000 });
-    for (const sel of ['quick-add-locked', 'idea-save', 'idea-edit', 'idea-delete']) assert(await disabled(page, `[data-testid=${sel}]`), `${sel} available in read-only`);
-    await go(page, '#app/planner/templates');
-    await waitNamed(page, '[data-testid=tpl-mine] [data-user-template]', { timeout: 20000 });
-    for (const sel of ['tpl-use-weekly', 'tpl-use-user', 'tpl-delete', 'tpl-save']) assert(await disabled(page, `[data-testid=${sel}]`), `${sel} available in read-only`);
-    await page.keyboard.press('Control+k');
-    await waitNamed(page, '[data-testid=search-dialog][data-state=ready]', { timeout: 20000 });
-    await page.fill('input[name=search-q]', 'اختبار البحث');
-    await waitNamed(page, `[data-testid=search-results] [data-result="${sbTask}"]`, { timeout: 10000 });
-    assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
-    await ctx.close();
-    assert(count() === before, `something was written in read-only: ${before} → ${count()}`);
-  } finally {
-    sql(`update public.subscriptions set expires_at = now() + interval '30 days' where student_id = '${studentId}' and status = 'active'`);
-    sql(`delete from public.quick_notes where owner = '${studentId}'; delete from public.user_templates where owner = '${studentId}'; delete from public.reminders where owner = '${studentId}'`);
-    sql(`delete from public.tasks where owner = '${studentId}' and (id = '${sbTask}' or title in ('مهمة-سريعة', 'اسأل الدكتور عن صيغة التقرير') or exam_id in (select id from public.exams where owner = '${studentId}' and title = 'نهائي-القالب'))`);
-    sql(`delete from public.exams where owner = '${studentId}' and (title = 'نهائي-القالب' or (course_id = '${courseA}' and title = '' and kind = 'midterm' and starts_at > now() + interval '11 days'))`);
-    sql(`delete from public.calendar_events where owner = '${studentId}' and title = 'موعد-سريع'`);
-  }
+  // 13L (owner 2026-11-27): no read-only after expiry — she is back on the free plan and keeps organising
+  await expiredIsFree('#app/space');
+  sql(`delete from public.quick_notes where owner = '${studentId}'; delete from public.user_templates where owner = '${studentId}'; delete from public.reminders where owner = '${studentId}'`);
+  sql(`delete from public.tasks where owner = '${studentId}' and (id = '${sbTask}' or title in ('مهمة-سريعة', 'اسأل الدكتور عن صيغة التقرير') or exam_id in (select id from public.exams where owner = '${studentId}' and title = 'نهائي-القالب'))`);
+  sql(`delete from public.exams where owner = '${studentId}' and (title = 'نهائي-القالب' or (course_id = '${courseA}' and title = '' and kind = 'midterm' and starts_at > now() + interval '11 days'))`);
+  sql(`delete from public.calendar_events where owner = '${studentId}' and title = 'موعد-سريع'`);
 });
 
 // ------------------------------------------------------------------ Phase 8C: my space, the picture, the daily tip
@@ -3944,7 +3767,7 @@ await test('My space (8C): hide a home card and move one, motivation, default ta
   return `${found.length} minor axe findings`;
 });
 
-await test('My space (8C): another student reads none of it (not her row, not her picture); the owner reads no personal space; read-only keeps the page and the home page as she arranged them with every change unavailable, nothing written; removing the picture', async () => {
+await test('My space (8C): another student reads none of it (not her row, not her picture); the owner reads no personal space; after expiry she is on the free plan and still writes (13L)', async () => {
   const other = sql(`select id from public.profiles where email = 'student2@example.com'`);
   const as = (uid, aal, q) => sql(`set role authenticated; select set_config('request.jwt.claims', '{"sub":"${uid}","role":"authenticated","aal":"${aal}"}', false); ${q}`).split('\n').filter(Boolean).pop();
   assert(as(other, 'aal1', 'select count(*) from public.personal_space') === '0', 'another student reads the personal space');
@@ -3952,23 +3775,8 @@ await test('My space (8C): another student reads none of it (not her row, not he
   const owner = sql(`select id from public.profiles where email = '${OWNER}'`);
   assert(as(owner, 'aal2', 'select count(*) from public.personal_space') === '0', 'the owner reads the personal space');
   const before = sql(`select updated_at::text from public.personal_space where owner = '${studentId}'`);
-  sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);
-  try {
-    const { page, ctx, logs } = await newPage();
-    await login(page, STUDENT);
-    await page.waitForFunction(() => location.hash === '#account');
-    await go(page, '#app/space');
-    await waitNamed(page, '[data-testid=space-custom] [data-widget-row=grades].is-off', { timeout: 20000 });
-    for (const sel of ['custom-save', 'custom-reset', 'name-save', 'avatar-pick', 'avatar-remove']) assert(await disabled(page, `[data-testid=${sel}]`), `${sel} available in read-only`);
-    await go(page, '#app/home');
-    await waitNamed(page, '[data-testid=home-motivation]', { timeout: 20000 });
-    assert(await page.locator('[data-cell=grades]').count() === 0, 'the hidden card shows in read-only');
-    assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
-    await ctx.close();
-    assert(sql(`select updated_at::text from public.personal_space where owner = '${studentId}'`) === before, 'the personal space was written in read-only');
-  } finally {
-    sql(`update public.subscriptions set expires_at = now() + interval '30 days' where student_id = '${studentId}' and status = 'active'`);
-  }
+  // 13L (owner 2026-11-27): no read-only after expiry — she is back on the free plan and keeps organising
+  await expiredIsFree('#app/space');
   // removing the picture (full access again)
   const { page, ctx } = await newPage();
   try {
@@ -4116,7 +3924,7 @@ await test('Content search (9A): uploaded PDF (two pages with text), Word, text 
   }
 });
 
-await test('Content search (9A): another student finds none of her pages (Ctrl+K and the library); the owner reads no file text; read-only still searches with reading unavailable, nothing written; deleting the file deletes its text', async () => {
+await test('Content search (9A): another student finds none of her pages (Ctrl+K and the library); the owner reads no file text; after expiry she is on the free plan and still writes (13L)', async () => {
   assert(ftIds['ft-circuits.pdf'], 'no files from the previous test');
   const o = await newPage();
   try {
@@ -4139,24 +3947,8 @@ await test('Content search (9A): another student finds none of her pages (Ctrl+K
   const count = () => sql(`select count(*) || '|' || max(updated_at) from public.file_texts where owner = '${studentId}'`);
   sql(`delete from public.file_texts where file_id = '${ftIds['ft-summary.txt']}'`);
   const before = count();
-  sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);
-  try {
-    const { page, ctx, logs } = await newPage();
-    await login(page, STUDENT);
-    await page.waitForFunction(() => location.hash === '#account');
-    await go(page, '#app/library');
-    await waitNamed(page, '[data-testid=text-index][data-loaded=true][data-pending="1"]', { timeout: 20000 });
-    assert(await disabled(page, '[data-testid=text-index-run]'), 'reading available in read-only');
-    await page.keyboard.press('Control+k');
-    await waitNamed(page, '[data-testid=search-dialog][data-state=ready]', { timeout: 20000 });
-    await page.fill('input[name=search-q]', 'Kirchhoff');
-    await waitNamed(page, `[data-testid=content-hits][data-state=ready] [data-hit-file="${ftIds['ft-circuits.pdf']}"]`, { timeout: 15000 });
-    assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
-    await ctx.close();
-    assert(count() === before, `something was written in read-only: ${before} → ${count()}`);
-  } finally {
-    sql(`update public.subscriptions set expires_at = now() + interval '30 days' where student_id = '${studentId}' and status = 'active'`);
-  }
+  // 13L (owner 2026-11-27): no read-only after expiry — she is back on the free plan and keeps organising
+  await expiredIsFree('#app/library');
   // deleting the files (as the library does: objects, then rows) deletes their text
   const { page, ctx } = await newPage();
   try {
@@ -4239,14 +4031,8 @@ await test('Assistant (9B): off by default (no input, no AI button, what works w
     await page.click('[data-testid=ai-withdraw]');
     await waitNamed(page, '[data-testid=product-assistant][data-state=consent]', { timeout: 20000 });
     assert(sql(`select count(*) from public.ai_consents where user_id = '${studentId}'`) === '0', 'consent not withdrawn');
-    // read-only stops it
-    sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);
-    try {
-      await page.reload();
-      await waitNamed(page, '[data-testid=product-assistant][data-state=readonly] [data-testid=ai-readonly]', { timeout: 20000 });
-    } finally {
-      sql(`update public.subscriptions set expires_at = now() + interval '30 days' where student_id = '${studentId}' and status = 'active'`);
-    }
+    // 13L (owner 2026-11-27): no read-only after expiry — she is back on the free plan and keeps organising
+    await expiredIsFree('#app/home');
     // the database stores no request or answer (numbers only)
     assert(sql(`select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'ai_usage' and column_name ~ '(prompt|answer|content|text|body)'`) === '0', 'a prompt column');
     assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
@@ -6087,37 +5873,78 @@ await test('12A size (record only, Q-129 b): JavaScript downloaded on the first 
   } finally { await ctx.close(); }
 });
 
-await test('Student: expiry → read-only for 72 h, then locked (server clock), nothing deleted', async () => {
+await test('Free plan and "take days off" (13L): the owner sets the free limits (validation, audited) and the website reads them; on a running subscription "take days off" needs a reason, moves the end, is written in the history and the audit, outside the income', async () => {
+  const o = await ownerPage();
+  try {
+    // ---- the free plan's limits
+    await go(o.page, '#admin/pricing');
+    await waitNamed(o.page, '[data-testid=free-card] [data-testid=free-storageMb]', { timeout: 20000 });
+    assert(await o.page.locator('[data-testid=free-students]').count() === 1, 'the number of free students is missing');
+    await o.page.fill('[data-testid=free-storageMb]', '49');
+    await o.page.click('[data-testid=free-save]');
+    await o.page.waitForSelector('[data-testid=free-card] [aria-invalid=true]', { timeout: 10000 });
+    assert(sql(`select free_storage_mb from public.platform_settings where id = 1`) === '200', 'an invalid limit was saved');
+    await o.page.fill('[data-testid=free-storageMb]', '300');
+    await o.page.fill('[data-testid=free-fileMb]', '20');
+    await o.page.fill('[data-testid=free-aiUses]', '5');
+    await o.page.click('[data-testid=free-save]');
+    await waitSql(`select free_storage_mb || '|' || free_file_mb || '|' || free_ai_uses from public.platform_settings where id = 1`, '300|20|5', 'free limits not saved');
+    assert(sql(`select count(*) from public.audit_log where action = 'settings.free'`) === '1', 'the free limits are not audited');
+    const pub = JSON.parse(sql(`select public.public_pricing() -> 'free'`));
+    assert(pub.storage_mb === 300 && pub.file_mb === 20 && pub.ai_uses === 5, `the website reads ${JSON.stringify(pub)}`);
+    sql(`update public.platform_settings set free_storage_mb = 200, free_file_mb = 10, free_ai_uses = 3 where id = 1`);
+    // ---- take days off (her subscription runs 30 days here)
+    const subId = sql(`select id from public.subscriptions where student_id = '${studentId}' and status = 'active'`);
+    const end0 = sql(`select extract(epoch from expires_at)::bigint from public.subscriptions where id = '${subId}'`);
+    const income0 = sql(`select count(*) from public.subscription_events where subscription_id = '${subId}' and amount is not null`);
+    await go(o.page, '#admin/subscriptions');
+    await waitNamed(o.page, `[data-manage="${subId}"]`, { timeout: 20000 });
+    await o.page.click(`[data-manage="${subId}"]`);
+    await waitNamed(o.page, '[data-testid=sub-manage] [data-testid=sub-reduce-open]', { timeout: 20000 });
+    await o.page.click('[data-testid=sub-reduce-open]');
+    await o.page.fill('[data-testid=sub-reduce-days]', '3');
+    await o.page.click('[data-testid=sub-reduce-confirm]');
+    await o.page.waitForSelector('[data-testid=sub-reduce] [aria-invalid=true]', { timeout: 10000 });
+    assert(sql(`select extract(epoch from expires_at)::bigint from public.subscriptions where id = '${subId}'`) === end0, 'days taken off without a reason');
+    await o.page.fill('[data-testid=sub-reduce-note]', 'تمديد بالخطأ');
+    await o.page.waitForSelector('[data-testid=sub-reduce-preview]');
+    await o.page.click('[data-testid=sub-reduce-confirm]');
+    await waitSql(`select (${end0} - extract(epoch from expires_at)::bigint) from public.subscriptions where id = '${subId}'`, String(3 * 86400), '3 days not taken off');
+    assert(sql(`select count(*) from public.subscription_events where subscription_id = '${subId}' and action = 'reduce' and note = 'تمديد بالخطأ'`) === '1', 'not in the history');
+    assert(sql(`select count(*) from public.audit_log where action = 'sub.reduce' and target_id = '${subId}'`) === '1', 'not audited');
+    assert(sql(`select count(*) from public.subscription_events where subscription_id = '${subId}' and amount is not null`) === income0, 'it entered the income');
+    assert(sql(`select private.access_state('${studentId}')`) === 'active', 'still active with days left');
+    // the student's page offers it too
+    await go(o.page, `#admin/students/${studentId}`);
+    await waitNamed(o.page, '[data-testid=sub-reduce-open]', { timeout: 20000 });
+    sql(`update public.subscriptions set expires_at = now() + interval '30 days' where id = '${subId}'`);
+  } finally { await o.ctx.close(); }
+});
+
+await test('Student (13L): expiry → the free plan (server clock), never read-only or locked — she keeps writing and exporting, nothing deleted', async () => {
   sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`); // Phase 3A: no cascade from an earlier failure
   sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);
   const { page, ctx } = await newPage();
   await login(page, STUDENT);
   await page.waitForFunction(() => location.hash === '#account');
-  await page.waitForSelector('#page-title');
-  assert((await title(page)) === tr('auth.account.readOnly.title'), `title: ${await title(page)}`);
+  await page.waitForSelector('[data-testid=product-account][data-screen=app] [data-testid=account-subscription][data-free=true]', { timeout: 20000 });
   assert(await page.locator('.acct-demo').count() === 0, 'sample items shown');
-  assert(await page.locator('[data-testid=product-account][data-screen=readOnly] [data-testid=account-subscription] [role=progressbar]').count() === 1, 'the read-only window bar is missing');
-  assert(sql(`select private.access_state('${studentId}')`) === 'read_only', 'server state not read_only');
-  // Phase 11C (Q-92 a): the export still works in the read-only hours …
+  assert(sql(`select private.access_state('${studentId}')`) === 'free', 'server state not free after expiry');
+  // Phase 11C (Q-92 a) / 13L: the export works on the free plan
   await go(page, '#app/settings/export');
   await waitNamed(page, '[data-testid=export-prepare]', { timeout: 20000 });
   await page.click('[data-testid=export-prepare]');
   await waitNamed(page, '[data-testid=export-ready]', { timeout: 60000 });
-  await go(page, '#account');
-  await page.waitForSelector('#page-title');
+  // 73 hours later (the old "locked" time): still free, the app still opens
   sql(`update public.subscriptions set expires_at = now() - interval '73 hours' where student_id = '${studentId}' and status = 'active'`);
-  await page.reload();
-  await page.waitForSelector('#page-title');
-  assert((await title(page)) === tr('auth.account.locked.title'), `title: ${await title(page)}`);
-  assert(sql(`select private.access_state('${studentId}')`) === 'locked', 'server state not locked');
-  // … and not after them: the app is closed, and the server refuses the export itself
-  await go(page, '#app/settings/export');
-  await page.waitForTimeout(1500);
-  assert(await page.locator('[data-testid=export-prepare], [data-testid=export-ready], [data-testid=export-page]').count() === 0, 'export offered to a locked account');
+  assert(sql(`select private.access_state('${studentId}')`) === 'free', 'server state not free after 72 hours');
+  await go(page, '#app/tasks');
+  await page.waitForSelector('#main', { timeout: 20000 });
+  assert(await page.locator('[data-testid=app-gate]').count() === 0, 'the gate is shown after 72 hours');
+  assert(sql(`select count(*) from public.student_preferences where user_id = '${studentId}'`) === '1', 'data deleted');
   await go(page, '#account');
   await page.waitForSelector('#page-title');
-  assert(sql(`select count(*) from public.student_preferences where user_id = '${studentId}'`) === '1', 'data deleted');
-  await page.screenshot({ path: `${SHOTS}/10-locked.png` });
+  await page.screenshot({ path: `${SHOTS}/10-expired-free.png` });
   await ctx.close();
 });
 
@@ -6175,7 +6002,7 @@ await test('Accessibility (axe): no serious or critical violations on the main p
   await login(s2.page, STUDENT, 'New-pass-2026');
   await s2.page.waitForFunction(() => location.hash === '#account');
   await s2.page.waitForSelector('#page-title');
-  await scan(s2.page, 'student-account-locked');
+  await scan(s2.page, 'student-account-free');
   await s2.ctx.close();
   fs.writeFileSync('reports/product/axe.json', JSON.stringify(found, null, 2));
   for (const v of found) console.log(`      [${v.impact}] ${v.screen}: ${v.id} ×${v.n} (${v.sample})`);
@@ -6263,19 +6090,19 @@ await test('Account deletion by the administration (11H): the owner starts a req
   }
 });
 
-await test('Account deletion (11D): a locked student still reaches "my data" and asks — nothing is deleted; cancels, asks again; the owner sees the request but cannot approve inside the 14 days; after them the owner approves by typing the e-mail → every academic row, ticket and file of the student is gone, the account card names nobody, sign-in is refused, the subscription and the audit trail stay, and no other account lost anything; axe', async () => {
+await test('Account deletion (11D): an expired student (free, 13L) still reaches "my data" and asks — nothing is deleted; cancels, asks again; the owner sees the request but cannot approve inside the 14 days; after them the owner approves by typing the e-mail → every academic row, ticket and file of the student is gone, the account card names nobody, sign-in is refused, the subscription and the audit trail stay, and no other account lost anything; axe', async () => {
   const NEW_PASS = 'New-pass-2026'; // set by the password-reset test
   const rowsOf = (id) => Number(sql(`select coalesce(sum((xpath('/row/c/text()', query_to_xml(format('select count(*) as c from public.%I where owner = %L', t, '${id}'), false, true, '')))[1]::text::bigint), 0) from unnest(private.academic_tables()) t`));
   const objectsOf = (id) => Number(sql(`select count(*) from storage.objects where bucket_id in ('library', 'avatars', 'tickets') and name like '${id}/%'`));
   const before = { rows: rowsOf(studentId), objects: objectsOf(studentId), otherObjects: Number(sql(`select count(*) from storage.objects where name not like '${studentId}/%'`)),
     others: Number(sql(`select count(*) from public.profiles where id <> '${studentId}'`)), subs: sql(`select count(*) from public.subscriptions where student_id = '${studentId}'`) };
   assert(before.rows > 20, `the student has too little content to make this test meaningful (${before.rows} rows)`);
-  assert(sql(`select private.access_state('${studentId}')`) === 'locked', 'expected the student to be locked at this point');
+  assert(sql(`select private.access_state('${studentId}')`) === 'free', 'expected the student to be on the free plan (expired) at this point');
   const s = await newPage();
   const found = [];
   let o;
   try {
-    // the student, in the locked state: the account page leads to "my data"
+    // the student, expired (free): the account page leads to "my data"
     await login(s.page, STUDENT, NEW_PASS);
     await s.page.waitForFunction(() => location.hash === '#account');
     await waitNamed(s.page, '[data-testid=to-my-data]', { timeout: 20000 });
