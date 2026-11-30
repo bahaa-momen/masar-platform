@@ -5954,6 +5954,121 @@ await test('Student (13L): expiry → the free plan (server clock), never read-o
 });
 
 // ------------------------------------------------------------------ password reset
+await test('13M-1 free plan v2: above the course limit the free student sees "choose your running courses"; the owner switches the free plan off (confirm, 3 days, audited) → the free student sees when it stops; after it she is read-only with no end date (banner, account card, the database refuses writes, nothing deleted); one student allowed while it is off; switched on again at once; axe', async () => {
+  const o = await ownerPage();
+  let s = null;
+  const notes = [];
+  // restore her subscription's end exactly as it was (later tests expect her state unchanged)
+  const end0 = sql(`select coalesce(max(expires_at)::text, '') from public.subscriptions where student_id = '${studentId}' and status = 'active'`);
+  try {
+    sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);
+    assert(sql(`select private.access_state('${studentId}')`) === 'free', 'not free after expiry');
+    const running = Number(sql(`select private.running_courses('${studentId}')`));
+    s = await newPage();
+    await login(s.page, STUDENT);
+    await s.page.waitForFunction(() => location.hash === '#account');
+    if (running >= 2) {
+      sql(`update public.platform_settings set free_course_limit = ${running - 1} where id = 1`);
+      await go(s.page, '#app/home');
+      await s.page.waitForSelector('[data-testid=free-courses-over]', { timeout: 20000 });
+      notes.push(`over-limit banner at ${running} of ${running - 1}`);
+      sql(`update public.platform_settings set free_course_limit = 20 where id = 1`);
+    } else notes.push(`(${running} running course: the over-limit banner is covered by the database tests)`);
+    // ---- the owner switches it off
+    await go(o.page, '#admin/pricing');
+    await waitNamed(o.page, '[data-testid=free-card] [data-testid=free-turn-off]', { timeout: 20000 });
+    await o.page.click('[data-testid=free-turn-off]');
+    await o.page.waitForSelector('[data-testid=free-off-confirm]', { timeout: 10000 });
+    await o.page.click('[data-testid=free-off-confirm]');
+    await waitSql(`select (free_off_at between now() + interval '71 hours' and now() + interval '73 hours')::text from public.platform_settings where id = 1`, 'true', 'switched off in 3 days');
+    await o.page.waitForSelector('[data-testid=free-switch-state][data-state=ending]', { timeout: 10000 });
+    assert(sql(`select count(*) from public.audit_log where action = 'settings.free_switch'`) >= '1', 'the switch is not audited');
+    await go(s.page, '#app/home');
+    await s.page.waitForSelector('[data-testid=free-ending]', { timeout: 20000 });
+    // 13M-3: beside the upgrade button, «why isn't it entirely free» opens its three points
+    await s.page.click('[data-testid=free-ending] [data-testid=why-paid]');
+    await s.page.waitForSelector('[data-testid=why-paid-dialog] li:nth-child(3)', { timeout: 10000 });
+    await s.page.click('[data-testid=why-paid-close]');
+    // ---- the 3 days pass
+    sql(`update public.platform_settings set free_off_at = now() - interval '1 minute' where id = 1`);
+    const before = sql(`select count(*) from public.courses where owner = '${studentId}'`);
+    assert(sql(`select private.access_state('${studentId}')`) === 'read_only', 'not read-only after the free plan stopped');
+    await s.page.reload();
+    await go(s.page, '#app/home');
+    await s.page.waitForSelector('[data-testid=free-closed]', { timeout: 20000 });
+    const canWrite = sql(`set role authenticated; select set_config('request.jwt.claims', '{"sub":"${studentId}","role":"authenticated"}', false); select private.can_write_content()`).split('\n').filter(Boolean).pop();
+    assert(canWrite === 'f', 'the database still lets her write');
+    await go(s.page, '#account');
+    await s.page.waitForSelector('[data-testid=account-subscription][data-closed=true]', { timeout: 20000 });
+    assert(await s.page.locator('.acct-remaining').count() === 0, 'a 72-hour countdown on a closed account');
+    assert(sql(`select count(*) from public.courses where owner = '${studentId}'`) === before, 'something was deleted');
+    // ---- one student allowed while it is off
+    await go(o.page, `#admin/students/${studentId}`);
+    await waitNamed(o.page, '[data-testid=student-free]', { timeout: 20000 });
+    await o.page.locator('[data-testid=student-free] input[type=radio][value=allow]').check({ force: true });
+    await o.page.click('[data-testid=student-free-save]');
+    await waitSql(`select allowed::text from public.free_overrides where student_id = '${studentId}'`, 'true', 'the student is not allowed');
+    assert(sql(`select private.access_state('${studentId}')`) === 'free', 'allowed, but not free');
+    await o.page.waitForSelector('[data-testid=student-free][data-choice=allow][data-state=free]', { timeout: 10000 });
+    // ---- on again, at once
+    await go(o.page, '#admin/pricing');
+    await waitNamed(o.page, '[data-testid=free-card] [data-testid=free-turn-on]', { timeout: 20000 });
+    await o.page.click('[data-testid=free-turn-on]');
+    await waitSql(`select coalesce(free_off_at::text, 'none') from public.platform_settings where id = 1`, 'none', 'not switched on');
+    const found = [];
+    await axeScan(o.page, 'admin pricing (free switch)', found);
+    await axeScan(s.page, 'account closed', found);
+    const bad = found.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    assert(!bad.length, `axe: ${JSON.stringify(bad)}`);
+    return `${notes.join('; ')}; off in 3 days (audited) → warning → read-only, nothing deleted; one student allowed; on again; axe`;
+  } finally {
+    await o.ctx.close();
+    if (s) await s.ctx.close();
+    sql(`update public.platform_settings set free_enabled = true, free_off_at = null, free_course_limit = 20 where id = 1; delete from public.free_overrides`);
+    if (end0) sql(`update public.subscriptions set expires_at = '${end0}' where student_id = '${studentId}' and status = 'active'`);
+  }
+});
+
+await test('13M-2 course cover: the student picks a ready cover by field (saved, shown on the course and its card), then uploads her own picture — the browser makes it small, it becomes a file of her library counted in her storage, and the course shows it; deleting that file brings the ready cover back; axe', async () => {
+  const courseId = sql(`select id from public.courses where owner = '${studentId}' and archived_at is null order by created_at limit 1`);
+  assert(courseId, 'no course to cover');
+  const { page, ctx, logs } = await newPage();
+  try {
+    await login(page, STUDENT);
+    await page.waitForFunction(() => location.hash === '#account');
+    await go(page, `#app/courses/${courseId}`);
+    await waitNamed(page, '[data-testid=course-cover-open]', { timeout: 20000 });
+    await page.click('[data-testid=course-cover-open]');
+    await page.waitForSelector('[data-testid=cover-dialog]', { timeout: 10000 });
+    await page.locator('[data-testid=cover-dialog] input[name=course-cover][value=medicine]').check({ force: true });
+    await page.click('[data-testid=cover-save]');
+    await waitSql(`select cover from public.courses where id = '${courseId}'`, 'medicine', 'the ready cover is not saved');
+    await page.waitForSelector('[data-testid=course-cover][data-cover=medicine]', { timeout: 10000 });
+    // her own picture
+    const used0 = Number(sql(`select coalesce(sum(size_bytes), 0) from public.files where owner = '${studentId}'`));
+    await page.click('[data-testid=course-cover-open]');
+    await page.waitForSelector('[data-testid=cover-dialog]', { timeout: 10000 });
+    await page.setInputFiles('[data-testid=cover-file]', 'public/icons/icon-512.png');
+    await waitSql(`select (cover_file_id is not null)::text from public.courses where id = '${courseId}'`, 'true', 'the picture is not the cover', 20000);
+    const f = sql(`select f.mime_type || '|' || f.status || '|' || f.size_bytes from public.files f join public.courses c on c.cover_file_id = f.id where c.id = '${courseId}'`).split('|');
+    assert(f[0] === 'image/jpeg' && f[1] === 'ready' && Number(f[2]) > 0 && Number(f[2]) <= 600 * 1024, `the cover file: ${f.join('|')}`);
+    assert(Number(sql(`select coalesce(sum(size_bytes), 0) from public.files where owner = '${studentId}'`)) > used0, 'the picture is not counted in her storage');
+    await page.waitForSelector('[data-testid=course-cover][data-cover=photo] img', { timeout: 15000 });
+    const found = [];
+    await axeScan(page, 'course with a cover', found);
+    const bad = found.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    assert(!bad.length, `axe: ${JSON.stringify(bad)}`);
+    // the file is deleted → the pattern again
+    sql(`delete from public.files where id = (select cover_file_id from public.courses where id = '${courseId}')`);
+    assert(sql(`select coalesce(cover_file_id::text, 'none') || '|' || cover from public.courses where id = '${courseId}'`) === 'none|medicine', 'deleting the file left a broken cover');
+    assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+    return 'ready cover saved and shown; own picture → JPEG ≤ 600 KB in her library, counted; deleting it brings the ready cover back; axe';
+  } finally {
+    await ctx.close();
+    sql(`update public.courses set cover = '', cover_file_id = null where id = '${courseId}'`);
+  }
+});
+
 await test('Password reset: neutral answer, e-mail link, new password works, old one does not', async () => {
   const { page, ctx } = await newPage();
   const t0 = Date.now() - 2000;
@@ -6044,118 +6159,6 @@ await test('D-27: first load of the home page (JS+CSS, gzip) within the limits',
 });
 
 // ------------------------------------------------------------------ Phase 11D — runs last: it deletes the main test student for good
-await test('13M-1 free plan v2: above the course limit the free student sees "choose your running courses"; the owner switches the free plan off (confirm, 3 days, audited) → the free student sees when it stops; after it she is read-only with no end date (banner, account card, the database refuses writes, nothing deleted); one student allowed while it is off; switched on again at once; axe', async () => {
-  const o = await ownerPage();
-  let s = null;
-  const notes = [];
-  try {
-    sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);
-    assert(sql(`select private.access_state('${studentId}')`) === 'free', 'not free after expiry');
-    const running = Number(sql(`select private.running_courses('${studentId}')`));
-    s = await newPage();
-    await login(s.page, STUDENT);
-    await s.page.waitForFunction(() => location.hash === '#account');
-    if (running >= 2) {
-      sql(`update public.platform_settings set free_course_limit = ${running - 1} where id = 1`);
-      await go(s.page, '#app/home');
-      await s.page.waitForSelector('[data-testid=free-courses-over]', { timeout: 20000 });
-      notes.push(`over-limit banner at ${running} of ${running - 1}`);
-      sql(`update public.platform_settings set free_course_limit = 20 where id = 1`);
-    } else notes.push(`(${running} running course: the over-limit banner is covered by the database tests)`);
-    // ---- the owner switches it off
-    await go(o.page, '#admin/pricing');
-    await waitNamed(o.page, '[data-testid=free-card] [data-testid=free-turn-off]', { timeout: 20000 });
-    await o.page.click('[data-testid=free-turn-off]');
-    await o.page.waitForSelector('[data-testid=free-off-confirm]', { timeout: 10000 });
-    await o.page.click('[data-testid=free-off-confirm]');
-    await waitSql(`select (free_off_at between now() + interval '71 hours' and now() + interval '73 hours')::text from public.platform_settings where id = 1`, 'true', 'switched off in 3 days');
-    await o.page.waitForSelector('[data-testid=free-switch-state][data-state=ending]', { timeout: 10000 });
-    assert(sql(`select count(*) from public.audit_log where action = 'settings.free_switch'`) >= '1', 'the switch is not audited');
-    await go(s.page, '#app/home');
-    await s.page.waitForSelector('[data-testid=free-ending]', { timeout: 20000 });
-    // 13M-3: beside the upgrade button, «why isn't it entirely free» opens its three points
-    await s.page.click('[data-testid=free-ending] [data-testid=why-paid]');
-    await s.page.waitForSelector('[data-testid=why-paid-dialog] li:nth-child(3)', { timeout: 10000 });
-    await s.page.click('[data-testid=why-paid-close]');
-    // ---- the 3 days pass
-    sql(`update public.platform_settings set free_off_at = now() - interval '1 minute' where id = 1`);
-    const before = sql(`select count(*) from public.courses where owner = '${studentId}'`);
-    assert(sql(`select private.access_state('${studentId}')`) === 'read_only', 'not read-only after the free plan stopped');
-    await s.page.reload();
-    await go(s.page, '#app/home');
-    await s.page.waitForSelector('[data-testid=free-closed]', { timeout: 20000 });
-    const canWrite = sql(`set role authenticated; select set_config('request.jwt.claims', '{"sub":"${studentId}","role":"authenticated"}', false); select private.can_write_content()`).split('\n').filter(Boolean).pop();
-    assert(canWrite === 'f', 'the database still lets her write');
-    await go(s.page, '#account');
-    await s.page.waitForSelector('[data-testid=account-subscription][data-closed=true]', { timeout: 20000 });
-    assert(await s.page.locator('.acct-remaining').count() === 0, 'a 72-hour countdown on a closed account');
-    assert(sql(`select count(*) from public.courses where owner = '${studentId}'`) === before, 'something was deleted');
-    // ---- one student allowed while it is off
-    await go(o.page, `#admin/students/${studentId}`);
-    await waitNamed(o.page, '[data-testid=student-free]', { timeout: 20000 });
-    await o.page.locator('[data-testid=student-free] input[type=radio][value=allow]').check({ force: true });
-    await o.page.click('[data-testid=student-free-save]');
-    await waitSql(`select allowed::text from public.free_overrides where student_id = '${studentId}'`, 'true', 'the student is not allowed');
-    assert(sql(`select private.access_state('${studentId}')`) === 'free', 'allowed, but not free');
-    await o.page.waitForSelector('[data-testid=student-free][data-choice=allow][data-state=free]', { timeout: 10000 });
-    // ---- on again, at once
-    await go(o.page, '#admin/pricing');
-    await waitNamed(o.page, '[data-testid=free-card] [data-testid=free-turn-on]', { timeout: 20000 });
-    await o.page.click('[data-testid=free-turn-on]');
-    await waitSql(`select coalesce(free_off_at::text, 'none') from public.platform_settings where id = 1`, 'none', 'not switched on');
-    const found = [];
-    await axeScan(o.page, 'admin pricing (free switch)', found);
-    await axeScan(s.page, 'account closed', found);
-    const bad = found.filter((v) => v.impact === 'serious' || v.impact === 'critical');
-    assert(!bad.length, `axe: ${JSON.stringify(bad)}`);
-    return `${notes.join('; ')}; off in 3 days (audited) → warning → read-only, nothing deleted; one student allowed; on again; axe`;
-  } finally {
-    await o.ctx.close();
-    if (s) await s.ctx.close();
-    sql(`update public.platform_settings set free_enabled = true, free_off_at = null, free_course_limit = 20 where id = 1; delete from public.free_overrides; update public.subscriptions set expires_at = now() + interval '30 days' where student_id = '${studentId}' and status = 'active'`);
-  }
-});
-
-await test('13M-2 course cover: the student picks a ready cover by field (saved, shown on the course and its card), then uploads her own picture — the browser makes it small, it becomes a file of her library counted in her storage, and the course shows it; deleting that file brings the ready cover back; axe', async () => {
-  const courseId = sql(`select id from public.courses where owner = '${studentId}' and archived_at is null order by created_at limit 1`);
-  assert(courseId, 'no course to cover');
-  const { page, ctx, logs } = await newPage();
-  try {
-    await login(page, STUDENT);
-    await page.waitForFunction(() => location.hash === '#account');
-    await go(page, `#app/courses/${courseId}`);
-    await waitNamed(page, '[data-testid=course-cover-open]', { timeout: 20000 });
-    await page.click('[data-testid=course-cover-open]');
-    await page.waitForSelector('[data-testid=cover-dialog]', { timeout: 10000 });
-    await page.locator('[data-testid=cover-dialog] input[name=course-cover][value=medicine]').check({ force: true });
-    await page.click('[data-testid=cover-save]');
-    await waitSql(`select cover from public.courses where id = '${courseId}'`, 'medicine', 'the ready cover is not saved');
-    await page.waitForSelector('[data-testid=course-cover][data-cover=medicine]', { timeout: 10000 });
-    // her own picture
-    const used0 = Number(sql(`select coalesce(sum(size_bytes), 0) from public.files where owner = '${studentId}'`));
-    await page.click('[data-testid=course-cover-open]');
-    await page.waitForSelector('[data-testid=cover-dialog]', { timeout: 10000 });
-    await page.setInputFiles('[data-testid=cover-file]', 'public/icons/icon-512.png');
-    await waitSql(`select (cover_file_id is not null)::text from public.courses where id = '${courseId}'`, 'true', 'the picture is not the cover', 20000);
-    const f = sql(`select f.mime_type || '|' || f.status || '|' || f.size_bytes from public.files f join public.courses c on c.cover_file_id = f.id where c.id = '${courseId}'`).split('|');
-    assert(f[0] === 'image/jpeg' && f[1] === 'ready' && Number(f[2]) > 0 && Number(f[2]) <= 600 * 1024, `the cover file: ${f.join('|')}`);
-    assert(Number(sql(`select coalesce(sum(size_bytes), 0) from public.files where owner = '${studentId}'`)) > used0, 'the picture is not counted in her storage');
-    await page.waitForSelector('[data-testid=course-cover][data-cover=photo] img', { timeout: 15000 });
-    const found = [];
-    await axeScan(page, 'course with a cover', found);
-    const bad = found.filter((v) => v.impact === 'serious' || v.impact === 'critical');
-    assert(!bad.length, `axe: ${JSON.stringify(bad)}`);
-    // the file is deleted → the pattern again
-    sql(`delete from public.files where id = (select cover_file_id from public.courses where id = '${courseId}')`);
-    assert(sql(`select coalesce(cover_file_id::text, 'none') || '|' || cover from public.courses where id = '${courseId}'`) === 'none|medicine', 'deleting the file left a broken cover');
-    assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
-    return 'ready cover saved and shown; own picture → JPEG ≤ 600 KB in her library, counted; deleting it brings the ready cover back; axe';
-  } finally {
-    await ctx.close();
-    sql(`update public.courses set cover = '', cover_file_id = null where id = '${courseId}'`);
-  }
-});
-
 await test('Account deletion by the administration (11H): the owner starts a request for the student with a reason → the student sees it (bell + my data) and nothing is deleted; the owner rejects it with a reason → the student sees the rejection and may ask again; all in the audit log; axe', async () => {
   const NEW_PASS = 'New-pass-2026';
   const rows0 = sql(`select count(*) from public.tasks where owner = '${studentId}'`);
