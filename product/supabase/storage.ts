@@ -35,3 +35,18 @@ export async function getText(url: string): Promise<string | null> {
     return res.ok ? await res.text() : null;
   } catch { return null; }
 }
+
+/**
+ * 13N-A — the assistant's answer as it is written: a POST to an Edge Function whose reply is read piece
+ * by piece (the SDK's functions.invoke waits for the whole reply). Kept here with the other network code
+ * (static check P-7b). Authorization is the student's own session token. Null = unreachable / stopped.
+ */
+export async function postFunction(name: string, body: unknown, token: string, signal?: AbortSignal): Promise<Response | null> {
+  try {
+    return await fetch(`${supabaseUrl.replace(/\/+$/, '')}/functions/v1/${encodeURIComponent(name)}`, {
+      method: 'POST', signal,
+      headers: { apikey: supabasePublishableKey, Authorization: `Bearer ${token || supabasePublishableKey}`, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  } catch { return null; }
+}

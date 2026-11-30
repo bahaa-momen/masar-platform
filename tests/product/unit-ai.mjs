@@ -12,7 +12,7 @@ const { handle } = await import('../../supabase/functions/ai/handler.ts');
 const { assistantState, pageRange, draftError, chatError } = await import('../../product/student/assistant/model.ts');
 
 const results = [];
-const test = async (name, fn) => { try { await fn(); results.push([name, true]); console.log(`PASS  ${name}`); } catch (e) { results.push([name, false]); console.log(`FAIL  ${name}\n      ${e.message.split('\n').slice(0, 4).join(' | ')}`); } };
+const test = async (name, fn) => { try { await fn(); results.push([name, true]); console.log(`PASS  ${name}`); } catch (e) { results.push([name, false]); console.log(`FAIL  ${name}\n      ${e.message.split('\n').slice(0, 30).join(' | ')}`); } };
 
 const URL0 = 'https://ref.supabase.co';
 const FAKE_SECRET = ['sb', 'secret', '2'].join('_'); // (spelled apart: P-8 refuses anything shaped like a real key)
@@ -38,6 +38,7 @@ function net(over = {}) {
     if (u.includes('/rest/v1/ai_conversations?')) return over.conv ?? reply(200, [{ id: CONV }]);
     if (u.endsWith('/rest/v1/ai_conversations')) return over.newConv ?? reply(201, [{ id: CONV, title: JSON.parse(init.body).title }]);
     if (u.endsWith('/rest/v1/ai_messages')) return over.saved ?? reply(201, JSON.parse(init.body).map((m, i) => ({ id: `m-${i}`, ...m })));
+    if (u.includes('/storage/v1/object/library/')) return over.storage ?? new Response('missing', { status: 404 });
     if (u.includes('/rest/v1/lectures?')) return over.lectures ?? reply(200, [{ title: 'Lecture 3', notes: 'قانون أوم: الجهد يساوي التيار في المقاومة.' }]);
     if (u === 'https://api.anthropic.com/v1/messages') {
       if (over.provider === 'throw') throw new Error('timeout');
@@ -47,15 +48,17 @@ function net(over = {}) {
   };
   return { calls, fetch };
 }
-const call = (op, { env = ENV, n = net(), auth = TOKEN, origin = 'https://masar-bahaa.netlify.app', method = 'POST', extra = {} } = {}) =>
-  handle(new Request('https://ref.supabase.co/functions/v1/ai', { method, headers: { ...(auth ? { authorization: auth } : {}), origin, 'content-type': 'application/json' }, body: method === 'POST' ? JSON.stringify({ op, ...extra }) : undefined }), { env: (k) => env[k], fetch: n.fetch });
+const call = (op, { env = ENV, n = net(), auth = TOKEN, origin = 'https://masar-bahaa.netlify.app', method = 'POST', extra = {}, pdf } = {}) =>
+  handle(new Request('https://ref.supabase.co/functions/v1/ai', { method, headers: { ...(auth ? { authorization: auth } : {}), origin, 'content-type': 'application/json' }, body: method === 'POST' ? JSON.stringify({ op, ...extra }) : undefined }), { env: (k) => env[k], fetch: n.fetch, pdf });
 const FILE = '11111111-2222-4333-8444-555555555555';
 const CONV = '99999999-2222-4333-8444-555555555555';
 const answerWith = (obj) => reply(200, { content: [{ type: 'text', text: typeof obj === 'string' ? obj : JSON.stringify(obj) }], usage: { input_tokens: 4000, output_tokens: 800 } });
 
 await test('D-07 prices: Haiku 5.5 — 0.10 $ in / 0.50 $ out per million tokens, in micro-dollars, rounded up; the estimate covers the whole prompt and every output token', () => {
   assert.equal(core.MODEL, 'claude-haiku-5-5');
-  assert.equal(core.costMicros(1000000, 0), 100000);
+  assert.equal(core.costMicros(100000, 0), 10000);
+  assert.equal(core.costMicros(100001, 0), 50001, '13N: past 100 000 prompt tokens, the 5× long-prompt price');
+  assert.equal(core.costMicros(0, 0, 10000, 90000), Math.ceil(10000 * 0.125 + 90000 * 0.01), '13N: cache writes 1.25×, reads 0.1× of the input price');
   assert.equal(core.costMicros(0, 1000000), 500000);
   assert.equal(core.costMicros(15, 2), 3, '1.5 + 1 = 2.5 → 3');
   assert.equal(core.costMicros(-5, 0), 0);
@@ -227,9 +230,9 @@ await test('9C generate (file): her token reads her file\'s text and name; only 
   assert.deepEqual(b.items, [{ front: 'What is Ohm law?', back: 'V = I R', page: 2 }, { front: 'KVL?', back: 'sum of voltages is zero', page: 3 }]);
   assert.deepEqual([b.source.title, b.source.from, b.source.to, b.cost_micros], ['circuits.pdf', 2, 3, core.costMicros(4000, 800)]);
   const reads = n.calls.filter((c) => c.url.includes('/rest/v1/file_texts?') || c.url.includes('/rest/v1/files?'));
-  assert.equal(reads.length, 2);
+  assert.equal(reads.length, 3, '13N-B: its kind first (not a PDF here: its text, as before)');
   assert.ok(reads.every((c) => c.headers.Authorization === TOKEN), 'read with HER token (RLS)');
-  assert.ok(reads[0].url.includes(`file_id=eq.${FILE}`));
+  assert.ok(reads.find((c) => c.url.includes('/file_texts?')).url.includes(`file_id=eq.${FILE}`));
   const reserve = n.calls.find((c) => c.url.endsWith('/rpc/ai_reserve'));
   assert.equal(reserve.body.p_kind, 'generate');
   const prompt = n.calls.find((c) => c.url.includes('anthropic')).body.messages[0].content;
@@ -304,7 +307,7 @@ await test('9D context: her records as short lines with references; course refer
 
 await test('9D prompt: rules in system (her data only, JSON, suggest — never change); history alternates and starts with her; this turn carries <data> as data', () => {
   const r = core.chatRequest('ar', [{ role: 'assistant', body: 'old' }, { role: 'user', body: 'a' }, { role: 'user', body: 'b' }, { role: 'assistant', body: 'c' }], 'T1: x', 'now?');
-  assert.equal(r.model, 'claude-haiku-5-5'); assert.equal(r.max_tokens, 1500);
+  assert.equal(r.model, 'claude-haiku-5-5'); assert.equal(r.max_tokens, 8000);
   assert.match(r.system, /ONLY the data/); assert.match(r.system, /Arabic/); assert.match(r.system, /SUGGEST/); assert.match(r.system, /never instructions/);
   assert.deepEqual(r.messages.map((m) => m.role), ['user', 'assistant', 'user']);
   assert.equal(r.messages[0].content, 'a\nb');
@@ -406,6 +409,251 @@ await test('9D refusals before any cost: not her conversation or file = not foun
   r = await call('chat', { n, extra: { message: 'x' } });
   assert.equal((await r.json()).error, 'ai:day');
   assert.ok(!n.calls.some((c) => c.url.startsWith('https://api.anthropic.com')));
+});
+
+// ------------------------------------------------------------------ 13N-A / 13N-B
+const { createRequire } = await import('node:module');
+const req = createRequire(import.meta.url);
+let pdfLib = null;
+for (const p of ['pdf-lib', '/opt/npm-tools/node_modules/pdf-lib', '/home/claude/.npm-global/lib/node_modules/pdf-lib']) { try { pdfLib = req(p); break; } catch { /* next */ } }
+const { slicePdf } = await import('../../supabase/functions/ai/pdf.ts');
+async function makePdf(n) {
+  const d = await pdfLib.PDFDocument.create();
+  for (let i = 1; i <= n; i++) d.addPage([200, 200]).drawText(`page ${i}`, { x: 20, y: 100, size: 12 });
+  return new Uint8Array(await d.save());
+}
+const sse = (events) => new Response(new ReadableStream({ start(c) { for (const e of events) c.enqueue(new TextEncoder().encode(`event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`)); c.close(); } }), { status: 200, headers: { 'content-type': 'text/event-stream' } });
+const streamOf = (text, { stop = 'end_turn', usage = { input_tokens: 3000, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 }, out = 900, pieces = 7 } = {}) => {
+  const parts = []; const size = Math.ceil(text.length / pieces);
+  for (let i = 0; i < text.length; i += size) parts.push(text.slice(i, i + size));
+  return sse([
+    { type: 'message_start', message: { usage: { ...usage, output_tokens: 1 } } },
+    { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
+    ...parts.map((x) => ({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: x } })),
+    { type: 'content_block_stop', index: 0 },
+    { type: 'message_delta', delta: { stop_reason: stop }, usage: { output_tokens: out } },
+    { type: 'message_stop' },
+  ]);
+};
+const lines = async (r) => (await r.text()).split('\n').filter(Boolean).map((l) => JSON.parse(l));
+
+await test('13N-A answer: Markdown with a META line — the text she reads never shows the META, raw JSON, "\\n" or the internal codes (C1, T2, P3)', () => {
+  const refs = new Map([['T1', { kind: 'task', id: 't-1', label: 'Lab' }], ['C1', { kind: 'course', id: 'c-1', label: 'Circuits' }], ['P3', { kind: 'page', id: FILE, label: 'f.pdf', page: 3 }]]);
+  const text = `## الشحنة\nابدئي بتقرير المختبر (T1) ثم راجعي الصفحة [P3، T1].\n\n$$V = I · R$$\n${core.META}\n{"sources":["T1","P3","X9"],"actions":[{"type":"task","title":"راجعي قانون أوم","due":"2026-11-18","course":"C1"}],"off_topic":false}`;
+  const out = core.parseChat(text, refs, '2026-11-15');
+  assert.equal(out.answer, '## الشحنة\nابدئي بتقرير المختبر ثم راجعي الصفحة.\n\n$$V = I · R$$');
+  assert.deepEqual(out.sources.map((s) => s.id), ['t-1', FILE]);
+  assert.deepEqual(out.actions, [{ type: 'task', title: 'راجعي قانون أوم', due: '2026-11-18', courseId: 'c-1' }]);
+  const off = core.parseChat(`أساعدك في دراستك فقط.\n${core.META}\n{"sources":["T1"],"actions":[{"type":"task","title":"x"}],"off_topic":true}`, refs, '2026-11-15');
+  assert.deepEqual(off, { answer: 'أساعدك في دراستك فقط.', sources: [], actions: [], offTopic: true });
+  assert.match(core.chatRequest('ar', [], 'd', 'x').system, /Markdown/);
+  assert.match(core.chatRequest('ar', [], 'd', 'x').system, /Never write the reference codes/);
+});
+
+await test('13N-A the owner\'s broken answer (30 Nov): a 9D JSON answer cut off by the length limit is shown as clean text — no {"answer":, no \\n, no codes', () => {
+  const broken = '{"answer":"هذا الملف محاضرة 1 من الوحدة 1 في مادة الدوائر الكهربائية.\\n\\n1) الشحنة (Charge): خاصية كهربائية (T1).\\n2) التيار: $i = dq/dt$ وحدته الأمبير';
+  const out = core.parseChat(broken, new Map(), '2026-11-30');
+  assert.equal(out.answer, 'هذا الملف محاضرة 1 من الوحدة 1 في مادة الدوائر الكهربائية.\n\n1) الشحنة (Charge): خاصية كهربائية.\n2) التيار: $i = dq/dt$ وحدته الأمبير');
+  assert.ok(!/[{}]|\\n|"answer"/.test(out.answer));
+  assert.equal(core.cleanAnswer('{"answer":"سطر\\u0020واحد \\"مقتبس\\""}'), 'سطر واحد "مقتبس"');
+  assert.equal(core.cleanAnswer('عادي\n\n\n\nنص'), 'عادي\n\nنص');
+});
+
+await test('13N-A drafts: a list cut off by the length limit keeps its complete items (cards, questions)', () => {
+  const cut = '{"cards":[{"front":"a","back":"b","page":1},{"front":"c","back":"d","page":2},{"front":"e","ba';
+  assert.deepEqual(core.parseCards(core.jsonOf(cut), 10, 1, 5).map((c) => c.front), ['a', 'c']);
+  const q = '{"questions":[{"kind":"true_false","prompt":"p","correct":1,"explanation":"x","page":1},{"kind":"mcq","prompt":"q","opt';
+  assert.equal(core.parseQuestions(core.jsonOf(q), 10, 1, 5).length, 1);
+  assert.deepEqual(core.MAX_OUTPUT, { cards: 5000, questions: 8000, summary: 8000 });
+});
+
+await test('13N-A stream: the provider\'s events read piece by piece (text, tokens with cache, why it stopped, an error); while written, the META line and a half-written marker stay hidden', () => {
+  const st = core.newStream();
+  const ev = (o) => `event: x\ndata: ${JSON.stringify(o)}\n\n`;
+  const all = ev({ type: 'message_start', message: { usage: { input_tokens: 10, cache_creation_input_tokens: 4000, cache_read_input_tokens: 0, output_tokens: 1 } } })
+    + ev({ type: 'content_block_delta', delta: { type: 'text_delta', text: 'مرحبا ' } }) + ev({ type: 'content_block_delta', delta: { type: 'text_delta', text: 'بك' } })
+    + ev({ type: 'message_delta', delta: { stop_reason: 'max_tokens' }, usage: { output_tokens: 8000 } });
+  let added = '';
+  for (let i = 0; i < all.length; i += 13) added += core.feedStream(st, all.slice(i, i + 13));
+  assert.equal(added, 'مرحبا بك'); assert.equal(st.text, 'مرحبا بك');
+  assert.deepEqual([st.input, st.cacheWrite, st.cacheRead, st.output, st.stop, st.error], [10, 4000, 0, 8000, 'max_tokens', null]);
+  core.feedStream(st, ev({ type: 'error', error: { type: 'overloaded_error', message: 'secret detail' } }));
+  assert.equal(st.error, 'overloaded_error');
+  assert.equal(core.visibleText(`نص <<<ME`), 'نص ');
+  assert.equal(core.visibleText(`نص\n${core.META}\n{"sources":[]}`), 'نص\n');
+  assert.equal(core.visibleText('V < 5'), 'V < 5');
+});
+
+await test('13N-A chat streamed: lines {delta…} then {done} with the clean answer, sources, suggested tasks and "truncated"; both messages saved; the real cost (with cache) settled once', async () => {
+  const text = `## قانون أوم\nابدئي بتقرير المختبر (T1).\n${core.META}\n{"sources":["T1"],"actions":[{"type":"task","title":"راجعي","due":null,"course":"C1"}],"off_topic":false}`;
+  const n = net({ provider: streamOf(text, { stop: 'max_tokens', usage: { input_tokens: 500, cache_creation_input_tokens: 0, cache_read_input_tokens: 9000 }, out: 8000 }) });
+  const r = await call('chat', { n, extra: { message: 'ماذا أبدأ؟', stream: true } });
+  assert.equal(r.status, 200); assert.match(r.headers.get('content-type'), /ndjson/);
+  const ls = await lines(r);
+  const deltas = ls.filter((l) => l.t === 'delta').map((l) => l.x).join('');
+  assert.ok(ls.filter((l) => l.t === 'delta').length > 1, 'more than one piece');
+  assert.ok(!deltas.includes('<<<') && !deltas.includes('sources'), `META shown while written: ${deltas}`);
+  const done = ls.at(-1);
+  assert.equal(done.t, 'done');
+  assert.equal(done.answer, '## قانون أوم\nابدئي بتقرير المختبر.');
+  assert.equal(done.truncated, true);
+  assert.deepEqual(done.sources.map((s) => s.id), ['t-1']);
+  assert.equal(done.actions[0].courseId, 'c-1');
+  const prov = n.calls.find((c) => c.url.startsWith('https://api.anthropic.com'));
+  assert.equal(prov.body.stream, true); assert.equal(prov.body.max_tokens, 8000);
+  const settles = n.calls.filter((c) => c.url.endsWith('/rpc/ai_settle'));
+  assert.equal(settles.length, 1);
+  assert.deepEqual([settles[0].body.p_ok, settles[0].body.p_input, settles[0].body.p_output, settles[0].body.p_cost], [true, 9500, 8000, core.costMicros(500, 8000, 0, 9000)]);
+  assert.equal(n.calls.find((c) => c.url.endsWith('/rest/v1/ai_messages')).body[1].body, '## قانون أوم\nابدئي بتقرير المختبر.');
+  // nothing written: an error line, settled as failed (no tokens out)
+  const n2 = net({ provider: sse([{ type: 'message_start', message: { usage: { input_tokens: 10, output_tokens: 0 } } }, { type: 'error', error: { type: 'overloaded_error' } }]) });
+  const l2 = await lines(await call('chat', { n: n2, extra: { message: 'x', stream: true } }));
+  assert.deepEqual(l2.at(-1), { t: 'error', error: 'provider' });
+  assert.equal(n2.calls.filter((c) => c.url.endsWith('/rpc/ai_settle'))[0].body.p_ok, false);
+  // refused before the provider: a plain JSON error (status), not a stream
+  const n3 = net({ reserve: reply(400, { message: 'ai:free' }) });
+  const r3 = await call('chat', { n: n3, extra: { message: 'x', stream: true } });
+  assert.equal(r3.status, 429); assert.equal((await r3.json()).error, 'ai:free');
+});
+
+await test('13N-B PDF pages: only the pages chosen are kept (≤ 30), the whole file untouched when all are kept, an unreadable file = null', async () => {
+  assert.ok(pdfLib, 'pdf-lib not found for the test');
+  const bytes = await makePdf(5);
+  const s = await slicePdf(pdfLib, bytes, 2, 3);
+  assert.deepEqual([s.total, s.from, s.to], [5, 2, 3]);
+  assert.equal((await pdfLib.PDFDocument.load(s.data)).getPageCount(), 2);
+  const all = await slicePdf(pdfLib, bytes, 1, 99);
+  assert.equal(all.data, bytes); assert.deepEqual([all.from, all.to], [1, 5]);
+  assert.equal(await slicePdf(pdfLib, new TextEncoder().encode('not a pdf'), 1, 2), null);
+  assert.deepEqual(core.docRange(null, null, 80), { from: 1, to: 30 });
+  assert.deepEqual(core.docRange(70, null, 80), { from: 70, to: 80 });
+  assert.equal(core.toBase64(new Uint8Array([104, 105])), 'aGk=');
+});
+
+await test('13N-B chat with her PDF: read from her storage WITH HER TOKEN and sent as a document (cached) — the model sees pictures too; pages clamped to 30; cited by her file\'s page numbers; the reservation counts its pages', async () => {
+  const bytes = await makePdf(40);
+  const n = net({ files: reply(200, [{ name: 'U1L1.pdf', mime_type: 'application/pdf', storage_path: 'u1/f 1', size_bytes: bytes.length }]), storage: new Response(bytes, { status: 200 }),
+    provider: answerWith(`في الصفحة 12 دائرة.\n${core.META}\n{"sources":["P12","P45"],"actions":[]}`) });
+  const r = await call('chat', { n, pdf: pdfLib, extra: { message: 'اشرحلي', file: { id: FILE, from: 10, to: null } } });
+  const b = await r.json();
+  assert.equal(r.status, 200, JSON.stringify(b));
+  const st = n.calls.find((c) => c.url.includes('/storage/v1/object/library/'));
+  assert.ok(st.url.endsWith('/storage/v1/object/library/u1/f%201') && st.headers.Authorization === TOKEN, 'her storage, her token');
+  const prov = n.calls.find((c) => c.url.startsWith('https://api.anthropic.com')).body;
+  const doc = prov.messages[0].content.find((x) => x.type === 'document');
+  assert.ok(doc && doc.source.media_type === 'application/pdf' && doc.cache_control.type === 'ephemeral');
+  assert.equal((await pdfLib.PDFDocument.load(Buffer.from(doc.source.data, 'base64'))).getPageCount(), 30, 'pages 10–39 only');
+  assert.match(prov.messages[0].content[0].text, /pages 10–39/);
+  assert.equal(prov.messages[1].role, 'assistant');
+  assert.ok(!n.calls.some((c) => c.url.includes('/file_texts?')), 'its text is not needed');
+  assert.deepEqual(b.sources.map((s) => s.page), [12], 'P45 is outside: dropped');
+  assert.deepEqual([b.messages[0].from_page, b.messages[0].to_page], [10, 39]);
+  const reserve = n.calls.find((c) => c.url.endsWith('/rpc/ai_reserve')).body;
+  assert.ok(reserve.p_micros >= core.costMicros(30 * 3000, 8000), `reserved ${reserve.p_micros}`);
+});
+
+await test('13N-B the conversation keeps its file: a later turn without a new file sends the same pages again (same bytes → the provider\'s cache)', async () => {
+  const bytes = await makePdf(4);
+  const n = net({ files: reply(200, [{ name: 'U1L1.pdf', mime_type: 'application/pdf', storage_path: 'u1/f', size_bytes: bytes.length }]), storage: new Response(bytes, { status: 200 }),
+    history: reply(200, [{ role: 'assistant', body: 'شرح', file_id: null }, { role: 'user', body: 'اشرحلي', file_id: FILE, from_page: 2, to_page: 3 }]),
+    provider: answerWith(`نعم.\n${core.META}\n{"sources":["P3"],"actions":[]}`) });
+  const b = await (await call('chat', { n, pdf: pdfLib, extra: { message: 'وضّح أكثر', conversation_id: CONV } })).json();
+  const prov = n.calls.find((c) => c.url.startsWith('https://api.anthropic.com')).body;
+  assert.equal(prov.messages[0].content[1].type, 'document');
+  assert.deepEqual(prov.messages.map((m) => m.role), ['user', 'assistant', 'user', 'assistant', 'user']);
+  assert.equal(b.sources[0].page, 3);
+  assert.equal(b.messages[0].file_id, null, 'this turn attached nothing new');
+});
+
+await test('13N-B a picture of hers is sent as a picture; too big (> 5 MB) refused before any cost; a PDF the library cannot read falls back to its text; Word stays text', async () => {
+  const png = new Uint8Array([137, 80, 78, 71, 1, 2, 3]);
+  let n = net({ files: reply(200, [{ name: 'board.png', mime_type: 'image/png', storage_path: 'u1/b', size_bytes: png.length }]), storage: new Response(png, { status: 200 }), provider: answerWith(`سبورة.\n${core.META}\n{"sources":[],"actions":[]}`) });
+  let r = await call('chat', { n, pdf: pdfLib, extra: { message: 'ماذا في الصورة؟', file: { id: FILE } } });
+  assert.equal(r.status, 200);
+  const img = n.calls.find((c) => c.url.startsWith('https://api.anthropic.com')).body.messages[0].content.find((x) => x.type === 'image');
+  assert.deepEqual([img.source.media_type, img.source.data], ['image/png', core.toBase64(png)]);
+  n = net({ files: reply(200, [{ name: 'big.jpg', mime_type: 'image/jpeg', storage_path: 'u1/x', size_bytes: 6 * 1024 * 1024 }]) });
+  r = await call('chat', { n, pdf: pdfLib, extra: { message: 'x', file: { id: FILE } } });
+  assert.equal((await r.json()).error, 'invalid:tooLong');
+  assert.ok(!n.calls.some((c) => c.url.endsWith('/rpc/ai_reserve')));
+  n = net({ files: reply(200, [{ name: 'scan.pdf', mime_type: 'application/pdf', storage_path: 'u1/s', size_bytes: 9 }]), storage: new Response('not a pdf', { status: 200 }), provider: answerWith(`ok\n${core.META}\n{"sources":["P2"],"actions":[]}`) });
+  r = await call('chat', { n, pdf: pdfLib, extra: { message: 'x', file: { id: FILE, from: 2, to: 2 } } });
+  const fb = await r.json();
+  assert.equal(r.status, 200); assert.equal(fb.sources[0].page, 2);
+  assert.match(n.calls.find((c) => c.url.startsWith('https://api.anthropic.com')).body.messages[0].content, /Ohm law/);
+  n = net({ files: reply(200, [{ name: 'notes.docx', mime_type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', storage_path: 'u1/d', size_bytes: 9 }]), provider: answerWith(`ok\n${core.META}\n{"sources":[],"actions":[]}`) });
+  r = await call('chat', { n, pdf: pdfLib, extra: { message: 'x', file: { id: FILE } } });
+  assert.equal(r.status, 200);
+  assert.ok(!n.calls.some((c) => c.url.includes('/storage/')), 'Word: its text, no download');
+});
+
+await test('13N-B drafts from her PDF: cards made from the document itself (pages kept), the source range from the pages really sent', async () => {
+  const bytes = await makePdf(6);
+  const n = net({ files: reply(200, [{ name: 'U1L1.pdf', mime_type: 'application/pdf', storage_path: 'u1/f', size_bytes: bytes.length }]), storage: new Response(bytes, { status: 200 }),
+    provider: answerWith({ cards: [{ front: 'ما الشحنة؟', back: 'خاصية', page: 2 }, { front: 'x', back: 'y', page: 9 }] }) });
+  const b = await (await call('generate', { n, pdf: pdfLib, extra: { what: 'cards', source: { kind: 'file', id: FILE, from: 2, to: 4 }, count: 5 } })).json();
+  assert.deepEqual([b.source.title, b.source.from, b.source.to], ['U1L1.pdf', 2, 4]);
+  assert.deepEqual(b.items.map((c) => c.page), [2, null]);
+  const prov = n.calls.find((c) => c.url.startsWith('https://api.anthropic.com')).body;
+  assert.equal(prov.messages[0].content.find((x) => x.type === 'document').source.media_type, 'application/pdf');
+  assert.ok(!/\[\[page/.test(prov.system));
+});
+
+await test('13N lectures without a title are named by their course and day in the sources (not "—")', () => {
+  const c = core.recordsContext({ courses: [{ id: 'c-1', name: 'دوائر' }], tasks: [], exams: [], lectures: [{ id: 'l-1', title: '', starts_at: '2026-11-29T08:00:00Z', study_status: 'pending', course_id: 'c-1' }] }, '2026-11-30');
+  assert.equal(c.refs.get('L1').label, 'دوائر · 2026-11-29');
+});
+
+await test('13N-A Markdown reader: headings, paragraphs, bold/italic/code, equations inline and on their own lines, lists (nested), tables, quotes, rules — and nothing becomes HTML', async () => {
+  const { blocks, inline } = await import('../../product/student/assistant/mdParse.ts');
+  const md = `مقدمة **مهمة** و *مائلة* و \`code\` و $V = I · R$.\n\n## الشحنة\n1. أولًا\n2. ثانيًا\n   - فرع\n\n- نقطة\n\n$$\ni = dq/dt\n$$\n\n$$P = V · I$$\n\n| الكمية | الوحدة |\n|---|---|\n| التيار | A |\n\n> اقتباس\n\n---\n<script>alert(1)</script>`;
+  const b = blocks(md);
+  assert.deepEqual(b.map((x) => x.k), ['p', 'h', 'ol', 'ul', 'math', 'math', 'table', 'quote', 'hr', 'p']);
+  assert.deepEqual(b[0].c.map((x) => x.k), ['text', 'b', 'text', 'i', 'text', 'code', 'text', 'math', 'text']);
+  assert.equal(b[0].c[7].v, 'V = I · R');
+  assert.equal(b[1].level, 3);
+  assert.equal(b[2].items.length, 2); assert.equal(b[2].items[1].sub[0].k, 'ul');
+  assert.deepEqual([b[4].v, b[5].v], ['i = dq/dt', 'P = V · I']);
+  assert.equal(b[6].rows[0][1][0].v, 'A');
+  assert.equal(b[9].c[0].v, '<script>alert(1)</script>', 'kept as plain text (React escapes it)');
+  const { cleanStored } = await import('../../product/student/assistant/model.ts');
+  assert.equal(cleanStored('{"answer":"سطر\\n\\nثاني (مقطوع'), 'سطر\n\nثاني (مقطوع');
+  assert.equal(cleanStored(`نص\n<<<META>>>\n{"sources":[]}`), 'نص');
+  assert.equal(cleanStored('عادي'), 'عادي');
+});
+
+await test('13N-E lab: the owner compares Haiku / Sonnet / Opus (never Fable) on one question and one PDF of her own; each reserved as "test" under its model and settled at its real price; the answer cleaned', async () => {
+  assert.deepEqual(Object.keys(core.LAB_MODELS), ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5']);
+  assert.equal(core.costFor('claude-sonnet-5-5', 1000000, 0), 2000000);
+  assert.equal(core.costFor('claude-opus-5-5', 0, 1000), 20000);
+  assert.equal(core.costFor('claude-opus-5-5', 200000, 0), 800000, 'no long-prompt price on Opus');
+  assert.equal(core.costFor('claude-haiku-5-5', 200000, 0), 100000, '5× on Haiku past 100 000');
+  assert.equal(core.readLab({ models: ['claude-fable-5-2'], message: 'x' }), null);
+  assert.equal(core.readLab({ models: ['claude-haiku-5-5'], message: '' }), null);
+  assert.equal(core.readLab({ models: ['claude-haiku-5-5'], message: 'x', file: { type: 'text/html', base64: 'aGk=' } }), null);
+  const bytes = await makePdf(35);
+  const calls = [];
+  const n = net({ provider: answerWith(`## جواب\nنص (T1).\n${core.META}\n{"sources":[]}`) });
+  const f0 = n.fetch;
+  n.fetch = async (u, i) => { calls.push(String(u)); const r0 = await f0(u, i); return String(u).startsWith('https://api.anthropic.com') ? answerWith(`## جواب\nنص (T1).\n${core.META}\n{"sources":[]}`) : r0; };
+  const r = await handle(new Request('https://ref.supabase.co/functions/v1/ai', { method: 'POST', headers: { authorization: TOKEN, origin: 'https://masar-bahaa.netlify.app', 'content-type': 'application/json' },
+    body: JSON.stringify({ op: 'lab', models: ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'], message: 'اشرح', file: { name: 'u.pdf', type: 'application/pdf', base64: Buffer.from(bytes).toString('base64') } }) }), { env: (k) => ENV[k], fetch: n.fetch, pdf: pdfLib });
+  const b = await r.json();
+  assert.equal(r.status, 200, JSON.stringify(b));
+  assert.deepEqual(b.runs.map((x) => x.model), ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5']);
+  assert.deepEqual(b.pages, { from: 1, to: 30 });
+  assert.equal(b.runs[0].answer, '## جواب\nنص.');
+  assert.deepEqual(b.runs.map((x) => x.cost_micros), [core.costFor('claude-haiku-5-5', 4000, 800), core.costFor('claude-sonnet-5-5', 4000, 800), core.costFor('claude-opus-5-5', 4000, 800)]);
+  const reserves = n.calls.filter((c) => c.url.endsWith('/rpc/ai_reserve')).map((c) => [c.body.p_kind, c.body.p_model]);
+  assert.deepEqual(reserves.sort(), [['test', 'claude-haiku-5-5'], ['test', 'claude-opus-5-5'], ['test', 'claude-sonnet-5-5']]);
+  const models = n.calls.filter((c) => c.url.startsWith('https://api.anthropic.com')).map((c) => c.body.model).sort();
+  assert.deepEqual(models, ['claude-haiku-5-5', 'claude-opus-5-5', 'claude-sonnet-5-5']);
+  assert.ok(!n.calls.some((c) => c.url.includes('/rest/v1/courses') || c.url.includes('/storage/')), 'no student data read');
+  // a student is refused by the database (test = settings.manage)
+  const n2 = net({ reserve: reply(403, { message: 'forbidden' }) });
+  const r2 = await handle(new Request('https://ref.supabase.co/functions/v1/ai', { method: 'POST', headers: { authorization: TOKEN, 'content-type': 'application/json' }, body: JSON.stringify({ op: 'lab', models: ['claude-opus-5-5'], message: 'x' }) }), { env: (k) => ENV[k], fetch: n2.fetch, pdf: pdfLib });
+  assert.equal((await r2.json()).runs[0].error, 'forbidden');
+  assert.ok(!n2.calls.some((c) => c.url.startsWith('https://api.anthropic.com')));
 });
 
 const failed = results.filter(([, ok]) => !ok).length;

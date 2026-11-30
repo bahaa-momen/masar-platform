@@ -27,6 +27,28 @@ const KNOWN = ['ai:free', 'ai:month', 'ai:day', 'ai:budget', 'ai:consent', 'ai:r
 export const draftError = (code: string): string => (KNOWN.includes(code) ? code.replace(':', '_') : 'other');
 
 /** Phase 9D — the text key of a conversation error (the function's codes, and the page's own). */
-const CHAT_KNOWN = ['ai:free', 'ai:month', 'ai:day', 'ai:budget', 'ai:consent', 'ai:readonly', 'ai:off', 'ai:plan', 'invalid:noText', 'invalid:tooLong', 'invalid:request', 'not_found',
+const CHAT_KNOWN = ['stopped', 'ai:free', 'ai:month', 'ai:day', 'ai:budget', 'ai:consent', 'ai:readonly', 'ai:off', 'ai:plan', 'invalid:noText', 'invalid:tooLong', 'invalid:request', 'not_found',
   'provider', 'provider_timeout', 'not_configured', 'unreachable', 'pages', 'tooLong', 'loadList', 'loadMessages'];
 export const chatError = (code: string): string => (CHAT_KNOWN.includes(code) ? code.replace(':', '_') : 'other');
+
+/**
+ * 13N-A — an answer as saved: older answers (9D) may be a raw JSON object, sometimes cut off; show its
+ * text only (never `{"answer":`, never "\\n" written out, never the META line).
+ */
+export function cleanStored(body: string): string {
+  let t = body;
+  const meta = t.indexOf('<<<META>>>');
+  if (meta >= 0) t = t.slice(0, meta);
+  const m = /^\s*\{\s*"answer"\s*:\s*"/.exec(t);
+  if (!m) return t.trim();
+  let out = '';
+  for (let i = m[0].length; i < t.length; i++) {
+    const ch = t[i];
+    if (ch === '\\' && i + 1 < t.length) { const nx = t[++i]; out += nx === 'n' ? '\n' : nx === 't' ? '\t' : nx; } else if (ch === '"') break; else out += ch;
+  }
+  return out.trim();
+}
+
+/** 13N-B — the files she can attach: PDFs (read as they are) and files whose text was read (9A), and her pictures. */
+export const ATTACH_IMAGES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+export const ATTACH_IMAGE_MAX = 5 * 1024 * 1024;

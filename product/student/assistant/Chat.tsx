@@ -7,14 +7,18 @@ import { formatDate, formatNumber } from '../../../src/lib/format';
 import { AcademicProvider, announceAcademicChange, useAcademic } from '../courses/AcademicProvider';
 import { AcademicGate } from '../courses/parts';
 import {
-  AiError, createTask, deleteConversation, loadConversations, loadFileTexts, loadMessages, sendChat, zoneOf,
+  AiError, createTask, deleteConversation, loadConversations, loadFileTexts, loadMessages, streamChat, zoneOf,
   type AcademicData, type ChatAction, type ChatMessage, type ChatSource, type Conversation, type FileTextInfo,
 } from '../courses/api';
 import { draftDue } from '../planning/model';
 import { useInsights } from '../insights/InsightsPages';
 import { I, useInsightParams } from '../insights/parts';
 import { viewOf } from '../insights/model';
-import { chatError, pageRange } from './model';
+import { ATTACH_IMAGE_MAX, ATTACH_IMAGES, chatError, cleanStored, pageRange } from './model';
+import { Markdown } from './Markdown';
+
+/** 13N-B: pages sent at most in one turn (the server keeps the same limit). */
+const MAX_PAGES = 30;
 
 /**
  * Phase 9D (plan docs/phase9-plan.md §9D; Q-71 a, C-7 a) — the conversation. The assistant answers
@@ -59,6 +63,12 @@ function Chat({ data, onUsed }: { data: AcademicData; onUsed: () => void }) {
   const [deleting, setDeleting] = useState<Conversation | null>(null);
   const [delBusy, setDelBusy] = useState(false);
   const [added, setAdded] = useState<Set<string>>(new Set());
+  // 13N-A: the answer while it is written, her message while it is sent, answers cut by the length limit, a stopped answer
+  const [live, setLive] = useState<string | null>(null);
+  const [pending, setPending] = useState<string | null>(null);
+  const [cut, setCut] = useState<Set<string>>(new Set());
+  const [stoppedText, setStoppedText] = useState<string | null>(null);
+  const stopper = useRef<AbortController | null>(null);
   const end = useRef<HTMLDivElement | null>(null);
   const n = (v: number) => formatNumber(v, fmt);
 
@@ -66,14 +76,21 @@ function Chat({ data, onUsed }: { data: AcademicData; onUsed: () => void }) {
     try { setConvs(await loadConversations()); } catch { setConvs([]); setErr('loadList'); }
   }, []);
   useEffect(() => { void readList(); loadFileTexts().then(setTexts).catch(() => setTexts([])); }, [readList]);
-  useEffect(() => { end.current?.scrollIntoView?.({ block: 'nearest' }); }, [msgs.length]);
+  useEffect(() => { end.current?.scrollIntoView?.({ block: 'nearest' }); }, [msgs.length, pending, live === null]);
 
+  /** 13N-B: PDFs (read as they are, even a scan), files whose text was read (9A), and her pictures (≤ 5 MB). */
   const readable = useMemo(() => {
     const ok = new Map(texts.filter((x) => x.status === 'ok').map((x) => [x.fileId, x.pageCount]));
-    return data.files.filter((f) => f.status === 'ready' && ok.has(f.id)).map((f) => ({ f, pages: ok.get(f.id) ?? 0 })).sort((a, b) => a.f.name.localeCompare(b.f.name));
+    const any = new Map(texts.map((x) => [x.fileId, x.pageCount]));
+    return data.files.filter((f) => f.status === 'ready' && (ok.has(f.id) || f.mimeType === 'application/pdf' || (ATTACH_IMAGES.includes(f.mimeType) && f.sizeBytes <= ATTACH_IMAGE_MAX)))
+      .map((f) => ({ f, pages: ok.get(f.id) ?? any.get(f.id) ?? 0, image: ATTACH_IMAGES.includes(f.mimeType), pdf: f.mimeType === 'application/pdf' }))
+      .sort((a, b) => a.f.name.localeCompare(b.f.name));
   }, [data.files, texts]);
   const chosen = readable.find((x) => x.f.id === fileId);
-  const range = pageRange(from, to, chosen?.pages ?? 0);
+  const range = chosen && (chosen.image || chosen.pages === 0) ? { ok: true, from: null, to: null } : pageRange(from, to, chosen?.pages ?? 0);
+  /** What will really be sent of a PDF: the range, at most MAX_PAGES pages. */
+  const sentFrom = range.from ?? 1;
+  const sentTo = Math.min(range.to ?? (chosen?.pages || sentFrom + MAX_PAGES - 1), sentFrom + MAX_PAGES - 1);
   /** The warnings she sees now (not dismissed or snoozed), as their own texts. */
   const warnings = useMemo(() => list.filter((i) => viewOf(i, data.responses, ctx.now).state !== 'hidden').slice(0, 10).map((i) => {
     const p = params(i);
@@ -92,19 +109,29 @@ function Chat({ data, onUsed }: { data: AcademicData; onUsed: () => void }) {
     if (!m || busy) return;
     if (m.length > 2000) { setErr('tooLong'); return; }
     if (fileId && (!chosen || !range.ok)) { setErr('pages'); return; }
-    setErr(null); setBusy(true);
+    setErr(null); setBusy(true); setStoppedText(null); setPending(m); setLive('');
+    const ctrl = new AbortController();
+    stopper.current = ctrl;
+    let written = '';
     try {
-      const r = await sendChat({ conversationId: convId, message: m, lang: settings.language === 'en' ? 'en' : 'ar', file: chosen ? { id: chosen.f.id, from: range.from, to: range.to } : null, warnings });
+      const file = chosen ? { id: chosen.f.id, from: range.from, to: chosen.pdf && chosen.pages ? sentTo : range.to } : null;
+      const r = await streamChat({ conversationId: convId, message: m, lang: settings.language === 'en' ? 'en' : 'ar', file, warnings },
+        (x) => { written += x; setLive(written); }, ctrl.signal);
       setMsgs((l) => [...l, r.user, r.answer]);
+      if (r.truncated) setCut((s) => new Set(s).add(r.answer.id));
       setText('');
       if (!r.saved) toast.show(t(`${C}.notSaved`), 'error');
       if (r.conversationId && r.conversationId !== convId) { setConvId(r.conversationId); void readList(); }
       else if (r.conversationId) setConvs((l) => (l ? [...l.filter((c) => c.id === r.conversationId), ...l.filter((c) => c.id !== r.conversationId)] : l));
     } catch (e) {
-      setErr(e instanceof AiError ? e.code : 'unreachable');
-    } finally { setBusy(false); onUsed(); }
+      const code = e instanceof AiError ? e.code : 'unreachable';
+      if (code === 'stopped' && written.trim()) setStoppedText(written); else setErr(code);
+    } finally { setBusy(false); setLive(null); setPending(null); stopper.current = null; onUsed(); }
   };
+  const stop = () => { stopper.current?.abort(); };
   const submit = (e: FormEvent) => { e.preventDefault(); void send(text); };
+
+  const lastAnswer = [...msgs].reverse().find((x) => x.role === 'assistant');
 
   const remove = async () => {
     if (!deleting) return;
@@ -161,7 +188,8 @@ function Chat({ data, onUsed }: { data: AcademicData; onUsed: () => void }) {
         ) : (
           <div key={m.id} className="as-msg as-msg--ai" data-role="assistant" data-testid="chat-answer">
             <p className="as-draft-note"><Badge tone="gold">{t(`${C}.generated`)}</Badge> <span className="st-small st-muted">{t(`${C}.mayErr`)}</span></p>
-            <p className="as-msg__body" dir="auto">{m.body}</p>
+            <Markdown text={cleanStored(m.body)} className="as-msg__body" />
+            {cut.has(m.id) && <p className="st-small st-muted" data-testid="chat-cut">{t(`${C}.cut`)}</p>}
             {m.sources.length > 0 && (
               <div className="as-msg__sources" data-testid="chat-sources">
                 <span className="st-small">{t(`${C}.sources`)}</span>
@@ -189,7 +217,25 @@ function Chat({ data, onUsed }: { data: AcademicData; onUsed: () => void }) {
             )}
           </div>
         ))}
-        {busy && <p className="st-muted" role="status" data-testid="chat-thinking">{t(`${C}.thinking`)}</p>}
+        {pending !== null && (
+          <div className="as-msg as-msg--user" data-pending="true"><p className="as-msg__body" dir="auto">{pending}</p></div>
+        )}
+        {busy && live !== null && live.trim() !== '' && (
+          <div className="as-msg as-msg--ai" data-live="true" data-testid="chat-live">
+            <Markdown text={live} className="as-msg__body" />
+            <p className="st-small st-muted as-typing" role="status">{t(`${C}.writing`)}</p>
+          </div>
+        )}
+        {busy && (live === null || live.trim() === '') && <p className="st-muted as-typing" role="status" data-testid="chat-thinking">{t(`${C}.thinking`)}</p>}
+        {stoppedText && (
+          <div className="as-msg as-msg--ai" data-stopped="true" data-testid="chat-stopped">
+            <Markdown text={stoppedText} className="as-msg__body" />
+            <p className="st-small st-muted">{t(`${C}.stopped`)}</p>
+          </div>
+        )}
+        {!busy && lastAnswer && cut.has(lastAnswer.id) && (
+          <div className="as-actions"><Button size="sm" onClick={() => { void send(t(`${C}.continueAsk`)); }} data-testid="chat-continue">{t(`${C}.continue`)}</Button></div>
+        )}
         <div ref={end} />
       </div>
 
@@ -198,14 +244,19 @@ function Chat({ data, onUsed }: { data: AcademicData; onUsed: () => void }) {
       <form className="as-form" onSubmit={submit}>
         <TextArea name="chat-message" label={t(`${C}.message`)} rows={3} maxLength={2000} value={text} dir="auto"
           onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setText(e.currentTarget.value)}
-          onKeyDown={(e: KeyboardEvent<HTMLTextAreaElement>) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void send(text); } }} />
+          hint={t(`${C}.enterHint`)}
+          onKeyDown={(e: KeyboardEvent<HTMLTextAreaElement>) => {
+            // 13N-A: Enter sends, Shift+Enter is a new line (not while an input method is composing a word)
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(text); }
+          }} />
         <details className="as-chat__attach">
           <summary>{t(`${C}.attach`)}</summary>
           {readable.length ? <>
             <Select name="chat-file" label={t(`${C}.file`)} placeholder={t(`${C}.noFile`)} value={fileId}
               onChange={(e: ChangeEvent<HTMLSelectElement>) => { setFileId(e.currentTarget.value); setFrom(''); setTo(''); }}
-              options={readable.map((x) => ({ value: x.f.id, label: `${x.f.name} (${t('product.student.assistant.gen.pages', { n: n(x.pages) })})` }))} />
-            {chosen && chosen.pages > 1 && (
+              options={readable.map((x) => ({ value: x.f.id, label: x.image ? `${x.f.name} (${t(`${C}.image`)})` : x.pages ? `${x.f.name} (${t('product.student.assistant.gen.pages', { n: n(x.pages) })})` : x.f.name }))} />
+            {chosen && chosen.pdf && chosen.pages > MAX_PAGES && <p className="st-small st-muted">{t(`${C}.pagesMax`, { n: n(MAX_PAGES) })}</p>}
+            {chosen && !chosen.image && chosen.pages > 1 && (
               <div className="as-pages">
                 <TextField name="chat-from" inputMode="numeric" dir="ltr" label={t('product.student.assistant.gen.pageFrom')} value={from} placeholder="1" onChange={(e: ChangeEvent<HTMLInputElement>) => setFrom(e.currentTarget.value)} />
                 <TextField name="chat-to" inputMode="numeric" dir="ltr" label={t('product.student.assistant.gen.pageTo')} value={to} placeholder={String(chosen.pages)} onChange={(e: ChangeEvent<HTMLInputElement>) => setTo(e.currentTarget.value)} />
@@ -214,9 +265,15 @@ function Chat({ data, onUsed }: { data: AcademicData; onUsed: () => void }) {
           </> : <p className="st-small">{t(`${C}.noFiles`)}</p>}
         </details>
         <p className="st-small st-muted" data-testid="chat-sent">{chosen
-          ? t(`${C}.sentFile`, { name: chosen.f.name, from: n(range.from ?? 1), to: n(range.to ?? chosen.pages) })
+          ? chosen.image ? t(`${C}.sentImage`, { name: chosen.f.name })
+            : chosen.pdf ? t(`${C}.sentPdf`, { name: chosen.f.name, from: n(sentFrom), to: n(chosen.pages ? sentTo : range.to ?? sentFrom) })
+            : t(`${C}.sentFile`, { name: chosen.f.name, from: n(range.from ?? 1), to: n(range.to ?? chosen.pages) })
           : t(`${C}.sentRecords`)}{warnings.length ? ` ${t(`${C}.sentWarnings`, { n: n(warnings.length) })}` : ''}</p>
-        <div className="as-actions"><Button type="submit" variant="primary" loading={busy} disabledReason={text.trim() ? undefined : t(`${C}.typeFirst`)} data-testid="chat-send">{t(`${C}.send`)}</Button></div>
+        <div className="as-actions">
+          {busy
+            ? <Button onClick={stop} data-testid="chat-stop">{t(`${C}.stop`)}</Button>
+            : <Button type="submit" variant="primary" disabledReason={text.trim() ? undefined : t(`${C}.typeFirst`)} data-testid="chat-send">{t(`${C}.send`)}</Button>}
+        </div>
       </form>
 
       <Modal open={Boolean(deleting)} onClose={() => setDeleting(null)} title={t(`${C}.deleteTitle`)}

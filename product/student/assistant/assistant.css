@@ -30,3 +30,26 @@
 .as-msg__sources ul, .as-msg__actions ul { margin: 0; padding-inline-start: var(--space-5); display: grid; gap: var(--space-1); }
 .as-chat__attach summary { cursor: pointer; }
 .as-chat__attach[open] { display: grid; gap: var(--space-2); }
+/* 13N-A — answers in Markdown (tokens only; logical properties) */
+.as-msg__body.md { white-space: normal; display: grid; gap: var(--space-2); line-height: 1.8; }
+.md > :first-child { margin-block-start: 0; }
+.md p, .md .md-list, .md .md-quote, .md .md-pre { margin: 0; }
+.md .md-h { margin: var(--space-2) 0 0; font-family: var(--font-display); font-weight: var(--weight-semibold); line-height: 1.4; }
+.md h3.md-h { font-size: var(--text-lg); }
+.md h4.md-h, .md h5.md-h { font-size: var(--text-md); }
+.md .md-list { padding-inline-start: var(--space-5); display: grid; gap: var(--space-1); }
+.md .md-list .md-list { margin-block-start: var(--space-1); }
+.md .md-quote { padding-inline-start: var(--space-3); border-inline-start: 3px solid var(--color-gold); color: var(--color-muted); display: grid; gap: var(--space-2); }
+.md .md-hr { border: 0; border-block-start: 1px solid var(--color-line); margin-block: var(--space-2); inline-size: 100%; }
+.md .md-code { font-family: var(--font-mono); font-size: 0.92em; padding: 0 var(--space-1); border-radius: var(--radius-sm); background: var(--color-surface); }
+.md .md-pre { font-family: var(--font-mono); font-size: var(--text-sm); padding: var(--space-3); border-radius: var(--radius-md); background: var(--color-surface); overflow-x: auto; text-align: start; }
+.md .md-math { font-family: var(--font-mono); font-size: 0.95em; unicode-bidi: isolate; white-space: nowrap; padding: 0 0.15em; border-radius: var(--radius-sm); background: var(--color-brand-soft); }
+.md .md-math--block { display: block; white-space: pre-wrap; text-align: center; padding: var(--space-3); font-size: var(--text-md); overflow-x: auto; }
+.md .md-table { overflow-x: auto; }
+.md .md-table table { border-collapse: collapse; inline-size: 100%; font-size: var(--text-sm); }
+.md .md-table th, .md .md-table td { border: 1px solid var(--color-line); padding: var(--space-2); text-align: start; vertical-align: top; }
+.md .md-table th { background: var(--color-surface); font-weight: var(--weight-semibold); }
+.as-typing { animation: as-pulse 1.4s ease-in-out infinite; }
+@keyframes as-pulse { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .as-typing { animation: none; } }
+.as-msg[data-pending="true"] { opacity: 0.75; }

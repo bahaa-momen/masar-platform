@@ -110,5 +110,57 @@
   {
     "name": "9D refusals before any cost: not her conversation or file = not found; a scan = noText; a bad request = invalid; a limit stops before the provider",
     "ok": true
+  },
+  {
+    "name": "13N-A answer: Markdown with a META line — the text she reads never shows the META, raw JSON, \"\\n\" or the internal codes (C1, T2, P3)",
+    "ok": true
+  },
+  {
+    "name": "13N-A the owner's broken answer (30 Nov): a 9D JSON answer cut off by the length limit is shown as clean text — no {\"answer\":, no \\n, no codes",
+    "ok": true
+  },
+  {
+    "name": "13N-A drafts: a list cut off by the length limit keeps its complete items (cards, questions)",
+    "ok": true
+  },
+  {
+    "name": "13N-A stream: the provider's events read piece by piece (text, tokens with cache, why it stopped, an error); while written, the META line and a half-written marker stay hidden",
+    "ok": true
+  },
+  {
+    "name": "13N-A chat streamed: lines {delta…} then {done} with the clean answer, sources, suggested tasks and \"truncated\"; both messages saved; the real cost (with cache) settled once",
+    "ok": true
+  },
+  {
+    "name": "13N-B PDF pages: only the pages chosen are kept (≤ 30), the whole file untouched when all are kept, an unreadable file = null",
+    "ok": true
+  },
+  {
+    "name": "13N-B chat with her PDF: read from her storage WITH HER TOKEN and sent as a document (cached) — the model sees pictures too; pages clamped to 30; cited by her file's page numbers; the reservation counts its pages",
+    "ok": true
+  },
+  {
+    "name": "13N-B the conversation keeps its file: a later turn without a new file sends the same pages again (same bytes → the provider's cache)",
+    "ok": true
+  },
+  {
+    "name": "13N-B a picture of hers is sent as a picture; too big (> 5 MB) refused before any cost; a PDF the library cannot read falls back to its text; Word stays text",
+    "ok": true
+  },
+  {
+    "name": "13N-B drafts from her PDF: cards made from the document itself (pages kept), the source range from the pages really sent",
+    "ok": true
+  },
+  {
+    "name": "13N lectures without a title are named by their course and day in the sources (not \"—\")",
+    "ok": true
+  },
+  {
+    "name": "13N-A Markdown reader: headings, paragraphs, bold/italic/code, equations inline and on their own lines, lists (nested), tables, quotes, rules — and nothing becomes HTML",
+    "ok": true
+  },
+  {
+    "name": "13N-E lab: the owner compares Haiku / Sonnet / Opus (never Fable) on one question and one PDF of her own; each reserved as \"test\" under its model and settled at its real price; the answer cleaned",
+    "ok": true
   }
 ]

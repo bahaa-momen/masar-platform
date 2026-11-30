@@ -5526,8 +5526,20 @@
             "loadMessages": "Could not load this conversation.",
             "other": "Could not send the question.",
             "ai_plan": "Your current plan does not include the assistant. Ask for the \"With the assistant\" plan on \"My subscription\".",
-            "ai_free": "You used this month's free assistant uses. They renew on the 1st, or upgrade from “My subscription”."
-          }
+            "ai_free": "You used this month's free assistant uses. They renew on the 1st, or upgrade from “My subscription”.",
+            "stopped": "You stopped the answer."
+          },
+          "stop": "Stop",
+          "stopped": "You stopped the answer before it finished — not saved.",
+          "continue": "Continue",
+          "continueAsk": "Continue from where you stopped.",
+          "cut": "The answer is long and stopped before its end.",
+          "enterHint": "Enter to send · Shift+Enter for a new line",
+          "writing": "Writing…",
+          "image": "picture",
+          "sentImage": "To be sent: the picture “{name}” as it is, with your records.",
+          "sentPdf": "To be sent: pages {from}–{to} of “{name}” as they are (text, pictures and diagrams), with your records.",
+          "pagesMax": "Up to {n} pages at a time."
         }
       },
       "weekly": {
