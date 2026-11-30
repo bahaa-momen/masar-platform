@@ -255,15 +255,15 @@ function pageFor(path: AppPath): { id: string; node: ReactNode } {
   if (s.id === 'review') return { id: s.id, node: <ProductReview rest={path.rest} /> };
   if (s.id === 'notifications') return { id: s.id, node: <ProductNotifications rest={path.rest} /> };
   if (s.id === 'space') return { id: s.id, node: <ProductSpace rest={path.rest} /> };
-  if (s.id === 'assistant') return { id: s.id, node: <AssistantGate /> };
+  if (s.id === 'assistant') return { id: s.id, node: <AssistantGate rest={path.rest} /> };
   return { id: s.id, node: <ProductPlanned section={s} /> };
 }
 
 /** 11H (decision B): the assistant's page exists only while the owner keeps it on. */
-function AssistantGate() {
+function AssistantGate({ rest }: { rest: string[] }) {
   const on = useAssistantVisible();
   if (on === null) return null;
-  return on ? <ProductAssistant /> : <AppNotFound />;
+  return on ? <ProductAssistant rest={rest} /> : <AppNotFound />;
 }
 
 export function ProductStudentApp() {

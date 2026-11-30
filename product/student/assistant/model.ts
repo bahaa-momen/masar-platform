@@ -52,3 +52,9 @@ export function cleanStored(body: string): string {
 /** 13N-B — the files she can attach: PDFs (read as they are) and files whose text was read (9A), and her pictures. */
 export const ATTACH_IMAGES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 export const ATTACH_IMAGE_MAX = 5 * 1024 * 1024;
+
+/** 13N-D — one answer in the quiz (the option, 1 / 0 for true / false or for "I was right"), and the score. */
+export interface QuizAnswer { choice: number; ok: boolean }
+export function quizScore(list: Array<QuizAnswer | undefined>): { ok: number; total: number } {
+  return { ok: list.filter((a) => a?.ok).length, total: list.length };
+}

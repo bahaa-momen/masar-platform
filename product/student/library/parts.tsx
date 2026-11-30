@@ -6,6 +6,7 @@ import { Badge, Button, IconButton, Modal, Select, TextField, useToast } from '.
 import { Icon } from '../../../src/components/icons/Icon';
 import { appHref } from '../../../src/features/app/nav';
 import { useAcademic } from '../courses/AcademicProvider';
+import { useAssistantVisible } from '../assistant/visibility';
 import {
   AcademicError, addFileLink, fileText, removeFileLink, signedLink, toAcademicError, updateFile,
   type AcademicData, type FileLink, type LibFile, type LinkKind,
@@ -36,6 +37,8 @@ export function FilePreviewDialog({ file, onClose, page }: { file: LibFile | nul
   const { t } = useApp();
   const download = useDownload();
   const kind = file ? previewOf(file.mimeType) : null;
+  // 13N-C: "ask the assistant about this file" — only while the owner keeps it on (11H), for a PDF, a picture or a text
+  const assistant = useAssistantVisible() === true && Boolean(file) && (kind === 'pdf' || kind === 'image' || kind === 'text');
   const [url, setUrl] = useState<string | null>(null);
   const [text, setText] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -52,6 +55,7 @@ export function FilePreviewDialog({ file, onClose, page }: { file: LibFile | nul
       footer={<>
         <Button onClick={onClose}>{t(`${LB}.close`)}</Button>
         {file && <KeepFileButton file={{ id: file.id, name: file.name, mime: file.mimeType, size: file.sizeBytes, storagePath: file.storagePath }} />}
+        {file && assistant && <Button icon="spark" onClick={() => { onClose(); window.location.hash = appHref('assistant', 'ask', file.id); }} data-testid="preview-ask">{t(`${LB}.askAssistant`)}</Button>}
         {file && <Button variant="primary" icon="download" onClick={() => { void download(file); }} data-testid="preview-download">{t(`${LB}.download`)}</Button>}
       </>}>
       <div className="lb-preview" data-testid="preview" data-kind={kind ?? 'none'}>

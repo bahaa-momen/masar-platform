@@ -32,18 +32,22 @@ const MAX_PAGES = 30;
 const C = 'product.student.assistant.chat';
 const QUICK = ['today', 'warnings', 'exam'] as const;
 
-export function ChatCard({ onUsed }: { onUsed: () => void }) {
+/** 13N-C: a draft of cards or a quiz from the conversation's file; a question sent from elsewhere (the quiz, a file's page). */
+export type MakeFrom = { what: 'cards' | 'questions'; fileId: string; from: number | null; to: number | null };
+export type AskIn = { key: number; text: string; fileId?: string | null };
+
+export function ChatCard({ onUsed, onMake, ask }: { onUsed: () => void; onMake?: (m: MakeFrom) => void; ask?: AskIn | null }) {
   const { t } = useApp();
   return (
-    <Card title={t(`${C}.title`)} headingLevel={2} data-testid="ai-chat">
+    <Card title={t(`${C}.title`)} headingLevel={2} data-testid="ai-chat" className="as-chat-card">
       <AcademicProvider>
-        <AcademicGate>{(data) => <Chat data={data} onUsed={onUsed} />}</AcademicGate>
+        <AcademicGate>{(data) => <Chat data={data} onUsed={onUsed} onMake={onMake} ask={ask ?? null} />}</AcademicGate>
       </AcademicProvider>
     </Card>
   );
 }
 
-function Chat({ data, onUsed }: { data: AcademicData; onUsed: () => void }) {
+function Chat({ data, onUsed, onMake, ask }: { data: AcademicData; onUsed: () => void; onMake?: (m: MakeFrom) => void; ask: AskIn | null }) {
   const { t, fmt, settings } = useApp();
   const toast = useToast();
   const { writeReason } = useAcademic();
@@ -68,6 +72,7 @@ function Chat({ data, onUsed }: { data: AcademicData; onUsed: () => void }) {
   const [pending, setPending] = useState<string | null>(null);
   const [cut, setCut] = useState<Set<string>>(new Set());
   const [stoppedText, setStoppedText] = useState<string | null>(null);
+  const [attachOpen, setAttachOpen] = useState(false);
   const stopper = useRef<AbortController | null>(null);
   const end = useRef<HTMLDivElement | null>(null);
   const n = (v: number) => formatNumber(v, fmt);
@@ -129,6 +134,27 @@ function Chat({ data, onUsed }: { data: AcademicData; onUsed: () => void }) {
     } finally { setBusy(false); setLive(null); setPending(null); stopper.current = null; onUsed(); }
   };
   const stop = () => { stopper.current?.abort(); };
+  const log = useRef<HTMLDivElement | null>(null);
+  // 13N-C: follow the answer while it is written, unless she scrolled up to read
+  useEffect(() => {
+    const el = log.current;
+    if (el && live !== null && el.scrollHeight - el.scrollTop - el.clientHeight < 160) el.scrollTop = el.scrollHeight;
+  }, [live]);
+  // 13N-C: a question sent from elsewhere (the quiz: "ask the assistant about this question"; a file: "ask the assistant")
+  useEffect(() => {
+    if (!ask) return;
+    if (ask.fileId && readable.some((x) => x.f.id === ask.fileId)) { setFileId(ask.fileId); setFrom(''); setTo(''); setAttachOpen(true); }
+    if (ask.text) void send(ask.text); else setText('');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ask?.key]);
+  /** The file this conversation is about (its last attached file and pages), for "make cards / quiz me". */
+  const convFile = useMemo(() => {
+    const m = [...msgs].reverse().find((x) => x.role === 'user' && x.fileId);
+    return m && m.fileId ? { fileId: m.fileId, from: m.fromPage, to: m.toPage } : null;
+  }, [msgs]);
+  const copy = async (text: string) => {
+    try { await navigator.clipboard.writeText(text); toast.show(t(`${C}.copied`), 'success'); } catch { toast.show(t(`${C}.copyFailed`), 'error'); }
+  };
   const submit = (e: FormEvent) => { e.preventDefault(); void send(text); };
 
   const lastAnswer = [...msgs].reverse().find((x) => x.role === 'assistant');
@@ -158,45 +184,38 @@ function Chat({ data, onUsed }: { data: AcademicData; onUsed: () => void }) {
 
   return (
     <div className="as-chat">
-      <p className="st-small">{t(`${C}.desc`)}</p>
       <div className="as-chat__bar">
         <Select name="chat-conv" label={t(`${C}.conversations`)} value={convId ?? ''} placeholder={t(`${C}.newConv`)}
           onChange={(e: ChangeEvent<HTMLSelectElement>) => { void open(e.currentTarget.value || null); }}
           options={(convs ?? []).map((c) => ({ value: c.id, label: `${c.title || t(`${C}.untitled`)} · ${formatDate(new Date(c.updatedAt), fmt, 'short')}` }))} />
-        <div className="as-actions">
-          {convId && <Button size="sm" onClick={() => { void open(null); }} data-testid="chat-new">{t(`${C}.new`)}</Button>}
-          {convId && <Button size="sm" variant="danger" onClick={() => setDeleting(convs?.find((c) => c.id === convId) ?? { id: convId, title: '', updatedAt: '' })} data-testid="chat-delete">{t(`${C}.delete`)}</Button>}
+        <div className="as-chat__barActions">
+          {convId && <Button size="sm" icon="plus" onClick={() => { void open(null); }} data-testid="chat-new">{t(`${C}.new`)}</Button>}
+          {convId && <Button size="sm" variant="ghost" icon="trash" onClick={() => setDeleting(convs?.find((c) => c.id === convId) ?? { id: convId, title: '', updatedAt: '' })} data-testid="chat-delete">{t(`${C}.delete`)}</Button>}
         </div>
       </div>
-      <p className="st-small st-muted">{t(`${C}.kept`, { n: n(200) })}</p>
 
-      <div className="as-chat__log" role="log" aria-live="polite" aria-busy={loadingMsgs || busy} data-testid="chat-log">
+      <div className="as-chat__log" role="log" aria-live="polite" aria-busy={loadingMsgs || busy} data-testid="chat-log" ref={log}>
         {loadingMsgs && <p className="st-muted">{t(`${C}.loading`)}</p>}
-        {!loadingMsgs && !msgs.length && (
+        {!loadingMsgs && !msgs.length && pending === null && (
           <div className="as-chat__start">
-            <p className="st-small">{t(`${C}.start`)}</p>
-            <div className="as-actions">
-              {QUICK.map((q) => <Button key={q} size="sm" onClick={() => { void send(t(`${C}.quick.${q}`)); }} disabledReason={busy ? t(`${C}.thinking`) : undefined} data-testid={`chat-quick-${q}`}>{t(`${C}.quick.${q}`)}</Button>)}
+            <p className="as-chat__hello">{t(`${C}.hello`)}</p>
+            <p className="st-small st-muted">{t(`${C}.start`)}</p>
+            <div className="as-chips">
+              {QUICK.map((q) => <button key={q} type="button" className="as-chip" disabled={busy} onClick={() => { void send(t(`${C}.quick.${q}`)); }} data-testid={`chat-quick-${q}`}>{t(`${C}.quick.${q}`)}</button>)}
+              {readable.length > 0 && <button type="button" className="as-chip as-chip--file" onClick={() => { setAttachOpen(true); }} data-testid="chat-quick-file">{t(`${C}.quick.file`)}</button>}
             </div>
+            <p className="st-small st-muted">{t(`${C}.kept`, { n: n(200) })}</p>
           </div>
         )}
         {msgs.map((m) => m.role === 'user' ? (
           <div key={m.id} className="as-msg as-msg--user" data-role="user">
             <p className="as-msg__body" dir="auto">{m.body}</p>
-            {m.fileId && <p className="st-small st-muted">{t(`${C}.attached`, { name: data.files.find((f) => f.id === m.fileId)?.name ?? t(`${C}.aFile`), from: n(m.fromPage ?? 1), to: n(m.toPage ?? m.fromPage ?? 1) })}</p>}
+            {m.fileId && <p className="as-msg__file">📎 {t(`${C}.attached`, { name: data.files.find((f) => f.id === m.fileId)?.name ?? t(`${C}.aFile`), from: n(m.fromPage ?? 1), to: n(m.toPage ?? m.fromPage ?? 1) })}</p>}
           </div>
         ) : (
           <div key={m.id} className="as-msg as-msg--ai" data-role="assistant" data-testid="chat-answer">
-            <p className="as-draft-note"><Badge tone="gold">{t(`${C}.generated`)}</Badge> <span className="st-small st-muted">{t(`${C}.mayErr`)}</span></p>
             <Markdown text={cleanStored(m.body)} className="as-msg__body" />
             {cut.has(m.id) && <p className="st-small st-muted" data-testid="chat-cut">{t(`${C}.cut`)}</p>}
-            {m.sources.length > 0 && (
-              <div className="as-msg__sources" data-testid="chat-sources">
-                <span className="st-small">{t(`${C}.sources`)}</span>
-                <ul>{m.sources.map((s, i) => <li key={i}><SourceLink s={s} data={data} /></li>)}</ul>
-              </div>
-            )}
-            {m.sources.length === 0 && <p className="st-small st-muted" data-testid="chat-no-sources">{t(`${C}.noSources`)}</p>}
             {m.actions.length > 0 && (
               <div className="as-msg__actions" data-testid="chat-actions">
                 <span className="st-small">{t(`${C}.suggested`)}</span>
@@ -209,12 +228,29 @@ function Chat({ data, onUsed }: { data: AcademicData; onUsed: () => void }) {
                       {a.due && <span className="st-small st-muted"> · {t(`${C}.due`, { date: a.due })}</span>}
                       {course && <span className="st-small st-muted"> · {course}</span>}
                       {' '}{added.has(key) ? <Badge tone="success">{t(`${C}.addedBadge`)}</Badge>
-                        : <Button size="sm" disabledReason={writeReason} onClick={() => { void add(key, a); }} data-testid="chat-add">{t(`${C}.add`)}</Button>}
+                        : <Button size="sm" icon="plus" disabledReason={writeReason} onClick={() => { void add(key, a); }} data-testid="chat-add">{t(`${C}.add`)}</Button>}
                     </li>
                   );
                 })}</ul>
               </div>
             )}
+            <div className="as-msg__foot">
+              {m.sources.length > 0
+                ? <details className="as-msg__sources" data-testid="chat-sources" open={m.sources.length <= 3}>
+                    <summary className="st-small">{t(`${C}.sources`)} ({n(m.sources.length)})</summary>
+                    <ul>{m.sources.map((s, i) => <li key={i}><SourceLink s={s} data={data} /></li>)}</ul>
+                  </details>
+                : <p className="st-small st-muted" data-testid="chat-no-sources">{t(`${C}.noSources`)}</p>}
+              <p className="as-draft-note"><Badge tone="gold">{t(`${C}.generated`)}</Badge> <span className="st-small st-muted">{t(`${C}.mayErr`)}</span></p>
+              <div className="as-msg__tools" role="group" aria-label={t(`${C}.tools`)}>
+                <Button size="sm" variant="ghost" icon="layers" onClick={() => { void copy(cleanStored(m.body)); }} data-testid="chat-copy">{t(`${C}.copy`)}</Button>
+                <Button size="sm" variant="ghost" icon="spark" disabledReason={busy ? t(`${C}.thinking`) : undefined} onClick={() => { void send(t(`${C}.simplerAsk`)); }} data-testid="chat-simpler">{t(`${C}.simpler`)}</Button>
+                {convFile && onMake && <>
+                  <Button size="sm" variant="ghost" icon="cards" onClick={() => onMake({ what: 'cards', ...convFile })} data-testid="chat-make-cards">{t(`${C}.makeCards`)}</Button>
+                  <Button size="sm" variant="ghost" icon="check" onClick={() => onMake({ what: 'questions', ...convFile })} data-testid="chat-make-quiz">{t(`${C}.makeQuiz`)}</Button>
+                </>}
+              </div>
+            </div>
           </div>
         ))}
         {pending !== null && (
@@ -226,7 +262,7 @@ function Chat({ data, onUsed }: { data: AcademicData; onUsed: () => void }) {
             <p className="st-small st-muted as-typing" role="status">{t(`${C}.writing`)}</p>
           </div>
         )}
-        {busy && (live === null || live.trim() === '') && <p className="st-muted as-typing" role="status" data-testid="chat-thinking">{t(`${C}.thinking`)}</p>}
+        {busy && (live === null || live.trim() === '') && <p className="st-muted as-typing as-thinking" role="status" data-testid="chat-thinking"><span className="as-dots" aria-hidden="true"><i /><i /><i /></span> {t(`${C}.thinking`)}</p>}
         {stoppedText && (
           <div className="as-msg as-msg--ai" data-stopped="true" data-testid="chat-stopped">
             <Markdown text={stoppedText} className="as-msg__body" />
@@ -234,46 +270,49 @@ function Chat({ data, onUsed }: { data: AcademicData; onUsed: () => void }) {
           </div>
         )}
         {!busy && lastAnswer && cut.has(lastAnswer.id) && (
-          <div className="as-actions"><Button size="sm" onClick={() => { void send(t(`${C}.continueAsk`)); }} data-testid="chat-continue">{t(`${C}.continue`)}</Button></div>
+          <div className="as-actions"><Button size="sm" variant="primary" onClick={() => { void send(t(`${C}.continueAsk`)); }} data-testid="chat-continue">{t(`${C}.continue`)}</Button></div>
         )}
         <div ref={end} />
       </div>
 
       {err && <p className="as-stop" role="alert" data-testid="chat-error" data-code={err}>{t(`${C}.errors.${chatError(err)}`)}</p>}
 
-      <form className="as-form" onSubmit={submit}>
-        <TextArea name="chat-message" label={t(`${C}.message`)} rows={3} maxLength={2000} value={text} dir="auto"
-          onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setText(e.currentTarget.value)}
-          hint={t(`${C}.enterHint`)}
-          onKeyDown={(e: KeyboardEvent<HTMLTextAreaElement>) => {
-            // 13N-A: Enter sends, Shift+Enter is a new line (not while an input method is composing a word)
-            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(text); }
-          }} />
-        <details className="as-chat__attach">
-          <summary>{t(`${C}.attach`)}</summary>
-          {readable.length ? <>
-            <Select name="chat-file" label={t(`${C}.file`)} placeholder={t(`${C}.noFile`)} value={fileId}
-              onChange={(e: ChangeEvent<HTMLSelectElement>) => { setFileId(e.currentTarget.value); setFrom(''); setTo(''); }}
-              options={readable.map((x) => ({ value: x.f.id, label: x.image ? `${x.f.name} (${t(`${C}.image`)})` : x.pages ? `${x.f.name} (${t('product.student.assistant.gen.pages', { n: n(x.pages) })})` : x.f.name }))} />
-            {chosen && chosen.pdf && chosen.pages > MAX_PAGES && <p className="st-small st-muted">{t(`${C}.pagesMax`, { n: n(MAX_PAGES) })}</p>}
-            {chosen && !chosen.image && chosen.pages > 1 && (
-              <div className="as-pages">
-                <TextField name="chat-from" inputMode="numeric" dir="ltr" label={t('product.student.assistant.gen.pageFrom')} value={from} placeholder="1" onChange={(e: ChangeEvent<HTMLInputElement>) => setFrom(e.currentTarget.value)} />
-                <TextField name="chat-to" inputMode="numeric" dir="ltr" label={t('product.student.assistant.gen.pageTo')} value={to} placeholder={String(chosen.pages)} onChange={(e: ChangeEvent<HTMLInputElement>) => setTo(e.currentTarget.value)} />
-              </div>
-            )}
-          </> : <p className="st-small">{t(`${C}.noFiles`)}</p>}
+      <form className="as-composer" onSubmit={submit}>
+        <details className="as-chat__attach" open={attachOpen} onToggle={(e) => setAttachOpen((e.currentTarget as HTMLDetailsElement).open)}>
+          <summary className="as-attach-btn">📎 {chosen ? chosen.f.name : t(`${C}.attach`)}</summary>
+          <div className="as-attach-panel">
+            {readable.length ? <>
+              <Select name="chat-file" label={t(`${C}.file`)} placeholder={t(`${C}.noFile`)} value={fileId}
+                onChange={(e: ChangeEvent<HTMLSelectElement>) => { setFileId(e.currentTarget.value); setFrom(''); setTo(''); }}
+                options={readable.map((x) => ({ value: x.f.id, label: x.image ? `${x.f.name} (${t(`${C}.image`)})` : x.pages ? `${x.f.name} (${t('product.student.assistant.gen.pages', { n: n(x.pages) })})` : x.f.name }))} />
+              {chosen && chosen.pdf && chosen.pages > MAX_PAGES && <p className="st-small st-muted">{t(`${C}.pagesMax`, { n: n(MAX_PAGES) })}</p>}
+              {chosen && !chosen.image && chosen.pages > 1 && (
+                <div className="as-pages">
+                  <TextField name="chat-from" inputMode="numeric" dir="ltr" label={t('product.student.assistant.gen.pageFrom')} value={from} placeholder="1" onChange={(e: ChangeEvent<HTMLInputElement>) => setFrom(e.currentTarget.value)} />
+                  <TextField name="chat-to" inputMode="numeric" dir="ltr" label={t('product.student.assistant.gen.pageTo')} value={to} placeholder={String(chosen.pages)} onChange={(e: ChangeEvent<HTMLInputElement>) => setTo(e.currentTarget.value)} />
+                </div>
+              )}
+              {chosen && <div className="as-actions"><Button size="sm" variant="ghost" icon="x" onClick={() => { setFileId(''); setFrom(''); setTo(''); }} data-testid="chat-detach">{t(`${C}.detach`)}</Button></div>}
+            </> : <p className="st-small">{t(`${C}.noFiles`)}</p>}
+          </div>
         </details>
-        <p className="st-small st-muted" data-testid="chat-sent">{chosen
+        <div className="as-composer__row">
+          <TextArea name="chat-message" label={t(`${C}.message`)} rows={2} maxLength={2000} value={text} dir="auto" placeholder={t(`${C}.placeholder`)}
+            className="as-composer__field"
+            onChange={(e: ChangeEvent<HTMLTextAreaElement>) => { setText(e.currentTarget.value); const el = e.currentTarget; el.style.height = 'auto'; el.style.height = `${Math.min(el.scrollHeight, 240)}px`; }}
+            onKeyDown={(e: KeyboardEvent<HTMLTextAreaElement>) => {
+              // 13N-A: Enter sends, Shift+Enter is a new line (not while an input method is composing a word)
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(text); }
+            }} />
+          {busy
+            ? <Button onClick={stop} icon="pause" data-testid="chat-stop">{t(`${C}.stop`)}</Button>
+            : <Button type="submit" variant="primary" icon="arrowNext" disabledReason={text.trim() ? undefined : t(`${C}.typeFirst`)} data-testid="chat-send">{t(`${C}.send`)}</Button>}
+        </div>
+        <p className="st-small st-muted as-composer__hint" data-testid="chat-sent">{chosen
           ? chosen.image ? t(`${C}.sentImage`, { name: chosen.f.name })
             : chosen.pdf ? t(`${C}.sentPdf`, { name: chosen.f.name, from: n(sentFrom), to: n(chosen.pages ? sentTo : range.to ?? sentFrom) })
             : t(`${C}.sentFile`, { name: chosen.f.name, from: n(range.from ?? 1), to: n(range.to ?? chosen.pages) })
-          : t(`${C}.sentRecords`)}{warnings.length ? ` ${t(`${C}.sentWarnings`, { n: n(warnings.length) })}` : ''}</p>
-        <div className="as-actions">
-          {busy
-            ? <Button onClick={stop} data-testid="chat-stop">{t(`${C}.stop`)}</Button>
-            : <Button type="submit" variant="primary" disabledReason={text.trim() ? undefined : t(`${C}.typeFirst`)} data-testid="chat-send">{t(`${C}.send`)}</Button>}
-        </div>
+          : t(`${C}.sentRecords`)}{warnings.length ? ` ${t(`${C}.sentWarnings`, { n: n(warnings.length) })}` : ''} · {t(`${C}.enterHint`)}</p>
       </form>
 
       <Modal open={Boolean(deleting)} onClose={() => setDeleting(null)} title={t(`${C}.deleteTitle`)}
