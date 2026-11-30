@@ -10,6 +10,7 @@ import { assistantState, type AssistantState } from './model';
 import { GenerateCard } from './Generate';
 import { ChatCard } from './Chat';
 import './assistant.css';
+import { WhyPaid } from '../../pricing/WhyPaid';
 
 /**
  * Phase 9B (plan docs/phase9-plan.md §9B; D-07 a, C-7 a) — the assistant page. It never pretends:
@@ -115,7 +116,7 @@ function Usage({ st, busy, onWithdraw }: { st: AiStatus; busy: boolean; onWithdr
       {/* 13L: on the free plan the database counts uses, not cost */}
       {st.free && st.freeLimit != null && (
         <p data-testid="ai-free-uses">{t('product.pricing.free.aiLine', { used: formatNumber(st.freeUsed ?? 0, fmt), total: formatNumber(st.freeLimit, fmt) })}
-          {' '}<a href="#app/subscription">{t('product.pricing.free.upgrade')}</a></p>
+          {' '}<a href="#app/subscription">{t('product.pricing.free.upgrade')}</a> · <WhyPaid /></p>
       )}
       <Progress value={month * 100} label={t(`${AS}.usage.month`)} valueText={formatPercent(month, fmt)} tone={month >= 0.8 ? 'gold' : 'brand'} />
       <Progress value={day * 100} label={t(`${AS}.usage.day`)} valueText={formatPercent(day, fmt)} tone={day >= 0.8 ? 'gold' : 'brand'} />

@@ -3,14 +3,14 @@ import type { ChangeEvent, FormEvent } from 'react';
 import { useApp } from '../../src/i18n/I18nProvider';
 import { Badge, Button, Card, Checkbox, Modal, RadioGroup, Select, Table, TextField, useToast } from '../../src/components/ui';
 import { EmptyState } from '../../src/components/states';
-import { formatDate, formatNumber } from '../../src/lib/format';
+import { formatDate, formatNumber, formatTime } from '../../src/lib/format';
 import { AdminPage, useAdminText } from '../../src/features/admin/ui';
 import { useAdmin } from '../../src/features/admin/store';
 import { useProductAuth } from '../auth/ProductAuth';
 import {
   NAME_MAX, OFFER_VARS, TEXT_MAX, TRIAL_MAX_DAYS, cleanCode, endOfDay, fillOffer, groupActivate, incomeReport, loadCoupons, loadPlansAdmin, loadPricingSettings, loadTrial,
   parsePrice, previewPrice, saveCoupon, saveGroup, saveLaunch, savePlan, saveTrial,
-  toPricingError, validateCoupon, validatePlan, loadInviteAdmin, saveInvite, loadFreeSettings, saveFreeSettings, parseFree, FREE_LIMITS, type InviteAdmin, type Coupon, type CouponError, type CouponKind, type GroupSettings, type IncomeReport, type LaunchSettings, type Plan,
+  toPricingError, validateCoupon, validatePlan, loadInviteAdmin, saveInvite, loadFreeSettings, saveFreeSettings, switchFree, parseFree, FREE_LIMITS, type InviteAdmin, type Coupon, type CouponError, type CouponKind, type GroupSettings, type IncomeReport, type LaunchSettings, type Plan,
 } from '../pricing/api';
 import { formatMoney } from '../pricing/money';
 import { PayMethodsCard } from './Payments';
@@ -199,16 +199,22 @@ function FreeCard() {
   const { t, fmt } = useApp();
   const { client } = useProductAuth();
   const toast = useToast();
-  const [v, setV] = useState({ storageMb: '200', fileMb: '10', aiUses: '3' });
+  type K = 'storageMb' | 'fileMb' | 'aiUses' | 'courses';
+  const [v, setV] = useState<Record<K, string>>({ storageMb: '200', fileMb: '10', aiUses: '3', courses: '4' });
   const [students, setStudents] = useState<number | null>(null);
   const [loaded, setLoaded] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
-  const [bad, setBad] = useState<'storageMb' | 'fileMb' | 'aiUses' | null>(null);
+  const [bad, setBad] = useState<K | null>(null);
+  // 13M-1: the switch — on, or off with the date it stops (3 days after switching off)
+  const [sw, setSw] = useState<{ enabled: boolean; offAt: string | null; onNow: boolean } | null>(null);
+  const [askOff, setAskOff] = useState(false);
+  const [swBusy, setSwBusy] = useState(false);
   useEffect(() => {
     let alive = true;
     loadFreeSettings(client).then((x) => {
       if (!alive) return;
-      setV({ storageMb: String(x.storageMb), fileMb: String(x.fileMb), aiUses: String(x.aiUses) }); setStudents(x.students); setLoaded(true);
+      setV({ storageMb: String(x.storageMb), fileMb: String(x.fileMb), aiUses: String(x.aiUses), courses: String(x.courses) }); setStudents(x.students);
+      setSw({ enabled: x.enabled, offAt: x.offAt, onNow: x.onNow }); setLoaded(true);
     }).catch(() => { if (alive) setLoaded(false); });
     return () => { alive = false; };
   }, [client]);
@@ -221,11 +227,25 @@ function FreeCard() {
     catch (e) { toast.show(t(`${T}.errors.${toPricingError(e)}`), 'error'); }
     setBusy(false);
   };
-  const field = (k: 'storageMb' | 'fileMb' | 'aiUses') => (
+  const doSwitch = async (on: boolean) => {
+    if (swBusy) return;
+    setSwBusy(true);
+    try {
+      const offAt = await switchFree(client, on);
+      setSw({ enabled: on ? true : (sw?.enabled ?? true), offAt: on ? null : offAt, onNow: on ? true : !!offAt && new Date(offAt).getTime() > Date.now() });
+      setAskOff(false);
+      toast.show(t(`${T}.free.switched`), 'success');
+    } catch (e) { toast.show(t(`${T}.errors.${toPricingError(e)}`), 'error'); }
+    setSwBusy(false);
+  };
+  const rangeKey = (k: K) => (k === 'storageMb' ? 'storage' : k === 'fileMb' ? 'file' : k === 'aiUses' ? 'ai' : 'courses');
+  const field = (k: K) => (
     <TextField name={`free-${k}`} dir="ltr" inputMode="numeric" label={t(`${T}.free.${k}`)} value={v[k]} data-testid={`free-${k}`}
       onChange={(e: ChangeEvent<HTMLInputElement>) => { setV({ ...v, [k]: e.target.value.replace(/[^\d\u0660-\u0669]/g, '') }); setBad(null); }}
-      error={bad === k ? t(`${T}.free.range.${k}`, { min: formatNumber(FREE_LIMITS[k === 'storageMb' ? 'storage' : k === 'fileMb' ? 'file' : 'ai'][0], fmt), max: formatNumber(FREE_LIMITS[k === 'storageMb' ? 'storage' : k === 'fileMb' ? 'file' : 'ai'][1], fmt) }) : undefined} />
+      error={bad === k ? t(`${T}.free.range.${k}`, { min: formatNumber(FREE_LIMITS[rangeKey(k)][0], fmt), max: formatNumber(FREE_LIMITS[rangeKey(k)][1], fmt) }) : undefined} />
   );
+  const offAt = sw?.offAt ? new Date(sw.offAt) : null;
+  const swState = !sw ? null : !offAt ? 'on' : sw.onNow ? 'ending' : 'off';
   return (
     <Card title={t(`${T}.free.title`)} headingLevel={2} data-testid="free-card">
       <div className="ad-stack">
@@ -234,14 +254,31 @@ function FreeCard() {
         {loaded && (
           <>
             {students != null && <p className="ad-small" data-testid="free-students">{t(`${T}.free.students`, { n: formatNumber(students, fmt) })}</p>}
+            {field('courses')}
             {field('storageMb')}
             {field('fileMb')}
             {field('aiUses')}
             <p className="ad-small ad-muted">{t(`${T}.free.paidNote`)}</p>
             <div><Button variant="primary" loading={busy} onClick={() => { void save(); }} data-testid="free-save">{t(`${T}.save`)}</Button></div>
+            <p className="ad-small"><strong>{t(`${T}.free.switchTitle`)}</strong></p>
+            <p className="ad-small" data-testid="free-switch-state" data-state={swState ?? undefined}>
+              {swState === 'on' ? t(`${T}.free.switchOn`)
+                : swState === 'ending' && offAt ? t(`${T}.free.switchOffAt`, { date: `${formatDate(offAt, fmt)} ${formatTime(offAt, fmt)}` })
+                  : t(`${T}.free.switchOff`)}
+            </p>
+            <div>
+              {swState === 'on'
+                ? <Button variant="secondary" onClick={() => setAskOff(true)} data-testid="free-turn-off">{t(`${T}.free.turnOff`)}</Button>
+                : <Button variant="primary" loading={swBusy} onClick={() => { void doSwitch(true); }} data-testid="free-turn-on">{t(`${T}.free.turnOn`)}</Button>}
+            </div>
           </>
         )}
       </div>
+      <Modal open={askOff} onClose={() => setAskOff(false)} title={t(`${T}.free.confirmOffTitle`)}
+        footer={<><Button variant="secondary" onClick={() => setAskOff(false)}>{t(`${T}.cancel`)}</Button>
+          <Button variant="danger" loading={swBusy} onClick={() => { void doSwitch(false); }} data-testid="free-off-confirm">{t(`${T}.free.confirmOffYes`)}</Button></>}>
+        <p>{t(`${T}.free.confirmOff`)}</p>
+      </Modal>
     </Card>
   );
 }

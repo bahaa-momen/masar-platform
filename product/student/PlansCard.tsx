@@ -14,6 +14,7 @@ import { LaunchOfferCard } from '../pricing/LaunchOfferCard';
 import { checkCoupon, cleanCode, loadMyPayRequests, loadMyPlans, loadPayMethods, planMessage, type CouponCheck, type MyPlans, type PayMethod, type PayRequest, type Plan } from '../pricing/api';
 import { PayDialog, PayStatus } from './PayParts';
 import { FreePlanCard, useIsFree, useMyLimits } from '../pricing/FreeLimits';
+import { WhyPaid } from '../pricing/WhyPaid';
 
 /**
  * Pricing A — "My subscription": the plans the owner shows (the assistant plan only while the assistant
@@ -109,9 +110,10 @@ export function PlansCard() {
           )}
           {free && limits && (
             <FreePlanCard mine storageMb={Math.round(limits.storageQuota / 1048576)} fileMb={Math.round(limits.fileMax / 1048576)}
-              aiUses={limits.aiLimit ?? 0} aiEnabled={limits.aiEnabled} />
+              aiUses={limits.aiLimit ?? 0} aiEnabled={limits.aiEnabled} courses={limits.coursesLimit ?? undefined} />
           )}
           {free && <p className="st-small" data-testid="free-upgrade-note">{t('product.pricing.free.upgradeNote')}</p>}
+          <p><WhyPaid /></p>
           {data.current && (
             <p data-testid="my-plan">
               {t(free ? 'product.pricing.free.lastPlan' : `${T}.yourPlan`, { plan: name(data.current) })}

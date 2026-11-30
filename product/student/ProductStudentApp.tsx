@@ -7,7 +7,7 @@ import { Menu, Modal } from '../../src/components/ui';
 import { AccountStatusBanner } from '../../src/components/states';
 import { LogoMark } from '../../src/components/brand/Logo';
 import { accessFor, accountScreenFor } from '../../src/lib/access';
-import { formatDate, formatDuration, formatTime } from '../../src/lib/format';
+import { formatDate, formatDuration, formatNumber, formatTime } from '../../src/lib/format';
 import { viewAs } from '../viewas/state';
 import { useNow } from '../../src/lib/useNow';
 import { cx } from '../../src/lib/cx';
@@ -15,6 +15,7 @@ import { AccessProvider, useAccess } from '../../src/features/app/common';
 import { AppGate } from '../../src/features/app/Gate';
 import { AppNotFound } from '../../src/features/app/pages/Placeholders';
 import { ProductSubscriptionPage } from './ProductSubscriptionPage';
+import { useIsClosed, useMyLimits } from '../pricing/FreeLimits';
 import { pingUsage } from '../usage';
 import { initialsOf } from '../account/avatar';
 import { GROUPS, appHref, parseAppHash, sectionById, type AppPath, type SectionId } from '../../src/features/app/nav';
@@ -51,6 +52,7 @@ import './rd.css';
 import './rd2.css';
 import './rd3.css';
 import './rd4.css';
+import { WhyPaid } from '../pricing/WhyPaid';
 
 /**
  * Phase 2 student app (P2-2): the real structure with NO sample data. Live sections (PRODUCT_LIVE)
@@ -105,8 +107,39 @@ function NavGroups({ current, onNavigate, idPrefix, tiles = false }: { current: 
 function Banners() {
   const { t, fmt } = useApp();
   const access = useAccess();
+  const closed = useIsClosed();
+  const limits = useMyLimits();
   // 12C: the owner viewing this student's pages has her own banner (product/viewas) instead of the read-only one
   if (viewAs()) return null;
+  const toPlans = (label: string) => <><a className="ui-btn ui-btn--secondary ui-btn--sm ui-btn-link" href={appHref('subscription')} data-testid="free-subscribe"><span className="ui-btn__label">{label}</span></a><WhyPaid /></>;
+  // 13M-1: the owner stopped the free plan and she has no paid time — read only, no end date
+  if (closed) {
+    return (
+      <div className="st-status" data-testid="free-closed">
+        <AccountStatusBanner kind="readonly" title={t('product.pricing.free.closedTitle')} description={t('product.pricing.free.closedDesc')}
+          actions={toPlans(t('product.pricing.free.subscribe'))} />
+      </div>
+    );
+  }
+  if (limits?.tier === 'free' && limits.freeEndsAt) {
+    const at = new Date(limits.freeEndsAt);
+    return (
+      <div className="st-status" data-testid="free-ending">
+        <AccountStatusBanner kind="expiring" title={t('product.pricing.free.endsTitle')}
+          description={t('product.pricing.free.endsDesc', { date: `${formatDate(at, fmt)} ${formatTime(at, fmt)}` })}
+          actions={toPlans(t('product.pricing.free.subscribe'))} />
+      </div>
+    );
+  }
+  if (limits?.tier === 'free' && limits.coursesLimit != null && limits.coursesRunning > limits.coursesLimit) {
+    return (
+      <div className="st-status" data-testid="free-courses-over">
+        <AccountStatusBanner kind="expiring" title={t('product.pricing.free.coursesOverTitle')}
+          description={t('product.pricing.free.coursesOver', { used: formatNumber(limits.coursesRunning, fmt), total: formatNumber(limits.coursesLimit, fmt) })}
+          actions={<><a className="ui-btn ui-btn--secondary ui-btn--sm ui-btn-link" href={appHref('courses')}><span className="ui-btn__label">{t('product.pricing.free.toCourses')}</span></a>{toPlans(t('product.pricing.free.upgrade'))}</>} />
+      </div>
+    );
+  }
   if (access.state === 'readOnly' && access.readOnlyEndsAt) {
     return (
       <div className="st-status">

@@ -1335,7 +1335,9 @@
           "approve": "Activate a subscription from a payment receipt",
           "reject": "Reject a payment receipt",
           "receipts_removed": "Remove receipt pictures older than a year"
-        }
+        },
+        "settings.free_switch": "Free plan switched on/off",
+        "student.free": "Free plan set for a student"
       }
     },
     "settings": {
@@ -2338,7 +2340,10 @@
           "questionLecture": "This lecture is not of the question's course.",
           "attemptClosed": "This quiz is over; start a new one.",
           "makeup": "That cancelled lecture is not in this course (or is no longer cancelled).",
-          "fileTooBig": "The file is bigger than your plan's one-file limit. Paid plans take files up to 50 MB."
+          "fileTooBig": "The file is bigger than your plan's one-file limit. Paid plans take files up to 50 MB.",
+          "courseLimit": "The free plan allows a limited number of running courses in the current semester, and you are at or above it. Archive a course to free a place (it stays saved and readable), or subscribe for unlimited courses.",
+          "courseArchived": "This course is archived, and on the free plan it is read-only. Bring it back from the archive if you have a place, or subscribe to edit it.",
+          "coverInvalid": "The chosen picture is not a ready image from your library."
         },
         "load": {
           "title": "Your courses could not be loaded",
@@ -2417,6 +2422,41 @@
           "slots": "The course's timetable slots",
           "noSlots": "This course has no slots in the weekly timetable yet.",
           "toTimetable": "Open the weekly timetable"
+        },
+        "cover": {
+          "open": "Cover",
+          "title": "Course cover",
+          "ready": "Ready covers by field",
+          "colorHint": "The cover takes the course colour; change it in “Edit”.",
+          "own": "Your own picture",
+          "upload": "Upload a picture",
+          "replace": "Replace the picture",
+          "ownHint": "JPEG, PNG or WebP. Your device makes it smaller first; it is kept in your library and counts in your storage. If you delete it there, the ready cover comes back.",
+          "save": "Save the ready cover",
+          "cancel": "Cancel",
+          "saved": "Cover saved.",
+          "uploaded": "Cover picture uploaded.",
+          "fileName": "Cover {name} {n}.jpg",
+          "v": {
+            "type": "Choose a JPEG, PNG or WebP picture.",
+            "read": "The picture could not be read. Try another one.",
+            "size": "The picture is still too large after shrinking. Try a simpler one."
+          },
+          "kinds": {
+            "none": "No cover",
+            "engineering": "Engineering",
+            "medicine": "Medicine & health",
+            "science": "Science",
+            "math": "Mathematics",
+            "computing": "Computing",
+            "business": "Business & economics",
+            "languages": "Languages",
+            "law": "Law",
+            "arts": "Arts & design",
+            "education": "Education",
+            "social": "Humanities",
+            "general": "General"
+          }
         }
       },
       "schedule": {
@@ -6871,6 +6911,26 @@
         "errState": "Not possible: the subscription is not running or has ended.",
         "errForbidden": "This needs the “manage subscriptions” permission.",
         "errOther": "Could not take the days off. Try again."
+      },
+      "freeStudent": {
+        "title": "The free plan for this student",
+        "follow": "As the platform setting",
+        "allow": "Always allowed",
+        "deny": "Withdrawn",
+        "hint": "“Allowed” keeps them on the free plan even when it is off for everyone. “Withdrawn” makes them read-only unless they have paid time. Nothing is deleted.",
+        "note": "Note (optional)",
+        "save": "Save",
+        "saved": "The free plan setting for this student is saved.",
+        "state": "Now: {state}",
+        "running": "Running courses: {n}",
+        "error": "Could not save. Try again.",
+        "states": {
+          "free": "Free",
+          "active": "Subscribed",
+          "read_only": "Read-only",
+          "suspended": "Suspended",
+          "none": "—"
+        }
       }
     },
     "mfa": {
@@ -7122,7 +7182,8 @@
         "assistant": "Your conversations with the AI assistant (the last 200), and how much you used it, as a number.",
         "support": "The support tickets you open and their attachments, and your feedback about the platform.",
         "usage": "Your subscription record and its renewals, and your settings (language, appearance, notifications).",
-        "not": "We do not keep your password in readable form, we do not collect your location, and we do not sell your data or share it for advertising."
+        "not": "We do not keep your password in readable form, we do not collect your location, and we do not sell your data or share it for advertising.",
+        "retention": "How long: while you use your account. If you do not sign in for 12 months in a row the account and all its content are deleted, after two e-mail warnings 60 and 7 days before. An ended subscription alone never deletes anything."
       },
       "who": {
         "title": "Who sees what",
@@ -7531,11 +7592,23 @@
           "range": {
             "storageMb": "From {min} to {max} MB.",
             "fileMb": "From {min} to {max} MB, and not above the space.",
-            "aiUses": "From {min} to {max}."
+            "aiUses": "From {min} to {max}.",
+            "courses": "{min} to {max} courses."
           },
           "students": "On the free plan now: {n} students",
           "paidNote": "Paid plans keep their limits: the general space in “Settings”, one file up to 50 MB, and the assistant's monthly amount.",
-          "saved": "Free plan limits saved."
+          "saved": "Free plan limits saved.",
+          "courses": "Running courses (current semester)",
+          "switchTitle": "The free plan switch",
+          "switchOn": "The free plan is open to all students.",
+          "switchOffAt": "You switched the free plan off: it stops on {date}. Free students see a warning until then.",
+          "switchOff": "The free plan is stopped: a student without paid time reads only. Nothing is deleted.",
+          "turnOff": "Switch the free plan off (in 3 days)",
+          "turnOn": "Switch the free plan on now",
+          "confirmOffTitle": "Switch the free plan off?",
+          "confirmOff": "The free plan continues for 3 days with a warning to free students, then every student without paid time becomes read-only. Nothing is deleted, and you can switch it on again at any time (at once). You can allow one student from their page.",
+          "confirmOffYes": "Yes, stop it in 3 days",
+          "switched": "Done."
         }
       },
       "student": {
@@ -7678,7 +7751,8 @@
           "ai": "AI assistant: {n} uses a month",
           "aiSoon": "AI assistant: {n} uses a month (coming soon)",
           "keep": "Nothing is ever deleted, and you can upgrade any time",
-          "noLibrary": "The public library is for subscribers only"
+          "noLibrary": "The public library is for subscribers only",
+          "courses": "Up to {n} running courses in the current semester (you choose them)"
         },
         "storage": "Your file space",
         "storageLine": "{used} of {total} used",
@@ -7694,7 +7768,27 @@
         "lastPlan": "Your last plan: {plan}",
         "start": "Start free",
         "libraryTitle": "The public library is for subscribers",
-        "libraryDesc": "The official files MADAR publishes are part of the paid plans. Subscribe to browse them and save them to your library. Anything you saved before is kept and comes back as soon as you renew."
+        "libraryDesc": "The official files MADAR publishes are part of the paid plans. Subscribe to browse them and save them to your library. Anything you saved before is kept and comes back as soon as you renew.",
+        "coursesLine": "Running courses: {used} of {total}",
+        "coursesOverTitle": "Choose your running courses",
+        "coursesOver": "You have {used} running courses and the free plan allows {total}. All your courses are saved and readable. Archive the ones you do not need to edit now to keep adding to the rest, or subscribe for unlimited courses.",
+        "toCourses": "To courses",
+        "endsTitle": "The free plan is ending",
+        "endsDesc": "MADAR will stop the free plan on {date}. After that all your data stays saved and readable, but adding and editing need a subscription.",
+        "closedTitle": "Your account is read-only",
+        "closedDesc": "The free plan is stopped for now. All your data is kept — nothing is deleted — and you can read and export it. Subscribe to keep adding and editing.",
+        "subscribe": "Subscribe to continue",
+        "closedState": "Read-only",
+        "closedNote": "Reading has no end date: your data is kept. Choose a plan in «My subscription» to write again as soon as it is activated.",
+        "trialNote": "Every new sign-up starts with {days} full days of the paid plan, then moves to the free plan automatically."
+      },
+      "why": {
+        "link": "Why isn’t it entirely free?",
+        "title": "Why isn’t MADAR entirely free?",
+        "close": "Got it",
+        "p1": "Every question to the assistant costs us: we pay the AI company for each answer.",
+        "p2": "Your files are kept and backed up every week on paid servers.",
+        "p3": "Your subscription keeps MADAR open for free to those who cannot pay."
       }
     },
     "landing": {
@@ -7914,7 +8008,10 @@
         "no": "Not included",
         "storage": "Files",
         "uses": "{n} uses a month",
-        "library": "Public library (official files from MADAR)"
+        "library": "Public library (official files from MADAR)",
+        "courses": "Running courses",
+        "upTo": "Up to {n}",
+        "unlimited": "Unlimited"
       }
     },
     "reviews": {
@@ -7957,7 +8054,7 @@
       }
     },
     "legalText": {
-      "version": "Last updated: 23 November 2026",
+      "version": "Last updated: 30 November 2026",
       "close": "Close",
       "notLawyer": "This text was written to describe clearly how MADAR actually works.",
       "openTerms": "Terms of use",
@@ -7967,15 +8064,15 @@
       "termsNote": "Read them before agreeing:",
       "terms": {
         "title": "Terms of use",
-        "count": "11",
+        "count": "12",
         "s1h": "What MADAR is",
         "s1p": "MADAR organises university life: your courses, lectures, timetable, tasks, exams, files and grades in one place. By using it you accept these terms.",
         "s2h": "Your account",
         "s2p": "Sign up with true details and keep your password to yourself. The account is personal: do not share it. You are responsible for what is written or uploaded from it.",
         "s3h": "Subscription and payment",
-        "s3p": "A new account starts “waiting for activation”. Subscribing and renewing are done by hand over WhatsApp with the MADAR team, at the prices shown on the pricing page. A free trial may be offered for the stated days. Any question about an amount you paid is handled with the support team.",
+        "s3p": "Every new account starts with a full trial of the paid plan for the stated days, then moves to the free plan automatically. Subscribing and renewing are done with the MADAR team through the payment methods shown, at the prices on the pricing page. Any question about an amount you paid is handled with the support team.",
         "s4h": "When a subscription ends",
-        "s4p": "Your data is never deleted because a subscription ended. After it ends you are back on the free plan: all your data stays, you can read, edit and export it, and the free plan's limits apply to new files and the AI assistant.",
+        "s4p": "Your data is never deleted because a subscription ended. After it ends you are back on the free plan: all your data stays, you can read and export it, and its limits apply (running courses in the current semester, new files, the AI assistant); whatever is above a limit stays saved and readable. The team may stop the free plan with a notice inside the platform at least 3 days ahead; an account without a subscription then becomes read-and-export only until it subscribes, and nothing is deleted.",
         "s5h": "Acceptable use",
         "s5p": "Use the platform for your studies. Do not upload unlawful content or content that infringes others' rights, and do not try to reach other people's data or disrupt the service. On misuse the team may suspend the account and will tell you why.",
         "s6h": "Your content",
@@ -7988,12 +8085,14 @@
         "s9p": "We work to keep the service available and safe, but it may stop at times for maintenance or reasons beyond our control. Keep a copy of your important files.",
         "s10h": "Deleting your account",
         "s10p": "You can request deletion from “My data”. The request waits 14 days, when you can cancel it; then all your content is deleted for good after the team approves.",
-        "s11h": "Changes",
-        "s11p": "If these terms change we will tell you inside the platform before they apply. To reach us, use the contact channels on the website."
+        "s11h": "Unused accounts",
+        "s11p": "If you do not sign in to your account for 12 months in a row, the account and all its content are deleted for good. We e-mail you 60 days and again 7 days before, with how to export your data, and any sign-in before then cancels the deletion and starts the count again. An ended subscription alone never deletes anything.",
+        "s12h": "Changes",
+        "s12p": "If these terms change we will tell you inside the platform before they apply. To reach us, use the contact channels on the website."
       },
       "privacy": {
         "title": "Privacy policy",
-        "count": "11",
+        "count": "12",
         "s1h": "What we keep about you",
         "s1p": "Account details: your name, e-mail and WhatsApp number if you add it. Your study content: courses, lectures, tasks, exams, files, grades and what you write. Your settings. We ask for no more than the service needs.",
         "s2h": "Who sees what",
@@ -8014,8 +8113,10 @@
         "s9p": "We take an encrypted backup every week so your data is not lost.",
         "s10h": "Your rights",
         "s10p": "You can export your data, correct it and request account deletion from “My data”. After final deletion your content is gone, though it may remain in encrypted backups until they expire. The subscription and audit records stay without anything that identifies you.",
-        "s11h": "Changes",
-        "s11p": "If this policy changes we will tell you inside the platform. For any privacy question, use the contact channels on the website."
+        "s11h": "How long we keep your data",
+        "s11p": "We keep your data while you use your account, and nothing is deleted because a subscription ended. If you do not sign in for 12 months in a row the account and all its content are deleted, after two e-mail warnings 60 and 7 days before (with how to export), and any sign-in cancels it. What you delete yourself stays in the Bin for 7 days, then is deleted.",
+        "s12h": "Changes",
+        "s12p": "If this policy changes we will tell you inside the platform. For any privacy question, use the contact channels on the website."
       }
     },
     "contactQuick": {

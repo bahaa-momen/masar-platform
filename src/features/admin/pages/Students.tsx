@@ -151,7 +151,7 @@ function DeleteDialog({ st, onClose }: { st: Student; onClose: () => void }) {
  * shown here. Opening the page records an "admin access" entry in the audit log.
  */
 export function StudentDetail({ id }: { id: string }) {
-  const { StudentStorage, StudentAvatar, StudentAi, StudentPhone, StudentExceptional, StudentDeletionStart, SubReduce } = useAdminMode();
+  const { StudentStorage, StudentAvatar, StudentAi, StudentPhone, StudentExceptional, StudentDeletionStart, SubReduce, StudentFree } = useAdminMode();
   const { t, tx, when, day, staffName, fmt } = useAdminText();
   const { state, now, dispatch, actorId, can } = useAdmin();
   const product = useProductMode(); // Phase 2: deletion waits for D-08
@@ -228,6 +228,8 @@ export function StudentDetail({ id }: { id: string }) {
               && <SubReduce subId={current.id} expiresAt={current.expiresAt} />}
           </div>
         ) : <EmptyState title={t('admin.students.noSub')} description={t('admin.students.noSubDesc')} icon="ticket" />}
+        {/* Phase 13M-1, product only: the free plan for this student */}
+        {StudentFree && <div className="ad-history"><StudentFree studentId={st.id} /></div>}
         {subs.map((s) => <div key={s.id} className="ad-history"><SubHistory subId={s.id} /></div>)}
       </Card>
       <Card title={t('admin.students.tickets')} headingLevel={2}>

@@ -10,6 +10,7 @@ import { AiSettings, StudentAi } from './AiSettings';
 import { StudentPhone } from './StudentPhone';
 import { PaymentRequests } from './Payments';
 import { SubReduce } from './SubReduce';
+import { StudentFree } from './StudentFree';
 import { TicketCategories, TicketExtras } from './SupportExtras';
 import { StudentExceptional } from './ExceptionalAccess';
 import { OpsNumbers } from './OpsNumbers';
@@ -28,7 +29,7 @@ export function AdminArea() {
     <div className="pr-scope" data-mode="product">
     <MfaGate>
       <AdminApp Provider={LiveAdminStoreProvider} live later={LATER} StaffActions={StaffMfaReset}
-        StudentStorage={StudentStorage} StorageQuotaSetting={StorageQuotaSetting} PublicLibrary={PublicLibrary} Announcements={Announcements} StudentAvatar={StudentAvatar} AiSettings={AiSettings} StudentAi={StudentAi} StudentPhone={StudentPhone} PaymentRequests={PaymentRequests} SubReduce={SubReduce}
+        StudentStorage={StudentStorage} StorageQuotaSetting={StorageQuotaSetting} PublicLibrary={PublicLibrary} Announcements={Announcements} StudentAvatar={StudentAvatar} AiSettings={AiSettings} StudentAi={StudentAi} StudentPhone={StudentPhone} PaymentRequests={PaymentRequests} SubReduce={SubReduce} StudentFree={StudentFree}
         TicketExtras={TicketExtras} TicketCategories={TicketCategories} StudentExceptional={StudentExceptional} OpsNumbers={OpsNumbers} DeletionRequests={DeletionRequests} AccessPage={AccessPage} StudentDeletionStart={StudentDeletionStart}
         Pricing={Pricing} PlanPicker={PlanPicker} Reviews={Reviews} />
     </MfaGate>

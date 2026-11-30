@@ -3,7 +3,7 @@ import { forgetPushOnDevice } from '../pwa/push';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AuthError, type AuthService, type Session, type SignUpInput } from '../../src/services/auth/types';
 /** Phase 13C: the date of the terms and privacy texts (product.legalText); change it whenever they change. */
-export const LEGAL_VERSION = '2026-11-27';
+export const LEGAL_VERSION = '2026-11-30';
 
 /**
  * Phase 2 — the AuthService contract of 1C implemented with Supabase Auth, so the
@@ -57,11 +57,21 @@ const iso = (v: string | null): string | null => (v ? new Date(v).toISOString() 
  */
 export const FREE_UNTIL = '9999-12-31T00:00:00.000Z';
 export const isFreeAccess = (access: Account['access'] | null | undefined): boolean => access === 'free';
+/**
+ * 13M-1: a student (not staff) whose state is 'read_only' = the owner stopped the free plan and she has no paid
+ * time: she reads and exports, with no end date (staff keep 13's 72-hour window).
+ */
+export const isClosedAccess = (a: Pick<Account, 'access' | 'staffRole'> | null | undefined): boolean => !!a && a.access === 'read_only' && !a.staffRole;
+/** The 1C contract shows read-only only inside expiresAt…+72 h, so a closed account is given an end one minute ago (re-read on every check). */
+export const closedExpiry = (now: number = Date.now()): string => new Date(now - 60_000).toISOString();
 
 /** my_account() → the 1C Session (the pages' contract). */
 export function toSession(a: MyAccount, suspensionReason: string | null): Session {
   if (a.access === 'free') {
     return { user: { id: a.id, fullName: a.display_name, email: a.email, phone: a.whatsapp }, accountStatus: 'active', suspensionReason: null, subscriptionExpiresAt: FREE_UNTIL };
+  }
+  if (a.access === 'read_only' && !a.staff_role) {
+    return { user: { id: a.id, fullName: a.display_name, email: a.email, phone: a.whatsapp }, accountStatus: 'active', suspensionReason: null, subscriptionExpiresAt: closedExpiry() };
   }
   return {
     user: { id: a.id, fullName: a.display_name, email: a.email, phone: a.whatsapp },

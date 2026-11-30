@@ -28,6 +28,7 @@ import { ContentHits, TextIndexCard } from './content';
 import { searchSaved, type PublicItem } from '../../library/shared';
 import '../../library/preview.css';
 import './library.css';
+import { WhyPaid } from '../../pricing/WhyPaid';
 
 export { LB };
 export const KIND_ICON: Record<FileKind, IconName> = { pdf: 'book', image: 'eye', doc: 'edit', slides: 'grid', sheet: 'chart', text: 'log', audio: 'play', video: 'play' };
@@ -171,7 +172,7 @@ function Library({ data, folderId: asked, view, open }: { data: AcademicData; fo
           valueText={t(`${LB}.space.line`, { used: formatBytes(used, locale), total: formatBytes(quota, locale) })} />
         {used > quota && <p className="lb-error st-small" role="alert" data-testid="space-over">{t(`${LB}.space.over`)}</p>}
         <p className="st-small st-muted">{t(`${LB}.space.line`, { used: formatBytes(used, locale), total: formatBytes(quota, locale) })} · {t(`${LB}.space.perFile`, { size: formatBytes(maxFile, locale) })}</p>
-        {free && <div><a className="ui-btn ui-btn--secondary ui-btn--sm ui-btn-link" href="#app/subscription" data-testid="library-upgrade"><span className="ui-btn__label">{t('product.pricing.free.upgradeSpace')}</span></a></div>}
+        {free && <div><a className="ui-btn ui-btn--secondary ui-btn--sm ui-btn-link" href="#app/subscription" data-testid="library-upgrade"><span className="ui-btn__label">{t('product.pricing.free.upgradeSpace')}</span></a> <WhyPaid /></div>}
       </Card>
 
       <nav className="lb-views" aria-label={t(`${LB}.views.label`)}>
@@ -186,7 +187,7 @@ function Library({ data, folderId: asked, view, open }: { data: AcademicData; fo
       {free && (view === 'public' || view === 'saved') && (
         <Card title={t('product.pricing.free.libraryTitle')} headingLevel={2} data-testid="library-paid-only">
           <p>{t('product.pricing.free.libraryDesc')}</p>
-          <div className="st-mt"><a className="ui-btn ui-btn--primary ui-btn--sm ui-btn-link" href="#app/subscription"><span className="ui-btn__label">{t('product.pricing.free.upgrade')}</span></a></div>
+          <div className="st-mt"><a className="ui-btn ui-btn--primary ui-btn--sm ui-btn-link" href="#app/subscription"><span className="ui-btn__label">{t('product.pricing.free.upgrade')}</span></a> <WhyPaid /></div>
         </Card>
       )}
       {!free && view === 'public' && <PublicView data={data} />}

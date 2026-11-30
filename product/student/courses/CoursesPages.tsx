@@ -15,6 +15,7 @@ import { COURSE_STATUSES, LIMITS, deleteCourse, deleteSemester, deleteSpecializa
 import { creditTotal, defaultSemesterId, filterCourses, semesterPhase, semesterWeeks, suggestedCurrent, type CourseSort } from './model';
 import { AcademicGate, ConfirmDelete, CourseForm, CourseMark, SemesterForm, StatusBadge, formatCredits, formatDay } from './parts';
 import { AcademicProvider, useAcademic } from './AcademicProvider';
+import { CourseCoverView, CoverDialog } from './Cover';
 import { useNow } from '../../../src/lib/useNow';
 import { CourseProgressView, formatWall } from '../schedule/parts';
 import { LectureList } from '../schedule/LecturesPages';
@@ -40,6 +41,7 @@ function CourseCard({ c, data, showSemester, now }: { c: Course; data: AcademicD
   const sem = data.semesters.find((s) => s.id === c.semesterId);
   return (
     <article className={`ui-card pc-card st-tone--${c.color}`} data-course={c.id}>
+      <CourseCoverView c={c} />
       <div className="pc-card__head">
         <CourseMark color={c.color} icon={c.icon} />
         <div className="st-stack" style={{ gap: 'var(--space-1)', minInlineSize: 0 }}>
@@ -231,6 +233,7 @@ function CourseDetail({ id, tab, data }: { id: string; tab?: string; data: Acade
   const { act, writeReason } = useAcademic();
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [covering, setCovering] = useState(false);
   const c = data.courses.find((k) => k.id === id);
   if (!c) {
     return (
@@ -257,11 +260,13 @@ function CourseDetail({ id, tab, data }: { id: string; tab?: string; data: Acade
   return (
     <div data-course={c.id}>
       <Crumbs here={c.name} />
+      <CourseCoverView c={c} size="hero" />
       <PageHeader title={c.name}
         badge={<span className="pc-badges"><StatusBadge status={c.status} />{c.archivedAt && <Badge tone="neutral">{t(`${P}.archived`)}</Badge>}</span>}
         description={<>{c.code && <><span dir="ltr" className="st-code">{c.code}</span> · </>}{t(`${P}.credits`, { n: formatCredits(c.credits, fmt) })}{c.instructors.length > 0 && <> · {c.instructors.join(t('student.common.listSep'))}</>}</>}
         actions={<div className="pc-actions">
           <Button icon="edit" disabledReason={writeReason} onClick={() => setEditing(true)} data-testid="edit-course">{t(`${P}.detail.edit`)}</Button>
+          <Button icon="layers" disabledReason={writeReason} onClick={() => setCovering(true)} data-testid="course-cover-open">{t(`${P}.cover.open`)}</Button>
           <Button icon="archive" disabledReason={writeReason} onClick={() => { void archive(!c.archivedAt); }} data-testid="archive-course">
             {t(c.archivedAt ? `${P}.detail.unarchive` : `${P}.detail.archive`)}
           </Button>
@@ -272,6 +277,7 @@ function CourseDetail({ id, tab, data }: { id: string; tab?: string; data: Acade
         hrefFor={(k) => (k === 'overview' ? appHref('courses', c.id) : appHref('courses', c.id, k))}
         items={TABS.map((k) => ({ id: k, label: t(`${P}.detail.tab.${k}`), content: content[k] }))} />
       <CourseForm open={editing} onClose={() => setEditing(false)} course={c} />
+      <CoverDialog open={covering} onClose={() => setCovering(false)} c={c} />
       <ConfirmDelete open={deleting} onClose={() => setDeleting(false)} title={t(`${P}.delete.courseTitle`, { name: c.name })} description={t(`${P}.delete.courseDesc`)}
         onArchive={c.archivedAt ? undefined : () => { void archive(true); }}
         onConfirm={async () => {
