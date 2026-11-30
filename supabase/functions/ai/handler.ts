@@ -2,6 +2,7 @@ import {
   CHAT, DOC, MAX_SOURCE_CHARS, MODEL, chatRequest, hebronDay, parseChat, readChat, recordsContext, type Ref, corsHeaders, costMicros, generateRequest, jsonOf, parseCards, parseQuestions, parseSummary, pgCode, providerError,
   readAnswer, readGenerate, estimateMicros, serverKeys, serviceHeaders, sourceText, statusOf, testRequest,
   type Content, type Doc, feedStream, isImage, isPdf, newStream, toBase64, visibleText,
+  LAB_MODELS, costFor, readLab, cleanAnswer,
 } from './core.ts';
 import { slicePdf, type PdfLib } from './pdf.ts';
 
@@ -58,14 +59,14 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   const asHer = { apikey: k.anon, Authorization: auth };
 
   if (op === 'health') return json(200, { configured: k.ai.length > 0 && k.service.length > 0, model: MODEL });
-  if (op !== 'test' && op !== 'generate' && op !== 'chat') return fail('invalid:op');
+  if (op !== 'test' && op !== 'generate' && op !== 'chat' && op !== 'lab') return fail('invalid:op');
   if (!k.ai || !k.service) return fail('not_configured');
 
   /** Reserve with her token (her limits, consent and subscription apply); the id, or an error Response. */
-  async function reserve(kind: 'test' | 'generate' | 'summary' | 'chat', estimate: number): Promise<number | Response> {
+  async function reserve(kind: 'test' | 'generate' | 'summary' | 'chat', estimate: number, model: string = MODEL): Promise<number | Response> {
     const res = await deps.fetch(`${k.url}/rest/v1/rpc/ai_reserve`, {
       method: 'POST', headers: { ...asHer, 'content-type': 'application/json' },
-      body: JSON.stringify({ p_kind: kind, p_micros: estimate, p_model: MODEL }),
+      body: JSON.stringify({ p_kind: kind, p_micros: estimate, p_model: model }),
     }).catch(() => null);
     if (!res) return fail('server');
     if (!res.ok) return fail(pgCode(await res.json().catch(() => null)));
@@ -104,6 +105,8 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     if (r instanceof Response) return r;
     return json(200, { ok: true, model: MODEL, reply: r.text.slice(0, 200), input_tokens: r.inputTokens, output_tokens: r.outputTokens, cost_micros: r.cost, settled: true });
   }
+
+  if (op === 'lab') return lab();
 
   const get = async (path: string): Promise<Record<string, unknown>[] | null> => {
     const r = await deps.fetch(`${k.url}/rest/v1/${path}`, { headers: asHer }).catch(() => null);
@@ -315,5 +318,43 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       },
     });
     return new Response(out, { status: 200, headers: { ...cors, 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store' } });
+  }
+
+  /**
+   * 13N-E — the owner's model lab: the same question (and, if given, one PDF or picture sent from the
+   * admin page — never a student's file, D-05) to 1–3 models at once. Each call is reserved as "test"
+   * (the database lets only settings.manage reserve it) under its own model, and settled at that model's
+   * real price. The answers come back with their tokens, cost and time; the page hides which is which.
+   */
+  async function lab(): Promise<Response> {
+    const l = readLab(body);
+    if (!l) return fail('invalid:request');
+    let doc = l.doc;
+    if (doc && doc.kind === 'pdf') {
+      if (!deps.pdf) return fail('server');
+      const bin = atob(doc.base64); const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const sl = await slicePdf(deps.pdf, bytes, 1, DOC.maxPages);
+      if (!sl) return fail('invalid:pdf');
+      doc = { ...doc, base64: sl.data === bytes ? doc.base64 : toBase64(sl.data), from: sl.from, to: sl.to };
+    }
+    const data = 'This is the platform owner comparing models in a lab: there are no student records. Answer as you would answer a student.';
+    const runs = await Promise.all(l.models.map(async (model) => {
+      const request = chatRequest(l.lang, [], data, l.message, doc, model);
+      const id = await reserve('test', Math.min(5000000, costFor(model, Math.ceil(JSON.stringify(request.messages, (key, v) => (key === 'data' && typeof v === 'string' && v.length > 1000 ? '' : v)).length / 2) + (doc ? (doc.kind === 'pdf' ? (doc.to - doc.from + 1) * DOC.tokensPerPage : DOC.tokensPerImage) : 0) + 4000, request.max_tokens)), model);
+      if (id instanceof Response) return { model, error: String(((await id.json().catch(() => ({}))) as { error?: unknown }).error ?? 'server') };
+      const t0 = Date.now();
+      let answer: Response | null = null;
+      try { answer = await provider(request, 140000); } catch { /* timeout */ }
+      if (!answer || !answer.ok) {
+        await settle(id, false, 0, 0, 0);
+        return { model, error: answer ? `provider:${providerError(await answer.json().catch(() => null))}` : 'provider_timeout' };
+      }
+      const a = readAnswer(await answer.json().catch(() => null));
+      const cost = costFor(model, a.inputTokens, a.outputTokens, a.cacheWrite, a.cacheRead);
+      await settle(id, true, a.inputTokens + a.cacheWrite + a.cacheRead, a.outputTokens, cost);
+      return { model, answer: cleanAnswer(a.text), input_tokens: a.inputTokens + a.cacheWrite + a.cacheRead, output_tokens: a.outputTokens, cost_micros: cost, ms: Date.now() - t0, truncated: a.stop === 'max_tokens' };
+    }));
+    return json(200, { runs, pages: doc && doc.kind === 'pdf' ? { from: doc.from, to: doc.to } : null, models: Object.keys(LAB_MODELS) });
   }
 }

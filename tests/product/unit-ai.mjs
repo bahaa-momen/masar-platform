@@ -12,7 +12,7 @@ const { handle } = await import('../../supabase/functions/ai/handler.ts');
 const { assistantState, pageRange, draftError, chatError } = await import('../../product/student/assistant/model.ts');
 
 const results = [];
-const test = async (name, fn) => { try { await fn(); results.push([name, true]); console.log(`PASS  ${name}`); } catch (e) { results.push([name, false]); console.log(`FAIL  ${name}\n      ${e.message.split('\n').slice(0, 4).join(' | ')}`); } };
+const test = async (name, fn) => { try { await fn(); results.push([name, true]); console.log(`PASS  ${name}`); } catch (e) { results.push([name, false]); console.log(`FAIL  ${name}\n      ${e.message.split('\n').slice(0, 30).join(' | ')}`); } };
 
 const URL0 = 'https://ref.supabase.co';
 const FAKE_SECRET = ['sb', 'secret', '2'].join('_'); // (spelled apart: P-8 refuses anything shaped like a real key)
@@ -620,6 +620,40 @@ await test('13N-A Markdown reader: headings, paragraphs, bold/italic/code, equat
   assert.equal(cleanStored('{"answer":"سطر\\n\\nثاني (مقطوع'), 'سطر\n\nثاني (مقطوع');
   assert.equal(cleanStored(`نص\n<<<META>>>\n{"sources":[]}`), 'نص');
   assert.equal(cleanStored('عادي'), 'عادي');
+});
+
+await test('13N-E lab: the owner compares Haiku / Sonnet / Opus (never Fable) on one question and one PDF of her own; each reserved as "test" under its model and settled at its real price; the answer cleaned', async () => {
+  assert.deepEqual(Object.keys(core.LAB_MODELS), ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5']);
+  assert.equal(core.costFor('claude-sonnet-5-5', 1000000, 0), 2000000);
+  assert.equal(core.costFor('claude-opus-5-5', 0, 1000), 20000);
+  assert.equal(core.costFor('claude-opus-5-5', 200000, 0), 800000, 'no long-prompt price on Opus');
+  assert.equal(core.costFor('claude-haiku-5-5', 200000, 0), 100000, '5× on Haiku past 100 000');
+  assert.equal(core.readLab({ models: ['claude-fable-5-2'], message: 'x' }), null);
+  assert.equal(core.readLab({ models: ['claude-haiku-5-5'], message: '' }), null);
+  assert.equal(core.readLab({ models: ['claude-haiku-5-5'], message: 'x', file: { type: 'text/html', base64: 'aGk=' } }), null);
+  const bytes = await makePdf(35);
+  const calls = [];
+  const n = net({ provider: answerWith(`## جواب\nنص (T1).\n${core.META}\n{"sources":[]}`) });
+  const f0 = n.fetch;
+  n.fetch = async (u, i) => { calls.push(String(u)); const r0 = await f0(u, i); return String(u).startsWith('https://api.anthropic.com') ? answerWith(`## جواب\nنص (T1).\n${core.META}\n{"sources":[]}`) : r0; };
+  const r = await handle(new Request('https://ref.supabase.co/functions/v1/ai', { method: 'POST', headers: { authorization: TOKEN, origin: 'https://masar-bahaa.netlify.app', 'content-type': 'application/json' },
+    body: JSON.stringify({ op: 'lab', models: ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'], message: 'اشرح', file: { name: 'u.pdf', type: 'application/pdf', base64: Buffer.from(bytes).toString('base64') } }) }), { env: (k) => ENV[k], fetch: n.fetch, pdf: pdfLib });
+  const b = await r.json();
+  assert.equal(r.status, 200, JSON.stringify(b));
+  assert.deepEqual(b.runs.map((x) => x.model), ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5']);
+  assert.deepEqual(b.pages, { from: 1, to: 30 });
+  assert.equal(b.runs[0].answer, '## جواب\nنص.');
+  assert.deepEqual(b.runs.map((x) => x.cost_micros), [core.costFor('claude-haiku-5-5', 4000, 800), core.costFor('claude-sonnet-5-5', 4000, 800), core.costFor('claude-opus-5-5', 4000, 800)]);
+  const reserves = n.calls.filter((c) => c.url.endsWith('/rpc/ai_reserve')).map((c) => [c.body.p_kind, c.body.p_model]);
+  assert.deepEqual(reserves.sort(), [['test', 'claude-haiku-5-5'], ['test', 'claude-opus-5-5'], ['test', 'claude-sonnet-5-5']]);
+  const models = n.calls.filter((c) => c.url.startsWith('https://api.anthropic.com')).map((c) => c.body.model).sort();
+  assert.deepEqual(models, ['claude-haiku-5-5', 'claude-opus-5-5', 'claude-sonnet-5-5']);
+  assert.ok(!n.calls.some((c) => c.url.includes('/rest/v1/courses') || c.url.includes('/storage/')), 'no student data read');
+  // a student is refused by the database (test = settings.manage)
+  const n2 = net({ reserve: reply(403, { message: 'forbidden' }) });
+  const r2 = await handle(new Request('https://ref.supabase.co/functions/v1/ai', { method: 'POST', headers: { authorization: TOKEN, 'content-type': 'application/json' }, body: JSON.stringify({ op: 'lab', models: ['claude-opus-5-5'], message: 'x' }) }), { env: (k) => ENV[k], fetch: n2.fetch, pdf: pdfLib });
+  assert.equal((await r2.json()).runs[0].error, 'forbidden');
+  assert.ok(!n2.calls.some((c) => c.url.startsWith('https://api.anthropic.com')));
 });
 
 const failed = results.filter(([, ok]) => !ok).length;

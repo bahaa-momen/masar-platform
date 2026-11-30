@@ -25,6 +25,43 @@ export function costMicros(inputTokens: number, outputTokens: number, cacheWrite
   return Math.ceil(Math.round(tenths) / 1000);
 }
 
+// ------------------------------------------------------------------ 13N-E: the owner's model lab
+
+/** The models the owner may compare (N-6: Haiku, Sonnet, Opus — not Fable, too costly), micro-dollars per token. */
+export const LAB_MODELS: Record<string, { in: number; out: number; write: number; read: number; long: boolean }> = {
+  'claude-haiku-5-5': { in: 0.1, out: 0.5, write: 0.125, read: 0.01, long: true },
+  'claude-sonnet-5-5': { in: 2, out: 10, write: 2.5, read: 0.1, long: false },
+  'claude-opus-5-5': { in: 4, out: 20, write: 5, read: 0.2, long: false },
+};
+/** Micro-dollars of a call on one of the lab's models (Haiku 5.5 alone has the 5× price past 100 000 prompt tokens). */
+export function costFor(model: string, input: number, output: number, cacheWrite = 0, cacheRead = 0): number {
+  const p = LAB_MODELS[model] ?? LAB_MODELS[MODEL];
+  const n = (v: number) => Math.max(0, Math.floor(v || 0));
+  const i = n(input); const o = n(output); const w = n(cacheWrite); const r = n(cacheRead);
+  const x = p.long && i + w + r > LONG_PROMPT ? 5 : 1;
+  return Math.ceil(Math.round((i * p.in + o * p.out + w * p.write + r * p.read) * x * 1000) / 1000);
+}
+export const LAB = { maxMessage: 4000, maxPdfBase64: 14 * 1024 * 1024, maxImageBase64: 7 * 1024 * 1024 } as const;
+export interface LabInput { models: string[]; message: string; lang: 'ar' | 'en'; doc: Doc | null }
+/** The lab's request, checked: 1–3 known models, a question, and at most one PDF (≤ 30 pages, checked later) or picture. */
+export function readLab(b: unknown): LabInput | null {
+  const o = (b ?? {}) as Record<string, unknown>;
+  const models = Array.isArray(o.models) ? [...new Set(o.models.filter((m): m is string => typeof m === 'string' && m in LAB_MODELS))] : [];
+  const message = typeof o.message === 'string' ? o.message.trim() : '';
+  if (!models.length || models.length > 3 || !message || message.length > LAB.maxMessage) return null;
+  let doc: Doc | null = null;
+  const f = (o.file ?? null) as Record<string, unknown> | null;
+  if (f) {
+    const data = typeof f.base64 === 'string' ? f.base64 : '';
+    const name = typeof f.name === 'string' ? f.name.slice(0, 200) : 'file';
+    if (!data || !/^[A-Za-z0-9+/=]+$/.test(data.slice(0, 200))) return null;
+    if (f.type === 'application/pdf') { if (data.length > LAB.maxPdfBase64) return null; doc = { kind: 'pdf', name, base64: data, from: 1, to: 1 }; }
+    else if (typeof f.type === 'string' && (IMAGE_TYPES as readonly string[]).includes(f.type)) { if (data.length > LAB.maxImageBase64) return null; doc = { kind: 'image', name, base64: data, mediaType: f.type as 'image/png' }; }
+    else return null;
+  }
+  return { models, message, lang: o.lang === 'en' ? 'en' : 'ar', doc };
+}
+
 /** A cautious token count for a text before the call (Arabic takes more tokens than English): ½ token a character. */
 export const estimateTokens = (text: string): number => Math.ceil(text.length / 2) + 16;
 

@@ -158,5 +158,9 @@
   {
     "name": "13N-A Markdown reader: headings, paragraphs, bold/italic/code, equations inline and on their own lines, lists (nested), tables, quotes, rules — and nothing becomes HTML",
     "ok": true
+  },
+  {
+    "name": "13N-E lab: the owner compares Haiku / Sonnet / Opus (never Fable) on one question and one PDF of her own; each reserved as \"test\" under its model and settled at its real price; the answer cleaned",
+    "ok": true
   }
 ]
