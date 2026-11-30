@@ -139,3 +139,12 @@
 .as-chat[data-full="true"] .as-composer { position: static; }
 .as-chat__fullTitle { margin: 0; font-family: var(--font-display); font-weight: var(--weight-semibold); font-size: var(--text-lg); color: var(--color-brand); }
 .as-chat:not([data-full="true"]) .as-chat__fullTitle { display: none; }
+/* 14A — coins */
+.as-coins { display: grid; gap: var(--space-2); }
+.as-coins__total { margin: 0; font-size: var(--text-lg); }
+.as-coins__num { font-family: var(--font-display); font-size: var(--text-3xl); font-weight: var(--weight-bold); color: var(--color-gold); }
+.as-coins__prices { margin: 0; padding-inline-start: var(--space-5); display: grid; gap: var(--space-1); font-size: var(--text-sm); }
+.as-packs { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.as-pack { inline-size: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); justify-content: space-between; padding: var(--space-3); border: 1.5px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface); font: inherit; color: var(--color-ink); cursor: pointer; text-align: start; }
+.as-pack:hover { border-color: var(--color-gold); }
+.as-pack__name { flex: 1; font-weight: var(--weight-semibold); }

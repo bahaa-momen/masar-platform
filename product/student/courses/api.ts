@@ -1646,12 +1646,12 @@ export async function sendChat(p: { conversationId: string | null; message: stri
  * sendChat reads it. `signal` stops it (what was written so far stays on her screen, not saved).
  */
 export async function streamChat(
-  p: { conversationId: string | null; message: string; lang: 'ar' | 'en'; file: ChatFile | null; warnings: string[] },
+  p: { conversationId: string | null; message: string; lang: 'ar' | 'en'; file: ChatFile | null; warnings: string[]; light?: boolean },
   onDelta: (piece: string) => void, signal?: AbortSignal,
-): Promise<{ conversationId: string | null; title: string | null; saved: boolean; truncated: boolean; user: ChatMessage; answer: ChatMessage }> {
+): Promise<{ conversationId: string | null; title: string | null; saved: boolean; truncated: boolean; coins: boolean; user: ChatMessage; answer: ChatMessage }> {
   let token = '';
   try { token = (await browserClient().auth.getSession()).data.session?.access_token ?? ''; } catch { /* unreachable below */ }
-  const res = await postFunction('ai', { op: 'chat', stream: true, conversation_id: p.conversationId, message: p.message, lang: p.lang, file: p.file, warnings: p.warnings }, token, signal);
+  const res = await postFunction('ai', { op: 'chat', stream: true, conversation_id: p.conversationId, message: p.message, lang: p.lang, file: p.file, warnings: p.warnings, light: p.light === true }, token, signal);
   if (!res) throw new AiError(signal?.aborted ? 'stopped' : 'unreachable');
   let d: Row | null = null;
   if (/ndjson/.test(res.headers.get('content-type') ?? '') && res.body) {
@@ -1688,7 +1688,7 @@ export async function streamChat(
   const now = new Date().toISOString();
   const user = rows.find((m) => m.role === 'user') ?? { id: `local-u-${now}`, role: 'user' as const, body: p.message, fileId: p.file?.id ?? null, fromPage: p.file?.from ?? null, toPage: p.file?.to ?? null, sources: [], actions: [], createdAt: now };
   const answer = rows.find((m) => m.role === 'assistant') ?? { id: `local-a-${now}`, role: 'assistant' as const, body: String(d.answer ?? ''), fileId: null, fromPage: null, toPage: null, sources: toSources(d.sources), actions: toActions(d.actions), createdAt: now };
-  return { conversationId: typeof d.conversation_id === 'string' ? d.conversation_id : null, title: typeof d.title === 'string' ? d.title : null, saved: Boolean(d.saved), truncated: d.truncated === true, user, answer };
+  return { conversationId: typeof d.conversation_id === 'string' ? d.conversation_id : null, title: typeof d.title === 'string' ? d.title : null, saved: Boolean(d.saved), truncated: d.truncated === true, coins: d.coins === true, user, answer };
 }
 
 // ------------------------------------------------------------------ Phase 6C: the public library

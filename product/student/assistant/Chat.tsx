@@ -36,18 +36,18 @@ const QUICK = ['today', 'warnings', 'exam'] as const;
 export type MakeFrom = { what: 'cards' | 'questions'; fileId: string; from: number | null; to: number | null };
 export type AskIn = { key: number; text: string; fileId?: string | null };
 
-export function ChatCard({ onUsed, onMake, ask }: { onUsed: () => void; onMake?: (m: MakeFrom) => void; ask?: AskIn | null }) {
+export function ChatCard({ onUsed, onMake, ask, coinPrice = null }: { onUsed: () => void; onMake?: (m: MakeFrom) => void; ask?: AskIn | null; coinPrice?: number | null }) {
   const { t } = useApp();
   return (
     <Card title={t(`${C}.title`)} headingLevel={2} data-testid="ai-chat" className="as-chat-card">
       <AcademicProvider>
-        <AcademicGate>{(data) => <Chat data={data} onUsed={onUsed} onMake={onMake} ask={ask ?? null} />}</AcademicGate>
+        <AcademicGate>{(data) => <Chat data={data} onUsed={onUsed} onMake={onMake} ask={ask ?? null} coinPrice={coinPrice} />}</AcademicGate>
       </AcademicProvider>
     </Card>
   );
 }
 
-function Chat({ data, onUsed, onMake, ask }: { data: AcademicData; onUsed: () => void; onMake?: (m: MakeFrom) => void; ask: AskIn | null }) {
+function Chat({ data, onUsed, onMake, ask, coinPrice }: { data: AcademicData; onUsed: () => void; onMake?: (m: MakeFrom) => void; ask: AskIn | null; coinPrice: number | null }) {
   const { t, fmt, settings } = useApp();
   const toast = useToast();
   const { writeReason } = useAcademic();
@@ -71,6 +71,8 @@ function Chat({ data, onUsed, onMake, ask }: { data: AcademicData; onUsed: () =>
   const [live, setLive] = useState<string | null>(null);
   const [pending, setPending] = useState<string | null>(null);
   const [cut, setCut] = useState<Set<string>>(new Set());
+  // 14A: the answers of this visit that Sonnet wrote (they cost coins) — shown under them
+  const [deep, setDeep] = useState<Set<string>>(new Set());
   const [stoppedText, setStoppedText] = useState<string | null>(null);
   const [attachOpen, setAttachOpen] = useState(false);
   // 13N-C (the owner 19:43): one tap and the conversation takes the whole screen, like a chat app; Esc or the button returns
@@ -121,7 +123,7 @@ function Chat({ data, onUsed, onMake, ask }: { data: AcademicData; onUsed: () =>
     try { setMsgs(await loadMessages(id)); } catch { setErr('loadMessages'); } finally { setLoadingMsgs(false); }
   };
 
-  const send = async (message: string) => {
+  const send = async (message: string, light = false) => {
     const m = message.trim();
     if (!m || busy) return;
     if (m.length > 2000) { setErr('tooLong'); return; }
@@ -132,10 +134,11 @@ function Chat({ data, onUsed, onMake, ask }: { data: AcademicData; onUsed: () =>
     let written = '';
     try {
       const file = chosen ? { id: chosen.f.id, from: range.from, to: chosen.pdf && chosen.pages ? sentTo : range.to } : null;
-      const r = await streamChat({ conversationId: convId, message: m, lang: settings.language === 'en' ? 'en' : 'ar', file, warnings },
+      const r = await streamChat({ conversationId: convId, message: m, lang: settings.language === 'en' ? 'en' : 'ar', file, warnings, light },
         (x) => { written += x; setLive(written); }, ctrl.signal);
       setMsgs((l) => [...l, r.user, r.answer]);
       if (r.truncated) setCut((s) => new Set(s).add(r.answer.id));
+      if (r.coins) setDeep((s) => new Set(s).add(r.answer.id));
       setText('');
       if (!r.saved) toast.show(t(`${C}.notSaved`), 'error');
       if (r.conversationId && r.conversationId !== convId) { setConvId(r.conversationId); void readList(); }
@@ -217,7 +220,7 @@ function Chat({ data, onUsed, onMake, ask }: { data: AcademicData; onUsed: () =>
             <p className="as-chat__hello">{t(`${C}.hello`)}</p>
             <p className="st-small st-muted">{t(`${C}.start`)}</p>
             <div className="as-chips">
-              {QUICK.map((q) => <button key={q} type="button" className="as-chip" disabled={busy} onClick={() => { void send(t(`${C}.quick.${q}`)); }} data-testid={`chat-quick-${q}`}>{t(`${C}.quick.${q}`)}</button>)}
+              {QUICK.map((q) => <button key={q} type="button" className="as-chip" disabled={busy} onClick={() => { void send(t(`${C}.quick.${q}`), true); }} data-testid={`chat-quick-${q}`}>{t(`${C}.quick.${q}`)}</button>)}
               {readable.length > 0 && <button type="button" className="as-chip as-chip--file" onClick={() => { setAttachOpen(true); }} data-testid="chat-quick-file">{t(`${C}.quick.file`)}</button>}
             </div>
             <p className="st-small st-muted">{t(`${C}.kept`, { n: n(200) })}</p>
@@ -232,6 +235,7 @@ function Chat({ data, onUsed, onMake, ask }: { data: AcademicData; onUsed: () =>
           <div key={m.id} className="as-msg as-msg--ai" data-role="assistant" data-testid="chat-answer">
             <Markdown text={cleanStored(m.body)} className="as-msg__body" />
             {cut.has(m.id) && <p className="st-small st-muted" data-testid="chat-cut">{t(`${C}.cut`)}</p>}
+            {deep.has(m.id) && <p className="st-small st-muted" data-testid="chat-deep">⚡ {coinPrice ? t(`${C}.deepCost`, { n: n(coinPrice) }) : t(`${C}.deep`)}</p>}
             {m.actions.length > 0 && (
               <div className="as-msg__actions" data-testid="chat-actions">
                 <span className="st-small">{t(`${C}.suggested`)}</span>

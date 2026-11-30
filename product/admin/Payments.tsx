@@ -135,6 +135,8 @@ export function PaymentRequests() {
 
   const student = (id: string) => state.students.find((s) => s.id === id);
   const planName = (id: string) => { const p = plans.find((x) => x.id === id); return p ? (settings.language === 'en' ? p.nameEn : p.nameAr) : '—'; };
+  // 14A: a request for a coin pack (no plan): its coins
+  const whatOf = (r: PayRequest) => (r.packId ? t('product.pricing.coins.packLine', { n: formatNumber(r.coins ?? 0, fmt) }) : planName(r.planId));
   const pending = (rows ?? []).filter((r) => r.status === 'pending');
   const shown = showAll ? rows ?? [] : pending;
   const view = async (r: PayRequest) => {
@@ -169,7 +171,7 @@ export function PaymentRequests() {
                 <li key={r.id} data-request={r.id} data-state={r.status}>
                   <div className="pay-admin-list__main">
                     <div><strong>{st ? tx(st.name) : '—'}</strong> <span className="ad-small ad-muted"><bdi dir="ltr">{st?.email ?? ''}</bdi></span></div>
-                    <div className="ad-small">{planName(r.planId)} · <strong>{t('product.pricing.price', { n: formatMoney(r.amount, fmt) })}</strong> · {r.methodName}{r.code ? ` · ${r.code}` : ''}</div>
+                    <div className="ad-small">{whatOf(r)} · <strong>{t('product.pricing.price', { n: formatMoney(r.amount, fmt) })}</strong> · {r.methodName}{r.code ? ` · ${r.code}` : ''}</div>
                     <div className="ad-small ad-muted">
                       {formatDate(new Date(r.createdAt), fmt)}
                       {r.reference && <> · {t(`${R}.ref`)} <bdi dir="ltr">{r.reference}</bdi></>}
@@ -199,7 +201,7 @@ export function PaymentRequests() {
       <Modal open={approving !== null} onClose={() => setApproving(null)} title={t(`${R}.approveTitle`)}
         footer={<><Button variant="ghost" onClick={() => setApproving(null)}>{t('admin.common.cancel')}</Button>
           <Button variant="primary" loading={busy} onClick={() => { void approve(); }} data-testid="pay-approve-confirm">{t(`${R}.approveConfirm`)}</Button></>}>
-        {approving && <p>{t(`${R}.approveBody`, { plan: planName(approving.planId), amount: t('product.pricing.price', { n: formatMoney(approving.amount, fmt) }) })}</p>}
+        {approving && <p>{t(`${R}.approveBody`, { plan: whatOf(approving), amount: t('product.pricing.price', { n: formatMoney(approving.amount, fmt) }) })}</p>}
         <TextField name="pay-approve-note" label={t(`${R}.note`)} value={text} onChange={(e: ChangeEvent<HTMLInputElement>) => setText(e.target.value)} />
       </Modal>
       <Modal open={rejecting !== null} onClose={() => setRejecting(null)} title={t(`${R}.rejectTitle`)}

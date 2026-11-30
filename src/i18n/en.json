@@ -1337,7 +1337,11 @@
           "receipts_removed": "Remove receipt pictures older than a year"
         },
         "settings.free_switch": "Free plan switched on/off",
-        "student.free": "Free plan set for a student"
+        "student.free": "Free plan set for a student",
+        "settings.coins": "Coin prices and plan coins",
+        "settings.coin_pack": "Coin pack (add/edit)",
+        "settings.coin_pack_delete": "Coin pack deleted",
+        "student.coins": "Coins for a student (grant)"
       }
     },
     "settings": {
@@ -5407,7 +5411,8 @@
             "pages": "Enter two valid page numbers within the file (from ≤ to).",
             "other": "Couldn't make the draft.",
             "ai_plan": "Your current plan does not include the assistant. Ask for the \"With the assistant\" plan on \"My subscription\".",
-            "ai_free": "You used this month's free assistant uses. They renew on the 1st, or upgrade from “My subscription”."
+            "ai_free": "You used this month's free assistant uses. They renew on the 1st, or upgrade from “My subscription”.",
+            "ai_coins": "Not enough coins for this. Buy coins from the “Assistant coins” card, or ask a small question for free."
           },
           "draftBadge": "Draft",
           "draftNote": "Nothing is saved yet. Edit what you like, untick what you don't want, then save.",
@@ -5530,7 +5535,8 @@
             "other": "Could not send the question.",
             "ai_plan": "Your current plan does not include the assistant. Ask for the \"With the assistant\" plan on \"My subscription\".",
             "ai_free": "You used this month's free assistant uses. They renew on the 1st, or upgrade from “My subscription”.",
-            "stopped": "You stopped the answer."
+            "stopped": "You stopped the answer.",
+            "ai_coins": "Not enough coins for this. Buy coins from the “Assistant coins” card, or ask a small question for free."
           },
           "stop": "Stop",
           "stopped": "You stopped the answer before it finished — not saved.",
@@ -5555,7 +5561,9 @@
           "detach": "Remove the file",
           "placeholder": "Ask about a course, a file, or what to review today…",
           "fullOn": "Full screen",
-          "fullOff": "Exit full screen"
+          "fullOff": "Exit full screen",
+          "deep": "Deep explanation (Sonnet)",
+          "deepCost": "Deep explanation (Sonnet) · {n} coins"
         },
         "tabs": {
           "label": "Assistant sections",
@@ -7024,6 +7032,64 @@
           "suspended": "Suspended",
           "none": "—"
         }
+      },
+      "coins": {
+        "title": "Coins",
+        "desc": "Heavy operations (Sonnet) cost coins; small questions (Haiku) are free within the monthly limit. Each plan gives monthly coins; students buy packs with a receipt.",
+        "loading": "Loading…",
+        "loadError": "Could not load the coin settings.",
+        "pricesTitle": "Coins per operation",
+        "kind": {
+          "chat": "An explanation or a question about a file",
+          "generate": "Cards or questions",
+          "summary": "A summary or a guide"
+        },
+        "lightNote": "Small questions (“what do I have today?”) cost no coins.",
+        "plansTitle": "Monthly coins of each plan",
+        "noAi": "no assistant",
+        "plansNote": "A plan without the assistant does not use its coins. The free plan keeps its number of uses.",
+        "save": "Save",
+        "saved": "Coin settings saved.",
+        "failed": "Could not save. Try again.",
+        "range": "A whole number from {lo} to {hi}.",
+        "required": "Required.",
+        "packsTitle": "Coin packs",
+        "noPacks": "No packs yet. Add one for students to buy with a receipt.",
+        "packCoins": "{n} coins",
+        "off": "off",
+        "edit": "Edit",
+        "delete": "Delete",
+        "addPack": "Add a pack",
+        "editPack": "Edit a pack",
+        "packSaved": "Pack saved.",
+        "packDeleted": "Pack deleted (or switched off if it has requests).",
+        "nameAr": "Name in Arabic",
+        "nameEn": "Name in English (optional)",
+        "coins": "Coins",
+        "price": "Price (₪)",
+        "enabled": "Available to students",
+        "cancel": "Cancel",
+        "costTitle": "Assistant cost this month",
+        "costDesc": "Numbers only: what each kind of student costs you, from real use. No question or answer is shown.",
+        "costNone": "No use this month yet.",
+        "col": {
+          "tier": "Tier",
+          "students": "Students",
+          "calls": "Calls",
+          "cost": "Cost",
+          "perStudent": "Per student",
+          "coins": "Coins spent"
+        },
+        "tier": {
+          "free": "Free plan",
+          "test": "Your tests (test/lab)",
+          "other": "No plan"
+        },
+        "costNote": "Cost in dollars as the function counts it from the real tokens; compare with the Usage page in Anthropic.",
+        "student": "Coins: {month} left of the month ({allowance}) + {extra} extra · spent this month {spent}.",
+        "grant": "Give coins",
+        "granted": "Coins added.",
+        "reason": "Reason (recorded)"
       }
     },
     "mfa": {
@@ -7887,6 +7953,23 @@
         "p2h": "Keeping your files",
         "p3h": "MADAR for everyone",
         "plans": "See the plans"
+      },
+      "coins": {
+        "title": "Assistant coins",
+        "unit": "coins",
+        "split": "{month} left of this month ({allowance}) + {extra} extra",
+        "resets": "The month’s coins start again on {date}",
+        "pricesLabel": "Prices",
+        "price": {
+          "chat": "An explanation or a question about a file: {n} coins",
+          "generate": "Cards or questions: {n} coins",
+          "summary": "A summary or a guide: {n} coins",
+          "light": "Small questions (“what do I have today?”): free"
+        },
+        "buy": "Buy coins",
+        "packsTitle": "Choose a coin pack",
+        "packLine": "{n} coins",
+        "noMethods": "No way to pay is on right now. Contact us on WhatsApp."
       }
     },
     "landing": {

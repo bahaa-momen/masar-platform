@@ -11,6 +11,7 @@ import { GenerateCard, type GenPreset } from './Generate';
 import { ChatCard, type AskIn } from './Chat';
 import './assistant.css';
 import { WhyPaid } from '../../pricing/WhyPaid';
+import { CoinsCard, useMyCoins } from './Coins';
 
 /**
  * Phase 9B (plan docs/phase9-plan.md §9B; D-07 a, C-7 a) — the assistant page. It never pretends:
@@ -46,9 +47,11 @@ export function ProductAssistant({ rest = [] }: { rest?: string[] }) {
   }, []);
   useEffect(() => { void read(); }, [read]);
   /** After a generation: her use again (quietly — the page stays as it is). */
+  const { coins, reload: reloadCoins } = useMyCoins();
   const refresh = useCallback(async () => {
+    reloadCoins();
     try { const st = await loadAiStatus(); setLoad((l) => (l.status === 'ready' ? { ...l, st } : l)); } catch { /* the next visit reads it */ }
-  }, []);
+  }, [reloadCoins]);
   const consent = async (on: boolean) => {
     setBusy(true);
     try {
@@ -94,11 +97,12 @@ export function ProductAssistant({ rest = [] }: { rest?: string[] }) {
             ))}
           </div>
           <div role="tabpanel" id="as-panel-chat" aria-labelledby="as-tab-chat" hidden={tab !== 'chat'}>
-            <ChatCard onUsed={() => { void refresh(); }} ask={ask} onMake={(m) => { setPreset({ key: Date.now(), what: m.what, fileId: m.fileId, from: m.from, to: m.to }); setTab('make'); }} />
+            <ChatCard onUsed={() => { void refresh(); }} ask={ask} coinPrice={coins && !coins.free ? coins.prices.chat : null} onMake={(m) => { setPreset({ key: Date.now(), what: m.what, fileId: m.fileId, from: m.from, to: m.to }); setTab('make'); }} />
           </div>
           <div role="tabpanel" id="as-panel-make" aria-labelledby="as-tab-make" hidden={tab !== 'make'}>
             <GenerateCard onUsed={() => { void refresh(); }} preset={preset} onAsk={(text) => { setAsk({ key: Date.now(), text }); setTab('chat'); }} />
           </div>
+          <CoinsCard coins={coins} onChanged={reloadCoins} />
           <Usage st={load.st} busy={busy} onWithdraw={() => { void consent(false); }} />
         </>}
         {state === 'consent' && (

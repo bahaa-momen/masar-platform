@@ -2,7 +2,7 @@ import {
   CHAT, DOC, MAX_SOURCE_CHARS, MODEL, chatRequest, hebronDay, parseChat, readChat, recordsContext, type Ref, corsHeaders, costMicros, generateRequest, jsonOf, parseCards, parseQuestions, parseSummary, pgCode, providerError,
   readAnswer, readGenerate, estimateMicros, serverKeys, serviceHeaders, sourceText, statusOf, testRequest,
   type Content, type Doc, feedStream, isImage, isPdf, newStream, toBase64, visibleText,
-  LAB_MODELS, costFor, readLab, cleanAnswer,
+  LAB_MODELS, costFor, readLab, cleanAnswer, MODEL_BIG, chatTier, type CoinKind,
 } from './core.ts';
 import { slicePdf, type PdfLib } from './pdf.ts';
 
@@ -63,11 +63,15 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (!k.ai || !k.service) return fail('not_configured');
 
   /** Reserve with her token (her limits, consent and subscription apply); the id, or an error Response. */
-  async function reserve(kind: 'test' | 'generate' | 'summary' | 'chat', estimate: number, model: string = MODEL): Promise<number | Response> {
-    const res = await deps.fetch(`${k.url}/rest/v1/rpc/ai_reserve`, {
-      method: 'POST', headers: { ...asHer, 'content-type': 'application/json' },
-      body: JSON.stringify({ p_kind: kind, p_micros: estimate, p_model: model }),
+  async function reserve(kind: 'test' | 'generate' | 'summary' | 'chat', estimate: number, model: string = MODEL, coin: CoinKind | null = null): Promise<number | Response> {
+    const call = (b: Record<string, unknown>) => deps.fetch(`${k.url}/rest/v1/rpc/ai_reserve`, {
+      method: 'POST', headers: { ...asHer, 'content-type': 'application/json' }, body: JSON.stringify(b),
     }).catch(() => null);
+    const base = { p_kind: kind, p_micros: estimate, p_model: model };
+    // 14A: the coins of the operation (the database reads the owner's price); a database without the
+    // coins yet (before coins_14a) answers 404 for the 4-argument form — then the 3-argument one.
+    let res = coin ? await call({ ...base, p_coin_kind: coin }) : await call(base);
+    if (coin && res && res.status === 404) res = await call(base);
     if (!res) return fail('server');
     if (!res.ok) return fail(pgCode(await res.json().catch(() => null)));
     return Number(await res.json());
@@ -83,8 +87,8 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   });
 
   /** Reserve (her token) → provider (server key) → settle (server key). Returns the answer's text, or an error Response. */
-  async function callAi(kind: 'test' | 'generate' | 'summary' | 'chat', request: Req, doc: Doc | null = null): Promise<{ text: string; inputTokens: number; outputTokens: number; cost: number; stop: string | null } | Response> {
-    const id = await reserve(kind, estimateMicros(request, doc));
+  async function callAi(kind: 'test' | 'generate' | 'summary' | 'chat', request: Req, doc: Doc | null = null, coin: CoinKind | null = null): Promise<{ text: string; inputTokens: number; outputTokens: number; cost: number; stop: string | null } | Response> {
+    const id = await reserve(kind, estimateMicros(request, doc), request.model, coin);
     if (id instanceof Response) return id;
     let answer: Response | null = null;
     let timedOut = false;
@@ -95,7 +99,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       return fail(timedOut ? 'provider_timeout' : 'provider', { provider: type, status: answer?.status ?? 0 });
     }
     const a = readAnswer(await answer.json().catch(() => null));
-    const cost = costMicros(a.inputTokens, a.outputTokens, a.cacheWrite, a.cacheRead);
+    const cost = costFor(request.model, a.inputTokens, a.outputTokens, a.cacheWrite, a.cacheRead);
     await settle(id, true, a.inputTokens + a.cacheWrite + a.cacheRead, a.outputTokens, cost);
     return { text: a.text, inputTokens: a.inputTokens + a.cacheWrite + a.cacheRead, outputTokens: a.outputTokens, cost, stop: a.stop };
   }
@@ -182,12 +186,13 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (!gdoc && !text.trim()) return fail('invalid:noText');
   if (text.length > MAX_SOURCE_CHARS) return fail('invalid:tooLong', { max_chars: MAX_SOURCE_CHARS, chars: text.length });
 
-  const r = await callAi(g.what === 'summary' ? 'summary' : 'generate', generateRequest(g.what, text, g.count, title, gdoc), gdoc);
+  // 14A (P-1, P-2): drafts are Sonnet's, at the owner's coin price
+  const r = await callAi(g.what === 'summary' ? 'summary' : 'generate', generateRequest(g.what, text, g.count, title, gdoc, MODEL_BIG), gdoc, g.what === 'summary' ? 'summary' : 'generate');
   if (r instanceof Response) return r;
   const o = jsonOf(r.text);
   const lecture = g.source.kind === 'lecture';
   const from = lecture ? 0 : range.from; const to = lecture ? 0 : range.to;
-  const base = { what: g.what, source: { ...g.source, title, ...(lecture ? {} : range) }, cost_micros: r.cost, model: MODEL };
+  const base = { what: g.what, source: { ...g.source, title, ...(lecture ? {} : range) }, cost_micros: r.cost, model: MODEL_BIG };
   if (g.what === 'cards') {
     const items = parseCards(o, g.count, from, to);
     return items.length ? json(200, { ...base, items }) : fail('provider_format');
@@ -250,7 +255,11 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       }
     }
     const past = [...history].reverse().map((h) => ({ role: h.role === 'assistant' ? 'assistant' as const : 'user' as const, body: String(h.body ?? '') }));
-    const request = chatRequest(c.lang, past, data, c.message, doc);
+    // 14A (P-1, P-2): Sonnet (with coins) for files and explanations; Haiku (no coins) for the small questions
+    const big = chatTier(c.message, Boolean(doc) || Boolean(pages), body.light === true) === 'big';
+    const model = big ? MODEL_BIG : MODEL;
+    const coin: CoinKind | null = big ? 'chat' : null;
+    const request = chatRequest(c.lang, past, data, c.message, doc, model);
 
     /** Her message and the answer, saved in her conversation with her token (P-17); the reply's body. */
     async function finish(text: string, cost: number, truncated: boolean): Promise<Record<string, unknown>> {
@@ -267,17 +276,17 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
         { conversation_id: convId, role: 'user', body: c!.message, file_id: c!.file?.id ?? null, from_page: pages?.from ?? null, to_page: pages?.to ?? null },
         { conversation_id: convId, role: 'assistant', body: out.answer, sources, actions: out.actions },
       ]) : null;
-      return { conversation_id: convId, title, saved: Boolean(rows), answer: out.answer, sources, actions: out.actions, off_topic: out.offTopic === true, truncated, cost_micros: cost, model: MODEL, messages: rows ?? [] };
+      return { conversation_id: convId, title, saved: Boolean(rows), answer: out.answer, sources, actions: out.actions, off_topic: out.offTopic === true, truncated, cost_micros: cost, model, coins: coin !== null, messages: rows ?? [] };
     }
 
     if (!stream) {
-      const r = await callAi('chat', request, doc);
+      const r = await callAi('chat', request, doc, coin);
       if (r instanceof Response) return r;
       return json(200, await finish(r.text, r.cost, r.stop === 'max_tokens'));
     }
 
     // 13N-A: the answer as it is written — NDJSON lines {t:'delta',x} … then {t:'done',…} (or {t:'error'})
-    const id = await reserve('chat', estimateMicros(request, doc));
+    const id = await reserve('chat', estimateMicros(request, doc), model, coin);
     if (id instanceof Response) return id;
     let answer: Response | null = null;
     let timedOut = false;
@@ -306,7 +315,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
           }
         } catch { st.error = st.error ?? 'timeout'; }
         const input = st.input + st.cacheWrite + st.cacheRead;
-        const cost = costMicros(st.input, st.output, st.cacheWrite, st.cacheRead);
+        const cost = costFor(model, st.input, st.output, st.cacheWrite, st.cacheRead);
         if (!st.text.trim()) {
           await settle(id, st.output > 0, input, st.output, st.output > 0 ? cost : 0);
           send({ t: 'error', error: st.error === 'timeout' ? 'provider_timeout' : 'provider' });

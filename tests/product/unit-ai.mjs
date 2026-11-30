@@ -192,7 +192,7 @@ await test('9C source: only the pages chosen, each marked with its number; empty
 
 await test('9C prompt: rules first (source only, its language, JSON only), the source inside <source> as data, the output limit per kind', () => {
   const r = core.generateRequest('questions', '[[page 1]]\nOhm', 7, 'circuits.pdf');
-  assert.equal(r.model, 'claude-haiku-5-5');
+  assert.equal(r.model, 'claude-sonnet-5-5');
   assert.match(r.system, /ONLY the source text/);
   assert.match(r.system, /language of the source/);
   assert.match(r.messages[0].content, /Make 7 practice questions/);
@@ -228,7 +228,7 @@ await test('9C generate (file): her token reads her file\'s text and name; only 
   const b = await r.json();
   assert.equal(r.status, 200);
   assert.deepEqual(b.items, [{ front: 'What is Ohm law?', back: 'V = I R', page: 2 }, { front: 'KVL?', back: 'sum of voltages is zero', page: 3 }]);
-  assert.deepEqual([b.source.title, b.source.from, b.source.to, b.cost_micros], ['circuits.pdf', 2, 3, core.costMicros(4000, 800)]);
+  assert.deepEqual([b.source.title, b.source.from, b.source.to, b.cost_micros], ['circuits.pdf', 2, 3, core.costFor('claude-sonnet-5-5', 4000, 800)]);
   const reads = n.calls.filter((c) => c.url.includes('/rest/v1/file_texts?') || c.url.includes('/rest/v1/files?'));
   assert.equal(reads.length, 3, '13N-B: its kind first (not a PDF here: its text, as before)');
   assert.ok(reads.every((c) => c.headers.Authorization === TOKEN), 'read with HER token (RLS)');
@@ -237,7 +237,7 @@ await test('9C generate (file): her token reads her file\'s text and name; only 
   assert.equal(reserve.body.p_kind, 'generate');
   const prompt = n.calls.find((c) => c.url.includes('anthropic')).body.messages[0].content;
   assert.ok(prompt.includes('Ohm law: V = I R') && prompt.includes('Kirchhoff') && !prompt.includes('Intro to circuits') && !prompt.includes('Thevenin'), 'only pages 2–3 sent');
-  assert.equal(n.calls.at(-1).body.p_cost, core.costMicros(4000, 800));
+  assert.equal(n.calls.at(-1).body.p_cost, core.costFor('claude-sonnet-5-5', 4000, 800), '14A: drafts are Sonnet\'s, at its price');
 });
 
 await test('9C generate (lecture, summary): the lecture\'s notes; reserved as "summary"; the summary comes back', async () => {
@@ -269,7 +269,7 @@ await test('9C refusals: not her file (none returned) = not found; no text (a sc
   n = net({ provider: answerWith('I cannot do that.') });
   r = await call('generate', { n, extra: { what: 'cards', source: { kind: 'file', id: FILE } } });
   assert.deepEqual([r.status, (await r.json()).error], [502, 'provider_format']);
-  assert.deepEqual([n.calls.at(-1).body.p_ok, n.calls.at(-1).body.p_cost], [true, core.costMicros(4000, 800)], 'the tokens were spent: settled at their real cost');
+  assert.deepEqual([n.calls.at(-1).body.p_ok, n.calls.at(-1).body.p_cost], [true, core.costFor('claude-sonnet-5-5', 4000, 800)], 'the tokens were spent: settled at their real cost');
   r = await call('generate', { extra: { what: 'cards', source: { kind: 'file', id: 'nope' } } });
   assert.equal((await r.json()).error, 'invalid:request');
 });
@@ -654,6 +654,45 @@ await test('13N-E lab: the owner compares Haiku / Sonnet / Opus (never Fable) on
   const r2 = await handle(new Request('https://ref.supabase.co/functions/v1/ai', { method: 'POST', headers: { authorization: TOKEN, 'content-type': 'application/json' }, body: JSON.stringify({ op: 'lab', models: ['claude-opus-5-5'], message: 'x' }) }), { env: (k) => ENV[k], fetch: n2.fetch, pdf: pdfLib });
   assert.equal((await r2.json()).runs[0].error, 'forbidden');
   assert.ok(!n2.calls.some((c) => c.url.startsWith('https://api.anthropic.com')));
+});
+
+await test('14A (P-1, P-2): Sonnet with coins for files and explanations, Haiku without coins for the small questions; drafts are Sonnet at their coin kind; a database without coins_14a still answers (the 3-argument reserve)', async () => {
+  assert.equal(core.chatTier('ماذا عندي اليوم؟', false, true), 'small');
+  assert.equal(core.chatTier('شو عندي بكرة؟', false, false), 'small');
+  assert.equal(core.chatTier('اشرحلي قانون أوم', false, false), 'big');
+  assert.equal(core.chatTier('how does KVL work', false, false), 'big');
+  assert.equal(core.chatTier('ماذا عندي اليوم؟', true, true), 'big', 'a file is always Sonnet');
+  // a heavy chat: Sonnet, coin kind "chat"
+  let n = net({ provider: answerWith(`## شرح\nنص.\n${core.META}\n{"sources":[]}`) });
+  let b = await (await call('chat', { n, extra: { message: 'اشرحلي قانون أوم' } })).json();
+  let rs = n.calls.find((c) => c.url.endsWith('/rpc/ai_reserve')).body;
+  assert.deepEqual([rs.p_model, rs.p_coin_kind], ['claude-sonnet-5-5', 'chat']);
+  assert.equal(n.calls.find((c) => c.url.startsWith('https://api.anthropic.com')).body.model, 'claude-sonnet-5-5');
+  assert.deepEqual([b.model, b.coins, b.cost_micros], ['claude-sonnet-5-5', true, core.costFor('claude-sonnet-5-5', 4000, 800)]);
+  // a light chat: Haiku, no coins (no p_coin_kind at all)
+  n = net({ provider: answerWith(`عندك مهمة.\n${core.META}\n{"sources":[]}`) });
+  b = await (await call('chat', { n, extra: { message: 'ماذا عندي اليوم؟', light: true } })).json();
+  rs = n.calls.find((c) => c.url.endsWith('/rpc/ai_reserve')).body;
+  assert.deepEqual([rs.p_model, 'p_coin_kind' in rs, b.coins], ['claude-haiku-5-5', false, false]);
+  // drafts: Sonnet, coin kinds generate / summary
+  n = net({ provider: answerWith({ cards: [{ front: 'a', back: 'b', page: 2 }] }) });
+  await call('generate', { n, extra: { what: 'cards', source: { kind: 'file', id: FILE, from: 2, to: 3 }, count: 5 } });
+  rs = n.calls.find((c) => c.url.endsWith('/rpc/ai_reserve')).body;
+  assert.deepEqual([rs.p_kind, rs.p_model, rs.p_coin_kind], ['generate', 'claude-sonnet-5-5', 'generate']);
+  // not enough coins: refused before the provider, 429 ai:coins
+  n = net({ reserve: reply(400, { message: 'ai:coins' }) });
+  const r = await call('chat', { n, extra: { message: 'اشرح' } });
+  assert.deepEqual([r.status, (await r.json()).error], [429, 'ai:coins']);
+  assert.ok(!n.calls.some((c) => c.url.startsWith('https://api.anthropic.com')));
+  // the database before coins_14a: 404 for the 4-argument form → the 3-argument one
+  let first = true;
+  n = net({ provider: answerWith(`نص\n${core.META}\n{"sources":[]}`) });
+  const f0 = n.fetch;
+  n.fetch = async (u, i) => { if (String(u).endsWith('/rpc/ai_reserve') && first) { first = false; n.calls.push({ url: String(u), body: JSON.parse(i.body) }); return reply(404, { code: 'PGRST202' }); } return f0(u, i); };
+  const ok = await call('chat', { n, extra: { message: 'اشرح' } });
+  assert.equal(ok.status, 200);
+  const both = n.calls.filter((c) => c.url.endsWith('/rpc/ai_reserve')).map((c) => 'p_coin_kind' in c.body);
+  assert.deepEqual(both, [true, false]);
 });
 
 const failed = results.filter(([, ok]) => !ok).length;

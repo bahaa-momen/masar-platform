@@ -8,3 +8,10 @@
 .ad-lab-answer[data-chosen="true"] { border-color: var(--color-gold); box-shadow: 0 0 0 1px var(--color-gold); }
 .ad-lab-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .ad-lab-body { max-block-size: 36rem; overflow-y: auto; line-height: 1.8; }
+/* 14A — coins and the cost card */
+.ad-coins-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: var(--space-3); }
+.ad-coins-packs { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.ad-coins-packs li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-2); padding-block: var(--space-2); border-block-end: 1px solid var(--color-line); }
+.ad-table-wrap { overflow-x: auto; }
+.ad-cost-table { border-collapse: collapse; inline-size: 100%; font-size: var(--text-sm); }
+.ad-cost-table th, .ad-cost-table td { padding: var(--space-2); border-block-end: 1px solid var(--color-line); text-align: start; white-space: nowrap; }

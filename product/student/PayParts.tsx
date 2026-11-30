@@ -7,8 +7,8 @@ import { formatDate } from '../../src/lib/format';
 import { useProductAuth } from '../auth/ProductAuth';
 import { formatMoney } from '../pricing/money';
 import {
-  payErrorOf, receiptProblem, REFERENCE_MAX, sendPayRequest, withdrawPayRequest,
-  type PayMethod, type PayRequest, type Plan,
+  payErrorOf, receiptProblem, REFERENCE_MAX, sendCoinRequest, sendPayRequest, withdrawPayRequest,
+  type CoinPack, type PayMethod, type PayRequest, type Plan,
 } from '../pricing/api';
 
 /**
@@ -47,9 +47,9 @@ export function PayStatus({ req, onChanged }: { req: PayRequest | null; onChange
   );
 }
 
-/** «Pay and send the receipt» for one plan. */
-export function PayDialog({ plan, amount, code, methods, open, onClose, onSent }: {
-  plan: Plan; amount: number; code: string | null; methods: PayMethod[]; open: boolean; onClose: () => void; onSent: () => void;
+/** «Pay and send the receipt» for one plan — or (14A) for one pack of coins. */
+export function PayDialog({ plan, pack = null, amount, code, methods, open, onClose, onSent }: {
+  plan: Plan | null; pack?: CoinPack | null; amount: number; code: string | null; methods: PayMethod[]; open: boolean; onClose: () => void; onSent: () => void;
 }) {
   const { t, fmt, settings } = useApp();
   const { client } = useProductAuth();
@@ -89,7 +89,8 @@ export function PayDialog({ plan, amount, code, methods, open, onClose, onSent }
     if (!chosen || noProof || busy) return;
     setBusy(true); setFailed(null);
     try {
-      await sendPayRequest(client, { planId: plan.id, methodId: chosen.id, code, reference, note, file });
+      if (pack) await sendCoinRequest(client, { packId: pack.id, methodId: chosen.id, reference, note, file });
+      else if (plan) await sendPayRequest(client, { planId: plan.id, methodId: chosen.id, code, reference, note, file });
       toast.show(t(`${P}.sent`), 'success');
       onSent();
     } catch (x) {
@@ -104,7 +105,7 @@ export function PayDialog({ plan, amount, code, methods, open, onClose, onSent }
         <Button variant="primary" type="submit" form={formId} loading={busy} data-testid="pay-send">{t(`${P}.send`)}</Button>
       </>}>
       <form id={formId} className="st-stack pay-form" onSubmit={(e: FormEvent) => { void submit(e); }} noValidate data-testid="pay-form">
-        <p className="pay-sum"><bdi>{en ? plan.nameEn : plan.nameAr}</bdi> · <strong>{t('product.pricing.price', { n: formatMoney(amount, fmt) })}</strong>
+        <p className="pay-sum"><bdi>{pack ? `${en ? pack.nameEn : pack.nameAr} · ${t('product.pricing.coins.packLine', { n: pack.coins })}` : plan ? (en ? plan.nameEn : plan.nameAr) : ''}</bdi> · <strong>{t('product.pricing.price', { n: formatMoney(amount, fmt) })}</strong>
           {code && <span className="st-small st-muted"> · {t(`${P}.withCode`, { code })}</span>}</p>
         <ol className="pay-steps st-small">
           <li>{t(`${P}.step1`, { amount: t('product.pricing.price', { n: formatMoney(amount, fmt) }) })}</li>

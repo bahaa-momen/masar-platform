@@ -7,6 +7,7 @@ import { useAdmin } from '../../src/features/admin/store';
 import { useProductAuth } from '../auth/ProductAuth';
 import './ai.css';
 import { AiLab } from './AiLab';
+import { AiCostsCard, StudentCoinsBox } from './Coins';
 
 /**
  * Phase 9B — the AI assistant for the owner (plan docs/phase9-plan.md §9B; D-07 a, Q-72 a).
@@ -128,6 +129,7 @@ export function AiSettings() {
       )}
     </Card>
     {/* 13N-E: the owner's model lab */}
+    {s && <AiCostsCard />}
     {s && health === 'set' && <AiLab />}
     </>
   );
@@ -182,6 +184,7 @@ export function StudentAi({ studentId }: { studentId: string }) {
             {info.custom_cents !== null && info.reason ? <><dt>{t(`${A}.student.reason`)}</dt><dd>{info.reason}</dd></> : null}
           </dl>
           <p className="ad-small ad-muted">{t(`${A}.student.numbersOnly`)}</p>
+          <StudentCoinsBox studentId={studentId} />
           {owner && (
             <div className="ad-actions">
               <Button onClick={() => { setText(String(dollars(info.custom_cents ?? info.default_cents))); setReason(info.reason ?? ''); setError(undefined); setOpen(true); }} data-testid="student-ai-edit">{t(`${A}.student.edit`)}</Button>

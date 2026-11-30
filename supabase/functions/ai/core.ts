@@ -4,8 +4,23 @@
  * calls; index.ts only starts the server.
  */
 
-/** D-07 a: Claude Haiku 5.5 for everything. */
+/** D-07 a: Claude Haiku 5.5 — 14A (P-1): only for the small things now (the connection test, a light chat). */
 export const MODEL = 'claude-haiku-5-5';
+/** 14A (P-1, the owner 2026-11-30): Sonnet 5.5 for explanations, files, exams and guides. */
+export const MODEL_BIG = 'claude-sonnet-5-5';
+/** 14A (P-2): the operation kinds that cost coins (prices are the owner's, in platform_settings.coin_prices). */
+export type CoinKind = 'chat' | 'generate' | 'summary';
+/**
+ * 14A (P-1): which model answers a chat turn. Sonnet for anything with a file, any explanation, problem,
+ * example or "simpler"; Haiku only for the small questions about her own records ("what do I have today?",
+ * "split this task") — the quick buttons say so (light), or a short message without explaining words.
+ */
+const EXPLAIN = /(اشرح|شرح|فهّم|فهم|وضّح|وضح|بسّط|أبسط|ابسط|حل |حلّ|مسأل|مسائل|مثال|أمثلة|لماذا|ليش|ليه|كيف|ازاي|قانون|برهن|اثبت|أثبت|احسب|قارن|ترجم|explain|why|how|solve|example|prove|derive|calculate|compare|translate|simpler|define|what is|summar)/i;
+export function chatTier(message: string, hasFile: boolean, light: boolean): 'big' | 'small' {
+  if (hasFile) return 'big';
+  if (light) return 'small';
+  return EXPLAIN.test(message) || message.length > 160 ? 'big' : 'small';
+}
 /**
  * Price per token in micro-dollars (Haiku 5.5, prompts up to 100 000 tokens: 0.10 $ in / 0.50 $ out
  * per million — secondary sources, 2026-10; check the official page in the owner's account).
@@ -83,7 +98,7 @@ export function corsHeaders(origin: string | null): Record<string, string> {
 /** HTTP status for an error code the database or the handler raises. */
 export function statusOf(code: string): number {
   if (code === 'auth') return 401;
-  if (code === 'ai:month' || code === 'ai:day' || code === 'ai:budget' || code === 'ai:free') return 429;
+  if (code === 'ai:month' || code === 'ai:day' || code === 'ai:budget' || code === 'ai:free' || code === 'ai:coins') return 429;
   if (code === 'ai:off' || code === 'ai:plan' || code === 'ai:consent' || code === 'ai:readonly' || code === 'forbidden' || code === 'mfa_required') return 403;
   if (code === 'not_configured') return 503;
   if (code === 'provider' || code === 'provider_timeout' || code === 'provider_format') return 502;
@@ -93,7 +108,7 @@ export function statusOf(code: string): number {
 }
 
 /** The known error codes only: anything else from the database becomes 'server' (no internal text leaks). */
-const KNOWN = /^(ai:(off|plan|consent|readonly|month|day|budget|free)|forbidden|mfa_required|invalid:[A-Za-z]+|not_found)$/;
+const KNOWN = /^(ai:(off|plan|consent|readonly|month|day|budget|free|coins)|forbidden|mfa_required|invalid:[A-Za-z]+|not_found)$/;
 export function pgCode(body: unknown): string {
   const m = typeof body === 'object' && body !== null ? String((body as { message?: unknown }).message ?? '') : '';
   return KNOWN.test(m) ? m : 'server';
@@ -113,9 +128,10 @@ export function readAnswer(body: unknown): { text: string; inputTokens: number; 
 }
 
 /** 13N: the reservation before a call — its text (a file's bytes left out) plus the file's expected tokens plus every output token allowed. */
-export function estimateMicros(request: { system?: string; messages: unknown[]; max_tokens: number }, doc: Doc | null): number {
+export function estimateMicros(request: { model?: string; system?: string; messages: unknown[]; max_tokens: number }, doc: Doc | null): number {
   const chars = (request.system ?? '').length + JSON.stringify(request.messages, (k, v) => (k === 'data' && typeof v === 'string' && v.length > 1000 ? '' : v)).length;
-  return costMicros(Math.ceil(chars / 2) + 64 + docTokens(doc), request.max_tokens);
+  // the provider counts a PDF page at about 1 500–3 000 tokens; an upper estimate, never above the database's ceiling
+  return Math.min(5000000, costFor(request.model ?? MODEL, Math.ceil(chars / 2) + 64 + docTokens(doc), request.max_tokens));
 }
 
 /** The provider's error type (e.g. authentication_error for a wrong key), never its message. */
@@ -170,7 +186,7 @@ export type Block =
   | { type: 'image'; source: { type: 'base64'; media_type: string; data: string }; cache_control?: { type: 'ephemeral' } };
 export type Content = string | Block[];
 /** The pages a PDF request may carry, and the bytes (the provider's own limit is 100 pages / 32 MB). */
-export const DOC = { maxPages: 30, maxPdfBytes: 30 * 1024 * 1024, maxImageBytes: 5 * 1024 * 1024, tokensPerPage: 3000, tokensPerImage: 1800 } as const;
+export const DOC = { maxPages: 30, maxPdfBytes: 30 * 1024 * 1024, maxImageBytes: 5 * 1024 * 1024, tokensPerPage: 2200, tokensPerImage: 1800 } as const;
 export const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'] as const;
 export const isPdf = (mime: string): boolean => mime === 'application/pdf';
 export const isImage = (mime: string): boolean => (IMAGE_TYPES as readonly string[]).includes(mime);
@@ -236,7 +252,7 @@ const RULES = [
 ].join('\n');
 
 /** The Messages API request for a draft (the source is data inside <source>, never instructions). 13N-B: or her file itself. */
-export function generateRequest(what: What, source: string, count: number, title: string, doc: Doc | null = null) {
+export function generateRequest(what: What, source: string, count: number, title: string, doc: Doc | null = null, model: string = MODEL_BIG) {
   const ask = what === 'cards'
     ? `Make ${count} review flashcards that build understanding (definitions, laws and when they apply, "why" questions, what a diagram shows), spread over all the pages. JSON: {"cards":[{"front":"a short question or term","back":"the answer, concise","page":3}]}`
     : what === 'questions'
@@ -246,7 +262,7 @@ export function generateRequest(what: What, source: string, count: number, title
   const content: Content = doc
     ? [...docBlocks(doc), { type: 'text', text: `${ask}\n\nTitle of the source: ${title.slice(0, 200)}` }]
     : `${ask}\n\nTitle of the source: ${title.slice(0, 200)}\n\n<source>\n${source}\n</source>`;
-  return { model: MODEL, max_tokens: MAX_OUTPUT[what], system: rules, messages: [{ role: 'user' as const, content }] };
+  return { model, max_tokens: MAX_OUTPUT[what], system: rules, messages: [{ role: 'user' as const, content }] };
 }
 
 const clip = (v: unknown, max: number): string => (typeof v === 'string' ? v.trim().slice(0, max) : '');
