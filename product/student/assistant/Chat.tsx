@@ -73,6 +73,18 @@ function Chat({ data, onUsed, onMake, ask }: { data: AcademicData; onUsed: () =>
   const [cut, setCut] = useState<Set<string>>(new Set());
   const [stoppedText, setStoppedText] = useState<string | null>(null);
   const [attachOpen, setAttachOpen] = useState(false);
+  // 13N-C (the owner 19:43): one tap and the conversation takes the whole screen, like a chat app; Esc or the button returns
+  const [full, setFull] = useState(false);
+  useEffect(() => {
+    if (!full) return;
+    const root = document.documentElement;
+    const before = root.style.overflow;
+    root.style.overflow = 'hidden';
+    const onKey = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.ui-modal-backdrop')) setFull(false); };
+    window.addEventListener('keydown', onKey);
+    (document.querySelector('textarea[name=chat-message]') as HTMLTextAreaElement | null)?.focus();
+    return () => { root.style.overflow = before; window.removeEventListener('keydown', onKey); };
+  }, [full]);
   const stopper = useRef<AbortController | null>(null);
   const end = useRef<HTMLDivElement | null>(null);
   const n = (v: number) => formatNumber(v, fmt);
@@ -183,12 +195,16 @@ function Chat({ data, onUsed, onMake, ask }: { data: AcademicData; onUsed: () =>
   };
 
   return (
-    <div className="as-chat">
+    <div className="as-chat" data-full={full} data-testid="chat-box" role={full ? 'dialog' : undefined} aria-modal={full || undefined} aria-label={full ? t(`${C}.title`) : undefined}>
+      {full && <p className="as-chat__fullTitle">{t(`${C}.title`)}</p>}
       <div className="as-chat__bar">
         <Select name="chat-conv" label={t(`${C}.conversations`)} value={convId ?? ''} placeholder={t(`${C}.newConv`)}
           onChange={(e: ChangeEvent<HTMLSelectElement>) => { void open(e.currentTarget.value || null); }}
           options={(convs ?? []).map((c) => ({ value: c.id, label: `${c.title || t(`${C}.untitled`)} · ${formatDate(new Date(c.updatedAt), fmt, 'short')}` }))} />
         <div className="as-chat__barActions">
+          <Button size="sm" variant={full ? 'primary' : 'secondary'} aria-pressed={full} onClick={() => setFull((v) => !v)} data-testid="chat-full" title={t(full ? `${C}.fullOff` : `${C}.fullOn`)}>
+            <span aria-hidden="true">{full ? '✕' : '⛶'}</span> {t(full ? `${C}.fullOff` : `${C}.fullOn`)}
+          </Button>
           {convId && <Button size="sm" icon="plus" onClick={() => { void open(null); }} data-testid="chat-new">{t(`${C}.new`)}</Button>}
           {convId && <Button size="sm" variant="ghost" icon="trash" onClick={() => setDeleting(convs?.find((c) => c.id === convId) ?? { id: convId, title: '', updatedAt: '' })} data-testid="chat-delete">{t(`${C}.delete`)}</Button>}
         </div>
