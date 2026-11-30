@@ -6112,6 +6112,46 @@ await test('13M-1 free plan v2: above the course limit the free student sees "ch
   }
 });
 
+await test('13M-2 course cover: the student picks a ready cover by field (saved, shown on the course and its card), then uploads her own picture — the browser makes it small, it becomes a file of her library counted in her storage, and the course shows it; deleting that file brings the ready cover back; axe', async () => {
+  const courseId = sql(`select id from public.courses where owner = '${studentId}' and archived_at is null order by created_at limit 1`);
+  assert(courseId, 'no course to cover');
+  const { page, ctx, logs } = await newPage();
+  try {
+    await login(page, STUDENT);
+    await page.waitForFunction(() => location.hash === '#account');
+    await go(page, `#app/courses/${courseId}`);
+    await waitNamed(page, '[data-testid=course-cover-open]', { timeout: 20000 });
+    await page.click('[data-testid=course-cover-open]');
+    await page.waitForSelector('[data-testid=cover-dialog]', { timeout: 10000 });
+    await page.locator('[data-testid=cover-dialog] input[name=course-cover][value=medicine]').check({ force: true });
+    await page.click('[data-testid=cover-save]');
+    await waitSql(`select cover from public.courses where id = '${courseId}'`, 'medicine', 'the ready cover is not saved');
+    await page.waitForSelector('[data-testid=course-cover][data-cover=medicine]', { timeout: 10000 });
+    // her own picture
+    const used0 = Number(sql(`select coalesce(sum(size_bytes), 0) from public.files where owner = '${studentId}'`));
+    await page.click('[data-testid=course-cover-open]');
+    await page.waitForSelector('[data-testid=cover-dialog]', { timeout: 10000 });
+    await page.setInputFiles('[data-testid=cover-file]', 'public/icons/icon-512.png');
+    await waitSql(`select (cover_file_id is not null)::text from public.courses where id = '${courseId}'`, 'true', 'the picture is not the cover', 20000);
+    const f = sql(`select f.mime_type || '|' || f.status || '|' || f.size_bytes from public.files f join public.courses c on c.cover_file_id = f.id where c.id = '${courseId}'`).split('|');
+    assert(f[0] === 'image/jpeg' && f[1] === 'ready' && Number(f[2]) > 0 && Number(f[2]) <= 600 * 1024, `the cover file: ${f.join('|')}`);
+    assert(Number(sql(`select coalesce(sum(size_bytes), 0) from public.files where owner = '${studentId}'`)) > used0, 'the picture is not counted in her storage');
+    await page.waitForSelector('[data-testid=course-cover][data-cover=photo] img', { timeout: 15000 });
+    const found = [];
+    await axeScan(page, 'course with a cover', found);
+    const bad = found.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    assert(!bad.length, `axe: ${JSON.stringify(bad)}`);
+    // the file is deleted → the pattern again
+    sql(`delete from public.files where id = (select cover_file_id from public.courses where id = '${courseId}')`);
+    assert(sql(`select coalesce(cover_file_id::text, 'none') || '|' || cover from public.courses where id = '${courseId}'`) === 'none|medicine', 'deleting the file left a broken cover');
+    assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+    return 'ready cover saved and shown; own picture → JPEG ≤ 600 KB in her library, counted; deleting it brings the ready cover back; axe';
+  } finally {
+    await ctx.close();
+    sql(`update public.courses set cover = '', cover_file_id = null where id = '${courseId}'`);
+  }
+});
+
 await test('Account deletion by the administration (11H): the owner starts a request for the student with a reason → the student sees it (bell + my data) and nothing is deleted; the owner rejects it with a reason → the student sees the rejection and may ask again; all in the audit log; axe', async () => {
   const NEW_PASS = 'New-pass-2026';
   const rows0 = sql(`select count(*) from public.tasks where owner = '${studentId}'`);

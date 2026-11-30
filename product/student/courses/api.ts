@@ -15,6 +15,9 @@ import { addDaysKey } from '../../../src/lib/tz';
 
 export const COURSE_COLORS = ['brand', 'gold', 'success', 'warning', 'danger', 'neutral'] as const;
 export const COURSE_ICONS = ['book', 'layers', 'grad', 'flag', 'chart', 'spark', 'star', 'cards', 'map', 'grid'] as const;
+/** 13M-2: the ready covers by field (patterns drawn in the course's colour; '' = none). */
+export const COURSE_COVERS = ['engineering', 'medicine', 'science', 'math', 'computing', 'business', 'languages', 'law', 'arts', 'education', 'social', 'general'] as const;
+export type CourseCover = (typeof COURSE_COVERS)[number] | '';
 export const COURSE_STATUSES = ['in_progress', 'completed', 'withdrawn'] as const;
 export type CourseColor = (typeof COURSE_COLORS)[number];
 export type CourseIcon = (typeof COURSE_ICONS)[number];
@@ -61,6 +64,8 @@ export interface Course {
   weeklyLectures?: number | null; studyWeekday?: number | null; reviewWeekday?: number | null; studyFactor?: number;
   /** Section L-2D (W-6 a): the share of lectures she may miss, in percent (null = no limit). */
   absenceLimit?: number | null;
+  /** 13M-2: a ready cover by field ('' = none), or her own picture (an image file of her library; it wins). */
+  cover?: CourseCover; coverFileId?: string | null;
 }
 /** Phase 3B-1: a weekly slot — wall-clock times ('HH:MM') in `timeZone` (D-24). */
 export const SLOT_KINDS = ['lecture', 'lab', 'tutorial'] as const;
@@ -335,7 +340,9 @@ export type AcademicErrorCode =
   | 'duplicateDeck' | 'cardLecture' | 'deckLectures' | 'stale'
   | 'questionLecture' | 'attemptClosed' | 'makeup'
   // 13M-1: the free plan's running-course limit, and an archived course (read-only on the free plan)
-  | 'courseLimit' | 'courseArchived';
+  | 'courseLimit' | 'courseArchived'
+  // 13M-2: the picture chosen as a cover is not one of her ready images
+  | 'coverInvalid';
 
 export class AcademicError extends Error {
   constructor(public code: AcademicErrorCode, message?: string) { super(message ?? code); }
@@ -376,6 +383,7 @@ export function toAcademicError(e: PostgrestError | Error | unknown): AcademicEr
       if (msg.includes('limit:file')) return new AcademicError('fileTooBig', msg);
       if (msg.includes('limit:courses')) return new AcademicError('courseLimit', msg);
       if (msg.includes('limit:archived')) return new AcademicError('courseArchived', msg);
+      if (msg.includes('invalid:cover')) return new AcademicError('coverInvalid', msg);
       if (msg.includes('invalid:folder_depth')) return new AcademicError('folderDepth', msg);
       if (msg.includes('invalid:folder_cycle')) return new AcademicError('folderCycle', msg);
       if (msg.includes('invalid:card_lecture')) return new AcademicError('cardLecture', msg);
@@ -412,6 +420,8 @@ const toCourse = (r: Row): Course => ({
   studyWeekday: r.study_weekday == null ? null : Number(r.study_weekday), reviewWeekday: r.review_weekday == null ? null : Number(r.review_weekday),
   studyFactor: r.study_factor == null ? 150 : Number(r.study_factor),
   absenceLimit: r.absence_limit == null ? null : Number(r.absence_limit),
+  cover: ((COURSE_COVERS as readonly string[]).includes(String(r.cover)) ? r.cover : '') as CourseCover,
+  coverFileId: r.cover_file_id ? String(r.cover_file_id) : null,
 });
 const hm = (v: unknown): string => String(v ?? '').slice(0, 5);
 const toEntry = (r: Row): TimetableEntry => ({
@@ -437,7 +447,7 @@ const toLecture = (r: Row): Lecture => ({
 const ENTRY_COLS = 'id,course_id,weekday,start_time,end_time,time_zone,kind,room,section,notes,delivery,meeting_url,building,valid_from,valid_to';
 const LECTURE_COLS = 'id,course_id,timetable_entry_id,source,number,title,topic,starts_at,duration_minutes,room,study_status,attendance,cancelled_at,rescheduled,notes,delivery,meeting_url,recording_url,published_on,watched_at,studied_at,review_step,review_due,building,makeup_of';
 const SEM_COLS = 'id,name,starts_on,ends_on,is_current,notes,grading_system_id';
-const COURSE_COLS = 'id,semester_id,specialization_id,name,code,section,instructors,description,credits,color,icon,status,archived_at,notes,updated_at,delivery,weekly_lectures,study_weekday,review_weekday,study_factor,absence_limit';
+const COURSE_COLS = 'id,semester_id,specialization_id,name,code,section,instructors,description,credits,color,icon,status,archived_at,notes,updated_at,delivery,weekly_lectures,study_weekday,review_weekday,study_factor,absence_limit,cover,cover_file_id';
 
 async function run<T>(p: PromiseLike<{ data: T | null; error: PostgrestError | null }>): Promise<T> {
   let res: { data: T | null; error: PostgrestError | null };
@@ -574,6 +584,8 @@ const courseRow = (c: Partial<Course>): Row => {
   if (c.status !== undefined) r.status = c.status;
   if (c.archivedAt !== undefined) r.archived_at = c.archivedAt;
   if (c.notes !== undefined) r.notes = c.notes;
+  if (c.cover !== undefined) r.cover = c.cover;
+  if (c.coverFileId !== undefined) r.cover_file_id = c.coverFileId;
   if (c.delivery !== undefined) r.delivery = c.delivery;
   if (c.weeklyLectures !== undefined) r.weekly_lectures = c.weeklyLectures;
   if (c.studyWeekday !== undefined) r.study_weekday = c.studyWeekday;
@@ -1398,6 +1410,45 @@ export async function purgeTrash(b: Pick<TrashBatch, 'id' | 'filePaths'>): Promi
     if (error) throw toAcademicError(error);
   }
   await run(db.rpc('trash_purge', { p_batch: b.id }));
+}
+
+// ------------------------------------------------------------------ 13M-2: her own cover picture
+
+/** A cover picture is made small by the browser first (1200 px wide at most, JPEG) — at most this size. */
+export const COVER_MAX_BYTES = 600 * 1024;
+/**
+ * Her picture becomes a file of her library (so it counts in her storage, and she can see and delete it
+ * there), then the course points at it. `name` is the file's name in her library.
+ */
+export async function uploadCover(courseId: string, blob: Blob, name: string): Promise<Course> {
+  if (blob.size > COVER_MAX_BYTES) throw new AcademicError('fileTooBig', 'cover too big');
+  const f = await createFileRow({ folderId: null, name, mimeType: 'image/jpeg', sizeBytes: blob.size });
+  try {
+    await uploadObject(f, blob, () => undefined, new AbortController().signal);
+    await finalizeFile(f.id);
+  } catch (e) {
+    await deleteFiles([f]).catch(() => undefined);
+    throw e instanceof AcademicError ? e : toAcademicError(e);
+  }
+  coverCache.delete(f.id);
+  return updateCourse(courseId, { coverFileId: f.id });
+}
+const coverCache = new Map<string, { url: Promise<string | null>; until: number }>();
+/** A link to a cover picture (an hour, kept in memory for 50 minutes); null when it cannot be read. */
+export function coverUrl(fileId: string): Promise<string | null> {
+  const hit = coverCache.get(fileId);
+  if (hit && hit.until > Date.now()) return hit.url;
+  const url = (async () => {
+    const kept = await keptFile(fileId).catch(() => null);
+    if (kept) return URL.createObjectURL(kept);
+    const rows = await run(browserClient().from('files').select('storage_path').eq('id', fileId).limit(1)).catch(() => []) as unknown as Row[];
+    const path = rows[0]?.storage_path;
+    if (!path) return null;
+    const { data } = await browserClient().storage.from(BUCKET).createSignedUrl(String(path), 3600);
+    return data?.signedUrl ?? null;
+  })();
+  coverCache.set(fileId, { url, until: Date.now() + 50 * 60 * 1000 });
+  return url;
 }
 
 /** A short-lived signed link (5 minutes) to view, or to download under the file's own name. */

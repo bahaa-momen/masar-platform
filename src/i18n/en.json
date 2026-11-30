@@ -2342,7 +2342,8 @@
           "makeup": "That cancelled lecture is not in this course (or is no longer cancelled).",
           "fileTooBig": "The file is bigger than your plan's one-file limit. Paid plans take files up to 50 MB.",
           "courseLimit": "The free plan allows a limited number of running courses in the current semester, and you are at or above it. Archive a course to free a place (it stays saved and readable), or subscribe for unlimited courses.",
-          "courseArchived": "This course is archived, and on the free plan it is read-only. Bring it back from the archive if you have a place, or subscribe to edit it."
+          "courseArchived": "This course is archived, and on the free plan it is read-only. Bring it back from the archive if you have a place, or subscribe to edit it.",
+          "coverInvalid": "The chosen picture is not a ready image from your library."
         },
         "load": {
           "title": "Your courses could not be loaded",
@@ -2421,6 +2422,41 @@
           "slots": "The course's timetable slots",
           "noSlots": "This course has no slots in the weekly timetable yet.",
           "toTimetable": "Open the weekly timetable"
+        },
+        "cover": {
+          "open": "Cover",
+          "title": "Course cover",
+          "ready": "Ready covers by field",
+          "colorHint": "The cover takes the course colour; change it in “Edit”.",
+          "own": "Your own picture",
+          "upload": "Upload a picture",
+          "replace": "Replace the picture",
+          "ownHint": "JPEG, PNG or WebP. Your device makes it smaller first; it is kept in your library and counts in your storage. If you delete it there, the ready cover comes back.",
+          "save": "Save the ready cover",
+          "cancel": "Cancel",
+          "saved": "Cover saved.",
+          "uploaded": "Cover picture uploaded.",
+          "fileName": "Cover {name} {n}.jpg",
+          "v": {
+            "type": "Choose a JPEG, PNG or WebP picture.",
+            "read": "The picture could not be read. Try another one.",
+            "size": "The picture is still too large after shrinking. Try a simpler one."
+          },
+          "kinds": {
+            "none": "No cover",
+            "engineering": "Engineering",
+            "medicine": "Medicine & health",
+            "science": "Science",
+            "math": "Mathematics",
+            "computing": "Computing",
+            "business": "Business & economics",
+            "languages": "Languages",
+            "law": "Law",
+            "arts": "Arts & design",
+            "education": "Education",
+            "social": "Humanities",
+            "general": "General"
+          }
         }
       },
       "schedule": {
