@@ -151,7 +151,7 @@ function DeleteDialog({ st, onClose }: { st: Student; onClose: () => void }) {
  * shown here. Opening the page records an "admin access" entry in the audit log.
  */
 export function StudentDetail({ id }: { id: string }) {
-  const { StudentStorage, StudentAvatar, StudentAi, StudentPhone, StudentExceptional, StudentDeletionStart } = useAdminMode();
+  const { StudentStorage, StudentAvatar, StudentAi, StudentPhone, StudentExceptional, StudentDeletionStart, SubReduce } = useAdminMode();
   const { t, tx, when, day, staffName, fmt } = useAdminText();
   const { state, now, dispatch, actorId, can } = useAdmin();
   const product = useProductMode(); // Phase 2: deletion waits for D-08
@@ -223,6 +223,9 @@ export function StudentDetail({ id }: { id: string }) {
             <p>{t('admin.sub.endsAt', { date: when(current.expiresAt, 'long') })} · {t('admin.sub.daysN', { n: formatNumber(current.durationDays, fmt) })}</p>
             {current.adminNotes && <p className="ad-small"><strong>{t('admin.sub.adminNotes')}:</strong> {tx(current.adminNotes)}</p>}
             <SubActions sub={current} />
+            {/* Phase 13L, product only: take days off a running subscription */}
+            {SubReduce && current.status === 'active' && current.expiresAt && new Date(current.expiresAt).getTime() > Date.now()
+              && <SubReduce subId={current.id} expiresAt={current.expiresAt} />}
           </div>
         ) : <EmptyState title={t('admin.students.noSub')} description={t('admin.students.noSubDesc')} icon="ticket" />}
         {subs.map((s) => <div key={s.id} className="ad-history"><SubHistory subId={s.id} /></div>)}
