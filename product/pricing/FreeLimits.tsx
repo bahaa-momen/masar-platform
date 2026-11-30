@@ -30,10 +30,11 @@ export function useMyLimits(): MyLimits | null {
     let alive = true;
     const read = () => { loadMyLimits(client).then((l) => { if (alive) setLimits(l); }).catch(() => undefined); };
     read();
-    // 13M-1: her running courses change when she archives one — re-read on each page change and on request
+    // 13M-1: her running courses change when she archives one, and the owner may switch the free plan — re-read on each page change, on focus and on request
     window.addEventListener('hashchange', read);
+    window.addEventListener('focus', read);
     window.addEventListener(LIMITS_EVENT, read);
-    return () => { alive = false; window.removeEventListener('hashchange', read); window.removeEventListener(LIMITS_EVENT, read); };
+    return () => { alive = false; window.removeEventListener('hashchange', read); window.removeEventListener('focus', read); window.removeEventListener(LIMITS_EVENT, read); };
     // re-read when the account or its state changes (a renewal, an expiry)
   }, [client, key]); // eslint-disable-line react-hooks/exhaustive-deps
   return limits;

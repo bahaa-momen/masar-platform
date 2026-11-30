@@ -5970,7 +5970,7 @@ await test('13M-1 free plan v2: above the course limit the free student sees "ch
     if (running >= 2) {
       sql(`update public.platform_settings set free_course_limit = ${running - 1} where id = 1`);
       await go(s.page, '#app/home');
-      await s.page.waitForSelector('[data-testid=free-courses-over]', { timeout: 20000 });
+      await waitNamed(s.page, '[data-testid=free-courses-over]', { timeout: 20000 });
       notes.push(`over-limit banner at ${running} of ${running - 1}`);
       sql(`update public.platform_settings set free_course_limit = 20 where id = 1`);
     } else notes.push(`(${running} running course: the over-limit banner is covered by the database tests)`);
@@ -5983,8 +5983,10 @@ await test('13M-1 free plan v2: above the course limit the free student sees "ch
     await waitSql(`select (free_off_at between now() + interval '71 hours' and now() + interval '73 hours')::text from public.platform_settings where id = 1`, 'true', 'switched off in 3 days');
     await o.page.waitForSelector('[data-testid=free-switch-state][data-state=ending]', { timeout: 10000 });
     assert(sql(`select count(*) from public.audit_log where action = 'settings.free_switch'`) >= '1', 'the switch is not audited');
+    // her counters are read when a page opens: open the home page afresh
+    await go(s.page, '#app/tasks');
     await go(s.page, '#app/home');
-    await s.page.waitForSelector('[data-testid=free-ending]', { timeout: 20000 });
+    await waitNamed(s.page, '[data-testid=free-ending]', { timeout: 20000 });
     // 13M-3: beside the upgrade button, «why isn't it entirely free» opens its three points
     await s.page.click('[data-testid=free-ending] [data-testid=why-paid]');
     await s.page.waitForSelector('[data-testid=why-paid-dialog] li:nth-child(3)', { timeout: 10000 });
@@ -5995,11 +5997,11 @@ await test('13M-1 free plan v2: above the course limit the free student sees "ch
     assert(sql(`select private.access_state('${studentId}')`) === 'read_only', 'not read-only after the free plan stopped');
     await s.page.reload();
     await go(s.page, '#app/home');
-    await s.page.waitForSelector('[data-testid=free-closed]', { timeout: 20000 });
+    await waitNamed(s.page, '[data-testid=free-closed]', { timeout: 20000 });
     const canWrite = sql(`set role authenticated; select set_config('request.jwt.claims', '{"sub":"${studentId}","role":"authenticated"}', false); select private.can_write_content()`).split('\n').filter(Boolean).pop();
     assert(canWrite === 'f', 'the database still lets her write');
     await go(s.page, '#account');
-    await s.page.waitForSelector('[data-testid=account-subscription][data-closed=true]', { timeout: 20000 });
+    await waitNamed(s.page, '[data-testid=account-subscription][data-closed=true]', { timeout: 20000 });
     assert(await s.page.locator('.acct-remaining').count() === 0, 'a 72-hour countdown on a closed account');
     assert(sql(`select count(*) from public.courses where owner = '${studentId}'`) === before, 'something was deleted');
     // ---- one student allowed while it is off
