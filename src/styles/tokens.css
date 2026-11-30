@@ -191,6 +191,8 @@
  * Dark mode = the icon's deep green instead of near-black, cream text, gold for actions.
  * Scoped to [data-mode="product"] (student app, public/login pages, admin wrapper), which the Phase 1
  * preview never renders, so the preview is unchanged (G-1). Other accents keep their own colours. */
+/* 13L: in the light product (every accent) the gold a touch darker than the preview's, so gold text on the pale gold passes 4.5:1 (was 4.49, axe). Dark mode keeps its own. */
+:root:not([data-mode="dark"]) [data-mode="product"] { --color-gold: #876213; }
 :root[data-accent="emerald"] [data-mode="product"] {
   --color-canvas: #f6f1e4;
   --color-canvas-2: #eee6d2;
