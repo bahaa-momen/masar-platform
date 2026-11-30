@@ -3,7 +3,7 @@ import { refreshLimits } from '../../pricing/limitsEvent';
 import { browserClient } from '../../supabase/client';
 import { dropTemp, isTemp, keep, kept, keptFile, newTempId, offlineOn, outbox, queue, reachedServer } from '../../offline/offline';
 import { overlayNotes, overlayTasks, type NoteFields, type TaskFields } from '../../offline/rules';
-import { getText, putObject } from '../../supabase/storage';
+import { getText, postFunction, putObject } from '../../supabase/storage';
 import type { PublicItem, PublicSave } from '../../library/shared';
 import { addDaysKey } from '../../../src/lib/tz';
 
@@ -1637,6 +1637,58 @@ export async function sendChat(p: { conversationId: string | null; message: stri
   const user = rows.find((m) => m.role === 'user') ?? { id: `local-u-${now}`, role: 'user' as const, body: p.message, fileId: p.file?.id ?? null, fromPage: p.file?.from ?? null, toPage: p.file?.to ?? null, sources: [], actions: [], createdAt: now };
   const answer = rows.find((m) => m.role === 'assistant') ?? { id: `local-a-${now}`, role: 'assistant' as const, body: String(d.answer ?? ''), fileId: null, fromPage: null, toPage: null, sources: toSources(d.sources), actions: toActions(d.actions), createdAt: now };
   return { conversationId: typeof d.conversation_id === 'string' ? d.conversation_id : null, title: typeof d.title === 'string' ? d.title : null, saved: Boolean(d.saved), user, answer };
+}
+
+/**
+ * 13N-A — one turn, the answer coming AS IT IS WRITTEN (onDelta gets each piece). The function answers
+ * NDJSON lines ({t:'delta',x} … {t:'done',…}); a refusal before the call (a limit, consent, her file)
+ * still comes as one JSON error with its status, and a plain JSON answer (an older function) is read as
+ * sendChat reads it. `signal` stops it (what was written so far stays on her screen, not saved).
+ */
+export async function streamChat(
+  p: { conversationId: string | null; message: string; lang: 'ar' | 'en'; file: ChatFile | null; warnings: string[] },
+  onDelta: (piece: string) => void, signal?: AbortSignal,
+): Promise<{ conversationId: string | null; title: string | null; saved: boolean; truncated: boolean; user: ChatMessage; answer: ChatMessage }> {
+  let token = '';
+  try { token = (await browserClient().auth.getSession()).data.session?.access_token ?? ''; } catch { /* unreachable below */ }
+  const res = await postFunction('ai', { op: 'chat', stream: true, conversation_id: p.conversationId, message: p.message, lang: p.lang, file: p.file, warnings: p.warnings }, token, signal);
+  if (!res) throw new AiError(signal?.aborted ? 'stopped' : 'unreachable');
+  let d: Row | null = null;
+  if (/ndjson/.test(res.headers.get('content-type') ?? '') && res.body) {
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let rest = '';
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const parts = (rest + dec.decode(value, { stream: true })).split('\n');
+        rest = parts.pop() ?? '';
+        for (const line of parts) {
+          if (!line.trim()) continue;
+          let o: Row;
+          try { o = JSON.parse(line) as Row; } catch { continue; }
+          if (o.t === 'delta' && typeof o.x === 'string') onDelta(o.x);
+          else if (o.t === 'done') d = o;
+          else if (o.t === 'error') throw new AiError(typeof o.error === 'string' ? o.error : 'provider');
+        }
+      }
+    } catch (e) {
+      if (e instanceof AiError) throw e;
+      throw new AiError(signal?.aborted ? 'stopped' : 'unreachable');
+    }
+    if (!d) throw new AiError(signal?.aborted ? 'stopped' : 'unreachable');
+  } else {
+    let b: Row = {};
+    try { b = await res.json() as Row; } catch { /* not JSON */ }
+    if (!res.ok) throw new AiError(typeof b.error === 'string' ? b.error : 'unreachable', b);
+    d = b;
+  }
+  const rows = Array.isArray(d.messages) ? (d.messages as Row[]).map(toChatMessage) : [];
+  const now = new Date().toISOString();
+  const user = rows.find((m) => m.role === 'user') ?? { id: `local-u-${now}`, role: 'user' as const, body: p.message, fileId: p.file?.id ?? null, fromPage: p.file?.from ?? null, toPage: p.file?.to ?? null, sources: [], actions: [], createdAt: now };
+  const answer = rows.find((m) => m.role === 'assistant') ?? { id: `local-a-${now}`, role: 'assistant' as const, body: String(d.answer ?? ''), fileId: null, fromPage: null, toPage: null, sources: toSources(d.sources), actions: toActions(d.actions), createdAt: now };
+  return { conversationId: typeof d.conversation_id === 'string' ? d.conversation_id : null, title: typeof d.title === 'string' ? d.title : null, saved: Boolean(d.saved), truncated: d.truncated === true, user, answer };
 }
 
 // ------------------------------------------------------------------ Phase 6C: the public library
