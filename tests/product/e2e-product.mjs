@@ -4137,7 +4137,9 @@ await test('Generate (9C): from her file (pages 2–3 only sent) a draft of card
     await login(page, STUDENT);
     await page.waitForFunction(() => location.hash === '#account');
     await go(page, '#app/assistant');
-    await waitNamed(page, '[data-testid=product-assistant][data-state=ready] [data-testid=ai-generate]', { timeout: 20000 });
+    await waitNamed(page, '[data-testid=product-assistant][data-state=ready] [data-testid=as-tab-make]', { timeout: 20000 });
+    await page.click('[data-testid=as-tab-make]'); // 13N-C: cards, questions and summaries are the second tab
+    await waitNamed(page, '[data-testid=ai-generate]', { timeout: 20000 });
     await page.selectOption('select[name=gen-file]', fileId);
     await page.fill('input[name=gen-from]', '2');
     await page.fill('input[name=gen-to]', '3');
@@ -4155,6 +4157,7 @@ await test('Generate (9C): from her file (pages 2–3 only sent) a draft of card
     assert(sql(`select count(*) from public.flashcards where deck_id = '${deckId}'`) === '0', 'saved before "Save"');
     await axeScan(page, 'assistant-draft', found);
     await page.locator('input[name=keep-1]').evaluate((el) => el.click());
+    await page.click('[data-testid=draft-edit-0]'); // 13N-D: cards are shown as flip cards; editing opens under a card
     await page.fill('textarea[name=draft-front-0]', 'ما نصّ قانون أوم؟');
     await page.selectOption('select[name=draft-deck]', deckId);
     await page.click('[data-testid=draft-save]');

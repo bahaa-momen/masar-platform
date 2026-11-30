@@ -4484,7 +4484,8 @@
           "count": "{n} pages contain every word",
           "page": "page {n}",
           "slide": "slide {n}"
-        }
+        },
+        "askAssistant": "Ask the assistant about it"
       },
       "review": {
         "desc": "Question-and-answer cards reviewed at the right time: the better you remember a card, the later it comes back; when you stumble, it returns sooner.",
@@ -5450,7 +5451,8 @@
           "summaryDeleted": "Summary deleted.",
           "delete": "Delete",
           "confirmDelete": "Confirm delete",
-          "cancel": "Cancel"
+          "cancel": "Cancel",
+          "sentImage": "To be sent: the picture “{name}” as it is."
         },
         "chat": {
           "title": "Ask the assistant",
@@ -5465,7 +5467,8 @@
           "quick": {
             "today": "Order my priorities for today",
             "warnings": "Explain my current warnings",
-            "exam": "Suggest a review plan for my next exam"
+            "exam": "Suggest a review plan for my next exam",
+            "file": "📎 Explain a file from my library"
           },
           "generated": "AI-generated",
           "mayErr": "It may be wrong; check the sources.",
@@ -5539,7 +5542,59 @@
           "image": "picture",
           "sentImage": "To be sent: the picture “{name}” as it is, with your records.",
           "sentPdf": "To be sent: pages {from}–{to} of “{name}” as they are (text, pictures and diagrams), with your records.",
-          "pagesMax": "Up to {n} pages at a time."
+          "pagesMax": "Up to {n} pages at a time.",
+          "hello": "Hi! How can I help with your studies today?",
+          "copy": "Copy",
+          "copied": "Answer copied.",
+          "copyFailed": "Could not copy.",
+          "simpler": "Simpler",
+          "simplerAsk": "Explain your last answer more simply, with an everyday example.",
+          "makeCards": "Turn into cards",
+          "makeQuiz": "Quiz me on it",
+          "tools": "Answer tools",
+          "detach": "Remove the file",
+          "placeholder": "Ask about a course, a file, or what to review today…"
+        },
+        "tabs": {
+          "label": "Assistant sections",
+          "chat": "💬 Conversation",
+          "make": "🃏 Cards, questions and summaries"
+        },
+        "study": {
+          "front": "Front",
+          "back": "Back",
+          "showFront": "Card {n}: show the front",
+          "showBack": "Card {n}: turn it over",
+          "edit": "Edit",
+          "doneEdit": "Done",
+          "keep": "Keep it",
+          "flipHint": "Tap a card to turn it over. Edit or leave out what you do not want, then save.",
+          "mode": "View",
+          "modes": {
+            "quiz": "🎯 Test yourself",
+            "list": "📋 Review and save"
+          },
+          "askText": "I did not understand this question; explain it step by step: {q}",
+          "score": "Your score: {ok} of {total}",
+          "scoreLabel": "Quiz score",
+          "perfect": "Excellent! All correct.",
+          "keepGoing": "Good. Redo the ones you missed until they stick.",
+          "wrongAgain": "Only my mistakes again ({n})",
+          "restart": "From the start",
+          "position": "Question {n} of {total}",
+          "progress": "Quiz progress",
+          "choose": "Choose an answer",
+          "yourAnswer": "Your answer",
+          "showAnswer": "Show the model answer",
+          "modelAnswer": "Model answer",
+          "iWasRight": "I got it ✓",
+          "iWasWrong": "I missed it ✗",
+          "wrong": "✗ Not correct",
+          "finish": "Show my score",
+          "next": "Next question",
+          "ask": "Ask the assistant about it",
+          "letters": "A,B,C,D,E,F",
+          "correct": "✓ Correct"
         }
       },
       "weekly": {
@@ -6291,6 +6346,30 @@
           "reasonLabel": "Reason (optional)",
           "saved": "Own limit saved.",
           "resetDone": "The student is back on the general limit."
+        },
+        "lab": {
+          "title": "Model lab",
+          "desc": "Try the same question on several models at once. Answers are shown as “A / B / C” without the model’s name; pick the best, then the model, its real cost and its time are shown. The file comes from your own device only (never students’ files).",
+          "question": "Question",
+          "placeholder": "e.g. Explain this file to me in Arabic",
+          "file": "File (optional): a PDF up to 10 MB, or a picture up to 5 MB",
+          "fileHint": "Only the first 30 pages of a PDF.",
+          "badType": "Choose a PDF or a picture (PNG/JPG/WebP/GIF).",
+          "tooBig": "The file is too big.",
+          "models": "Models",
+          "costNote": "Each try counts in this month’s “test cost”. Opus costs about 40 times Haiku.",
+          "typeFirst": "Type the question first.",
+          "pickModel": "Choose at least one model.",
+          "run": "Try now",
+          "waiting": "Waiting for the answers… this can take up to two minutes.",
+          "failed": "The lab could not run. Try again.",
+          "blind": "Read the answers and pick the best — you will not know which model wrote which until you pick.",
+          "answer": "Answer {letter}",
+          "pick": "This is the best ({letter})",
+          "runFailed": "This answer failed:",
+          "truncated": "The answer stopped at its limit.",
+          "total": "This whole try cost: {cost}",
+          "letters": "A,B,C"
         }
       },
       "verses": {

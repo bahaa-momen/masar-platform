@@ -8,7 +8,9 @@ import {
   AiError, createCards, createQuestions, deleteSummary, generateDraft, loadAcademic, loadFileTexts, loadSummaries, saveSummary,
   type AcademicData, type AiSummary, type Draft, type DraftCard, type DraftQuestion, type DraftSource, type DraftWhat, type FileTextInfo,
 } from '../courses/api';
-import { draftError, pageRange } from './model';
+import { ATTACH_IMAGE_MAX, ATTACH_IMAGES, draftError, pageRange } from './model';
+import { Markdown } from './Markdown';
+import { FlipCards, Quiz } from './StudyViews';
 
 /**
  * Phase 9C (plan docs/phase9-plan.md §9C; Q-70 a, C-7 a) — make a DRAFT of cards, practice questions
@@ -22,7 +24,10 @@ const COUNTS = [5, 10, 15, 20];
 
 type Src = { kind: 'file'; fileId: string; from: string; to: string } | { kind: 'lecture'; lectureId: string };
 
-export function GenerateCard({ onUsed }: { onUsed: () => void }) {
+/** 13N-C: a draft asked from the conversation ("make cards / quiz me" under an answer about her file). */
+export interface GenPreset { key: number; what: DraftWhat; fileId: string; from: number | null; to: number | null }
+
+export function GenerateCard({ onUsed, preset, onAsk }: { onUsed: () => void; preset?: GenPreset | null; onAsk?: (text: string) => void }) {
   const { t, fmt } = useApp();
   const [data, setData] = useState<AcademicData | null>(null);
   const [texts, setTexts] = useState<FileTextInfo[]>([]);
@@ -47,16 +52,41 @@ export function GenerateCard({ onUsed }: { onUsed: () => void }) {
   }, []);
   useEffect(() => { void read(); }, [read]);
 
+  /** 13N-B: PDFs (read as they are, even a scan), files whose text was read, and her pictures. */
   const readable = useMemo(() => {
     if (!data) return [];
-    const ok = new Map(texts.filter((x) => x.status === 'ok').map((x) => [x.fileId, x]));
-    return data.files.filter((f) => f.status === 'ready' && ok.has(f.id)).map((f) => ({ f, pages: ok.get(f.id)!.pageCount }))
+    const ok = new Map(texts.filter((x) => x.status === 'ok').map((x) => [x.fileId, x.pageCount]));
+    const any = new Map(texts.map((x) => [x.fileId, x.pageCount]));
+    return data.files.filter((f) => f.status === 'ready' && (ok.has(f.id) || f.mimeType === 'application/pdf' || (ATTACH_IMAGES.includes(f.mimeType) && f.sizeBytes <= ATTACH_IMAGE_MAX)))
+      .map((f) => ({ f, pages: ok.get(f.id) ?? any.get(f.id) ?? 0, image: ATTACH_IMAGES.includes(f.mimeType) }))
       .sort((a, b) => a.f.name.localeCompare(b.f.name));
   }, [data, texts]);
   const lectures = useMemo(() => (data ? data.lectures.filter((l) => l.notes.trim() && !l.cancelledAt) : []), [data]);
   const courseName = (id: string) => data?.courses.find((c) => c.id === id)?.name ?? '';
   const chosen = readable.find((x) => x.f.id === fileId);
-  const range = pageRange(from, to, chosen?.pages ?? 0);
+  const range = chosen && (chosen.image || chosen.pages === 0) ? { ok: true, from: null, to: null } : pageRange(from, to, chosen?.pages ?? 0);
+
+  // 13N-C: "make cards / quiz me" from the conversation — the same file and pages, made at once
+  useEffect(() => {
+    if (!preset || !data) return;
+    setKind('file'); setFileId(preset.fileId); setWhat(preset.what);
+    setFrom(preset.from ? String(preset.from) : ''); setTo(preset.to ? String(preset.to) : '');
+    void make(preset.what, { kind: 'file', id: preset.fileId, from: preset.from, to: preset.to }, { kind: 'file', fileId: preset.fileId, from: preset.from ? String(preset.from) : '', to: preset.to ? String(preset.to) : '' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preset?.key, Boolean(data)]);
+
+  const make = async (w: DraftWhat, source: DraftSource, src: Src) => {
+    setErr(null); setBusy(true); setDraft(null);
+    try {
+      const d = await generateDraft(w, source, Number(count));
+      setDraft({ d, src });
+    } catch (e) {
+      setErr(e instanceof AiError ? { code: e.code, detail: e.detail } : { code: 'unreachable' });
+    } finally {
+      setBusy(false);
+      onUsed();
+    }
+  };
 
   const run = async () => {
     setErr(null);
@@ -72,16 +102,7 @@ export function GenerateCard({ onUsed }: { onUsed: () => void }) {
       source = { kind: 'lecture', id: lectureId };
       src = { kind: 'lecture', lectureId };
     }
-    setBusy(true);
-    try {
-      const d = await generateDraft(what, source, Number(count));
-      setDraft({ d, src });
-    } catch (e) {
-      setErr(e instanceof AiError ? { code: e.code, detail: e.detail } : { code: 'unreachable' });
-    } finally {
-      setBusy(false);
-      onUsed();
-    }
+    await make(what, source, src);
   };
 
   if (failed) return <Card title={t(`${G}.title`)} headingLevel={2}><p role="alert">{t(`${G}.loadError`)}</p><Button onClick={() => { void read(); }}>{t(`${G}.retry`)}</Button></Card>;
@@ -90,7 +111,7 @@ export function GenerateCard({ onUsed }: { onUsed: () => void }) {
     <>
       <Card title={t(`${G}.title`)} headingLevel={2} data-testid="ai-generate">
         {draft ? (
-          <DraftReview data={data} draft={draft.d} src={draft.src} onDone={(saved) => { setDraft(null); if (saved === 'summary') void loadSummaries().then(setSummaries).catch(() => {}); }} />
+          <DraftReview data={data} draft={draft.d} src={draft.src} onAsk={onAsk} onDone={(saved) => { setDraft(null); if (saved === 'summary') void loadSummaries().then(setSummaries).catch(() => {}); }} />
         ) : (
           <div className="as-form">
             <p className="st-small">{t(`${G}.desc`)}</p>
@@ -101,14 +122,16 @@ export function GenerateCard({ onUsed }: { onUsed: () => void }) {
             {kind === 'file' ? (
               readable.length ? <>
                 <Select name="gen-file" label={t(`${G}.file`)} placeholder={t(`${G}.pickFile`)} value={fileId} onChange={(e: ChangeEvent<HTMLSelectElement>) => setFileId(e.currentTarget.value)}
-                  options={readable.map((x) => ({ value: x.f.id, label: `${x.f.name} (${t(`${G}.pages`, { n: n(x.pages) })})` }))} />
-                {chosen && chosen.pages > 1 && (
+                  options={readable.map((x) => ({ value: x.f.id, label: x.image ? `${x.f.name} (${t('product.student.assistant.chat.image')})` : x.pages ? `${x.f.name} (${t(`${G}.pages`, { n: n(x.pages) })})` : x.f.name }))} />
+                {chosen && !chosen.image && chosen.pages > 30 && <p className="st-small st-muted">{t('product.student.assistant.chat.pagesMax', { n: n(30) })}</p>}
+                {chosen && !chosen.image && chosen.pages > 1 && (
                   <div className="as-pages">
                     <TextField name="gen-from" inputMode="numeric" dir="ltr" label={t(`${G}.pageFrom`)} value={from} placeholder="1" onChange={(e: ChangeEvent<HTMLInputElement>) => setFrom(e.currentTarget.value)} />
                     <TextField name="gen-to" inputMode="numeric" dir="ltr" label={t(`${G}.pageTo`)} value={to} placeholder={String(chosen.pages)} onChange={(e: ChangeEvent<HTMLInputElement>) => setTo(e.currentTarget.value)} />
                   </div>
                 )}
-                {chosen && <p className="st-small st-muted" data-testid="gen-sent">{t(`${G}.sentFile`, { name: chosen.f.name, from: n(range.from ?? 1), to: n(range.to ?? chosen.pages) })}</p>}
+                {chosen && <p className="st-small st-muted" data-testid="gen-sent">{chosen.image ? t(`${G}.sentImage`, { name: chosen.f.name })
+                  : t(`${G}.sentFile`, { name: chosen.f.name, from: n(range.from ?? 1), to: n(Math.min(range.to ?? (chosen.pages || 30), (range.from ?? 1) + 29)) })}</p>}
               </> : <p className="st-small" data-testid="gen-no-files">{t(`${G}.noFiles`)} <a href={appHref('library')}>{t(`${G}.toLibrary`)}</a></p>
             ) : (
               lectures.length ? <>
@@ -137,7 +160,7 @@ function SourceLine({ title, from, to }: { title: string; from: number | null; t
   return <p className="st-small st-muted" data-testid="draft-source">{from ? t(`${G}.sourcePages`, { name: title, from: formatNumber(from, fmt), to: formatNumber(to ?? from, fmt) }) : t(`${G}.sourceLecture`, { name: title })}</p>;
 }
 
-function DraftReview({ data, draft, src, onDone }: { data: AcademicData; draft: Draft; src: Src; onDone: (saved: DraftWhat | null) => void }) {
+function DraftReview({ data, draft, src, onDone, onAsk }: { data: AcademicData; draft: Draft; src: Src; onDone: (saved: DraftWhat | null) => void; onAsk?: (text: string) => void }) {
   const { t, fmt } = useApp();
   const toast = useToast();
   const lecture = src.kind === 'lecture' ? data.lectures.find((l) => l.id === src.lectureId) ?? null : null;
@@ -150,6 +173,9 @@ function DraftReview({ data, draft, src, onDone }: { data: AcademicData; draft: 
   const [courseId, setCourseId] = useState(lecture?.courseId ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // 13N-D: questions open as a quiz; the list to review and save is one tap away. A summary opens as it reads.
+  const [mode, setMode] = useState<'quiz' | 'list'>('quiz');
+  const [editSum, setEditSum] = useState(false);
   const n = (v: number) => formatNumber(v, fmt);
   const kept = draft.what === 'cards' ? cards.filter((c) => c.keep && c.front.trim() && c.back.trim()) : qs.filter((q) => q.keep && q.prompt.trim());
   const ai = (page: number | null) => ({ origin: 'ai' as const, sourceFileId: fileId, sourcePage: fileId ? page : null });
@@ -184,20 +210,17 @@ function DraftReview({ data, draft, src, onDone }: { data: AcademicData; draft: 
       {draft.what === 'cards' && <>
         {decks.length ? <Select name="draft-deck" label={t(`${G}.deck`)} placeholder={t(`${G}.pickDeckShort`)} value={deckId} onChange={(e: ChangeEvent<HTMLSelectElement>) => setDeckId(e.currentTarget.value)}
           options={decks.map((d) => ({ value: d.id, label: d.name }))} /> : <p className="st-small">{t(`${G}.noDeck`)} <a href={appHref('review')}>{t(`${G}.toReview`)}</a></p>}
-        <ol className="as-draft">
-          {cards.map((c, i) => (
-            <li key={i} data-draft-item={i} data-keep={c.keep}>
-              <Checkbox name={`keep-${i}`} label={`${t(`${G}.keep`, { n: n(i + 1) })}${page(c.page)}`} checked={c.keep} onChange={(e: ChangeEvent<HTMLInputElement>) => { const v = e.currentTarget.checked; setCards((l) => l.map((x, j) => (j === i ? { ...x, keep: v } : x))); }} />
-              <TextArea name={`draft-front-${i}`} label={t(`${G}.front`)} rows={2} maxLength={2000} value={c.front} dir="auto" onChange={(e: ChangeEvent<HTMLTextAreaElement>) => { const v = e.currentTarget.value; setCards((l) => l.map((x, j) => (j === i ? { ...x, front: v } : x))); }} />
-              <TextArea name={`draft-back-${i}`} label={t(`${G}.back`)} rows={2} maxLength={2000} value={c.back} dir="auto" onChange={(e: ChangeEvent<HTMLTextAreaElement>) => { const v = e.currentTarget.value; setCards((l) => l.map((x, j) => (j === i ? { ...x, back: v } : x))); }} />
-            </li>
-          ))}
-        </ol>
+        <p className="st-small st-muted">{t('product.student.assistant.study.flipHint')}</p>
+        <FlipCards cards={cards} pageLabel={page} onChange={(i, c) => setCards((l) => l.map((x, j) => (j === i ? c : x)))} />
       </>}
       {draft.what === 'questions' && <>
+        <Segmented legend={t('product.student.assistant.study.mode')} name="draft-mode" value={mode} onChange={(v) => setMode(v as 'quiz' | 'list')}
+          options={[{ value: 'quiz', label: t('product.student.assistant.study.modes.quiz') }, { value: 'list', label: t('product.student.assistant.study.modes.list') }]} />
+        {mode === 'quiz' && <Quiz questions={qs.filter((q) => q.keep)} pageLabel={page}
+          onAsk={onAsk ? (q) => onAsk(t('product.student.assistant.study.askText', { q: q.prompt })) : undefined} />}
         <Select name="draft-course" label={t(`${G}.course`)} placeholder={t(`${G}.noCourse`)} value={courseId} onChange={(e: ChangeEvent<HTMLSelectElement>) => setCourseId(e.currentTarget.value)}
           options={data.courses.filter((c) => !c.archivedAt).map((c) => ({ value: c.id, label: c.name }))} />
-        <ol className="as-draft">
+        <ol className="as-draft" hidden={mode === 'quiz'}>
           {qs.map((q, i) => (
             <li key={i} data-draft-item={i} data-keep={q.keep} data-kind={q.kind}>
               <Checkbox name={`keep-${i}`} label={`${t(`${G}.keep`, { n: n(i + 1) })} · ${t(`${G}.kind.${q.kind}`)}${page(q.page)}`} checked={q.keep} onChange={(e: ChangeEvent<HTMLInputElement>) => { const v = e.currentTarget.checked; setQs((l) => l.map((x, j) => (j === i ? { ...x, keep: v } : x))); }} />
@@ -210,7 +233,12 @@ function DraftReview({ data, draft, src, onDone }: { data: AcademicData; draft: 
           ))}
         </ol>
       </>}
-      {draft.what === 'summary' && <>
+      {draft.what === 'summary' && !editSum && <>
+        <h3 className="as-summary-title" dir="auto">{sum.title}</h3>
+        <Markdown text={sum.body} className="as-summary-body" />
+        <div className="as-actions"><Button size="sm" variant="ghost" onClick={() => setEditSum(true)} data-testid="summary-edit">{t('product.student.assistant.study.edit')}</Button></div>
+      </>}
+      {draft.what === 'summary' && editSum && <>
         <TextField name="draft-title" label={t(`${G}.summaryTitle`)} maxLength={200} value={sum.title} dir="auto" onChange={(e: ChangeEvent<HTMLInputElement>) => { const v = e.currentTarget.value; setSum((s) => ({ ...s, title: v })); }} />
         <TextArea name="draft-body" label={t(`${G}.summaryBody`)} rows={14} maxLength={20000} value={sum.body} dir="auto" onChange={(e: ChangeEvent<HTMLTextAreaElement>) => { const v = e.currentTarget.value; setSum((s) => ({ ...s, body: v })); }} />
       </>}
@@ -244,7 +272,7 @@ function Summaries({ list, data, onDeleted }: { list: AiSummary[] | null; data: 
             <details>
               <summary><bdi>{s.title}</bdi> <Badge tone="gold">{t(`${G}.generated`)}</Badge></summary>
               <p className="st-small st-muted">{fileName(s.fileId) || lectureName(s.lectureId) || t(`${G}.sourceGone`)}</p>
-              <div className="as-summary-body" dir="auto">{s.body}</div>
+              <Markdown text={s.body} className="as-summary-body" />
             </details>
             {confirm === s.id
               ? <span className="as-actions"><Button size="sm" variant="danger" onClick={() => { void remove(s.id); }} data-testid="summary-delete-confirm">{t(`${G}.confirmDelete`)}</Button><Button size="sm" variant="ghost" onClick={() => setConfirm(null)}>{t(`${G}.cancel`)}</Button></span>

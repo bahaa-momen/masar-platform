@@ -6,6 +6,7 @@ import { formatNumber, formatPercent, localeTag } from '../../src/lib/format';
 import { useAdmin } from '../../src/features/admin/store';
 import { useProductAuth } from '../auth/ProductAuth';
 import './ai.css';
+import { AiLab } from './AiLab';
 
 /**
  * Phase 9B — the AI assistant for the owner (plan docs/phase9-plan.md §9B; D-07 a, Q-72 a).
@@ -90,6 +91,7 @@ export function AiSettings() {
   };
   const KNOWN_ERRORS = ['not_configured', 'provider', 'provider_timeout', 'ai:budget', 'mfa_required', 'forbidden', 'auth', 'unreachable'];
   return (
+    <>
     <Card title={t(`${A}.title`)} headingLevel={2} data-testid="ai-settings" data-enabled={s ? String(s.enabled) : ''} data-health={health}>
       {failed ? <p className="ad-small ad-muted" role="alert">{t(`${A}.loadError`)}</p> : !s ? <p className="ad-small ad-muted">{t(`${A}.loading`)}</p> : (
         <div className="ad-stack">
@@ -125,6 +127,9 @@ export function AiSettings() {
         </div>
       )}
     </Card>
+    {/* 13N-E: the owner's model lab */}
+    {s && health === 'set' && <AiLab />}
+    </>
   );
 }
 

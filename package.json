@@ -1,6 +1,6 @@
 {
   "name": "university-life-platform-phase1",
-  "version": "0.70.0-13n",
+  "version": "0.71.0-13n",
   "private": true,
   "description": "Phase 2 — the real product (Next.js + Supabase + Netlify): accounts, roles, staff MFA, RLS, audit log, basic subscription gate. The Phase 1 preview (src/preview, esbuild) is kept unchanged as the sample-data preview.",
   "type": "module",
@@ -48,7 +48,8 @@
     "playwright": "^1.50.0",
     "typescript": "^6.0.0",
     "@types/node": "^22.0.0",
-    "axe-core": "^4.10.0"
+    "axe-core": "^4.10.0",
+    "pdf-lib": "1.17.1"
   },
   "engines": {
     "node": ">=20.9.0"

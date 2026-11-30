@@ -7,8 +7,8 @@ import { appHref } from '../../../src/features/app/nav';
 import { formatDate, formatNumber, formatPercent } from '../../../src/lib/format';
 import { aiConfigured, loadAiStatus, setAiConsent, type AiStatus } from '../courses/api';
 import { assistantState, type AssistantState } from './model';
-import { GenerateCard } from './Generate';
-import { ChatCard } from './Chat';
+import { GenerateCard, type GenPreset } from './Generate';
+import { ChatCard, type AskIn } from './Chat';
 import './assistant.css';
 import { WhyPaid } from '../../pricing/WhyPaid';
 
@@ -27,11 +27,15 @@ const AS = 'product.student.assistant';
 
 type Load = { status: 'loading' } | { status: 'error' } | { status: 'ready'; st: AiStatus; configured: boolean | null };
 
-export function ProductAssistant() {
+export function ProductAssistant({ rest = [] }: { rest?: string[] }) {
   const { t } = useApp();
   const toast = useToast();
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [busy, setBusy] = useState(false);
+  // 13N-C: two tabs — the conversation (first) and "cards, questions and summaries"; each moves to the other
+  const [tab, setTab] = useState<'chat' | 'make'>(rest[0] === 'make' ? 'make' : 'chat');
+  const [preset, setPreset] = useState<GenPreset | null>(null);
+  const [ask, setAsk] = useState<AskIn | null>(rest[0] === 'ask' && rest[1] ? { key: Date.now(), text: '', fileId: rest[1] } : null);
   const read = useCallback(async () => {
     setLoad({ status: 'loading' });
     try {
@@ -81,9 +85,22 @@ export function ProductAssistant() {
             <div className="as-actions"><Button variant="primary" loading={busy} onClick={() => { void consent(true); }} data-testid="ai-agree">{t(`${AS}.consent.agree`)}</Button></div>
           </Card>
         )}
-        {state === 'ready' && <Usage st={load.st} busy={busy} onWithdraw={() => { void consent(false); }} />}
-        {state === 'ready' && <GenerateCard onUsed={() => { void refresh(); }} />}
-        {state === 'ready' && <ChatCard onUsed={() => { void refresh(); }} />}
+        {state === 'ready' && <>
+          <div className="as-tabs" role="tablist" aria-label={t(`${AS}.tabs.label`)}>
+            {(['chat', 'make'] as const).map((k) => (
+              <button key={k} type="button" role="tab" id={`as-tab-${k}`} aria-selected={tab === k} aria-controls={`as-panel-${k}`} className="as-tab" data-testid={`as-tab-${k}`} onClick={() => setTab(k)}>
+                {t(`${AS}.tabs.${k}`)}
+              </button>
+            ))}
+          </div>
+          <div role="tabpanel" id="as-panel-chat" aria-labelledby="as-tab-chat" hidden={tab !== 'chat'}>
+            <ChatCard onUsed={() => { void refresh(); }} ask={ask} onMake={(m) => { setPreset({ key: Date.now(), what: m.what, fileId: m.fileId, from: m.from, to: m.to }); setTab('make'); }} />
+          </div>
+          <div role="tabpanel" id="as-panel-make" aria-labelledby="as-tab-make" hidden={tab !== 'make'}>
+            <GenerateCard onUsed={() => { void refresh(); }} preset={preset} onAsk={(text) => { setAsk({ key: Date.now(), text }); setTab('chat'); }} />
+          </div>
+          <Usage st={load.st} busy={busy} onWithdraw={() => { void consent(false); }} />
+        </>}
         {state === 'consent' && (
           <Card title={t(`${AS}.features.title`)} headingLevel={2} data-testid="ai-features">
             <ul className="as-features">

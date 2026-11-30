@@ -1,2 +1,10 @@
 /* Phase 9B — the AI settings card (tokens only). */
 .ad-ai-subtitle { font-size: var(--text-md); font-weight: var(--weight-semibold); margin: 0; }
+/* 13N-E — the model lab */
+.ad-lab-file { display: grid; gap: var(--space-1); }
+.ad-lab-models { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.ad-lab-results { display: grid; gap: var(--space-4); }
+.ad-lab-answer { display: grid; gap: var(--space-2); padding: var(--space-4); border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface); }
+.ad-lab-answer[data-chosen="true"] { border-color: var(--color-gold); box-shadow: 0 0 0 1px var(--color-gold); }
+.ad-lab-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.ad-lab-body { max-block-size: 36rem; overflow-y: auto; line-height: 1.8; }
