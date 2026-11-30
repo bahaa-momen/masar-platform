@@ -25,7 +25,7 @@ const COUNTS = [5, 10, 15, 20];
 type Src = { kind: 'file'; fileId: string; from: string; to: string } | { kind: 'lecture'; lectureId: string };
 
 /** 13N-C: a draft asked from the conversation ("make cards / quiz me" under an answer about her file). */
-export interface GenPreset { key: number; what: DraftWhat; fileId: string; from: number | null; to: number | null }
+export interface GenPreset { key: number; what: DraftWhat; kind?: 'file' | 'lecture'; fileId: string; from: number | null; to: number | null }
 
 export function GenerateCard({ onUsed, preset, onAsk }: { onUsed: () => void; preset?: GenPreset | null; onAsk?: (text: string) => void }) {
   const { t, fmt } = useApp();
@@ -69,7 +69,14 @@ export function GenerateCard({ onUsed, preset, onAsk }: { onUsed: () => void; pr
   // 13N-C: "make cards / quiz me" from the conversation — the same file and pages, made at once
   useEffect(() => {
     if (!preset || !data) return;
-    setKind('file'); setFileId(preset.fileId); setWhat(preset.what);
+    setWhat(preset.what);
+    if (preset.kind === 'lecture') {
+      // 14B: a lecture's notes (its page's «quiz me» when no file is linked)
+      setKind('lecture'); setLectureId(preset.fileId);
+      void make(preset.what, { kind: 'lecture', id: preset.fileId }, { kind: 'lecture', lectureId: preset.fileId });
+      return;
+    }
+    setKind('file'); setFileId(preset.fileId);
     setFrom(preset.from ? String(preset.from) : ''); setTo(preset.to ? String(preset.to) : '');
     void make(preset.what, { kind: 'file', id: preset.fileId, from: preset.from, to: preset.to }, { kind: 'file', fileId: preset.fileId, from: preset.from ? String(preset.from) : '', to: preset.to ? String(preset.to) : '' });
     // eslint-disable-next-line react-hooks/exhaustive-deps

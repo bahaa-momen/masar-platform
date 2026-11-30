@@ -11,6 +11,7 @@ import { Icon } from '../../../src/components/icons/Icon';
 import { formatDate, formatNumber, formatTime } from '../../../src/lib/format';
 import { useNow } from '../../../src/lib/useNow';
 import { PageHeader } from '../../../src/features/app/common';
+import { AskBar, taskAsk } from '../assistant/AskBar';
 import { appHref } from '../../../src/features/app/nav';
 import { useAcademic } from '../courses/AcademicProvider';
 import { PRIORITIES, TASK_STATUSES, updateTask, type AcademicData, type Priority, type TaskStatus } from '../courses/api';
@@ -134,6 +135,7 @@ function TaskDetail({ id, data }: { id: string; data: AcademicData }) {
           <Button icon="trash" variant="danger" disabledReason={writeReason} onClick={() => setDeleting(true)} data-testid="delete-task">{t(`${PT}.detail.delete`)}</Button>
         </div>} />
       {x.archivedAt && <p className="pc-banner" role="note">{t(`${PT}.detail.archivedNote`)}</p>}
+      {!x.archivedAt && x.status !== 'done' && <AskBar items={taskAsk(t, x.title, due(x))} />}
       <div className="st-grid">
         <Card title={t(`${PT}.detail.info`)} headingLevel={2}>
           <dl className="st-dl" data-testid="task-info">

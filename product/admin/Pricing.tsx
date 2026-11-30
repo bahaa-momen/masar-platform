@@ -14,6 +14,7 @@ import {
 } from '../pricing/api';
 import { formatMoney } from '../pricing/money';
 import { PayMethodsCard } from './Payments';
+import { CoinsAdminCard } from './Coins';
 
 /**
  * Pricing A — the owner's plans (pricing.manage: the owner, and whoever she grants it to, Q-116 b).
@@ -58,6 +59,7 @@ export function Pricing() {
         <p className="ad-small ad-muted">{t(`${T}.snapshotNote`)}</p>
         <PayMethodsCard />
         <FreeCard />
+        <CoinsAdminCard />
         <TrialCard />
         <CouponsCard />
         <LaunchAndGroup plans={list ?? []} />

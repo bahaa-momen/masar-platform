@@ -421,7 +421,7 @@ export async function loadPublicPricing(sb: SupabaseClient): Promise<PublicPrici
 export interface PayMethod { id: string; nameAr: string; nameEn: string; account: string; holder: string | null; noteAr: string | null; noteEn: string | null; enabled: boolean; sort: number }
 export type PayStatus = 'pending' | 'approved' | 'rejected' | 'withdrawn';
 export interface PayRequest {
-  id: string; studentId: string; planId: string; methodName: string; amount: number; code: string | null; reference: string | null; note: string | null;
+  id: string; studentId: string; planId: string; packId: string | null; coins: number | null; methodName: string; amount: number; code: string | null; reference: string | null; note: string | null;
   receiptPath: string | null; receiptRemoved: boolean; status: PayStatus; rejectReason: string | null; decidedAt: string | null; createdAt: string;
 }
 export const RECEIPT_BUCKET = 'receipts';
@@ -437,13 +437,13 @@ const toMethod = (r: Row): PayMethod => ({
   enabled: r.enabled !== false, sort: Number(r.sort ?? 0),
 });
 const toRequest = (r: Row): PayRequest => ({
-  id: String(r.id), studentId: String(r.student_id), planId: String(r.plan_id), methodName: String(r.method_name ?? ''), amount: Number(r.amount ?? 0),
+  id: String(r.id), studentId: String(r.student_id), planId: r.plan_id == null ? '' : String(r.plan_id), packId: r.pack_id == null ? null : String(r.pack_id), coins: r.coins == null ? null : Number(r.coins), methodName: String(r.method_name ?? ''), amount: Number(r.amount ?? 0),
   code: r.code == null ? null : String(r.code), reference: r.reference == null ? null : String(r.reference), note: r.note == null ? null : String(r.note),
   receiptPath: r.receipt_path == null ? null : String(r.receipt_path), receiptRemoved: r.receipt_removed_at != null,
   status: String(r.status) as PayStatus, rejectReason: r.reject_reason == null ? null : String(r.reject_reason),
   decidedAt: r.decided_at == null ? null : String(r.decided_at), createdAt: String(r.created_at),
 });
-const REQ_COLS = 'id, student_id, plan_id, method_name, amount, code, reference, note, receipt_path, receipt_removed_at, status, reject_reason, decided_at, created_at';
+const REQ_COLS = 'id, student_id, plan_id, pack_id, coins, method_name, amount, code, reference, note, receipt_path, receipt_removed_at, status, reject_reason, decided_at, created_at';
 
 /** The database's refusal, as one word for the screen. */
 export function payErrorOf(e: unknown): PayError {
@@ -451,7 +451,7 @@ export function payErrorOf(e: unknown): PayError {
   if (m.includes('pay:open')) return 'open';
   if (m.includes('invalid:proof')) return 'proof';
   if (m.includes('invalid:method')) return 'method';
-  if (m.includes('invalid:plan')) return 'plan';
+  if (m.includes('invalid:plan') || m.includes('invalid:pack')) return 'plan';
   if (m.includes('invalid:receipt') || m.includes('mime') || m.includes('size') || m.includes('Payload')) return 'receipt';
   if (m.includes('forbidden') || m.includes('42501')) return 'forbidden';
   if (m === 'state' || m.includes('55000')) return 'state';
@@ -548,4 +548,96 @@ export async function removeOldReceipts(sb: SupabaseClient): Promise<number> {
   const { data: n, error: e2 } = await sb.rpc('admin_receipts_removed', { p_ids: rows.map((r) => r.id) });
   if (e2) throw e2;
   return Number(n ?? 0);
+}
+
+// ------------------------------------------------------------------ 14A: coins (Coins), packs and the owner's cost card
+
+/** A pack of coins the owner sells (bought with a receipt, like a plan). */
+export interface CoinPack { id: string; nameAr: string; nameEn: string; coins: number; price: number; currency: string; enabled: boolean; sort: number }
+/** Her coins: the plan's monthly allowance (what is left of it) and the extra coins she keeps until spent. */
+export interface MyCoins { free: boolean; allowance: number; monthLeft: number; extra: number; total: number; resetsAt: string; prices: Record<'chat' | 'generate' | 'summary', number>; packs: CoinPack[] }
+const toPack = (r: Row): CoinPack => ({
+  id: String(r.id), nameAr: String(r.name_ar ?? ''), nameEn: String(r.name_en ?? ''), coins: Number(r.coins ?? 0), price: Number(r.price ?? 0),
+  currency: String(r.currency ?? 'ILS'), enabled: r.enabled !== false, sort: Number(r.sort ?? 0),
+});
+export function parseCoins(r: Row): MyCoins {
+  const p = (r.prices ?? {}) as Row;
+  return {
+    free: r.free === true, allowance: Number(r.allowance ?? 0), monthLeft: Number(r.month_left ?? 0), extra: Number(r.extra ?? 0), total: Number(r.total ?? 0),
+    resetsAt: String(r.resets_at ?? ''), prices: { chat: Number(p.chat ?? 0), generate: Number(p.generate ?? 0), summary: Number(p.summary ?? 0) },
+    packs: (Array.isArray(r.packs) ? r.packs as Row[] : []).map(toPack),
+  };
+}
+export async function loadMyCoins(sb: SupabaseClient): Promise<MyCoins | null> {
+  const { data, error } = await sb.rpc('my_coins');
+  if (error) return null; // before coins_14a on the database: no coins shown
+  return parseCoins((data ?? {}) as Row);
+}
+
+/** «Buy coins»: the same receipt path as a plan (13K), for a pack. */
+export async function sendCoinRequest(sb: SupabaseClient, v: { packId: string; methodId: string; reference: string; note: string; file: File | null }): Promise<string> {
+  let path: string | null = null;
+  if (v.file) {
+    const { data: s } = await sb.auth.getSession();
+    const uid = s.session?.user.id;
+    if (!uid) throw new Error('forbidden');
+    path = `${uid}/${crypto.randomUUID()}.${RECEIPT_TYPES[v.file.type]}`;
+    const up = await sb.storage.from(RECEIPT_BUCKET).upload(path, v.file, { contentType: v.file.type, upsert: false });
+    if (up.error) throw up.error;
+  }
+  const { data, error } = await sb.rpc('my_coin_request', { p_pack: v.packId, p_method: v.methodId, p_reference: v.reference.trim() || null, p_note: v.note.trim() || null, p_receipt: path });
+  if (error) {
+    if (path) await sb.storage.from(RECEIPT_BUCKET).remove([path]).catch(() => undefined);
+    throw error;
+  }
+  return String(data);
+}
+
+export interface CoinSettings { prices: Record<'chat' | 'generate' | 'summary', number>; plans: Array<{ id: string; nameAr: string; nameEn: string; includesAi: boolean; coins: number }>; packs: CoinPack[] }
+export async function loadCoinSettings(sb: SupabaseClient): Promise<CoinSettings> {
+  const { data, error } = await sb.rpc('admin_coins_settings');
+  if (error) throw error;
+  const r = (data ?? {}) as Row; const p = (r.prices ?? {}) as Row;
+  return {
+    prices: { chat: Number(p.chat ?? 0), generate: Number(p.generate ?? 0), summary: Number(p.summary ?? 0) },
+    plans: (Array.isArray(r.plans) ? r.plans as Row[] : []).map((x) => ({ id: String(x.id), nameAr: String(x.name_ar ?? ''), nameEn: String(x.name_en ?? ''), includesAi: x.includes_ai === true, coins: Number(x.coins ?? 0) })),
+    packs: (Array.isArray(r.packs) ? r.packs as Row[] : []).map(toPack),
+  };
+}
+export async function saveCoinSettings(sb: SupabaseClient, prices: CoinSettings['prices'], plans: Record<string, number>): Promise<void> {
+  const { error } = await sb.rpc('admin_coins_settings_set', { p_prices: prices, p_plans: plans });
+  if (error) throw error;
+}
+export async function saveCoinPack(sb: SupabaseClient, id: string | null, k: Omit<CoinPack, 'id' | 'currency'>): Promise<string> {
+  const { data, error } = await sb.rpc('admin_coin_pack_save', { p_id: id, p_name_ar: k.nameAr.trim(), p_name_en: k.nameEn.trim() || k.nameAr.trim(), p_coins: k.coins, p_price: k.price, p_enabled: k.enabled, p_sort: k.sort });
+  if (error) throw error;
+  return String(data);
+}
+export async function deleteCoinPack(sb: SupabaseClient, id: string): Promise<void> {
+  const { error } = await sb.rpc('admin_coin_pack_delete', { p_id: id });
+  if (error) throw error;
+}
+export interface StudentCoins { allowance: number; monthLeft: number; extra: number; monthSpent: number; granted: number }
+export async function loadStudentCoins(sb: SupabaseClient, studentId: string): Promise<StudentCoins | null> {
+  const { data, error } = await sb.rpc('admin_student_coins', { p_student: studentId });
+  if (error) return null;
+  const r = (data ?? {}) as Row;
+  return { allowance: Number(r.allowance ?? 0), monthLeft: Number(r.month_left ?? 0), extra: Number(r.extra ?? 0), monthSpent: Number(r.month_spent ?? 0), granted: Number(r.granted ?? 0) };
+}
+export async function grantCoins(sb: SupabaseClient, studentId: string, coins: number, reason: string): Promise<void> {
+  const { error } = await sb.rpc('admin_coins_grant', { p_student: studentId, p_coins: coins, p_reason: reason.trim() });
+  if (error) throw error;
+}
+export interface CostRow { tier: string; nameAr: string | null; nameEn: string | null; students: number; calls: number; micros: number; perStudent: number; coins: number }
+export interface AiCosts { since: string; tiers: CostRow[]; models: Array<{ model: string; calls: number; micros: number }> }
+export async function loadAiCosts(sb: SupabaseClient): Promise<AiCosts> {
+  const { data, error } = await sb.rpc('admin_ai_costs');
+  if (error) throw error;
+  const r = (data ?? {}) as Row;
+  return {
+    since: String(r.since ?? ''),
+    tiers: (Array.isArray(r.tiers) ? r.tiers as Row[] : []).map((x) => ({ tier: String(x.tier), nameAr: x.name_ar == null ? null : String(x.name_ar), nameEn: x.name_en == null ? null : String(x.name_en),
+      students: Number(x.students ?? 0), calls: Number(x.calls ?? 0), micros: Number(x.micros ?? 0), perStudent: Number(x.per_student ?? 0), coins: Number(x.coins ?? 0) })),
+    models: (Array.isArray(r.models) ? r.models as Row[] : []).map((x) => ({ model: String(x.model), calls: Number(x.calls ?? 0), micros: Number(x.micros ?? 0) })),
+  };
 }

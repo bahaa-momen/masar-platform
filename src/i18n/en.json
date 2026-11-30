@@ -1337,7 +1337,11 @@
           "receipts_removed": "Remove receipt pictures older than a year"
         },
         "settings.free_switch": "Free plan switched on/off",
-        "student.free": "Free plan set for a student"
+        "student.free": "Free plan set for a student",
+        "settings.coins": "Coin prices and plan coins",
+        "settings.coin_pack": "Coin pack (add/edit)",
+        "settings.coin_pack_delete": "Coin pack deleted",
+        "student.coins": "Coins for a student (grant)"
       }
     },
     "settings": {
@@ -2237,7 +2241,8 @@
             "exams": "Exams",
             "files": "Files",
             "grades": "Grades",
-            "review": "Review"
+            "review": "Review",
+            "guide": "📘 Guide"
           },
           "info": "Course details",
           "semester": "Semester",
@@ -5407,7 +5412,8 @@
             "pages": "Enter two valid page numbers within the file (from ≤ to).",
             "other": "Couldn't make the draft.",
             "ai_plan": "Your current plan does not include the assistant. Ask for the \"With the assistant\" plan on \"My subscription\".",
-            "ai_free": "You used this month's free assistant uses. They renew on the 1st, or upgrade from “My subscription”."
+            "ai_free": "You used this month's free assistant uses. They renew on the 1st, or upgrade from “My subscription”.",
+            "ai_coins": "Not enough coins for this. Buy coins from the “Assistant coins” card, or ask a small question for free."
           },
           "draftBadge": "Draft",
           "draftNote": "Nothing is saved yet. Edit what you like, untick what you don't want, then save.",
@@ -5530,7 +5536,8 @@
             "other": "Could not send the question.",
             "ai_plan": "Your current plan does not include the assistant. Ask for the \"With the assistant\" plan on \"My subscription\".",
             "ai_free": "You used this month's free assistant uses. They renew on the 1st, or upgrade from “My subscription”.",
-            "stopped": "You stopped the answer."
+            "stopped": "You stopped the answer.",
+            "ai_coins": "Not enough coins for this. Buy coins from the “Assistant coins” card, or ask a small question for free."
           },
           "stop": "Stop",
           "stopped": "You stopped the answer before it finished — not saved.",
@@ -5555,7 +5562,9 @@
           "detach": "Remove the file",
           "placeholder": "Ask about a course, a file, or what to review today…",
           "fullOn": "Full screen",
-          "fullOff": "Exit full screen"
+          "fullOff": "Exit full screen",
+          "deep": "Deep explanation (Sonnet)",
+          "deepCost": "Deep explanation (Sonnet) · {n} coins"
         },
         "tabs": {
           "label": "Assistant sections",
@@ -5597,6 +5606,63 @@
           "ask": "Ask the assistant about it",
           "letters": "A,B,C,D,E,F",
           "correct": "✓ Correct"
+        },
+        "bar": {
+          "label": "Ask the assistant about this page",
+          "title": "Assistant",
+          "explainLecture": "Explain the lecture",
+          "askLecture": "Ask about the lecture",
+          "cards": "Cards from it",
+          "quiz": "Quiz me on it",
+          "prepExam": "Prepare me for the exam",
+          "splitTask": "Split it into steps",
+          "courseSummary": "Summarise the course",
+          "guide": "Study guide",
+          "reviewToday": "What should I review today?",
+          "today": "What do I have today?",
+          "q": {
+            "explainLecture": "Explain the lecture “{title}” from its file, in order, with examples and what its pictures show.",
+            "askLecture": "What should I know about the lecture “{title}”? What should I review from it?",
+            "prepExam": "Prepare me for the exam “{title}” in {course} ({date}): a daily plan until the exam, what to review from the lectures, and suggest tasks with dates.",
+            "splitTask": "Split my task “{title}” ({due}) into small steps, and suggest each step as a task with a date before it is due.",
+            "courseSummary": "Summarise the course “{name}” for me: what we covered so far, what comes next, and what to focus on.",
+            "reviewToday": "What should I review today? Order my priorities from my cards, lectures and coming exams."
+          }
+        },
+        "guide": {
+          "title": "📘 Study guide",
+          "desc": "The assistant builds an organised review guide from this course’s or lecture’s files: main ideas, definitions, laws, worked examples, common mistakes and review questions. It is kept here; edit and print it whenever you like.",
+          "defaultTitle": "{name} guide",
+          "titleLabel": "Guide title",
+          "sources": "From which files? (up to {n})",
+          "noFiles": "No files are linked to this course yet. Link one from",
+          "toLibrary": "the library",
+          "useNotes": "Use the lecture notes too",
+          "cost": "Built with the deep explanation (Sonnet), at the coins of “a summary or a guide”.",
+          "build": "Build the guide",
+          "noSource": "Choose a file or notes first",
+          "pickSource": "Choose at least one file (or the lecture notes).",
+          "writing": "Writing the guide…",
+          "saved": "Guide saved.",
+          "rebuilt": "Guide rebuilt.",
+          "truncated": "The guide is long and stopped before its end — try fewer files.",
+          "edited": "Changes saved.",
+          "failed": "Could not save. Try again.",
+          "deleted": "Guide deleted.",
+          "list": "Guides of this page",
+          "meta": "Updated {date} · from {n} sources",
+          "print": "Print / PDF",
+          "edit": "Edit",
+          "rebuild": "Build again",
+          "new": "New guide",
+          "delete": "Delete",
+          "save": "Save",
+          "cancel": "Cancel",
+          "body": "Guide text",
+          "mdHint": "Format: ## heading, - point, **bold**, and a formula between $ and $.",
+          "empty": "A title and a text are needed.",
+          "deleteTitle": "Delete the guide?",
+          "deleteDesc": "This guide is removed from your account. Your files and lectures are not touched."
         }
       },
       "weekly": {
@@ -6563,6 +6629,7 @@
           "ai_conversations": "Ai conversations",
           "ai_messages": "Ai messages",
           "ai_summaries": "Ai summaries",
+          "study_guides": "Study guides",
           "attempt_answers": "Attempt answers",
           "calendar_events": "Calendar events",
           "card_reviews": "Card reviews",
@@ -7024,6 +7091,64 @@
           "suspended": "Suspended",
           "none": "—"
         }
+      },
+      "coins": {
+        "title": "Coins",
+        "desc": "Heavy operations (Sonnet) cost coins; small questions (Haiku) are free within the monthly limit. Each plan gives monthly coins; students buy packs with a receipt.",
+        "loading": "Loading…",
+        "loadError": "Could not load the coin settings.",
+        "pricesTitle": "Coins per operation",
+        "kind": {
+          "chat": "An explanation or a question about a file",
+          "generate": "Cards or questions",
+          "summary": "A summary or a guide"
+        },
+        "lightNote": "Small questions (“what do I have today?”) cost no coins.",
+        "plansTitle": "Monthly coins of each plan",
+        "noAi": "no assistant",
+        "plansNote": "A plan without the assistant does not use its coins. The free plan keeps its number of uses.",
+        "save": "Save",
+        "saved": "Coin settings saved.",
+        "failed": "Could not save. Try again.",
+        "range": "A whole number from {lo} to {hi}.",
+        "required": "Required.",
+        "packsTitle": "Coin packs",
+        "noPacks": "No packs yet. Add one for students to buy with a receipt.",
+        "packCoins": "{n} coins",
+        "off": "off",
+        "edit": "Edit",
+        "delete": "Delete",
+        "addPack": "Add a pack",
+        "editPack": "Edit a pack",
+        "packSaved": "Pack saved.",
+        "packDeleted": "Pack deleted (or switched off if it has requests).",
+        "nameAr": "Name in Arabic",
+        "nameEn": "Name in English (optional)",
+        "coins": "Coins",
+        "price": "Price (₪)",
+        "enabled": "Available to students",
+        "cancel": "Cancel",
+        "costTitle": "Assistant cost this month",
+        "costDesc": "Numbers only: what each kind of student costs you, from real use. No question or answer is shown.",
+        "costNone": "No use this month yet.",
+        "col": {
+          "tier": "Tier",
+          "students": "Students",
+          "calls": "Calls",
+          "cost": "Cost",
+          "perStudent": "Per student",
+          "coins": "Coins spent"
+        },
+        "tier": {
+          "free": "Free plan",
+          "test": "Your tests (test/lab)",
+          "other": "No plan"
+        },
+        "costNote": "Cost in dollars as the function counts it from the real tokens; compare with the Usage page in Anthropic.",
+        "student": "Coins: {month} left of the month ({allowance}) + {extra} extra · spent this month {spent}.",
+        "grant": "Give coins",
+        "granted": "Coins added.",
+        "reason": "Reason (recorded)"
       }
     },
     "mfa": {
@@ -7887,6 +8012,23 @@
         "p2h": "Keeping your files",
         "p3h": "MADAR for everyone",
         "plans": "See the plans"
+      },
+      "coins": {
+        "title": "Assistant coins",
+        "unit": "coins",
+        "split": "{month} left of this month ({allowance}) + {extra} extra",
+        "resets": "The month’s coins start again on {date}",
+        "pricesLabel": "Prices",
+        "price": {
+          "chat": "An explanation or a question about a file: {n} coins",
+          "generate": "Cards or questions: {n} coins",
+          "summary": "A summary or a guide: {n} coins",
+          "light": "Small questions (“what do I have today?”): free"
+        },
+        "buy": "Buy coins",
+        "packsTitle": "Choose a coin pack",
+        "packLine": "{n} coins",
+        "noMethods": "No way to pay is on right now. Contact us on WhatsApp."
       }
     },
     "landing": {
