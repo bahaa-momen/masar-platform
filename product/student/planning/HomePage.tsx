@@ -9,6 +9,7 @@ import { formatDate, formatNumber, formatPercent } from '../../../src/lib/format
 import { useNow } from '../../../src/lib/useNow';
 import { zonedParts } from '../../../src/lib/tz';
 import { PageHeader } from '../../../src/features/app/common';
+import { AskBar, askHref } from '../assistant/AskBar';
 import { appHref } from '../../../src/features/app/nav';
 import { useAcademic } from '../courses/AcademicProvider';
 import { semesterWeeks } from '../courses/model';
@@ -259,6 +260,11 @@ export function HomePage({ data }: { data: AcademicData }) {
         )}
       </section>
       <AnnouncementBanner />
+      {/* 14B: the assistant from the home page — small questions (Haiku, no coins) */}
+      <AskBar testid="home-ask" items={[
+        { key: 'review', icon: '📚', label: t('product.student.assistant.bar.reviewToday'), href: askHref(t('product.student.assistant.bar.q.reviewToday'), null, true) },
+        { key: 'today', icon: '🗓️', label: t('product.student.assistant.bar.today'), href: askHref(t('product.student.assistant.chat.quick.today'), null, true) },
+      ]} />
       <StartHere data={data} />
       <HomeStats data={data} lectures={lectures.filter((x) => !x.l.cancelledAt).length} overdue={tasks.overdue} exam={exams[0]} />
       <nav className="pc-actions pp-quick" aria-label={t(`${H}.quickLabel`)}>

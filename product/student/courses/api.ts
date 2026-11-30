@@ -1691,6 +1691,77 @@ export async function streamChat(
   return { conversationId: typeof d.conversation_id === 'string' ? d.conversation_id : null, title: typeof d.title === 'string' ? d.title : null, saved: Boolean(d.saved), truncated: d.truncated === true, coins: d.coins === true, user, answer };
 }
 
+// ------------------------------------------------------------------ 14C: the study guide
+
+/** A study guide of hers (P-17: her own content), in a course and/or a lecture. */
+export interface StudyGuide { id: string; courseId: string | null; lectureId: string | null; title: string; body: string; sources: Array<{ kind: string; id?: string; name: string; from?: number; to?: number }>; model: string | null; createdAt: string; updatedAt: string }
+const GUIDE_COLS = 'id,course_id,lecture_id,title,body,sources,model,created_at,updated_at';
+const toGuide = (r: Row): StudyGuide => ({
+  id: String(r.id), courseId: strOrNull(r.course_id), lectureId: strOrNull(r.lecture_id), title: String(r.title ?? ''), body: String(r.body ?? ''),
+  sources: Array.isArray(r.sources) ? (r.sources as Row[]).map((x) => ({ kind: String(x.kind ?? ''), id: typeof x.id === 'string' ? x.id : undefined, name: String(x.name ?? ''), from: x.from == null ? undefined : Number(x.from), to: x.to == null ? undefined : Number(x.to) })) : [],
+  model: strOrNull(r.model), createdAt: String(r.created_at), updatedAt: String(r.updated_at),
+});
+export async function loadGuides(where: { courseId?: string; lectureId?: string }): Promise<StudyGuide[]> {
+  let q = browserClient().from('study_guides').select(GUIDE_COLS).order('updated_at', { ascending: false }).limit(200);
+  if (where.lectureId) q = q.eq('lecture_id', where.lectureId); else if (where.courseId) q = q.eq('course_id', where.courseId);
+  return ((await run(q)) as unknown as Row[]).map(toGuide);
+}
+export async function saveGuide(g: { courseId: string | null; lectureId: string | null; title: string; body: string; sources: StudyGuide['sources']; model: string | null }): Promise<StudyGuide> {
+  return toGuide(await run(browserClient().from('study_guides').insert({ course_id: g.courseId, lecture_id: g.lectureId, title: g.title.trim().slice(0, 200), body: g.body.slice(0, 60000), sources: g.sources, model: g.model }).select(GUIDE_COLS).single()) as unknown as Row);
+}
+export async function updateGuide(id: string, patch: { title?: string; body?: string; sources?: StudyGuide['sources']; model?: string | null }): Promise<void> {
+  one(await run(browserClient().from('study_guides').update({ ...patch, ...(patch.title !== undefined ? { title: patch.title.trim().slice(0, 200) } : {}), ...(patch.body !== undefined ? { body: patch.body.slice(0, 60000) } : {}) }).eq('id', id).select('id')) as Row[]);
+}
+export async function deleteGuide(id: string): Promise<void> {
+  one(await run(browserClient().from('study_guides').delete().eq('id', id).select('id')) as Row[]);
+}
+
+/** Reads an NDJSON answer of the AI function: each piece to onDelta; the done line returned; an error line thrown as AiError. */
+async function readStream(res: Response, onDelta: (piece: string) => void, signal?: AbortSignal): Promise<Row> {
+  if (!/ndjson/.test(res.headers.get('content-type') ?? '') || !res.body) {
+    let b: Row = {};
+    try { b = await res.json() as Row; } catch { /* not JSON */ }
+    if (!res.ok) throw new AiError(typeof b.error === 'string' ? b.error : 'unreachable', b);
+    return b;
+  }
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let rest = '';
+  let d: Row | null = null;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const parts = (rest + dec.decode(value, { stream: true })).split('\n');
+      rest = parts.pop() ?? '';
+      for (const line of parts) {
+        if (!line.trim()) continue;
+        let o: Row;
+        try { o = JSON.parse(line) as Row; } catch { continue; }
+        if (o.t === 'delta' && typeof o.x === 'string') onDelta(o.x);
+        else if (o.t === 'done') d = o;
+        else if (o.t === 'error') throw new AiError(typeof o.error === 'string' ? o.error : 'provider');
+      }
+    }
+  } catch (e) {
+    if (e instanceof AiError) throw e;
+    throw new AiError(signal?.aborted ? 'stopped' : 'unreachable');
+  }
+  if (!d) throw new AiError(signal?.aborted ? 'stopped' : 'unreachable');
+  return d;
+}
+
+/** 14C: a guide built by the assistant (Sonnet, coins of a summary), as it is written. Nothing is saved until saveGuide. */
+export async function streamGuide(p: { title: string; lang: 'ar' | 'en'; lectureId: string | null; files: Array<{ id: string; from: number | null; to: number | null }> },
+  onDelta: (piece: string) => void, signal?: AbortSignal): Promise<{ title: string; body: string; sources: StudyGuide['sources']; truncated: boolean; model: string | null }> {
+  let token = '';
+  try { token = (await browserClient().auth.getSession()).data.session?.access_token ?? ''; } catch { /* unreachable below */ }
+  const res = await postFunction('ai', { op: 'guide', title: p.title, lang: p.lang, lecture_id: p.lectureId, files: p.files }, token, signal);
+  if (!res) throw new AiError(signal?.aborted ? 'stopped' : 'unreachable');
+  const d = await readStream(res, onDelta, signal);
+  return { title: String(d.title ?? p.title), body: String(d.body ?? ''), sources: toGuide({ sources: d.sources } as Row).sources, truncated: d.truncated === true, model: d.model == null ? null : String(d.model) };
+}
+
 // ------------------------------------------------------------------ Phase 6C: the public library
 
 const PUBLIC_COLS = 'id,title,description,university,specialization,course_name,course_code,tags,author,file_name,mime_type,size_bytes,storage_path,status,created_at,updated_at,published_at';

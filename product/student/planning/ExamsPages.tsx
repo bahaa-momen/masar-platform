@@ -9,6 +9,7 @@ import { Icon } from '../../../src/components/icons/Icon';
 import { formatNumber, formatPercent } from '../../../src/lib/format';
 import { useNow } from '../../../src/lib/useNow';
 import { PageHeader } from '../../../src/features/app/common';
+import { AskBar, examAsk } from '../assistant/AskBar';
 import { appHref } from '../../../src/features/app/nav';
 import { useAcademic } from '../courses/AcademicProvider';
 import { ConfirmDelete } from '../courses/parts';
@@ -135,6 +136,7 @@ function ExamDetail({ id, data }: { id: string; data: AcademicData }) {
           <Button icon="edit" disabledReason={writeReason} onClick={() => setEditing(true)} data-testid="edit-exam">{t(`${PX}.detail.edit`)}</Button>
           <Button icon="trash" variant="danger" disabledReason={writeReason} onClick={() => setDeleting(true)} data-testid="delete-exam">{t(`${PX}.detail.delete`)}</Button>
         </div>} />
+      {phase === 'upcoming' && <AskBar items={examAsk(t, title, c?.name ?? '', formatWhen(x.startsAt, fmt))} />}
       <p className={phase === 'upcoming' ? 'st-countdown num' : 'pc-banner'} data-testid="exam-countdown" data-phase={phase}>
         <span aria-hidden="true">{text}</span><span className="visually-hidden">{t(`${PX}.countdown.sr`, { v: text })}</span>
       </p>

@@ -34,7 +34,7 @@ const QUICK = ['today', 'warnings', 'exam'] as const;
 
 /** 13N-C: a draft of cards or a quiz from the conversation's file; a question sent from elsewhere (the quiz, a file's page). */
 export type MakeFrom = { what: 'cards' | 'questions'; fileId: string; from: number | null; to: number | null };
-export type AskIn = { key: number; text: string; fileId?: string | null };
+export type AskIn = { key: number; text: string; fileId?: string | null; light?: boolean };
 
 export function ChatCard({ onUsed, onMake, ask, coinPrice = null }: { onUsed: () => void; onMake?: (m: MakeFrom) => void; ask?: AskIn | null; coinPrice?: number | null }) {
   const { t } = useApp();
@@ -123,17 +123,18 @@ function Chat({ data, onUsed, onMake, ask, coinPrice }: { data: AcademicData; on
     try { setMsgs(await loadMessages(id)); } catch { setErr('loadMessages'); } finally { setLoadingMsgs(false); }
   };
 
-  const send = async (message: string, light = false) => {
+  const send = async (message: string, light = false, forceFile: string | null = null) => {
     const m = message.trim();
     if (!m || busy) return;
     if (m.length > 2000) { setErr('tooLong'); return; }
-    if (fileId && (!chosen || !range.ok)) { setErr('pages'); return; }
+    if (!forceFile && fileId && (!chosen || !range.ok)) { setErr('pages'); return; }
     setErr(null); setBusy(true); setStoppedText(null); setPending(m); setLive('');
     const ctrl = new AbortController();
     stopper.current = ctrl;
     let written = '';
     try {
-      const file = chosen ? { id: chosen.f.id, from: range.from, to: chosen.pdf && chosen.pages ? sentTo : range.to } : null;
+      // 14B: a question sent from a page with its file: the whole file (the server keeps ≤ 30 pages)
+      const file = forceFile ? { id: forceFile, from: null, to: null } : chosen ? { id: chosen.f.id, from: range.from, to: chosen.pdf && chosen.pages ? sentTo : range.to } : null;
       const r = await streamChat({ conversationId: convId, message: m, lang: settings.language === 'en' ? 'en' : 'ar', file, warnings, light },
         (x) => { written += x; setLive(written); }, ctrl.signal);
       setMsgs((l) => [...l, r.user, r.answer]);
@@ -158,8 +159,9 @@ function Chat({ data, onUsed, onMake, ask, coinPrice }: { data: AcademicData; on
   // 13N-C: a question sent from elsewhere (the quiz: "ask the assistant about this question"; a file: "ask the assistant")
   useEffect(() => {
     if (!ask) return;
-    if (ask.fileId && readable.some((x) => x.f.id === ask.fileId)) { setFileId(ask.fileId); setFrom(''); setTo(''); setAttachOpen(true); }
-    if (ask.text) void send(ask.text); else setText('');
+    const withFile = ask.fileId && readable.some((x) => x.f.id === ask.fileId) ? ask.fileId : null;
+    if (withFile) { setFileId(withFile); setFrom(''); setTo(''); if (!ask.text) setAttachOpen(true); }
+    if (ask.text) void send(ask.text, ask.light === true, withFile);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ask?.key]);
   /** The file this conversation is about (its last attached file and pages), for "make cards / quiz me". */

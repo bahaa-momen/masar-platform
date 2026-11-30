@@ -35,8 +35,16 @@ export function ProductAssistant({ rest = [] }: { rest?: string[] }) {
   const [busy, setBusy] = useState(false);
   // 13N-C: two tabs — the conversation (first) and "cards, questions and summaries"; each moves to the other
   const [tab, setTab] = useState<'chat' | 'make'>(rest[0] === 'make' ? 'make' : 'chat');
-  const [preset, setPreset] = useState<GenPreset | null>(null);
-  const [ask, setAsk] = useState<AskIn | null>(rest[0] === 'ask' && rest[1] ? { key: Date.now(), text: '', fileId: rest[1] } : null);
+  // 14B: a question or a draft asked from another page (#app/assistant/ask/<file|->/<light>/<text…>,
+  // #app/assistant/make/<cards|questions>/<file|lecture>/<id>); the address is cleaned so a reload sends nothing again
+  const [preset, setPreset] = useState<GenPreset | null>(() => (rest[0] === 'make' && (rest[1] === 'cards' || rest[1] === 'questions') && (rest[2] === 'file' || rest[2] === 'lecture') && rest[3]
+    ? { key: Date.now(), what: rest[1], kind: rest[2], fileId: rest[3], from: null, to: null } : null));
+  const [ask, setAsk] = useState<AskIn | null>(() => (rest[0] === 'ask' && rest[1]
+    ? { key: Date.now(), fileId: rest[1] === '-' ? null : rest[1], light: rest[2] === '1', text: rest.length > 3 ? rest.slice(3).join('/') : '' } : null));
+  useEffect(() => {
+    if (rest[0] === 'ask' || rest[0] === 'make') { try { history.replaceState(null, '', '#app/assistant'); } catch { /* the address stays */ } }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const read = useCallback(async () => {
     setLoad({ status: 'loading' });
     try {
@@ -97,7 +105,7 @@ export function ProductAssistant({ rest = [] }: { rest?: string[] }) {
             ))}
           </div>
           <div role="tabpanel" id="as-panel-chat" aria-labelledby="as-tab-chat" hidden={tab !== 'chat'}>
-            <ChatCard onUsed={() => { void refresh(); }} ask={ask} coinPrice={coins && !coins.free ? coins.prices.chat : null} onMake={(m) => { setPreset({ key: Date.now(), what: m.what, fileId: m.fileId, from: m.from, to: m.to }); setTab('make'); }} />
+            <ChatCard onUsed={() => { void refresh(); }} ask={ask} coinPrice={coins && !coins.free ? coins.prices.chat : null} onMake={(m) => { setPreset({ key: Date.now(), what: m.what, kind: 'file', fileId: m.fileId, from: m.from, to: m.to }); setTab('make'); }} />
           </div>
           <div role="tabpanel" id="as-panel-make" aria-labelledby="as-tab-make" hidden={tab !== 'make'}>
             <GenerateCard onUsed={() => { void refresh(); }} preset={preset} onAsk={(text) => { setAsk({ key: Date.now(), text }); setTab('chat'); }} />

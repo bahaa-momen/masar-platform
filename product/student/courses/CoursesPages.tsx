@@ -8,6 +8,9 @@ import { EmptyState, PlannedNotice } from '../../../src/components/states';
 import { Icon } from '../../../src/components/icons/Icon';
 import { formatNumber } from '../../../src/lib/format';
 import { PageHeader } from '../../../src/features/app/common';
+import { AskBar, courseAsk, firstFile } from '../assistant/AskBar';
+import { GuidePanel } from '../assistant/Guide';
+import { useAssistantVisible } from '../assistant/visibility';
 import { RoutedTabs } from '../../../src/features/app/RoutedTabs';
 import { appHref } from '../../../src/features/app/nav';
 import { COURSE_STATUSES, LIMITS, deleteCourse, deleteSemester, deleteSpecialization, createSpecialization, renameSpecialization, updateCourse, updateSemester,
@@ -152,7 +155,7 @@ function CoursesList({ data }: { data: AcademicData }) {
 
 // ------------------------------------------------------------------ detail
 
-const TABS = ['overview', 'notes', 'lectures', 'tasks', 'exams', 'files', 'grades', 'review'] as const;
+const TABS = ['overview', 'notes', 'lectures', 'tasks', 'exams', 'files', 'grades', 'review', 'guide'] as const;
 // Phase 3B-1: lectures are live; Phase 3B-2: tasks and exams are live; Phase 5A: grades are live.
 const PLANNED: Record<string, string> = {};
 
@@ -234,6 +237,7 @@ function CourseDetail({ id, tab, data }: { id: string; tab?: string; data: Acade
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [covering, setCovering] = useState(false);
+  const aiOn = useAssistantVisible() === true; // 14C: the guide tab only while the assistant is on (11H)
   const c = data.courses.find((k) => k.id === id);
   if (!c) {
     return (
@@ -246,13 +250,15 @@ function CourseDetail({ id, tab, data }: { id: string; tab?: string; data: Acade
   }
   const archive = (on: boolean) => act(() => updateCourse(c.id, { archivedAt: on ? new Date().toISOString() : null }), t(on ? `${P}.toast.archived` : `${P}.toast.unarchived`));
   const content: Record<(typeof TABS)[number], ReactNode> = {
-    overview: <Overview c={c} data={data} />,
+    overview: <><AskBar items={courseAsk(t, c.name, appHref('courses', c.id, 'guide'), firstFile(data.files, data.fileLinks, 'course', c.id))} /><Overview c={c} data={data} /></>,
     notes: <NotesTab c={c} />,
     lectures: <LecturesTab c={c} data={data} />,
     tasks: <div data-testid="course-tasks"><TaskList data={data} courseId={c.id} /></div>,
     exams: <div data-testid="course-exams"><ExamList data={data} courseId={c.id} /></div>,
     files: <LinkedFiles data={data} kind="course" targetId={c.id} />, grades: <CourseGrades c={c} data={data} />,
     review: <CourseReview courseId={c.id} data={data} />,
+    // 14C: the course's study guide (the assistant builds it from the course's files)
+    guide: <GuidePanel data={data} courseId={c.id} />,
   };
   for (const k of Object.keys(PLANNED) as Array<keyof typeof content>) {
     content[k] = <PlannedNotice title={t(`${P}.detail.plannedTitle`, { n: PLANNED[k] })} description={t(`${P}.detail.planned.${k}`)} />;
@@ -275,7 +281,7 @@ function CourseDetail({ id, tab, data }: { id: string; tab?: string; data: Acade
       {c.archivedAt && <p className="pc-banner" role="note">{t(`${P}.detail.archivedNote`)}</p>}
       <RoutedTabs label={t(`${P}.detail.tabs`)} selected={TABS.includes(tab as (typeof TABS)[number]) ? (tab as string) : 'overview'}
         hrefFor={(k) => (k === 'overview' ? appHref('courses', c.id) : appHref('courses', c.id, k))}
-        items={TABS.map((k) => ({ id: k, label: t(`${P}.detail.tab.${k}`), content: content[k] }))} />
+        items={TABS.filter((k) => k !== 'guide' || aiOn).map((k) => ({ id: k, label: t(`${P}.detail.tab.${k}`), content: content[k] }))} />
       <CourseForm open={editing} onClose={() => setEditing(false)} course={c} />
       <CoverDialog open={covering} onClose={() => setCovering(false)} c={c} />
       <ConfirmDelete open={deleting} onClose={() => setDeleting(false)} title={t(`${P}.delete.courseTitle`, { name: c.name })} description={t(`${P}.delete.courseDesc`)}

@@ -8,6 +8,8 @@ import { Icon } from '../../../src/components/icons/Icon';
 import { formatNumber } from '../../../src/lib/format';
 import { useNow } from '../../../src/lib/useNow';
 import { PageHeader } from '../../../src/features/app/common';
+import { AskBar, firstFile, lectureAsk } from '../assistant/AskBar';
+import { GuidePanel } from '../assistant/Guide';
 import { appHref } from '../../../src/features/app/nav';
 import { useAcademic } from '../courses/AcademicProvider';
 import { ConfirmDelete } from '../courses/parts';
@@ -164,6 +166,7 @@ function LectureDetail({ id, data }: { id: string; data: AcademicData }) {
           <Button icon="trash" variant="danger" disabledReason={writeReason} onClick={() => setDeleting(true)} data-testid="delete-lecture">{t(`${L}.detail.delete`)}</Button>
         </div>} />
       {l.cancelledAt && <p className="pc-banner" role="note">{t(`${L}.detail.cancelledNote`)}</p>}
+      <AskBar items={lectureAsk(t, l, title, firstFile(data.files, data.fileLinks, 'lecture', l.id))} />
       <div className="st-grid">
         <Card title={t(`${L}.detail.info`)} headingLevel={2}>
           <dl className="st-dl" data-testid="lecture-info">
@@ -201,6 +204,8 @@ function LectureDetail({ id, data }: { id: string; data: AcademicData }) {
         {/* Phase 8A: the lecture's reminders (replaces the Q-9 locked notice) */}
         <ItemReminders target={{ kind: 'lecture', id: l.id }} />
       </div>
+      {/* 14C: the lecture's study guide (organised notes) */}
+      {c && <div className="gd-wrap"><GuidePanel data={data} courseId={c.id} lectureId={l.id} /></div>}
       <LectureForm open={editing} onClose={() => setEditing(false)} data={data} lecture={l} />
       <ConfirmDelete open={deleting} onClose={() => setDeleting(false)} title={t(`${L}.delete.title`, { name: title })} description={t(`${L}.delete.desc`)}
         onArchive={l.cancelledAt ? undefined : () => { void act(() => updateLecture(l.id, { cancelledAt: new Date().toISOString() }), t(`${L}.toast.cancelled`)); }}

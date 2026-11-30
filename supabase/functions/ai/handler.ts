@@ -2,7 +2,7 @@ import {
   CHAT, DOC, MAX_SOURCE_CHARS, MODEL, chatRequest, hebronDay, parseChat, readChat, recordsContext, type Ref, corsHeaders, costMicros, generateRequest, jsonOf, parseCards, parseQuestions, parseSummary, pgCode, providerError,
   readAnswer, readGenerate, estimateMicros, serverKeys, serviceHeaders, sourceText, statusOf, testRequest,
   type Content, type Doc, feedStream, isImage, isPdf, newStream, toBase64, visibleText,
-  LAB_MODELS, costFor, readLab, cleanAnswer, MODEL_BIG, chatTier, type CoinKind,
+  LAB_MODELS, costFor, readLab, cleanAnswer, MODEL_BIG, chatTier, type CoinKind, GUIDE, guideRequest, readGuide,
 } from './core.ts';
 import { slicePdf, type PdfLib } from './pdf.ts';
 
@@ -59,7 +59,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   const asHer = { apikey: k.anon, Authorization: auth };
 
   if (op === 'health') return json(200, { configured: k.ai.length > 0 && k.service.length > 0, model: MODEL });
-  if (op !== 'test' && op !== 'generate' && op !== 'chat' && op !== 'lab') return fail('invalid:op');
+  if (op !== 'test' && op !== 'generate' && op !== 'chat' && op !== 'lab' && op !== 'guide') return fail('invalid:op');
   if (!k.ai || !k.service) return fail('not_configured');
 
   /** Reserve with her token (her limits, consent and subscription apply); the id, or an error Response. */
@@ -152,7 +152,98 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     return { doc: { kind: 'pdf', name, base64: toBase64(sl.data), from: sl.from, to: sl.to } };
   }
 
+  /**
+   * 13N-A / 14C: the provider's answer as it is written — NDJSON lines {t:'delta',x} … then {t:'done',…}
+   * (or {t:'error'}); settled at its real price at the end; `finish` makes the done line.
+   */
+  async function pipe(id: number, request: Req, finish: (text: string, cost: number, truncated: boolean) => Promise<Record<string, unknown>>): Promise<Response> {
+    let answer: Response | null = null;
+    let timedOut = false;
+    try { answer = await provider({ ...request, stream: true }, 140000); } catch { timedOut = true; }
+    if (!answer || !answer.ok || !answer.body) {
+      const type = answer ? providerError(await answer.json().catch(() => null)) : 'timeout';
+      await settle(id, false, 0, 0, 0);
+      return fail(timedOut ? 'provider_timeout' : 'provider', { provider: type, status: answer?.status ?? 0 });
+    }
+    const src = answer.body;
+    const enc = new TextEncoder();
+    const out = new ReadableStream<Uint8Array>({
+      async start(ctrl) {
+        const send = (o: unknown) => { try { ctrl.enqueue(enc.encode(`${JSON.stringify(o)}\n`)); } catch { /* she left */ } };
+        const st = newStream();
+        const dec = new TextDecoder();
+        let shown = 0;
+        const reader = src.getReader();
+        try {
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            feedStream(st, dec.decode(value, { stream: true }));
+            const vis = visibleText(st.text);
+            if (vis.length > shown) { send({ t: 'delta', x: vis.slice(shown) }); shown = vis.length; }
+          }
+        } catch { st.error = st.error ?? 'timeout'; }
+        const input = st.input + st.cacheWrite + st.cacheRead;
+        const cost = costFor(request.model, st.input, st.output, st.cacheWrite, st.cacheRead);
+        if (!st.text.trim()) {
+          await settle(id, st.output > 0, input, st.output, st.output > 0 ? cost : 0);
+          send({ t: 'error', error: st.error === 'timeout' ? 'provider_timeout' : 'provider' });
+        } else {
+          await settle(id, true, input, st.output, cost);
+          send({ t: 'done', ...(await finish(st.text, cost, st.stop === 'max_tokens' || st.error !== null)) });
+        }
+        ctrl.close();
+      },
+    });
+    return new Response(out, { status: 200, headers: { ...cors, 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store' } });
+  }
+
+  /**
+   * 14C — a study guide from up to 3 of her files (as they are; ≤ 45 pages together) and/or a lecture's
+   * notes, by Sonnet, at the coins of a summary; streamed. Nothing is stored here: her browser saves it.
+   */
+  async function guide(): Promise<Response> {
+    const gi = readGuide(body);
+    if (!gi) return fail('invalid:request');
+    const docs: Doc[] = [];
+    const sources: Array<Record<string, unknown>> = [];
+    let text = '';
+    let pages = 0;
+    for (const f of gi.files) {
+      const d = await fileDoc(f.id, f.from, f.to);
+      if (d instanceof Response) return d;
+      if ('doc' in d) {
+        docs.push(d.doc);
+        if (d.doc.kind === 'pdf') { pages += d.doc.to - d.doc.from + 1; sources.push({ kind: 'file', id: f.id, name: d.doc.name, from: d.doc.from, to: d.doc.to }); }
+        else { pages += 1; sources.push({ kind: 'file', id: f.id, name: d.doc.name }); }
+      } else {
+        const t = await get(`file_texts?select=pages,status&file_id=eq.${f.id}`);
+        if (!t) return fail('server');
+        if (!t[0] || t[0].status !== 'ok' || !Array.isArray(t[0].pages)) continue;
+        const st = sourceText(t[0].pages as string[], f.from, f.to);
+        if (!st.text.trim()) continue;
+        text += `\n[[file "${d.name}"]]\n${st.text}`;
+        sources.push({ kind: 'file', id: f.id, name: d.name, from: st.from, to: st.to });
+      }
+    }
+    if (pages > GUIDE.maxPages) return fail('invalid:tooLong', { max_pages: GUIDE.maxPages, pages });
+    if (gi.lectureId) {
+      const l = await get(`lectures?select=title,notes&id=eq.${gi.lectureId}`);
+      if (!l) return fail('server');
+      if (!l.length) return fail('not_found');
+      const notes = String(l[0].notes ?? '').trim();
+      if (notes) { text += `\n[[lecture notes "${String(l[0].title ?? '')}"]]\n${notes}`; sources.push({ kind: 'lecture', id: gi.lectureId, name: String(l[0].title ?? '') }); }
+    }
+    if (!docs.length && !text.trim()) return fail('invalid:noText');
+    if (text.length > MAX_SOURCE_CHARS) return fail('invalid:tooLong', { max_chars: MAX_SOURCE_CHARS, chars: text.length });
+    const request = guideRequest(gi.lang, gi.title, docs, text, MODEL_BIG);
+    const id = await reserve('summary', estimateMicros(request, pages ? { kind: 'pdf', name: '', base64: '', from: 1, to: pages } : null), MODEL_BIG, 'summary');
+    if (id instanceof Response) return id;
+    return pipe(id, request, async (out, cost, truncated) => ({ title: gi.title, body: cleanAnswer(out), sources, truncated, cost_micros: cost, model: MODEL_BIG }));
+  }
+
   if (op === 'chat') return chat();
+  if (op === 'guide') return guide();
 
   // ---------------------------------------------------------------- generate (9C)
   const g = readGenerate(body);
@@ -285,48 +376,10 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       return json(200, await finish(r.text, r.cost, r.stop === 'max_tokens'));
     }
 
-    // 13N-A: the answer as it is written — NDJSON lines {t:'delta',x} … then {t:'done',…} (or {t:'error'})
+    // 13N-A: the answer as it is written (NDJSON), through pipe()
     const id = await reserve('chat', estimateMicros(request, doc), model, coin);
     if (id instanceof Response) return id;
-    let answer: Response | null = null;
-    let timedOut = false;
-    try { answer = await provider({ ...request, stream: true }, 140000); } catch { timedOut = true; }
-    if (!answer || !answer.ok || !answer.body) {
-      const type = answer ? providerError(await answer.json().catch(() => null)) : 'timeout';
-      await settle(id, false, 0, 0, 0);
-      return fail(timedOut ? 'provider_timeout' : 'provider', { provider: type, status: answer?.status ?? 0 });
-    }
-    const src = answer.body;
-    const enc = new TextEncoder();
-    const out = new ReadableStream<Uint8Array>({
-      async start(ctrl) {
-        const send = (o: unknown) => { try { ctrl.enqueue(enc.encode(`${JSON.stringify(o)}\n`)); } catch { /* she left */ } };
-        const st = newStream();
-        const dec = new TextDecoder();
-        let shown = 0;
-        const reader = src.getReader();
-        try {
-          for (;;) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            feedStream(st, dec.decode(value, { stream: true }));
-            const vis = visibleText(st.text);
-            if (vis.length > shown) { send({ t: 'delta', x: vis.slice(shown) }); shown = vis.length; }
-          }
-        } catch { st.error = st.error ?? 'timeout'; }
-        const input = st.input + st.cacheWrite + st.cacheRead;
-        const cost = costFor(model, st.input, st.output, st.cacheWrite, st.cacheRead);
-        if (!st.text.trim()) {
-          await settle(id, st.output > 0, input, st.output, st.output > 0 ? cost : 0);
-          send({ t: 'error', error: st.error === 'timeout' ? 'provider_timeout' : 'provider' });
-        } else {
-          await settle(id, true, input, st.output, cost);
-          send({ t: 'done', ...(await finish(st.text, cost, st.stop === 'max_tokens' || st.error !== null)) });
-        }
-        ctrl.close();
-      },
-    });
-    return new Response(out, { status: 200, headers: { ...cors, 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store' } });
+    return pipe(id, request, finish);
   }
 
   /**
