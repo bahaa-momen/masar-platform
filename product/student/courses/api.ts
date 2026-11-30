@@ -1,4 +1,5 @@
 import type { PostgrestError } from '@supabase/supabase-js';
+import { refreshLimits } from '../../pricing/limitsEvent';
 import { browserClient } from '../../supabase/client';
 import { dropTemp, isTemp, keep, kept, keptFile, newTempId, offlineOn, outbox, queue, reachedServer } from '../../offline/offline';
 import { overlayNotes, overlayTasks, type NoteFields, type TaskFields } from '../../offline/rules';
@@ -332,7 +333,9 @@ export type AcademicErrorCode =
   | 'duplicateName' | 'alreadyLinked' | 'storageFull' | 'fileTooBig' | 'folderDepth' | 'folderCycle' | 'folderNotEmpty' | 'uploadFailed'
   | 'alreadySaved'
   | 'duplicateDeck' | 'cardLecture' | 'deckLectures' | 'stale'
-  | 'questionLecture' | 'attemptClosed' | 'makeup';
+  | 'questionLecture' | 'attemptClosed' | 'makeup'
+  // 13M-1: the free plan's running-course limit, and an archived course (read-only on the free plan)
+  | 'courseLimit' | 'courseArchived';
 
 export class AcademicError extends Error {
   constructor(public code: AcademicErrorCode, message?: string) { super(message ?? code); }
@@ -371,6 +374,8 @@ export function toAcademicError(e: PostgrestError | Error | unknown): AcademicEr
     case '22023':
       if (msg.includes('limit:storage')) return new AcademicError('storageFull', msg);
       if (msg.includes('limit:file')) return new AcademicError('fileTooBig', msg);
+      if (msg.includes('limit:courses')) return new AcademicError('courseLimit', msg);
+      if (msg.includes('limit:archived')) return new AcademicError('courseArchived', msg);
       if (msg.includes('invalid:folder_depth')) return new AcademicError('folderDepth', msg);
       if (msg.includes('invalid:folder_cycle')) return new AcademicError('folderCycle', msg);
       if (msg.includes('invalid:card_lecture')) return new AcademicError('cardLecture', msg);
@@ -588,14 +593,20 @@ export async function deleteSemester(id: string): Promise<void> {
   await toTrash('semesters', [id]);
 }
 
+// 13M-1: each of these may move the free plan's running-course count → the counters re-read
 export async function createCourse(c: CourseInput): Promise<Course> {
-  return toCourse(await run(browserClient().from('courses').insert(courseRow(c)).select(COURSE_COLS).single()) as Row);
+  const r = toCourse(await run(browserClient().from('courses').insert(courseRow(c)).select(COURSE_COLS).single()) as Row);
+  refreshLimits();
+  return r;
 }
 export async function updateCourse(id: string, c: Partial<Course>): Promise<Course> {
-  return toCourse(one(await run(browserClient().from('courses').update(courseRow(c)).eq('id', id).select(COURSE_COLS)) as Row[]));
+  const r = toCourse(one(await run(browserClient().from('courses').update(courseRow(c)).eq('id', id).select(COURSE_COLS)) as Row[]));
+  if (c.archivedAt !== undefined || c.status !== undefined || c.semesterId !== undefined) refreshLimits();
+  return r;
 }
 export async function deleteCourse(id: string): Promise<void> {
   await toTrash('courses', [id]);
+  refreshLimits();
 }
 
 export async function createSpecialization(name: string): Promise<Specialization> {

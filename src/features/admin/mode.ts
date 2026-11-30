@@ -35,6 +35,8 @@ export interface AdminMode {
   PaymentRequests?: ComponentType;
   /** Phase 13L, product only: "take days off" — take days off a running subscription (subscriptions.manage, with a reason). */
   SubReduce?: ComponentType<{ subId: string; expiresAt: string | null }>;
+  /** Phase 13M-1, product only: the free plan for one student (follow / allow / withdraw). */
+  StudentFree?: ComponentType<{ studentId: string }>;
   /** Phase 10C (Q-81 a, Q-82), product only: a ticket's category and the student's attachments. */
   TicketExtras?: ComponentType<{ ticketId: string }>;
   /** Phase 10C (Q-82), product only: the owner's ticket categories (rename, hide, add). */

@@ -8,7 +8,7 @@ import { PlansCard } from './PlansCard';
 import { InviteCard } from './InviteCard';
 import { ReviewCard } from '../reviews/ReviewCard';
 import { LiveContactProvider } from '../LiveContact';
-import { FreeLimits, useIsFree, useMyLimits } from '../pricing/FreeLimits';
+import { FreeLimits, useIsClosed, useIsFree, useMyLimits } from '../pricing/FreeLimits';
 
 /**
  * Same as the approved 1D subscription page (src/features/app/pages/Mine.tsx → SubscriptionPage), copied so the
@@ -24,6 +24,8 @@ export function ProductSubscriptionPage() {
   // 13L: on the free plan there is no end date (the session carries a far one): her plan and counters instead
   const free = useIsFree();
   const limits = useMyLimits();
+  // 13M-1: the free plan stopped — read only with no end date (no 72-hour countdown, no "ended" date)
+  const closed = useIsClosed();
   const tone = free ? 'brand' : access.state === 'readOnly' ? 'warning' : access.expiringSoon ? 'gold' : 'success';
   const stateKey = access.state === 'readOnly' ? 'readOnly' : access.expiringSoon ? 'expiring' : 'active';
   return (
@@ -35,13 +37,15 @@ export function ProductSubscriptionPage() {
             <dt>{t('student.sub.account')}</dt><dd>{session?.user.fullName}</dd>
             <dt>{t('student.sub.email')}</dt><dd><bdi dir="ltr" className="st-email">{session?.user.email}</bdi></dd>
             {free && <><dt>{t('product.pricing.free.planLabel')}</dt><dd>{t('product.pricing.free.name')}</dd></>}
-            {!free && exp && <><dt>{t('student.sub.expires')}</dt><dd>{formatDate(exp, fmt)} · {formatTime(exp, fmt)}</dd></>}
+            {closed && <><dt>{t('product.pricing.free.planLabel')}</dt><dd>{t('product.pricing.free.closedState')}</dd></>}
+            {!free && !closed && exp && <><dt>{t('student.sub.expires')}</dt><dd>{formatDate(exp, fmt)} · {formatTime(exp, fmt)}</dd></>}
             {!free && days !== null && access.state === 'full' && <><dt>{t('student.sub.daysLeft')}</dt><dd>{formatNumber(days, fmt)}</dd></>}
-            {access.state === 'readOnly' && access.msLeft !== null && <><dt>{t('student.sub.readLeft')}</dt><dd>{formatDuration(access.msLeft, fmt)}</dd></>}
+            {!closed && access.state === 'readOnly' && access.msLeft !== null && <><dt>{t('student.sub.readLeft')}</dt><dd>{formatDuration(access.msLeft, fmt)}</dd></>}
           </dl>
+          {closed && <p className="st-small st-mt" data-testid="closed-note">{t('product.pricing.free.closedDesc')}</p>}
           {free && <p className="st-small st-mt" data-testid="free-note">{t('product.pricing.free.studentNote')}</p>}
           {limits && <div className="st-mt"><FreeLimits limits={limits} upgrade={false} /></div>}
-          {!free && <p className="st-small st-muted st-mt">{t('student.sub.realClock')}</p>}
+          {!free && !closed && <p className="st-small st-muted st-mt">{t('student.sub.realClock')}</p>}
         </Card>
         {/* Pricing A: the plans, her plan, and subscribing on WhatsApp */}
         {/* the student app is outside the public pages' contact provider: load the owner's numbers here */}

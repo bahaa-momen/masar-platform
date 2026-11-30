@@ -109,7 +109,7 @@ export function PlansCard() {
           )}
           {free && limits && (
             <FreePlanCard mine storageMb={Math.round(limits.storageQuota / 1048576)} fileMb={Math.round(limits.fileMax / 1048576)}
-              aiUses={limits.aiLimit ?? 0} aiEnabled={limits.aiEnabled} />
+              aiUses={limits.aiLimit ?? 0} aiEnabled={limits.aiEnabled} courses={limits.coursesLimit ?? undefined} />
           )}
           {free && <p className="st-small" data-testid="free-upgrade-note">{t('product.pricing.free.upgradeNote')}</p>}
           {data.current && (

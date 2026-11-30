@@ -76,6 +76,8 @@ function CompareTable({ pricing, lang }: { pricing: PublicPricing; lang: Lang })
   const no = <><Icon name="x" size={16} /><span className="visually-hidden">{t(`${L}.compare.no`)}</span></>;
   // 13L: the free plan is the first column (its limits are the owner's settings)
   const free = pricing.free;
+  // 13M-1: while the owner has the free plan switched off, the website does not offer it
+  const fc = (c: ReactNode) => (free.on ? <td>{c}</td> : null);
   const size = (mb: number) => (mb >= 1024 && mb % 1024 === 0 ? t('product.pricing.free.gb', { n: formatNumber(mb / 1024, fmt) }) : t('product.pricing.free.mb', { n: formatNumber(mb, fmt) }));
   return (
     <div className="lp-compare" data-testid="plans-compare">
@@ -85,18 +87,19 @@ function CompareTable({ pricing, lang }: { pricing: PublicPricing; lang: Lang })
           <thead>
             <tr>
               <th scope="col">{t(`${L}.compare.feature`)}</th>
-              <th scope="col" data-testid="compare-free">{t('product.pricing.free.name')}</th>
+              {free.on && <th scope="col" data-testid="compare-free">{t('product.pricing.free.name')}</th>}
               {plans.map((p) => <th key={p.id} scope="col"><bdi>{lang === 'en' ? p.nameEn : p.nameAr}</bdi>{pricing.popularPlanId === p.id && <span className="lp-compare__pop"> · {t(`${L}.pricing.popular`)}</span>}</th>)}
             </tr>
           </thead>
           <tbody>
-            <tr><th scope="row">{t(`${L}.compare.price`)}</th><td>{t('product.pricing.price', { n: formatMoney(0, fmt) })}</td>{plans.map((p) => <td key={p.id}>{t('product.pricing.price', { n: formatMoney(p.price, fmt) })}</td>)}</tr>
-            <tr><th scope="row">{t(`${L}.compare.length`)}</th><td>{t('product.pricing.free.badge')}</td>{plans.map((p) => <td key={p.id}>{t(`${L}.compare.days`, { n: formatNumber(p.durationDays, fmt) })}</td>)}</tr>
-            {[1, 2, 3, 4].map((n) => <tr key={n}><th scope="row">{t(`${L}.pricing.f${n}`)}</th><td>{yes}</td>{plans.map((p) => <td key={p.id}>{yes}</td>)}</tr>)}
-            <tr><th scope="row">{t(`${L}.compare.library`)}</th><td>{no}</td>{plans.map((p) => <td key={p.id}>{yes}</td>)}</tr>
-            <tr><th scope="row">{t(`${L}.compare.storage`)}</th><td>{t('product.pricing.free.f.storage', { size: size(free.storageMb), file: size(free.fileMb) })}</td>
+            <tr><th scope="row">{t(`${L}.compare.price`)}</th>{fc(t('product.pricing.price', { n: formatMoney(0, fmt) }))}{plans.map((p) => <td key={p.id}>{t('product.pricing.price', { n: formatMoney(p.price, fmt) })}</td>)}</tr>
+            <tr><th scope="row">{t(`${L}.compare.length`)}</th>{fc(t('product.pricing.free.badge'))}{plans.map((p) => <td key={p.id}>{t(`${L}.compare.days`, { n: formatNumber(p.durationDays, fmt) })}</td>)}</tr>
+            {[1, 2, 3, 4].map((n) => <tr key={n}><th scope="row">{t(`${L}.pricing.f${n}`)}</th>{fc(yes)}{plans.map((p) => <td key={p.id}>{yes}</td>)}</tr>)}
+            <tr><th scope="row">{t(`${L}.compare.library`)}</th>{fc(no)}{plans.map((p) => <td key={p.id}>{yes}</td>)}</tr>
+            <tr><th scope="row">{t(`${L}.compare.courses`)}</th>{fc(t(`${L}.compare.upTo`, { n: formatNumber(free.courses, fmt) }))}{plans.map((p) => <td key={p.id}>{t(`${L}.compare.unlimited`)}</td>)}</tr>
+            <tr><th scope="row">{t(`${L}.compare.storage`)}</th>{fc(t('product.pricing.free.f.storage', { size: size(free.storageMb), file: size(free.fileMb) }))}
               {plans.map((p) => <td key={p.id}>{t('product.pricing.free.f.storage', { size: size(free.paidStorageMb), file: size(50) })}</td>)}</tr>
-            <tr><th scope="row">{t(`${L}.compare.ai`)}</th><td>{free.aiUses > 0 ? t(`${L}.compare.uses`, { n: formatNumber(free.aiUses, fmt) }) : no}{free.aiUses > 0 && !pricing.aiEnabled && <> <Badge tone="gold">{t(`${L}.soon.badge`)}</Badge></>}</td>{plans.map((p) => <td key={p.id}>{p.includesAi ? (p.available ? yes : <Badge tone="gold">{t(`${L}.soon.badge`)}</Badge>) : no}</td>)}</tr>
+            <tr><th scope="row">{t(`${L}.compare.ai`)}</th>{fc(<>{free.aiUses > 0 ? t(`${L}.compare.uses`, { n: formatNumber(free.aiUses, fmt) }) : no}{free.aiUses > 0 && !pricing.aiEnabled && <> <Badge tone="gold">{t(`${L}.soon.badge`)}</Badge></>}</>)}{plans.map((p) => <td key={p.id}>{p.includesAi ? (p.available ? yes : <Badge tone="gold">{t(`${L}.soon.badge`)}</Badge>) : no}</td>)}</tr>
           </tbody>
         </table>
       </div>
@@ -252,7 +255,7 @@ export function ProductLanding() {
           {pricing && (
             <ul className="lp-plans">
               {/* 13L (owner, 2026-11-27): "Free forever" beside the paid plans */}
-              <li className="lp-plan lp-plan--free" data-plan="free" data-testid="plan-free">
+              {pricing.free.on && <li className="lp-plan lp-plan--free" data-plan="free" data-testid="plan-free">
                 <div className="lp-plan__head">
                   <h3 className="lp-plan__name">{t('product.pricing.free.name')}</h3>
                   <Badge tone="brand">{t('product.pricing.free.badge')}</Badge>
@@ -260,12 +263,13 @@ export function ProductLanding() {
                 <p className="lp-plan__price"><span className="lp-plan__amount">{t('product.pricing.price', { n: formatMoney(0, fmt) })}</span> <span className="lp-plan__per">{t('product.pricing.free.forever')}</span></p>
                 <ul className="lp-plan__list">
                   <li><Icon name="check" size={16} />{t('product.pricing.free.f.organise')}</li>
+                  <li><Icon name="check" size={16} />{t('product.pricing.free.f.courses', { n: formatNumber(pricing.free.courses, fmt) })}</li>
                   <li><Icon name="check" size={16} />{t('product.pricing.free.f.storage', { size: freeSize(pricing.free.storageMb), file: freeSize(pricing.free.fileMb) })}</li>
                   {pricing.free.aiUses > 0 && <li><Icon name="spark" size={16} />{t(pricing.aiEnabled ? 'product.pricing.free.f.ai' : 'product.pricing.free.f.aiSoon', { n: formatNumber(pricing.free.aiUses, fmt) })}</li>}
                   <li><Icon name="shield" size={16} />{t('product.pricing.free.f.keep')}</li>
                 </ul>
                 <ButtonLink to={session ? 'app' : 'register'} variant="secondary" fullWidth data-testid="plan-free-start">{t(session ? `${L}.pricing.openApp` : 'product.pricing.free.start')}</ButtonLink>
-              </li>
+              </li>}
               {pricing.plans.map((p) => (
                 <li key={p.id} className={`lp-plan${p.includesAi ? ' lp-plan--ai' : ''}${pricing.popularPlanId === p.id ? ' lp-plan--popular' : ''}`} data-plan={p.id} data-available={p.available ? 'true' : 'false'}>
                   <div className="lp-plan__head">

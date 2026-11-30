@@ -169,6 +169,8 @@ let studentId = '';
 // Pricing B (Q-109): the free trial starts at e-mail confirmation. The older tests expect a pending account after
 // sign-up, so the trial is off for them; the pricing B test turns it on for its own new student.
 sql(`update public.platform_settings set trial_enabled = false where id = 1`);
+// 13M-1: the free plan's course limit (4) has its own test; the older tests add courses freely
+sql(`update public.platform_settings set free_course_limit = 20 where id = 1`);
 
 // ------------------------------------------------------------------ public site
 await test('Public: landing renders with the product banner, no simulation badge, no Google Fonts', async () => {
@@ -6042,6 +6044,74 @@ await test('D-27: first load of the home page (JS+CSS, gzip) within the limits',
 });
 
 // ------------------------------------------------------------------ Phase 11D — runs last: it deletes the main test student for good
+await test('13M-1 free plan v2: above the course limit the free student sees "choose your running courses"; the owner switches the free plan off (confirm, 3 days, audited) → the free student sees when it stops; after it she is read-only with no end date (banner, account card, the database refuses writes, nothing deleted); one student allowed while it is off; switched on again at once; axe', async () => {
+  const o = await ownerPage();
+  let s = null;
+  const notes = [];
+  try {
+    sql(`update public.subscriptions set expires_at = now() - interval '1 hour' where student_id = '${studentId}' and status = 'active'`);
+    assert(sql(`select private.access_state('${studentId}')`) === 'free', 'not free after expiry');
+    const running = Number(sql(`select private.running_courses('${studentId}')`));
+    s = await newPage();
+    await login(s.page, STUDENT);
+    await s.page.waitForFunction(() => location.hash === '#account');
+    if (running >= 2) {
+      sql(`update public.platform_settings set free_course_limit = ${running - 1} where id = 1`);
+      await go(s.page, '#app/home');
+      await s.page.waitForSelector('[data-testid=free-courses-over]', { timeout: 20000 });
+      notes.push(`over-limit banner at ${running} of ${running - 1}`);
+      sql(`update public.platform_settings set free_course_limit = 20 where id = 1`);
+    } else notes.push(`(${running} running course: the over-limit banner is covered by the database tests)`);
+    // ---- the owner switches it off
+    await go(o.page, '#admin/pricing');
+    await waitNamed(o.page, '[data-testid=free-card] [data-testid=free-turn-off]', { timeout: 20000 });
+    await o.page.click('[data-testid=free-turn-off]');
+    await o.page.waitForSelector('[data-testid=free-off-confirm]', { timeout: 10000 });
+    await o.page.click('[data-testid=free-off-confirm]');
+    await waitSql(`select (free_off_at between now() + interval '71 hours' and now() + interval '73 hours')::text from public.platform_settings where id = 1`, 'true', 'switched off in 3 days');
+    await o.page.waitForSelector('[data-testid=free-switch-state][data-state=ending]', { timeout: 10000 });
+    assert(sql(`select count(*) from public.audit_log where action = 'settings.free_switch'`) >= '1', 'the switch is not audited');
+    await go(s.page, '#app/home');
+    await s.page.waitForSelector('[data-testid=free-ending]', { timeout: 20000 });
+    // ---- the 3 days pass
+    sql(`update public.platform_settings set free_off_at = now() - interval '1 minute' where id = 1`);
+    const before = sql(`select count(*) from public.courses where owner = '${studentId}'`);
+    assert(sql(`select private.access_state('${studentId}')`) === 'read_only', 'not read-only after the free plan stopped');
+    await s.page.reload();
+    await go(s.page, '#app/home');
+    await s.page.waitForSelector('[data-testid=free-closed]', { timeout: 20000 });
+    const canWrite = sql(`set role authenticated; select set_config('request.jwt.claims', '{"sub":"${studentId}","role":"authenticated"}', false); select private.can_write_content()`).split('\n').filter(Boolean).pop();
+    assert(canWrite === 'f', 'the database still lets her write');
+    await go(s.page, '#account');
+    await s.page.waitForSelector('[data-testid=account-subscription][data-closed=true]', { timeout: 20000 });
+    assert(await s.page.locator('.acct-remaining').count() === 0, 'a 72-hour countdown on a closed account');
+    assert(sql(`select count(*) from public.courses where owner = '${studentId}'`) === before, 'something was deleted');
+    // ---- one student allowed while it is off
+    await go(o.page, `#admin/students/${studentId}`);
+    await waitNamed(o.page, '[data-testid=student-free]', { timeout: 20000 });
+    await o.page.locator('[data-testid=student-free] input[type=radio][value=allow]').check({ force: true });
+    await o.page.click('[data-testid=student-free-save]');
+    await waitSql(`select allowed::text from public.free_overrides where student_id = '${studentId}'`, 'true', 'the student is not allowed');
+    assert(sql(`select private.access_state('${studentId}')`) === 'free', 'allowed, but not free');
+    await o.page.waitForSelector('[data-testid=student-free][data-choice=allow][data-state=free]', { timeout: 10000 });
+    // ---- on again, at once
+    await go(o.page, '#admin/pricing');
+    await waitNamed(o.page, '[data-testid=free-card] [data-testid=free-turn-on]', { timeout: 20000 });
+    await o.page.click('[data-testid=free-turn-on]');
+    await waitSql(`select coalesce(free_off_at::text, 'none') from public.platform_settings where id = 1`, 'none', 'not switched on');
+    const found = [];
+    await axeScan(o.page, 'admin pricing (free switch)', found);
+    await axeScan(s.page, 'account closed', found);
+    const bad = found.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    assert(!bad.length, `axe: ${JSON.stringify(bad)}`);
+    return `${notes.join('; ')}; off in 3 days (audited) → warning → read-only, nothing deleted; one student allowed; on again; axe`;
+  } finally {
+    await o.ctx.close();
+    if (s) await s.ctx.close();
+    sql(`update public.platform_settings set free_enabled = true, free_off_at = null, free_course_limit = 20 where id = 1; delete from public.free_overrides; update public.subscriptions set expires_at = now() + interval '30 days' where student_id = '${studentId}' and status = 'active'`);
+  }
+});
+
 await test('Account deletion by the administration (11H): the owner starts a request for the student with a reason → the student sees it (bell + my data) and nothing is deleted; the owner rejects it with a reason → the student sees the rejection and may ask again; all in the audit log; axe', async () => {
   const NEW_PASS = 'New-pass-2026';
   const rows0 = sql(`select count(*) from public.tasks where owner = '${studentId}'`);

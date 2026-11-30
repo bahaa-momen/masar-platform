@@ -6,8 +6,11 @@ import { formatDate, formatNumber, localeTag } from '../../src/lib/format';
 import { appHref } from '../../src/features/app/nav';
 import { formatBytes } from '../library/shared';
 import { useAccount, useProductAuth } from '../auth/ProductAuth';
-import { isFreeAccess } from '../auth/supabaseAuth';
+import { isClosedAccess, isFreeAccess } from '../auth/supabaseAuth';
 import { loadMyLimits, type MyLimits } from './api';
+import { LIMITS_EVENT } from './limitsEvent';
+
+export { LIMITS_EVENT, refreshLimits } from './limitsEvent';
 import './free.css';
 
 /**
@@ -24,15 +27,25 @@ export function useMyLimits(): MyLimits | null {
   useEffect(() => {
     if (!account || account.staffRole) { setLimits(null); return undefined; }
     let alive = true;
-    loadMyLimits(client).then((l) => { if (alive) setLimits(l); }).catch(() => undefined);
-    return () => { alive = false; };
+    const read = () => { loadMyLimits(client).then((l) => { if (alive) setLimits(l); }).catch(() => undefined); };
+    read();
+    // 13M-1: her running courses change when she archives one — re-read on each page change and on request
+    window.addEventListener('hashchange', read);
+    window.addEventListener(LIMITS_EVENT, read);
+    return () => { alive = false; window.removeEventListener('hashchange', read); window.removeEventListener(LIMITS_EVENT, read); };
     // re-read when the account or its state changes (a renewal, an expiry)
   }, [client, key]); // eslint-disable-line react-hooks/exhaustive-deps
   return limits;
 }
 
+
 export function useIsFree(): boolean {
   return isFreeAccess(useAccount()?.access);
+}
+
+/** 13M-1: the free plan is stopped and she has no paid time — she reads only (no end date). */
+export function useIsClosed(): boolean {
+  return isClosedAccess(useAccount());
 }
 
 /** The counters. `upgrade` shows the button to the plans (not on the subscription page itself). */
@@ -48,6 +61,9 @@ export function FreeLimits({ limits, upgrade = true, compact = false }: { limits
         valueText={t(`${F}.storageLine`, { used: formatBytes(limits.storageUsed, locale), total: formatBytes(limits.storageQuota, locale) })} />
       <p className="fr-limits__line" data-testid="free-storage">{t(`${F}.fileLine`, { size: formatBytes(limits.fileMax, locale) })}</p>
       {over && <p className="fr-limits__over" role="status" data-testid="free-over">{t(`${F}.over`)}</p>}
+      {limits.tier === 'free' && limits.coursesLimit != null && (
+        <p className="fr-limits__line" data-testid="free-courses">{t(`${F}.coursesLine`, { used: formatNumber(limits.coursesRunning, fmt), total: formatNumber(limits.coursesLimit, fmt) })}</p>
+      )}
       {aiShown && (
         <p className="fr-limits__line" data-testid="free-ai">
           {t(`${F}.aiLine`, { used: formatNumber(limits.aiUsed ?? 0, fmt), total: formatNumber(limits.aiLimit ?? 0, fmt) })}
@@ -67,8 +83,8 @@ export function FreeLimits({ limits, upgrade = true, compact = false }: { limits
  * "Free forever" (owner, 2026-11-27): the free plan beside the paid ones — on the website, the pricing page
  * and the student's plans. Its limits are the owner's settings (public_pricing / my_limits), never fixed here.
  */
-export function FreePlanCard({ storageMb, fileMb, aiUses, aiEnabled, mine = false, cta }: {
-  storageMb: number; fileMb: number; aiUses: number; aiEnabled: boolean; mine?: boolean; cta?: ReactNode;
+export function FreePlanCard({ storageMb, fileMb, aiUses, aiEnabled, courses, mine = false, cta }: {
+  storageMb: number; fileMb: number; aiUses: number; aiEnabled: boolean; courses?: number; mine?: boolean; cta?: ReactNode;
 }) {
   const { t, fmt } = useApp();
   const size = (mb: number) => (mb >= 1024 && mb % 1024 === 0 ? t(`${F}.gb`, { n: formatNumber(mb / 1024, fmt) }) : t(`${F}.mb`, { n: formatNumber(mb, fmt) }));
@@ -79,6 +95,7 @@ export function FreePlanCard({ storageMb, fileMb, aiUses, aiEnabled, mine = fals
       <p className="fr-card__price"><strong>{t(`${F}.price`, { n: formatNumber(0, fmt) })}</strong> · {t(`${F}.forever`)}</p>
       <ul className="fr-card__list">
         <li>{t(`${F}.f.organise`)}</li>
+        {courses != null && <li>{t(`${F}.f.courses`, { n: formatNumber(courses, fmt) })}</li>}
         <li>{t(`${F}.f.storage`, { size: size(storageMb), file: size(fileMb) })}</li>
         {aiUses > 0 && <li>{aiEnabled ? t(`${F}.f.ai`, { n: formatNumber(aiUses, fmt) }) : t(`${F}.f.aiSoon`, { n: formatNumber(aiUses, fmt) })}</li>}
         <li>{t(`${F}.f.noLibrary`)}</li>

@@ -1335,7 +1335,9 @@
           "approve": "Activate a subscription from a payment receipt",
           "reject": "Reject a payment receipt",
           "receipts_removed": "Remove receipt pictures older than a year"
-        }
+        },
+        "settings.free_switch": "Free plan switched on/off",
+        "student.free": "Free plan set for a student"
       }
     },
     "settings": {
@@ -2338,7 +2340,9 @@
           "questionLecture": "This lecture is not of the question's course.",
           "attemptClosed": "This quiz is over; start a new one.",
           "makeup": "That cancelled lecture is not in this course (or is no longer cancelled).",
-          "fileTooBig": "The file is bigger than your plan's one-file limit. Paid plans take files up to 50 MB."
+          "fileTooBig": "The file is bigger than your plan's one-file limit. Paid plans take files up to 50 MB.",
+          "courseLimit": "The free plan allows a limited number of running courses in the current semester, and you are at or above it. Archive a course to free a place (it stays saved and readable), or subscribe for unlimited courses.",
+          "courseArchived": "This course is archived, and on the free plan it is read-only. Bring it back from the archive if you have a place, or subscribe to edit it."
         },
         "load": {
           "title": "Your courses could not be loaded",
@@ -6871,6 +6875,26 @@
         "errState": "Not possible: the subscription is not running or has ended.",
         "errForbidden": "This needs the “manage subscriptions” permission.",
         "errOther": "Could not take the days off. Try again."
+      },
+      "freeStudent": {
+        "title": "The free plan for this student",
+        "follow": "As the platform setting",
+        "allow": "Always allowed",
+        "deny": "Withdrawn",
+        "hint": "“Allowed” keeps them on the free plan even when it is off for everyone. “Withdrawn” makes them read-only unless they have paid time. Nothing is deleted.",
+        "note": "Note (optional)",
+        "save": "Save",
+        "saved": "The free plan setting for this student is saved.",
+        "state": "Now: {state}",
+        "running": "Running courses: {n}",
+        "error": "Could not save. Try again.",
+        "states": {
+          "free": "Free",
+          "active": "Subscribed",
+          "read_only": "Read-only",
+          "suspended": "Suspended",
+          "none": "—"
+        }
       }
     },
     "mfa": {
@@ -7531,11 +7555,23 @@
           "range": {
             "storageMb": "From {min} to {max} MB.",
             "fileMb": "From {min} to {max} MB, and not above the space.",
-            "aiUses": "From {min} to {max}."
+            "aiUses": "From {min} to {max}.",
+            "courses": "{min} to {max} courses."
           },
           "students": "On the free plan now: {n} students",
           "paidNote": "Paid plans keep their limits: the general space in “Settings”, one file up to 50 MB, and the assistant's monthly amount.",
-          "saved": "Free plan limits saved."
+          "saved": "Free plan limits saved.",
+          "courses": "Running courses (current semester)",
+          "switchTitle": "The free plan switch",
+          "switchOn": "The free plan is open to all students.",
+          "switchOffAt": "You switched the free plan off: it stops on {date}. Free students see a warning until then.",
+          "switchOff": "The free plan is stopped: a student without paid time reads only. Nothing is deleted.",
+          "turnOff": "Switch the free plan off (in 3 days)",
+          "turnOn": "Switch the free plan on now",
+          "confirmOffTitle": "Switch the free plan off?",
+          "confirmOff": "The free plan continues for 3 days with a warning to free students, then every student without paid time becomes read-only. Nothing is deleted, and you can switch it on again at any time (at once). You can allow one student from their page.",
+          "confirmOffYes": "Yes, stop it in 3 days",
+          "switched": "Done."
         }
       },
       "student": {
@@ -7678,7 +7714,8 @@
           "ai": "AI assistant: {n} uses a month",
           "aiSoon": "AI assistant: {n} uses a month (coming soon)",
           "keep": "Nothing is ever deleted, and you can upgrade any time",
-          "noLibrary": "The public library is for subscribers only"
+          "noLibrary": "The public library is for subscribers only",
+          "courses": "Up to {n} running courses in the current semester (you choose them)"
         },
         "storage": "Your file space",
         "storageLine": "{used} of {total} used",
@@ -7694,7 +7731,19 @@
         "lastPlan": "Your last plan: {plan}",
         "start": "Start free",
         "libraryTitle": "The public library is for subscribers",
-        "libraryDesc": "The official files MADAR publishes are part of the paid plans. Subscribe to browse them and save them to your library. Anything you saved before is kept and comes back as soon as you renew."
+        "libraryDesc": "The official files MADAR publishes are part of the paid plans. Subscribe to browse them and save them to your library. Anything you saved before is kept and comes back as soon as you renew.",
+        "coursesLine": "Running courses: {used} of {total}",
+        "coursesOverTitle": "Choose your running courses",
+        "coursesOver": "You have {used} running courses and the free plan allows {total}. All your courses are saved and readable. Archive the ones you do not need to edit now to keep adding to the rest, or subscribe for unlimited courses.",
+        "toCourses": "To courses",
+        "endsTitle": "The free plan is ending",
+        "endsDesc": "MADAR will stop the free plan on {date}. After that all your data stays saved and readable, but adding and editing need a subscription.",
+        "closedTitle": "Your account is read-only",
+        "closedDesc": "The free plan is stopped for now. All your data is kept — nothing is deleted — and you can read and export it. Subscribe to keep adding and editing.",
+        "subscribe": "Subscribe to continue",
+        "closedState": "Read-only",
+        "closedNote": "Reading has no end date: your data is kept. Choose a plan in «My subscription» to write again as soon as it is activated.",
+        "trialNote": "Every new sign-up starts with {days} full days of the paid plan, then moves to the free plan automatically."
       }
     },
     "landing": {
@@ -7914,7 +7963,10 @@
         "no": "Not included",
         "storage": "Files",
         "uses": "{n} uses a month",
-        "library": "Public library (official files from MADAR)"
+        "library": "Public library (official files from MADAR)",
+        "courses": "Running courses",
+        "upTo": "Up to {n}",
+        "unlimited": "Unlimited"
       }
     },
     "reviews": {

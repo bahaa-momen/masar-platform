@@ -10,9 +10,9 @@ create temp table tpb (k text primary key, u uuid, j jsonb);
 grant all on tpb to authenticated, service_role;
 
 -- ---------------------------------------------------------------- the trial
--- 13L (owner, 2026-11-27): the trial is off for new sign-ups; the switch stays in the admin, so its rules are still tested with it on.
-select tests.ok((select not trial_enabled and trial_days = 7 from public.platform_settings where id = 1), '13L: the trial is off after the free plan (7 days kept as the setting)');
-update public.platform_settings set trial_enabled = true where id = 1;
+-- 13M-1 (owner, 2026-11-30): every new sign-up gets 14 full days, then the free plan. The trial's rules below are tested with 7 days.
+select tests.ok((select trial_enabled and trial_days = 14 from public.platform_settings where id = 1), '13M: the trial is on, 14 days');
+update public.platform_settings set trial_enabled = true, trial_days = 7 where id = 1;
 
 -- a self-registered student: nothing until her e-mail is confirmed
 insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data) values (gen_random_uuid(), 'tala.pb@test.local', '{"display_name":"Tala"}', '{}');

@@ -18,7 +18,7 @@ import { AuthShell } from '../../src/features/auth/AuthShell';
 import { appHref } from '../../src/features/app/nav';
 import { cx } from '../../src/lib/cx';
 import { daysUntil, firstNameOf, initialsOf, ownAvatarUrl } from './avatar';
-import { FreeLimits, useIsFree, useMyLimits } from '../pricing/FreeLimits';
+import { FreeLimits, useIsClosed, useIsFree, useMyLimits } from '../pricing/FreeLimits';
 import './account.css';
 
 /**
@@ -35,7 +35,7 @@ import './account.css';
 const A = 'product.account';
 /** 13H: below this, the subscription's end shows its hour too. */
 const CLOCK_WINDOW_MS = 48 * 60 * 60 * 1000;
-type Tone = 'active' | 'expiring' | 'readOnly' | 'locked' | 'none' | 'pending' | 'suspended' | 'free';
+type Tone = 'active' | 'expiring' | 'readOnly' | 'locked' | 'none' | 'pending' | 'suspended' | 'free' | 'closed';
 
 export function ProductAccountPage() {
   const { t } = useApp();
@@ -61,11 +61,13 @@ function AccountView({ session, screen, access, now }: { session: Session; scree
   const { t, settings } = useApp();
   // 13L: the free plan (no end date) has its own card
   const free = useIsFree();
-  const tone: Tone = free && screen === 'app' ? 'free' : toneOf(screen, access);
+  // 13M-1: the free plan stopped and no paid time — read only with no end date (not 13's 72-hour window)
+  const closed = useIsClosed() && screen === 'readOnly';
+  const tone: Tone = free && screen === 'app' ? 'free' : closed ? 'closed' : toneOf(screen, access);
   const title = screen === 'pending' ? t('auth.account.pending.title') : screen === 'suspended' ? t('auth.account.suspended.title')
-    : screen === 'readOnly' ? t('auth.account.readOnly.title') : screen === 'locked' ? t('auth.account.locked.title')
+    : closed ? t('product.pricing.free.closedTitle') : screen === 'readOnly' ? t('auth.account.readOnly.title') : screen === 'locked' ? t('auth.account.locked.title')
       : t(`${A}.greeting`, { name: firstNameOf(session.user.fullName) || session.user.fullName });
-  const lead = screen === 'app' ? t(`${A}.tagline`) : t(`${A}.lead.${screen}`);
+  const lead = screen === 'app' ? t(`${A}.tagline`) : closed ? t('product.pricing.free.closedDesc') : t(`${A}.lead.${screen}`);
   const canOpen = screen === 'app' || screen === 'readOnly';
 
   return (
@@ -81,7 +83,7 @@ function AccountView({ session, screen, access, now }: { session: Session; scree
           {(screen === 'pending' || screen === 'suspended') && <StatusChip tone={tone} />}
         </header>
 
-        <Banner screen={screen} access={access} />
+        {!closed && <Banner screen={screen} access={access} />}
 
         <div className="acc-grid">
           <div className="acc-lead">
@@ -141,7 +143,7 @@ function Avatar({ session }: { session: Session }) {
   );
 }
 
-const CHIP_ICON: Record<Tone, IconName> = { active: 'check', expiring: 'clock', readOnly: 'eye', locked: 'lock', none: 'lock', pending: 'clock', suspended: 'alert', free: 'check' };
+const CHIP_ICON: Record<Tone, IconName> = { active: 'check', expiring: 'clock', readOnly: 'eye', locked: 'lock', none: 'lock', pending: 'clock', suspended: 'alert', free: 'check', closed: 'eye' };
 function StatusChip({ tone }: { tone: Tone }) {
   const { t } = useApp();
   return <span className={cx('acc-chip', `acc-chip--${tone}`)} data-testid="account-status" data-tone={tone}><Icon name={CHIP_ICON[tone]} size={16} />{t(`${A}.status.${tone}`)}</span>;
@@ -175,6 +177,20 @@ function SubscriptionCard({ tone, access, now }: { tone: Tone; access: Access; n
           <p className="acc-sub__figure"><span className="acc-sub__num acc-sub__num--sm" data-testid="account-free">{t('product.pricing.free.name')}</span></p>
           {limits && <FreeLimits limits={limits} compact />}
           <p className="acc-sub__note">{t('product.pricing.free.accountNote')}</p>
+        </div>
+      </section>
+    );
+  }
+  if (tone === 'closed') {
+    return (
+      <section className="acc-sub acc-sub--readOnly" aria-labelledby="acc-sub-title" data-testid="account-subscription" data-closed="true">
+        <div className="acc-sub__band">
+          <h2 id="acc-sub-title" className="acc-sub__title">{t(`${A}.sub.title`)}</h2>
+          <span className="acc-sub__state">{t('product.pricing.free.closedState')}</span>
+        </div>
+        <div className="acc-sub__body">
+          <p className="acc-sub__note">{t('product.pricing.free.closedNote')}</p>
+          <div><a className="ui-btn ui-btn--primary ui-btn--sm ui-btn-link" href={appHref('subscription')} data-testid="account-subscribe"><span className="ui-btn__label">{t('product.pricing.free.subscribe')}</span></a></div>
         </div>
       </section>
     );

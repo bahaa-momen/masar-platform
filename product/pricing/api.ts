@@ -313,56 +313,87 @@ export async function saveInvite(sb: SupabaseClient, v: { enabled: boolean; rewa
 // ---------------------------------------------------------------- 13L: the free plan
 
 /** The free plan's limits, set by the owner in "Plans and prices" (defaults 200 MB, 10 MB a file, 3 uses). */
-export interface FreeSettings { storageMb: number; fileMb: number; aiUses: number }
-export const FREE_LIMITS = { storage: [50, 5120], file: [1, 50], ai: [0, 100] } as const;
-const toFree = (r: Row): FreeSettings => ({ storageMb: Number(r.storage_mb ?? 200), fileMb: Number(r.file_mb ?? 10), aiUses: Number(r.ai_uses ?? 3) });
+export interface FreeSettings { storageMb: number; fileMb: number; aiUses: number; /** 13M-1: running courses in the current semester (default 4). */ courses: number }
+export const FREE_LIMITS = { storage: [50, 5120], file: [1, 50], ai: [0, 100], courses: [1, 20] } as const;
+const toFree = (r: Row): FreeSettings => ({
+  storageMb: Number(r.storage_mb ?? 200), fileMb: Number(r.file_mb ?? 10), aiUses: Number(r.ai_uses ?? 3), courses: Number(r.course_limit ?? r.courses ?? 4),
+});
 
 /** Her counters: storage used and allowed, the largest file, and (while free) the assistant uses this month. */
 export interface MyLimits {
-  tier: 'free' | 'paid'; storageUsed: number; storageQuota: number; fileMax: number;
+  /** 13M-1: 'closed' = the owner switched the free plan off and she has no paid time (she reads only). */
+  tier: 'free' | 'paid' | 'closed'; storageUsed: number; storageQuota: number; fileMax: number;
   aiEnabled: boolean; aiUsed: number | null; aiLimit: number | null; aiResetsAt: string | null;
+  /** 13M-1: her running courses in the current semester, and the free plan's limit (null when paid). */
+  coursesRunning: number; coursesLimit: number | null;
+  /** 13M-1: the owner switched the free plan off; it stops at this time (null otherwise). */
+  freeEndsAt: string | null;
 }
 export async function loadMyLimits(sb: SupabaseClient): Promise<MyLimits> {
   const { data, error } = await sb.rpc('my_limits');
   if (error) throw error;
   const d = (data ?? {}) as Row;
   return {
-    tier: d.tier === 'free' ? 'free' : 'paid', storageUsed: Number(d.storage_used ?? 0), storageQuota: Number(d.storage_quota ?? 0),
+    tier: d.tier === 'free' ? 'free' : d.tier === 'closed' ? 'closed' : 'paid', storageUsed: Number(d.storage_used ?? 0), storageQuota: Number(d.storage_quota ?? 0),
     fileMax: Number(d.file_max ?? 52428800), aiEnabled: d.ai_enabled === true,
     aiUsed: d.ai_used == null ? null : Number(d.ai_used), aiLimit: d.ai_limit == null ? null : Number(d.ai_limit),
     aiResetsAt: d.ai_resets_at ? String(d.ai_resets_at) : null,
+    coursesRunning: Number(d.courses_running ?? 0), coursesLimit: d.courses_limit == null ? null : Number(d.courses_limit),
+    freeEndsAt: d.free_ends_at ? String(d.free_ends_at) : null,
   };
 }
 
-export async function loadFreeSettings(sb: SupabaseClient): Promise<FreeSettings & { students: number }> {
+/** 13M-1: the owner's switch. `enabled` false with `offAt` = switched off, it stops at offAt (3 days' warning). */
+export interface FreeAdmin extends FreeSettings { students: number; enabled: boolean; offAt: string | null; onNow: boolean }
+export async function loadFreeSettings(sb: SupabaseClient): Promise<FreeAdmin> {
   const { data, error } = await sb.rpc('admin_free_get');
   if (error) throw error;
   const d = (data ?? {}) as Row;
-  return { ...toFree(d), students: Number(d.students ?? 0) };
+  return { ...toFree(d), students: Number(d.students ?? 0), enabled: d.enabled !== false, offAt: d.off_at ? String(d.off_at) : null, onNow: d.on_now !== false };
 }
 export async function saveFreeSettings(sb: SupabaseClient, f: FreeSettings): Promise<void> {
-  const { error } = await sb.rpc('admin_free_save', { p_storage_mb: f.storageMb, p_file_mb: f.fileMb, p_ai_uses: f.aiUses });
+  const { error } = await sb.rpc('admin_free_save', { p_storage_mb: f.storageMb, p_file_mb: f.fileMb, p_ai_uses: f.aiUses, p_course_limit: f.courses });
   if (error) throw error;
 }
-/** The form's three numbers (Arabic-Indic digits accepted) → the settings, or which one is wrong. */
-export function parseFree(v: { storageMb: string; fileMb: string; aiUses: string }): { ok: true; value: FreeSettings } | { ok: false; field: 'storageMb' | 'fileMb' | 'aiUses' } {
+/** 13M-1: off → it stops in 3 days (the server's date); on → at once. */
+export async function switchFree(sb: SupabaseClient, on: boolean): Promise<string | null> {
+  const { data, error } = await sb.rpc('admin_free_switch', { p_on: on });
+  if (error) throw error;
+  const d = (data ?? {}) as Row;
+  return d.off_at ? String(d.off_at) : null;
+}
+/** 13M-1, one student: true = allowed the free plan, false = withdrawn, null = follows the platform. */
+export type FreeOverride = boolean | null;
+export async function loadStudentFree(sb: SupabaseClient, student: string): Promise<{ allowed: FreeOverride; state: string; coursesRunning: number }> {
+  const { data, error } = await sb.rpc('admin_free_student_get', { p_student: student });
+  if (error) throw error;
+  const d = (data ?? {}) as Row;
+  return { allowed: d.allowed == null ? null : d.allowed === true, state: String(d.state ?? ''), coursesRunning: Number(d.courses_running ?? 0) };
+}
+export async function saveStudentFree(sb: SupabaseClient, student: string, allowed: FreeOverride, note: string): Promise<void> {
+  const { error } = await sb.rpc('admin_free_student', { p_student: student, p_allowed: allowed, p_note: note });
+  if (error) throw error;
+}
+/** The form's numbers (Arabic-Indic digits accepted) → the settings, or which one is wrong. */
+export function parseFree(v: { storageMb: string; fileMb: string; aiUses: string; courses: string }): { ok: true; value: FreeSettings } | { ok: false; field: 'storageMb' | 'fileMb' | 'aiUses' | 'courses' } {
   const n = (raw: string): number | null => {
     const s = raw.trim().replace(/[\u0660-\u0669]/g, (c) => String(c.charCodeAt(0) - 0x0660));
     return /^\d{1,5}$/.test(s) ? Number(s) : null;
   };
-  const storageMb = n(v.storageMb); const fileMb = n(v.fileMb); const aiUses = n(v.aiUses);
+  const storageMb = n(v.storageMb); const fileMb = n(v.fileMb); const aiUses = n(v.aiUses); const courses = n(v.courses);
   if (storageMb == null || storageMb < FREE_LIMITS.storage[0] || storageMb > FREE_LIMITS.storage[1]) return { ok: false, field: 'storageMb' };
   if (fileMb == null || fileMb < FREE_LIMITS.file[0] || fileMb > FREE_LIMITS.file[1] || fileMb > storageMb) return { ok: false, field: 'fileMb' };
   if (aiUses == null || aiUses < FREE_LIMITS.ai[0] || aiUses > FREE_LIMITS.ai[1]) return { ok: false, field: 'aiUses' };
-  return { ok: true, value: { storageMb, fileMb, aiUses } };
+  if (courses == null || courses < FREE_LIMITS.courses[0] || courses > FREE_LIMITS.courses[1]) return { ok: false, field: 'courses' };
+  return { ok: true, value: { storageMb, fileMb, aiUses, courses } };
 }
 
 // ---------------------------------------------------------------- Public website (W-1, W-2, W-6)
 
 export interface PublicPricing {
   aiEnabled: boolean; trialEnabled: boolean; trialDays: number;
-  /** 13L: the free plan's limits (the owner's settings) and the paid storage, for the "Free forever" card. */
-  free: FreeSettings & { paidStorageMb: number };
+  /** 13L: the free plan's limits (the owner's settings) and the paid storage, for the "Free forever" card. 13M-1: `on` = open to new students. */
+  free: FreeSettings & { paidStorageMb: number; on: boolean };
   /** Phase 13B (Q-143): the plan with the most current paying subscribers (≥ 5, strictly ahead), or null. */
   popularPlanId: string | null;
   plans: Array<{ id: string; nameAr: string; nameEn: string; price: number; durationDays: number; includesAi: boolean; available: boolean }>;
@@ -375,7 +406,7 @@ export async function loadPublicPricing(sb: SupabaseClient): Promise<PublicPrici
   const d = (data ?? {}) as Row;
   return {
     aiEnabled: d.ai_enabled === true, trialEnabled: d.trial_enabled === true, trialDays: Number(d.trial_days ?? 7),
-    free: { ...toFree((d.free ?? {}) as Row), paidStorageMb: Number(((d.free ?? {}) as Row).paid_storage_mb ?? 1024) },
+    free: { ...toFree((d.free ?? {}) as Row), paidStorageMb: Number(((d.free ?? {}) as Row).paid_storage_mb ?? 1024), on: ((d.free ?? {}) as Row).on !== false },
     popularPlanId: d.popular_plan_id ? String(d.popular_plan_id) : null,
     plans: ((d.plans ?? []) as Row[]).map((x) => ({
       id: String(x.id), nameAr: String(x.name_ar ?? ''), nameEn: String(x.name_en ?? ''), price: Number(x.price ?? 0),

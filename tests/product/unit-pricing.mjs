@@ -87,16 +87,21 @@ t('invite: the shared link opens the sign-up page with the code', () => {
 });
 
 t('13L: the free plan form — the same limits as the database (storage 50–5120, a file 1–50 and not above it, uses 0–100)', () => {
-  assert.deepEqual(p.parseFree({ storageMb: '200', fileMb: '10', aiUses: '3' }), { ok: true, value: { storageMb: 200, fileMb: 10, aiUses: 3 } });
-  assert.deepEqual(p.parseFree({ storageMb: '٢٠٠', fileMb: '١٠', aiUses: '٠' }), { ok: true, value: { storageMb: 200, fileMb: 10, aiUses: 0 } });
-  assert.deepEqual(p.parseFree({ storageMb: '49', fileMb: '10', aiUses: '3' }), { ok: false, field: 'storageMb' });
-  assert.deepEqual(p.parseFree({ storageMb: '200', fileMb: '51', aiUses: '3' }), { ok: false, field: 'fileMb' });
-  assert.deepEqual(p.parseFree({ storageMb: '50', fileMb: '0', aiUses: '3' }), { ok: false, field: 'fileMb' });
-  assert.deepEqual(p.parseFree({ storageMb: '200', fileMb: '10', aiUses: '101' }), { ok: false, field: 'aiUses' });
-  assert.deepEqual(p.parseFree({ storageMb: '2.5', fileMb: '10', aiUses: '3' }), { ok: false, field: 'storageMb' });
+  assert.deepEqual(p.parseFree({ storageMb: '200', fileMb: '10', aiUses: '3', courses: '4' }), { ok: true, value: { storageMb: 200, fileMb: 10, aiUses: 3, courses: 4 } });
+  assert.deepEqual(p.parseFree({ storageMb: '٢٠٠', fileMb: '١٠', aiUses: '٠', courses: '٤' }), { ok: true, value: { storageMb: 200, fileMb: 10, aiUses: 0, courses: 4 } });
+  assert.deepEqual(p.parseFree({ storageMb: '49', fileMb: '10', aiUses: '3', courses: '4' }), { ok: false, field: 'storageMb' });
+  assert.deepEqual(p.parseFree({ storageMb: '200', fileMb: '51', aiUses: '3', courses: '4' }), { ok: false, field: 'fileMb' });
+  assert.deepEqual(p.parseFree({ storageMb: '50', fileMb: '0', aiUses: '3', courses: '4' }), { ok: false, field: 'fileMb' });
+  assert.deepEqual(p.parseFree({ storageMb: '200', fileMb: '10', aiUses: '101', courses: '4' }), { ok: false, field: 'aiUses' });
+  assert.deepEqual(p.parseFree({ storageMb: '2.5', fileMb: '10', aiUses: '3', courses: '4' }), { ok: false, field: 'storageMb' });
   const sql = fs.readFileSync('supabase/migrations/20261226000100_free_13l.sql', 'utf8');
   assert.ok(sql.includes('p_storage_mb not between 50 and 5120') && sql.includes('p_file_mb not between 1 and 50') && sql.includes('p_ai_uses not between 0 and 100'));
-  assert.deepEqual(p.FREE_LIMITS, { storage: [50, 5120], file: [1, 50], ai: [0, 100] });
+  assert.deepEqual(p.FREE_LIMITS, { storage: [50, 5120], file: [1, 50], ai: [0, 100], courses: [1, 20] });
+  // 13M-1: the running-course limit, 1–20 (default 4)
+  assert.deepEqual(p.parseFree({ storageMb: '200', fileMb: '10', aiUses: '3', courses: '0' }), { ok: false, field: 'courses' });
+  assert.deepEqual(p.parseFree({ storageMb: '200', fileMb: '10', aiUses: '3', courses: '21' }), { ok: false, field: 'courses' });
+  const sql2 = fs.readFileSync('supabase/migrations/20261229000100_free2_13m.sql', 'utf8');
+  assert.ok(sql2.includes('p_course_limit not between 1 and 20') && sql2.includes('free_course_limit smallint not null default 4'));
 });
 
 console.log(`\n${n}/${n} passed`);
