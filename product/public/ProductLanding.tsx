@@ -297,7 +297,7 @@ export function ProductLanding() {
             {trialLine && <p data-testid="pricing-trial"><Icon name="check" size={16} /> {trialLine}</p>}
             <p><Icon name="chat" size={16} /> {t(`${L}.pricing.manual`)}</p>
             <p><Icon name="shield" size={16} /> {t(`${L}.pricing.keep`)}</p>
-            <p><WhyPaid /></p>
+            <p><WhyPaid toPlans={false} /></p>
           </div>
           <LaunchOfferCard />
         </div>
