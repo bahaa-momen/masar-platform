@@ -1,4 +1,5 @@
 import type { PostgrestError } from '@supabase/supabase-js';
+import type { AiPlanBody, AiPlanItem } from '../weekly/aiPlan';
 import { refreshLimits } from '../../pricing/limitsEvent';
 import { browserClient } from '../../supabase/client';
 import { dropTemp, isTemp, keep, kept, keptFile, newTempId, offlineOn, outbox, queue, reachedServer } from '../../offline/offline';
@@ -1868,6 +1869,19 @@ export async function readPhoto(p: { mode: 'timetable' | 'syllabus'; lang: 'ar' 
   if (!res.ok) throw new AiError(typeof b.error === 'string' ? b.error : 'unreachable', b);
   if (p.mode === 'timetable') return { entries: Array.isArray(b.entries) ? b.entries as ReadSession[] : [], unclear: String(b.unclear ?? '') };
   return b.syllabus as ReadSyllabus;
+}
+
+// ------------------------------------------------------------------ 14I: the smart weekly plan
+
+/** 14I: her week arranged by the assistant (Sonnet, coins of a generate) — a preview; she accepts each item (P-6 a). */
+export async function aiPlan(p: AiPlanBody & { lang: 'ar' | 'en' }, signal?: AbortSignal): Promise<{ items: AiPlanItem[]; advice: string }> {
+  const res = await postFunction('ai', { op: 'plan', ...p }, await aiToken(), signal);
+  if (!res) throw new AiError(signal?.aborted ? 'stopped' : 'unreachable');
+  let b: Row = {};
+  try { b = await res.json() as Row; } catch { /* not JSON */ }
+  if (!res.ok) throw new AiError(typeof b.error === 'string' ? b.error : 'unreachable', b);
+  const items = Array.isArray(b.items) ? (b.items as Row[]).map((r) => ({ ref: String(r.ref), day: String(r.day), minutes: Number(r.minutes), title: String(r.title ?? ''), why: String(r.why ?? '') })) : [];
+  return { items, advice: String(b.advice ?? '') };
 }
 
 // ------------------------------------------------------------------ Phase 6C: the public library

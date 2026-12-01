@@ -865,6 +865,43 @@ await test('14A-3 (P-12): the assistant addresses the student as he/she chose �
   assert.match(core.addressLine('en', 'f'), /"you"/);
 });
 
+await test('14I plan: the body is checked (days, candidates, exams, tasks); the model plan keeps only what fits — known refs once, open days, earliest/due/exam days, a day never past its free minutes', async () => {
+  const L = 'l:11111111-2222-4333-8444-555555555555'; const E = '22222222-2222-4333-8444-555555555555'; const T = '33333333-2222-4333-8444-555555555555';
+  const body = { lang: 'ar', today: '2026-12-01', note: 'ركّز على الدارات',
+    days: [{ day: '2026-12-01', free: 90 }, { day: '2026-12-02', free: 60 }, { day: '2026-12-02', free: 999 }, { day: 'bad', free: 1 }],
+    candidates: [{ key: L, course: 'Circuits', label: 'Lecture 3', minutes: 60, kind: 'study', why: 'thisWeek', earliest: '2026-12-02' }, { key: 'nope', minutes: 5, kind: 'study' }],
+    exams: [{ id: E, course: 'Circuits', title: 'Midterm', date: '2026-12-03', readiness: 30 }], tasks: [{ id: T, title: 'Lab report', due: '2026-12-01' }] };
+  const x = core.readPlan(body);
+  assert.equal(x.days.length, 2); assert.equal(x.candidates.length, 1); assert.equal(x.exams.length, 1); assert.equal(x.tasks.length, 1);
+  assert.equal(core.readPlan({ ...body, days: [] }), null);
+  assert.equal(core.readPlan({ ...body, candidates: [], exams: [], tasks: [] }), null);
+  const p = core.parsePlan({ items: [
+    { ref: L, day: '2026-12-01', minutes: 60 },              // before earliest → out
+    { ref: L, day: '2026-12-02', minutes: 200, why: 'w' },  // kept, cut to its 60
+    { ref: L, day: '2026-12-02', minutes: 30 },              // twice → out
+    { ref: `exam:${E}`, day: '2026-12-01', minutes: 60, title: 'حل أسئلة' }, // kept
+    { ref: `exam:${E}`, day: '2026-12-03', minutes: 30 },    // on the exam day → out
+    { ref: `task:${T}`, day: '2026-12-02', minutes: 20 },    // after due → out
+    { ref: `task:${T}`, day: '2026-12-01', minutes: 40 },    // past the free minutes (90-60=30) → out
+    { ref: `task:${T}`, day: '2026-12-01', minutes: 30, title: 'ignored' }, // kept, the task's own title
+    { ref: 'task:other', day: '2026-12-01', minutes: 5 },    // unknown → out
+  ], advice: 'ابدأ مبكرًا' }, x);
+  assert.deepEqual(p.items.map((i) => [i.ref, i.day, i.minutes, i.title]), [[L, '2026-12-02', 60, ''], [`exam:${E}`, '2026-12-01', 60, 'حل أسئلة'], [`task:${T}`, '2026-12-01', 30, 'Lab report']]);
+  assert.equal(p.advice, 'ابدأ مبكرًا');
+  const r = core.planRequest(x);
+  assert.match(r.messages[0].content, /her_note/); assert.match(r.system, /ONLY the refs given/);
+  // the whole call: generate coins, a preview back, nothing written
+  const n = net({ provider: answerWith({ items: [{ ref: `exam:${E}`, day: '2026-12-01', minutes: 45, title: 'مراجعة', why: 'قريب' }], advice: 'a' }) });
+  const res = await call('plan', { n, extra: body });
+  assert.equal(res.status, 200);
+  const out = await res.json(); assert.equal(out.items.length, 1);
+  assert.equal(n.calls.find((c) => c.url.endsWith('/rpc/ai_reserve')).body.p_coin_kind, 'generate');
+  assert.ok(!n.calls.some((c) => /\/rest\/v1\/(plan_items|weekly_plans)/.test(c.url)));
+  assert.equal((await call('plan', { extra: { today: '2026-12-01' } })).status, 400);
+  const empty = await call('plan', { n: net({ provider: answerWith({ items: [{ ref: 'x:zz', day: '2026-12-01', minutes: 5 }] }) }), extra: body });
+  assert.equal((await empty.json()).error, 'provider_format');
+});
+
 const failed = results.filter(([, ok]) => !ok).length;
 fs.mkdirSync('reports', { recursive: true });
 fs.writeFileSync('reports/unit-ai.json', JSON.stringify(results.map(([name, ok]) => ({ name, ok })), null, 2));

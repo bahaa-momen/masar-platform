@@ -4,6 +4,7 @@ import {
   type Content, type Doc, feedStream, isImage, isPdf, newStream, toBase64, visibleText,
   LAB_MODELS, costFor, readLab, cleanAnswer, MODEL_BIG, chatTier, addressLine, type CoinKind, GUIDE, guideRequest, readGuide,
   EXAM, examRequest, parseExam, readExam, gradeRequest, parseGrade, readGrade, photoRequest, readPhoto, parseTimetable, parseSyllabus,
+  readPlan, planRequest, parsePlan,
 } from './core.ts';
 import { slicePdf, type PdfLib } from './pdf.ts';
 
@@ -60,7 +61,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   const asHer = { apikey: k.anon, Authorization: auth };
 
   if (op === 'health') return json(200, { configured: k.ai.length > 0 && k.service.length > 0, model: MODEL });
-  if (op !== 'test' && op !== 'generate' && op !== 'chat' && op !== 'lab' && op !== 'guide' && op !== 'exam' && op !== 'grade' && op !== 'photo') return fail('invalid:op');
+  if (op !== 'test' && op !== 'generate' && op !== 'chat' && op !== 'lab' && op !== 'guide' && op !== 'exam' && op !== 'grade' && op !== 'photo' && op !== 'plan') return fail('invalid:op');
   if (!k.ai || !k.service) return fail('not_configured');
 
   /** Reserve with her token (her limits, consent and subscription apply); the id, or an error Response. */
@@ -369,7 +370,19 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     return json(200, { mode: x.mode, syllabus: sy, cost_micros: r.cost, model: MODEL_BIG });
   }
 
+  /** 14I — her week arranged by the assistant (Sonnet, the coins of a generate): a preview only; she accepts each item (P-6 a). */
+  async function plan(): Promise<Response> {
+    const x = readPlan(body);
+    if (!x) return fail('invalid:request');
+    const r = await callAi('generate', await addressed(planRequest(x, MODEL_BIG), x.lang), null, 'generate');
+    if (r instanceof Response) return r;
+    const p = parsePlan(jsonOf(r.text), x);
+    if (!p.items.length) return fail('provider_format');
+    return json(200, { ...p, cost_micros: r.cost, model: MODEL_BIG });
+  }
+
   if (op === 'chat') return chat();
+  if (op === 'plan') return plan();
   if (op === 'guide') return guide();
   if (op === 'exam') return exam();
   if (op === 'grade') return grade();

@@ -6055,6 +6055,25 @@
           "v": {
             "absence": "A number from 1 to 50 (or leave it empty)."
           }
+        },
+        "ai": {
+          "title": "Arrange it with the assistant",
+          "desc": "The assistant reads your free minutes per day, your coming exams and open tasks, and arranges your week with a reason for each item. Nothing is added until you accept.",
+          "note": "A note for the assistant (optional)",
+          "noteHint": "e.g. focus on Circuits, or I am busy on Thursday",
+          "go": "Arrange my week",
+          "again": "Arrange it again",
+          "back": "Back to the simple draft",
+          "stop": "Stop",
+          "busy": "The assistant is arranging your week…",
+          "cost": "Charged in coins at the real cost (usually under 100 coins).",
+          "failed": "The week could not be arranged. Try again.",
+          "format": "The assistant found no plan that fits your days. Loosen your note or add minutes, then try again.",
+          "kind": {
+            "exam": "Exam prep",
+            "task": "Task",
+            "study": "Study"
+          }
         }
       },
       "support": {
