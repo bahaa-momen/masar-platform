@@ -7,14 +7,28 @@
 --        costs nothing (as before). The mock exam and its marking are each charged their own cost (item 10).
 --   Item 11: the owner sees per student, per month: coins spent, the real cost in dollars, what was paid
 --        (numbers only; no academic content: D-05).
+--   P-14 (owner 10:43–10:46): a SMALLER coin with the same margin: 1000 coins = 10₪ (was 100), so one coin
+--        is worth $0.0005 of our cost (2000 coins a dollar). Everything in coins ×10: the ceilings, the plans'
+--        monthly coins (Plus 1000, Pro 2000), the packs; and every balance students already hold ×10
+--        (a grant line "تحويل"), so nobody loses anything. The owner's ceiling field goes to 10 000.
 -- N-2: additive (one column), functions replaced in place.
 -- =============================================================================
 
-alter table public.platform_settings add column if not exists coin_micros integer not null default 10000 check (coin_micros between 100 and 1000000);
+alter table public.platform_settings add column if not exists coin_micros integer not null default 500 check (coin_micros between 100 and 1000000);
 
 -- the ceilings per operation (owner may edit): no single operation takes more than these
-update public.platform_settings set coin_prices = '{"chat": 30, "generate": 40, "photo": 40, "exam": 100, "summary": 100, "small": 5}'::jsonb where id = 1;
-alter table public.platform_settings alter column coin_prices set default '{"chat": 30, "generate": 40, "photo": 40, "exam": 100, "summary": 100, "small": 5}'::jsonb;
+update public.platform_settings set coin_micros = 500,
+  coin_prices = '{"chat": 300, "generate": 400, "photo": 400, "exam": 1000, "summary": 1000, "small": 50}'::jsonb where id = 1;
+alter table public.platform_settings alter column coin_prices set default '{"chat": 300, "generate": 400, "photo": 400, "exam": 1000, "summary": 1000, "small": 50}'::jsonb;
+
+-- P-14: the plans and the packs in the new, smaller coins
+update public.plans set ai_coins_month = least(ai_coins_month * 10, 100000);
+update public.coin_packs set coins = least(coins * 10, 100000);
+-- P-14: what each student already holds of bought/given coins, ×10 (the month's allowance follows the plan)
+insert into public.coin_ledger (user_id, delta, pool, reason, note)
+select x.user_id, least(x.v * 9, 100000), 'extra', 'grant', 'تحويل الكوين ×10 (14A-4)'
+  from (select user_id, sum(delta)::integer as v from public.coin_ledger where pool = 'extra' group by user_id) x
+ where x.v > 0;
 
 -- Coins for a cost in µ$, at most the ceiling, at least 1 (a ceiling of 0 = free).
 create or replace function private.coins_for(p_micros bigint, p_cap integer) returns integer
@@ -249,3 +263,36 @@ end $$;
 revoke all on function private.address_from_signup() from public, anon, authenticated;
 drop trigger if exists on_auth_user_zz_address on auth.users;
 create trigger on_auth_user_zz_address after insert on auth.users for each row execute function private.address_from_signup();
+
+
+-- P-14: a ceiling may be up to 10 000 coins (14A-2's function, that bound only).
+create or replace function public.admin_coins_settings_set(p_prices jsonb, p_plans jsonb, p_small_free integer, p_small_paid integer) returns void
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_actor uuid := private.require('pricing.manage');
+  v_before jsonb := public.admin_coins_settings();
+  k text;
+  e record;
+begin
+  if p_prices is null or jsonb_typeof(p_prices) <> 'object' then raise exception 'invalid:prices' using errcode = '22023'; end if;
+  for k in select jsonb_object_keys(p_prices) loop
+    if k not in ('chat','generate','summary','exam','photo','small') or jsonb_typeof(p_prices -> k) <> 'number'
+       or (p_prices ->> k)::numeric <> floor((p_prices ->> k)::numeric) or (p_prices ->> k)::integer not between 0 and 10000 then
+      raise exception 'invalid:prices' using errcode = '22023';
+    end if;
+  end loop;
+  if p_plans is null or jsonb_typeof(p_plans) <> 'object' then raise exception 'invalid:plans' using errcode = '22023'; end if;
+  for e in select key, value from jsonb_each(p_plans) loop
+    if jsonb_typeof(e.value) <> 'number' or (e.value::text)::numeric <> floor((e.value::text)::numeric) or (e.value::text)::integer not between 0 and 100000
+       or not exists (select 1 from public.plans where id::text = e.key) then
+      raise exception 'invalid:plans' using errcode = '22023';
+    end if;
+  end loop;
+  if p_small_free is null or p_small_free not between 0 and 200 or p_small_paid is null or p_small_paid not between 0 and 1000 then
+    raise exception 'invalid:small' using errcode = '22023';
+  end if;
+  update public.platform_settings set coin_prices = '{"chat": 0, "generate": 0, "summary": 0, "exam": 0, "photo": 0, "small": 0}'::jsonb || p_prices,
+         small_daily_free = p_small_free, small_daily_paid = p_small_paid where id = 1;
+  update public.plans p set ai_coins_month = (p_plans ->> p.id::text)::integer where p_plans ? p.id::text;
+  perform private.audit(v_actor, 'settings.coins', 'settings', 'coins', v_before - 'packs', public.admin_coins_settings() - 'packs');
+end $$;

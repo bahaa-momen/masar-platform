@@ -79,10 +79,22 @@ select tests.ok(exists (select 1 from public.audit_log where action = 'settings.
 set role anon;
 select tests.throws($$select * from public.admin_ai_spend(0)$$, 'permission denied', '14A-4: a visitor reads nothing');
 reset role;
-update public.platform_settings set ai_enabled = false, ai_budget_cents = 3000, coin_micros = 10000 where id = 1;
+update public.platform_settings set ai_enabled = false, ai_budget_cents = 3000, coin_micros = 500,
+  coin_prices = '{"chat": 300, "generate": 400, "photo": 400, "exam": 1000, "summary": 1000, "small": 50}'::jsonb where id = 1;
 
 -- P-12 at registration: the choice lands on the profile; anything else is ignored
 insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data) values (gen_random_uuid(), 'hala.14a4@test.local', '{"display_name":"Hala","address_as":"f"}', '{}');
 insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data) values (gen_random_uuid(), 'odd.14a4@test.local', '{"display_name":"Odd","address_as":"x"}', '{}');
 select tests.ok((select address_as = 'f' from public.profiles where email = 'hala.14a4@test.local'), '14A-4: the choice made at registration is kept');
 select tests.ok((select address_as is null from public.profiles where email = 'odd.14a4@test.local'), '14A-4: an unknown value is ignored (masculine by default)');
+
+-- P-14: with the default smaller coin ($0.0005), the same exam cost (6.1¢) is 122 coins; the ceiling may be 10 000
+update public.platform_settings set ai_enabled = true, ai_budget_cents = 100000 where id = 1;
+select tests.ok(private.coins_for(61000, 1000) = 122 and private.coins_for(900, 50) = 2 and private.coins_for(9000000, 1000) = 1000, '14A-4 (P-14): 2000 coins a dollar, held up to the ceiling');
+select tests.login('owner', 'aal2');
+set role authenticated;
+select public.admin_coins_settings_set('{"exam": 10000}'::jsonb, '{}'::jsonb, 5, 30);
+select tests.throws($$select public.admin_coins_settings_set('{"exam": 10001}'::jsonb, '{}'::jsonb, 5, 30)$$, 'invalid:prices', '14A-4 (P-14): a ceiling up to 10 000');
+reset role;
+update public.platform_settings set ai_enabled = false, ai_budget_cents = 3000,
+  coin_prices = '{"chat": 300, "generate": 400, "photo": 400, "exam": 1000, "summary": 1000, "small": 50}'::jsonb where id = 1;

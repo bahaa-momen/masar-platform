@@ -8,7 +8,7 @@
 \pset pager off
 set client_min_messages = warning;
 
-update public.platform_settings set ai_enabled = true, ai_monthly_cents = 1, ai_budget_cents = 100000, small_daily_paid = 2 where id = 1;
+update public.platform_settings set ai_enabled = true, ai_monthly_cents = 1, ai_budget_cents = 100000, small_daily_paid = 2, coin_micros = 10000 where id = 1; -- (14A-4: the $0.01 coin these checks were written with)
 delete from public.ai_usage where user_id = tests.id('samiCO');
 select tests.login('samiCO');
 set role authenticated;
@@ -45,5 +45,5 @@ set role authenticated;
 select tests.throws($$select public.admin_coins_settings_set('{}'::jsonb, '{}'::jsonb, 100, 100)$$, 'forbidden', '14A-2: a student cannot change the limits');
 select tests.throws($$select public.ai_reserve('generate', 1000, 'claude-sonnet-5-5', 'poem')$$, 'invalid:coins', '14A-2: only known prices');
 reset role;
-update public.platform_settings set ai_enabled = false, ai_monthly_cents = 100, ai_budget_cents = 3000, small_daily_free = 5, small_daily_paid = 30 where id = 1;
+update public.platform_settings set ai_enabled = false, ai_monthly_cents = 100, ai_budget_cents = 3000, small_daily_free = 5, small_daily_paid = 30, coin_micros = 500 where id = 1;
 select tests.ok((select 1) = 1, '14A-2: done');

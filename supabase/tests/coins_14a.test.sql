@@ -11,7 +11,7 @@ create temp table t14a (k text primary key, u uuid, j jsonb);
 grant all on t14a to authenticated, service_role;
 
 reset role;
-select tests.ok((select coin_prices = '{"chat": 30, "generate": 40, "photo": 40, "exam": 100, "summary": 100, "small": 5}'::jsonb and coin_micros = 10000 from public.platform_settings where id = 1), '14A-4: the ceilings per operation and the coin value ($0.01) are the defaults');
+select tests.ok((select coin_prices = '{"chat": 300, "generate": 400, "photo": 400, "exam": 1000, "summary": 1000, "small": 50}'::jsonb and coin_micros = 500 from public.platform_settings where id = 1), '14A-4 (P-14): the ceilings per operation and the coin value ($0.0005) are the defaults');
 -- the mechanics below were written with the 14A fixed prices: a coin worth 100 µ$ makes every test call
 -- cost its full ceiling, so they hold unchanged (restored at the end; metering itself: metered_14a4.test.sql)
 update public.platform_settings set coin_prices = '{"chat": 4, "generate": 6, "summary": 8}'::jsonb, coin_micros = 100 where id = 1;
@@ -126,5 +126,5 @@ select tests.login('samiCO');
 set role authenticated;
 select tests.ok(public.ai_reserve('chat', 1000, 'claude-haiku-5-5') > 0, '14A: the 3-argument reserve still works');
 reset role;
-update public.platform_settings set ai_enabled = false, ai_monthly_cents = 100, ai_budget_cents = 3000, coin_prices = '{"chat": 30, "generate": 40, "photo": 40, "exam": 100, "summary": 100, "small": 5}'::jsonb, coin_micros = 10000 where id = 1;
+update public.platform_settings set ai_enabled = false, ai_monthly_cents = 100, ai_budget_cents = 3000, coin_prices = '{"chat": 300, "generate": 400, "photo": 400, "exam": 1000, "summary": 1000, "small": 50}'::jsonb, coin_micros = 500 where id = 1;
 select tests.ok((select 1) = 1, '14A: done');

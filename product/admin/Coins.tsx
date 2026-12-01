@@ -55,7 +55,7 @@ export function CoinsAdminCard() {
   useEffect(() => { void read(); }, [read]);
   const save = async () => {
     const pr: Record<string, number> = {};
-    for (const k of KINDS) { const v = intIn(prices[k] ?? '', 0, 1000); if (v === null) { setBad(`price-${k}`); return; } pr[k] = v; }
+    for (const k of KINDS) { const v = intIn(prices[k] ?? '', 0, 10000); if (v === null) { setBad(`price-${k}`); return; } pr[k] = v; }
     const pl: Record<string, number> = {};
     for (const p of s?.plans ?? []) { const v = intIn(plans[p.id] ?? '', 0, 100000); if (v === null) { setBad(`plan-${p.id}`); return; } pl[p.id] = v; }
     const sf = intIn(small.free, 0, 200); if (sf === null) { setBad('small-free'); return; }
@@ -102,7 +102,7 @@ export function CoinsAdminCard() {
           <h3 className="ad-ai-subtitle">{t(`${K}.pricesTitle`)}</h3>
           <div className="ad-coins-grid">
             {KINDS.map((k) => (
-              <TextField key={k} name={`coin-price-${k}`} inputMode="numeric" dir="ltr" label={t(`${K}.kind.${k}`)} value={prices[k] ?? ''} error={bad === `price-${k}` ? t(`${K}.range`, { lo: 0, hi: 1000 }) : undefined}
+              <TextField key={k} name={`coin-price-${k}`} inputMode="numeric" dir="ltr" label={t(`${K}.kind.${k}`)} value={prices[k] ?? ''} error={bad === `price-${k}` ? t(`${K}.range`, { lo: 0, hi: 10000 }) : undefined}
                 onChange={(e: ChangeEvent<HTMLInputElement>) => { const v = e.currentTarget.value; setPrices((x) => ({ ...x, [k]: v })); }} />
             ))}
           </div>
