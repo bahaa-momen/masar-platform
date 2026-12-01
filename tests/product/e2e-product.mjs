@@ -4323,7 +4323,8 @@ await test('Mock exam (14D) and camera (14E): from the course\'s exam button the
     await go(page, `#app/assistant/exam/course/${courseA}`);
     await waitNamed(page, '[data-testid=ai-exam] [data-testid=exam-form] [data-testid=exam-lecture]', { timeout: 20000 });
     assert(await page.locator('[data-testid=exam-course]').inputValue() === courseA, 'the course from the address not chosen');
-    const lec = page.locator('[data-testid=exam-lecture]').first();
+    // her lecture with notes, by its name (other lectures of the course may come first)
+    const lec = page.getByLabel('📝 محاضرة 14D', { exact: true });
     if (!(await lec.isChecked())) await lec.check();
     await page.click('[data-testid=exam-level-hard]');
     await page.fill('[data-testid=exam-count]', '5');
