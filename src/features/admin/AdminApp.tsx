@@ -10,7 +10,7 @@ import { cx } from '../../lib/cx';
 import { useAuth } from '../../services/auth';
 import { txt } from './model';
 import { AdminStoreProvider, STUDENT_ACTOR, useAdmin } from './store';
-import { ADMIN_SECTIONS, adminHref, adminSection, parseAdminHash, type AdminPath, type AdminSectionId } from './nav';
+import { ADMIN_GROUPS, ADMIN_SECTIONS, ADMIN_TABS, adminHref, adminSection, parseAdminHash, type AdminGroupId, type AdminPath, type AdminSection, type AdminSectionId } from './nav';
 import { ADMIN_PAGES } from './pages';
 import { AdminNotFound, LaterSection, PendingSection } from './pages/Misc';
 import './admin.css';
@@ -26,30 +26,91 @@ function useAdminPath(): AdminPath | null {
   return path;
 }
 
-function SideNav({ current, onNavigate }: { current: string; onNavigate?: () => void }) {
-  const { t } = useApp();
+/** Whether a section opens for the current staff member (else it shows locked). */
+function useLocked() {
   const { can, me } = useAdmin();
   const mode = useContext(ModeContext);
+  return (s: AdminSection) => isPending(mode, s) || Boolean(mode.later[s.id]) || (ownerSection(mode, s) ? me?.role !== 'owner' : !can(s.perm));
+}
+
+function useSections() {
+  const mode = useContext(ModeContext);
+  return ADMIN_SECTIONS.filter((s) => !s.productOnly || hasProductPage(mode, s.id));
+}
+
+function SideNav({ current, onNavigate }: { current: string; onNavigate?: () => void }) {
+  const { t } = useApp();
+  const mode = useContext(ModeContext);
   const { later } = mode;
+  const locked = useLocked();
+  const sections = useSections();
+  // 14: grouped (main · people · money · content · system), each group under its own small heading — in the
+  // product only; the approved Phase 1 preview keeps its single list (G-1)
+  const groups: Array<AdminGroupId | 'all'> = mode.live ? ADMIN_GROUPS : ['all'];
   return (
-    <ul className="ad-nav__list">
-      {ADMIN_SECTIONS.filter((s) => !s.productOnly || hasProductPage(mode, s.id)).map((s) => {
-        const pending = isPending(mode, s);
-        const locked = pending || Boolean(later[s.id]) || (ownerSection(mode, s) ? me?.role !== 'owner' : !can(s.perm));
+    <>
+      {groups.map((g) => {
+        const list = g === 'all' ? sections : sections.filter((s) => s.group === g);
+        if (!list.length) return null;
         return (
-          <li key={s.id}>
-            <a href={adminHref(s.id)} className={cx('ad-nav__link', current === s.id && 'is-current', locked && 'is-locked')}
-              aria-current={current === s.id ? 'page' : undefined} onClick={onNavigate} data-section={s.id}
-              aria-describedby={locked ? `lock-${s.id}` : undefined}>
-              <Icon name={s.icon} size={20} />
-              <span className="ad-nav__label">{t(`admin.nav.${s.id}`)}</span>
-              {locked && <Icon name="lock" size={16} />}
-              {locked && <span id={`lock-${s.id}`} className="visually-hidden">{pending ? t('admin.nav.pending', { id: s.pending ?? '' }) : later[s.id] ? t('admin.nav.later', { n: later[s.id] ?? '' }) : t('admin.nav.locked')}</span>}
-            </a>
-          </li>
+          <div className="ad-nav__group" key={g} data-group={g}>
+            {g !== 'main' && g !== 'all' && <p className="ad-nav__heading" id={`nav-g-${g}`}>{t(`admin.nav.groups.${g}`)}</p>}
+            <ul className="ad-nav__list" aria-labelledby={g !== 'main' && g !== 'all' ? `nav-g-${g}` : undefined}>
+              {list.map((s) => {
+                const pending = isPending(mode, s);
+                const isLocked = locked(s);
+                return (
+                  <li key={s.id}>
+                    <a href={adminHref(s.id)} className={cx('ad-nav__link', current === s.id && 'is-current', isLocked && 'is-locked')}
+                      aria-current={current === s.id ? 'page' : undefined} onClick={onNavigate} data-section={s.id}
+                      aria-describedby={isLocked ? `lock-${s.id}` : undefined}>
+                      {mode.live ? <span className="ad-nav__icon"><Icon name={s.icon} size={18} /></span> : <Icon name={s.icon} size={20} />}
+                      <span className="ad-nav__label">{t(`admin.nav.${s.id}`)}</span>
+                      {isLocked && <Icon name="lock" size={mode.live ? 14 : 16} />}
+                      {isLocked && <span id={`lock-${s.id}`} className="visually-hidden">{pending ? t('admin.nav.pending', { id: s.pending ?? '' }) : later[s.id] ? t('admin.nav.later', { n: later[s.id] ?? '' }) : t('admin.nav.locked')}</span>}
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         );
       })}
-    </ul>
+    </>
+  );
+}
+
+/** 14 (owner: sign out from a phone in one tap): the phone's bottom bar — the main sections + "More". */
+function TabBar({ current, onMore }: { current: string; onMore: () => void }) {
+  const { t } = useApp();
+  const locked = useLocked();
+  const sections = useSections();
+  const tabs = ADMIN_TABS.map((id) => sections.find((s) => s.id === id)).filter((s): s is AdminSection => Boolean(s) && !locked(s as AdminSection)).slice(0, 4);
+  return (
+    <nav className="ad-tabbar" aria-label={t('admin.shell.tabs')} data-testid="admin-tabbar">
+      {tabs.map((s) => (
+        <a key={s.id} href={adminHref(s.id)} className={cx('ad-tabbar__tab', current === s.id && 'is-current')} aria-current={current === s.id ? 'page' : undefined} data-tab={s.id}>
+          <Icon name={s.icon} size={20} /><span>{t(`admin.nav.${s.id}`)}</span>
+        </a>
+      ))}
+      <button type="button" className="ad-tabbar__tab" onClick={onMore} aria-haspopup="dialog" data-tab="more">
+        <Icon name="menu" size={20} /><span>{t('admin.shell.more')}</span>
+      </button>
+    </nav>
+  );
+}
+
+/** Who is signed in (the staff member's name and role) — sidebar foot and the phone's "More" sheet. */
+function WhoAmI() {
+  const { t, settings } = useApp();
+  const { me } = useAdmin();
+  if (!me) return null;
+  const name = txt(me.name, settings.language);
+  return (
+    <div className="ad-me" data-testid="admin-me">
+      <span className="ad-me__avatar" aria-hidden="true">{name.trim().charAt(0) || '?'}</span>
+      <span className="ad-me__text"><span className="ad-me__name">{name}</span><span className="ad-me__role">{t(`admin.roles.${me.role}`)}</span></span>
+    </div>
   );
 }
 
@@ -76,6 +137,8 @@ function Shell({ current, children }: { current: string; children: ReactNode }) 
   const { service } = useAuth();
   const [navOpen, setNavOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
+  const here = adminSection(current);
+  const signOut = async () => { await service.signOut(); window.location.hash = '#login'; };
   return (
     <div className="ad-app" data-testid="admin-app">
       <a className="skip-link" href="#main" onClick={(e: MouseEvent<HTMLAnchorElement>) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>{t('app.skip')}</a>
@@ -86,12 +149,13 @@ function Shell({ current, children }: { current: string; children: ReactNode }) 
         </a>
         <nav className="ad-nav" aria-label={t('admin.shell.nav')}><SideNav current={current} /></nav>
         <div className="ad-sidebar__foot">
+          {live && <WhoAmI />}
           {live
             // Phase 2: a staff account has no student app; it gets its account page and sign-out instead.
             ? <>
               <a href="#account" className="ad-sidebar__out"><Icon name="user" size={18} />{t('product.header.account')}</a>
               <button type="button" className="ad-sidebar__out" data-action="sign-out"
-                onClick={async () => { await service.signOut(); window.location.hash = '#login'; }}>
+                onClick={signOut}>
                 <Icon name="arrowBack" size={18} />{t('auth.account.signOut')}
               </button>
             </>
@@ -102,7 +166,12 @@ function Shell({ current, children }: { current: string; children: ReactNode }) 
       <div className="ad-main-col">
         <header className="ad-topbar">
           <IconButton className="ad-topbar__menu" icon="menu" label={t('admin.shell.openNav')} aria-haspopup="dialog" onClick={() => setNavOpen(true)} />
-          <p className="ad-topbar__title"><Icon name="shield" size={18} />{t('admin.shell.title')}</p>
+          {live ? <>
+            <a href={adminHref('overview')} className="ad-topbar__brand" aria-label={brandName}><LogoMark size={26} /></a>
+            <p className="ad-topbar__title"><span className="ad-topbar__icon"><Icon name={here?.icon ?? 'shield'} size={18} /></span>
+              <span className="ad-topbar__where"><span className="ad-topbar__kicker">{t('admin.shell.title')}</span>
+                <span className="ad-topbar__page" data-testid="admin-page-name">{here ? t(`admin.nav.${here.id}`) : t('admin.shell.title')}</span></span></p>
+          </> : <p className="ad-topbar__title"><Icon name="shield" size={18} />{t('admin.shell.title')}</p>}
           {!live && <ActAs />}
           <div className="ad-topbar__actions">
             <IconButton icon={resolvedTheme === 'dark' ? 'sun' : 'moon'} label={t(resolvedTheme === 'dark' ? 'admin.shell.toLight' : 'admin.shell.toDark')}
@@ -111,6 +180,8 @@ function Shell({ current, children }: { current: string; children: ReactNode }) 
               {settings.language === 'ar' ? t('settings.lang_en') : t('settings.lang_ar')}
             </Button>
             {!live && <Button size="sm" variant="ghost" icon="archive" onClick={() => setResetOpen(true)}>{t('admin.shell.reset')}</Button>}
+            {/* 14: on a phone the sidebar is hidden — sign out right here, in one tap */}
+            {live && <IconButton className="ad-topbar__out" icon="arrowBack" label={t('auth.account.signOut')} data-action="sign-out-phone" onClick={signOut} />}
           </div>
         </header>
         {!live && <div className="ad-sim" role="note" data-testid="admin-sim-strip">
@@ -118,9 +189,20 @@ function Shell({ current, children }: { current: string; children: ReactNode }) 
           <p><strong>{t('admin.sim.title')}</strong> {t('admin.sim.body')}</p>
         </div>}
         <main id="main" tabIndex={-1} className="ad-main">{children}</main>
+        {live && <TabBar current={current} onMore={() => setNavOpen(true)} />}
       </div>
       <Modal open={navOpen} onClose={() => setNavOpen(false)} title={t('admin.shell.nav')}>
+        {live && <WhoAmI />}
         <nav className="ad-nav ad-nav--sheet" aria-label={t('admin.shell.nav')}><SideNav current={current} onNavigate={() => setNavOpen(false)} /></nav>
+        {live && <div className="ad-sheet-foot">
+          {live
+            ? <>
+              <a href="#account" className="ad-sheet-foot__link" onClick={() => setNavOpen(false)}><Icon name="user" size={18} />{t('product.header.account')}</a>
+              <a href="#home" className="ad-sheet-foot__link" onClick={() => setNavOpen(false)}><Icon name="globe" size={18} />{t('admin.shell.toPublic')}</a>
+              <Button variant="danger" icon="arrowBack" onClick={signOut} data-action="sign-out-sheet">{t('auth.account.signOut')}</Button>
+            </>
+            : null}
+        </div>}
       </Modal>
       <Modal open={resetOpen} onClose={() => setResetOpen(false)} title={t('admin.shell.resetTitle')}
         footer={<>

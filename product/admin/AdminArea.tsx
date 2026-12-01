@@ -1,4 +1,5 @@
 import { AdminApp } from '../../src/features/admin/AdminApp';
+import './shell.css';
 import { MfaGate } from './MfaGate';
 import { LiveAdminStoreProvider } from './liveStore';
 import { StaffMfaReset } from './StaffMfaReset';
