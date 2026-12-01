@@ -758,7 +758,9 @@
       "reset": "Reset sample data",
       "resetTitle": "Reset the sample data?",
       "resetBody": "Every section goes back to the original sample data and this session's audit log is emptied. Your simulated student account is not affected.",
-      "resetConfirm": "Reset data"
+      "resetConfirm": "Reset data",
+      "tabs": "Main sections",
+      "more": "More"
     },
     "sim": {
       "title": "Simulation:",
@@ -791,7 +793,13 @@
       "later": "Built in phase {n}",
       "library": "Public library",
       "announcements": "Announcements",
-      "pricing": "Plans and prices"
+      "pricing": "Plans and prices",
+      "groups": {
+        "people": "Students & support",
+        "money": "Subscriptions & money",
+        "content": "Content & contact",
+        "system": "Team & system"
+      }
     },
     "perm": {
       "missing": "Unavailable: needs the “{perm}” permission."

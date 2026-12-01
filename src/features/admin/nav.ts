@@ -12,22 +12,29 @@ export interface AdminSection {
   pending?: string;
   /** Phase 6C: exists only where the running mode provides the page (the product); hidden in the preview. */
   productOnly?: boolean;
+  /** 14 (owner: "a richer, easier panel"): the sidebar group it sits in. */
+  group: AdminGroupId;
 }
 
+export type AdminGroupId = 'main' | 'people' | 'money' | 'content' | 'system';
+export const ADMIN_GROUPS: AdminGroupId[] = ['main', 'people', 'money', 'content', 'system'];
+/** The sections a phone shows in the bottom bar, in order (the rest are under "More"). */
+export const ADMIN_TABS: AdminSectionId[] = ['overview', 'students', 'subscriptions', 'support', 'pricing', 'feedback'];
+
 export const ADMIN_SECTIONS: AdminSection[] = [
-  { id: 'overview', icon: 'chart', perm: 'reports.view' },
-  { id: 'students', icon: 'users', perm: 'users.view' },
-  { id: 'subscriptions', icon: 'ticket', perm: 'subscriptions.view' },
-  { id: 'support', icon: 'help', perm: 'tickets.view' },
-  { id: 'feedback', icon: 'star', perm: 'feedback.view' },
-  { id: 'staff', icon: 'shield', perm: 'staff.manage' },
-  { id: 'contact', icon: 'chat', perm: 'contact.own' },
-  { id: 'audit', icon: 'log', perm: 'audit.view' },
-  { id: 'settings', icon: 'settings', perm: 'settings.manage' },
-  { id: 'library', icon: 'folder', perm: 'library.manage', productOnly: true },
-  { id: 'announcements', icon: 'chat', perm: 'announcements.manage', productOnly: true },
-  { id: 'pricing', icon: 'ticket', perm: 'pricing.manage', productOnly: true },
-  { id: 'access', icon: 'lock', perm: 'access.exceptional', pending: 'D-05' },
+  { id: 'overview', icon: 'chart', perm: 'reports.view', group: 'main' },
+  { id: 'students', icon: 'users', perm: 'users.view', group: 'people' },
+  { id: 'subscriptions', icon: 'ticket', perm: 'subscriptions.view', group: 'money' },
+  { id: 'support', icon: 'help', perm: 'tickets.view', group: 'people' },
+  { id: 'feedback', icon: 'star', perm: 'feedback.view', group: 'people' },
+  { id: 'staff', icon: 'shield', perm: 'staff.manage', group: 'system' },
+  { id: 'contact', icon: 'chat', perm: 'contact.own', group: 'content' },
+  { id: 'audit', icon: 'log', perm: 'audit.view', group: 'system' },
+  { id: 'settings', icon: 'settings', perm: 'settings.manage', group: 'system' },
+  { id: 'library', icon: 'folder', perm: 'library.manage', productOnly: true, group: 'content' },
+  { id: 'announcements', icon: 'chat', perm: 'announcements.manage', productOnly: true, group: 'content' },
+  { id: 'pricing', icon: 'ticket', perm: 'pricing.manage', productOnly: true, group: 'money' },
+  { id: 'access', icon: 'lock', perm: 'access.exceptional', pending: 'D-05', group: 'system' },
 ];
 
 export const adminSection = (id: string) => ADMIN_SECTIONS.find((s) => s.id === id) ?? null;
