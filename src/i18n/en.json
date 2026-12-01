@@ -5570,7 +5570,9 @@
           "fullOn": "Full screen",
           "fullOff": "Exit full screen",
           "deep": "Deep explanation (Sonnet)",
-          "deepCost": "Deep explanation (Sonnet) · {n} coins"
+          "deepCost": "Deep explanation (Sonnet) · {n} coins",
+          "tierBig": "📘 An explanation question: {n} coins when sent",
+          "tierSmall": "💬 A small question: from your daily allowance"
         },
         "tabs": {
           "label": "Assistant sections",
@@ -5662,7 +5664,7 @@
           "deleted": "Guide deleted.",
           "list": "Guides of this page",
           "meta": "Updated {date} · from {n} sources",
-          "print": "Print / PDF",
+          "print": "Download PDF / Print",
           "edit": "Edit",
           "rebuild": "Build again",
           "new": "New guide",
@@ -5673,7 +5675,14 @@
           "mdHint": "Format: ## heading, - point, **bold**, and a formula between $ and $.",
           "empty": "A title and a text are needed.",
           "deleteTitle": "Delete the guide?",
-          "deleteDesc": "This guide is removed from your account. Your files and lectures are not touched."
+          "deleteDesc": "This guide is removed from your account. Your files and lectures are not touched.",
+          "paper": {
+            "kicker": "Study guide · MADAR",
+            "course": "Course",
+            "date": "Date",
+            "sources": "Sources",
+            "footer": "Made by the MADAR assistant from your files and notes. Check it against your original sources."
+          }
         },
         "exam": {
           "title": "🎯 Mock exam",
@@ -5735,6 +5744,7 @@
           "tryAgain": "Your answers are saved — try handing in again.",
           "marking": "The assistant is marking your written answers…",
           "handIn": "Hand in",
+          "gradeCost": "✍️ Marking your written answers with the assistant costs {n} coins when you hand in.",
           "later": "Continue later",
           "confirmTitle": "Hand in the exam?",
           "confirmDesc": "{n} questions have no answer and count as zero.",
@@ -5840,6 +5850,14 @@
           "exam": "The mock exam with marking and a report is in «MADAR Plus» and «MADAR Pro».",
           "camera": "Photographing questions, the board, your timetable and syllabus is in «MADAR Plus» and «MADAR Pro».",
           "note": "On the free plan you keep small questions in «Chat» about your timetable, tasks and exams."
+        },
+        "address": {
+          "title": "How should the assistant address you?",
+          "m": "Male student",
+          "f": "Female student",
+          "saved": "Saved.",
+          "failed": "Could not save, try again.",
+          "hint": "If you don't choose, it uses the masculine form (Arabic)."
         }
       },
       "weekly": {
@@ -8215,7 +8233,28 @@
         "buy": "Buy coins",
         "packsTitle": "Choose a coin pack",
         "packLine": "{n} coins",
-        "noMethods": "No way to pay is on right now. Contact us on WhatsApp."
+        "noMethods": "No way to pay is on right now. Contact us on WhatsApp.",
+        "historyTitle": "Coin history",
+        "historyEmpty": "No moves yet.",
+        "historyLoading": "Loading…",
+        "op": {
+          "chat": "Explanation or marking",
+          "generate": "Cards or questions",
+          "photo": "Photo or file",
+          "exam": "Mock exam",
+          "summary": "Guide or summary",
+          "small": "Small question past today's allowance",
+          "other": "Operation"
+        },
+        "reason": {
+          "refund": "Refund (request failed)",
+          "pack": "Pack bought",
+          "grant": "Granted by the team"
+        },
+        "pool": {
+          "month": "from monthly",
+          "extra": "from bought"
+        }
       }
     },
     "landing": {

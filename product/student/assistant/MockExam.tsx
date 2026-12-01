@@ -29,7 +29,7 @@ const MAX_FILES = 3;
 const MAX_LECTURES = 6;
 const READABLE = (m: string) => m === 'application/pdf' || /^image\/(png|jpeg|webp|gif)$/.test(m) || m.startsWith('text/') || /officedocument|msword|presentation/.test(m);
 
-export function ExamCard({ onUsed, courseId }: { onUsed: () => void; courseId?: string | null }) {
+export function ExamCard({ onUsed, courseId, gradePrice = null }: { onUsed: () => void; courseId?: string | null; gradePrice?: number | null }) {
   const { t } = useApp();
   return (
     <Card title={t(`${E}.title`)} headingLevel={2} data-testid="ai-exam">
@@ -60,7 +60,7 @@ function ExamPanel({ data, onUsed, presetCourse }: { data: AcademicData; onUsed:
   }
   const cur = view.v === 'sit' || view.v === 'result' ? exam(view.id) : null;
   if (cur && view.v === 'sit') {
-    return <Sit exam={cur} onUsed={onUsed} onBack={() => setView({ v: 'list' })} onPatch={(p) => patch(cur.id, p)} onDone={() => setView({ v: 'result', id: cur.id })} />;
+    return <Sit exam={cur} gradePrice={gradePrice} onUsed={onUsed} onBack={() => setView({ v: 'list' })} onPatch={(p) => patch(cur.id, p)} onDone={() => setView({ v: 'result', id: cur.id })} />;
   }
   if (cur && view.v === 'result') return <Result exam={cur} onBack={() => setView({ v: 'list' })} onAgain={() => setView({ v: 'new' })} />;
 
@@ -182,8 +182,8 @@ function NewExam({ data, presetCourse, onCancel, onSaved, onUsed }: { data: Acad
   );
 }
 
-function Sit({ exam, onUsed, onBack, onPatch, onDone }: { exam: MockExam; onUsed: () => void; onBack: () => void; onPatch: (p: Partial<MockExam>) => void; onDone: () => void }) {
-  const { t, settings } = useApp();
+function Sit({ exam, gradePrice, onUsed, onBack, onPatch, onDone }: { exam: MockExam; gradePrice: number | null; onUsed: () => void; onBack: () => void; onPatch: (p: Partial<MockExam>) => void; onDone: () => void }) {
+  const { t, settings, fmt } = useApp();
   const toast = useToast();
   const [answers, setAnswers] = useState<Record<string, ExamAnswer>>(exam.answers ?? {});
   const [startedAt, setStartedAt] = useState<string | null>(exam.startedAt);
@@ -271,7 +271,7 @@ function Sit({ exam, onUsed, onBack, onPatch, onDone }: { exam: MockExam; onUsed
                   {q.options.map((o, j) => (
                     <label key={j} className="as-exam-opt" data-on={a?.chosen === j}>
                       <input type="radio" name={`q${i}`} checked={a?.chosen === j} onChange={() => keep({ ...answers, [k]: { chosen: j, response: '' } })} data-testid="exam-opt" />
-                      <span>{o}</span>
+                      <Markdown text={o} className="as-exam-opt__md" />
                     </label>
                   ))}
                 </div>
@@ -293,6 +293,8 @@ function Sit({ exam, onUsed, onBack, onPatch, onDone }: { exam: MockExam; onUsed
       </ol>
       {err && <p className="as-stop" role="alert" data-testid="exam-error" data-code={err}>{t(`product.student.assistant.chat.errors.${chatError(err)}`)} {t(`${E}.tryAgain`)}</p>}
       {busy && <p role="status" className="as-writing" data-testid="exam-marking">{t(`${E}.marking`)}</p>}
+      {/* 14A-2: marking the written answers is a paid call — say so before she hands in */}
+      {gradePrice && exam.questions.some(WRITTEN) && <p className="st-small as-composer__tier" data-tier="big" data-testid="exam-grade-cost">{t(`${E}.gradeCost`, { n: formatNumber(gradePrice, fmt) })}</p>}
       <div className="as-actions">
         <Button variant="primary" loading={busy} onClick={() => (done < exam.questions.length ? setConfirm(true) : void handIn())} data-testid="exam-handin">{t(`${E}.handIn`)}</Button>
         <Button variant="ghost" onClick={onBack} disabled={busy}>{t(`${E}.later`)}</Button>

@@ -645,3 +645,23 @@ export async function loadAiCosts(sb: SupabaseClient): Promise<AiCosts> {
     models: (Array.isArray(r.models) ? r.models as Row[] : []).map((x) => ({ model: String(x.model), calls: Number(x.calls ?? 0), micros: Number(x.micros ?? 0) })),
   };
 }
+
+/** 14A-3: her own coin history (amounts and the operation's name only), newest first. */
+export interface CoinMove { at: string; delta: number; pool: 'month' | 'extra' | string; reason: 'spend' | 'refund' | 'pack' | 'grant' | string; kind: string | null }
+export async function loadMyCoinHistory(sb: SupabaseClient, limit = 20): Promise<CoinMove[]> {
+  const { data, error } = await sb.rpc('my_coin_history', { p_limit: limit });
+  if (error) throw error;
+  return ((data ?? []) as Record<string, unknown>[]).map((r) => ({ at: String(r.at), delta: Number(r.delta), pool: String(r.pool), reason: String(r.reason), kind: r.kind == null ? null : String(r.kind) }));
+}
+
+/** 14A-3 (P-12): how the assistant addresses her/him: 'm', 'f' or null (not chosen = masculine). */
+export type AddressAs = 'm' | 'f' | null;
+export async function loadAddressAs(sb: SupabaseClient): Promise<AddressAs> {
+  const { data, error } = await sb.rpc('my_address_as');
+  if (error) throw error;
+  return data === 'f' ? 'f' : data === 'm' ? 'm' : null;
+}
+export async function saveAddressAs(sb: SupabaseClient, v: AddressAs): Promise<void> {
+  const { error } = await sb.rpc('set_my_address_as', { p_as: v });
+  if (error) throw error;
+}

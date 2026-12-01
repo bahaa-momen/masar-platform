@@ -15,6 +15,7 @@ import { useInsights } from '../insights/InsightsPages';
 import { I, useInsightParams } from '../insights/parts';
 import { viewOf } from '../insights/model';
 import { ATTACH_IMAGE_MAX, ATTACH_IMAGES, chatError, cleanStored, pageRange } from './model';
+import { chatTier } from './tier';
 import { Markdown } from './Markdown';
 
 /** 13N-B: pages sent at most in one turn (the server keeps the same limit). */
@@ -339,6 +340,10 @@ function Chat({ data, onUsed, onMake, ask, coinPrice, smallOnly }: { data: Acade
             : chosen.pdf ? t(`${C}.sentPdf`, { name: chosen.f.name, from: n(sentFrom), to: n(chosen.pages ? sentTo : range.to ?? sentFrom) })
             : t(`${C}.sentFile`, { name: chosen.f.name, from: n(range.from ?? 1), to: n(range.to ?? chosen.pages) })
           : t(`${C}.sentRecords`)}{warnings.length ? ` ${t(`${C}.sentWarnings`, { n: n(warnings.length) })}` : ''} · {t(`${C}.enterHint`)}</p>
+        {/* 14A-2: say before sending whether this question costs coins (the same rule as the server) */}
+        {coinPrice && !smallOnly && text.trim() && (chatTier(text, Boolean(chosen), false) === 'big'
+          ? <p className="st-small as-composer__tier" data-tier="big" data-testid="chat-tier">{t(`${C}.tierBig`, { n: n(coinPrice) })}</p>
+          : <p className="st-small st-muted as-composer__tier" data-tier="small" data-testid="chat-tier">{t(`${C}.tierSmall`)}</p>)}
       </form>
 
       <Modal open={Boolean(deleting)} onClose={() => setDeleting(null)} title={t(`${C}.deleteTitle`)}

@@ -2,7 +2,7 @@ import {
   CHAT, DOC, MAX_SOURCE_CHARS, MODEL, chatRequest, hebronDay, parseChat, readChat, recordsContext, type Ref, corsHeaders, costMicros, generateRequest, jsonOf, parseCards, parseQuestions, parseSummary, pgCode, providerError,
   readAnswer, readGenerate, estimateMicros, serverKeys, serviceHeaders, sourceText, statusOf, testRequest,
   type Content, type Doc, feedStream, isImage, isPdf, newStream, toBase64, visibleText,
-  LAB_MODELS, costFor, readLab, cleanAnswer, MODEL_BIG, chatTier, type CoinKind, GUIDE, guideRequest, readGuide,
+  LAB_MODELS, costFor, readLab, cleanAnswer, MODEL_BIG, chatTier, addressLine, type CoinKind, GUIDE, guideRequest, readGuide,
   EXAM, examRequest, parseExam, readExam, gradeRequest, parseGrade, readGrade, photoRequest, readPhoto, parseTimetable, parseSyllabus,
 } from './core.ts';
 import { slicePdf, type PdfLib } from './pdf.ts';
@@ -118,6 +118,20 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     if (!r || !r.ok) return null;
     const rows = await r.json().catch(() => null);
     return Array.isArray(rows) ? rows as Record<string, unknown>[] : null;
+  };
+  // 14A-3 (P-12): how to address the student (her own choice; unknown/failed = masculine), read once.
+  let addressing: 'm' | 'f' | null | undefined;
+  const addressAs = async (): Promise<'m' | 'f' | null> => {
+    if (addressing !== undefined) return addressing;
+    const r = await deps.fetch(`${k.url}/rest/v1/rpc/my_address_as`, { method: 'POST', headers: { ...asHer, 'content-type': 'application/json' }, body: '{}' }).catch(() => null);
+    const v = r && r.ok ? await r.json().catch(() => null) : null;
+    addressing = v === 'f' ? 'f' : v === 'm' ? 'm' : null;
+    return addressing;
+  };
+  const addressed = async <T extends { system?: unknown }>(req: T, lang: 'ar' | 'en'): Promise<T> => {
+    const line = addressLine(lang, await addressAs());
+    (req as { system?: unknown }).system = typeof req.system === 'string' && req.system ? `${req.system}\n${line}` : line;
+    return req;
   };
   const post = async (table: string, rows: unknown): Promise<Record<string, unknown>[] | null> => {
     const r = await deps.fetch(`${k.url}/rest/v1/${table}`, {
@@ -239,7 +253,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     }
     if (!docs.length && !text.trim()) return fail('invalid:noText');
     if (text.length > MAX_SOURCE_CHARS) return fail('invalid:tooLong', { max_chars: MAX_SOURCE_CHARS, chars: text.length });
-    const request = guideRequest(gi.lang, gi.title, docs, text, MODEL_BIG);
+    const request = await addressed(guideRequest(gi.lang, gi.title, docs, text, MODEL_BIG), gi.lang);
     const id = await reserve('summary', estimateMicros(request, pages ? { kind: 'pdf', name: '', base64: '', from: 1, to: pages } : null), MODEL_BIG, 'summary');
     if (id instanceof Response) return id;
     return pipe(id, request, async (out, cost, truncated) => ({ title: gi.title, body: cleanAnswer(out), sources, truncated, cost_micros: cost, model: MODEL_BIG }));
@@ -307,7 +321,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   async function grade(): Promise<Response> {
     const x = readGrade(body);
     if (!x) return fail('invalid:request');
-    const r = await callAi('chat', gradeRequest(x, MODEL_BIG), null, 'chat');
+    const r = await callAi('chat', await addressed(gradeRequest(x, MODEL_BIG), x.lang), null, 'chat');
     if (r instanceof Response) return r;
     const g = parseGrade(jsonOf(r.text), x.items);
     if (!g.marks.length) return fail('provider_format');
@@ -336,7 +350,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
         if (!text.trim()) return fail('invalid:noText');
       }
     }
-    const request = photoRequest(x, doc, text, MODEL_BIG);
+    const request = await addressed(photoRequest(x, doc, text, MODEL_BIG), x.lang);
     if (x.mode === 'question' || x.mode === 'board') {
       const id = await reserve('chat', estimateMicros(request, doc), MODEL_BIG, 'photo');
       if (id instanceof Response) return id;
@@ -466,7 +480,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     const big = chatTier(c.message, Boolean(doc) || Boolean(pages), body.light === true) === 'big';
     const model = big ? MODEL_BIG : MODEL;
     const coin: CoinKind | null = big ? 'chat' : null;
-    const request = chatRequest(c.lang, past, data, c.message, doc, model);
+    const request = await addressed(chatRequest(c.lang, past, data, c.message, doc, model), c.lang);
 
     /** Her message and the answer, saved in her conversation with her token (P-17); the reply's body. */
     async function finish(text: string, cost: number, truncated: boolean): Promise<Record<string, unknown>> {
@@ -480,8 +494,9 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       }
       const sources: Ref[] = out.sources;
       const rows = convId ? await post('ai_messages', [
-        { conversation_id: convId, role: 'user', body: c!.message, file_id: c!.file?.id ?? null, from_page: pages?.from ?? null, to_page: pages?.to ?? null },
-        { conversation_id: convId, role: 'assistant', body: out.answer, sources, actions: out.actions },
+        // PostgREST saves an array only when every row has the SAME keys (PGRST102): both rows carry all of them.
+        { conversation_id: convId, role: 'user', body: c!.message, file_id: c!.file?.id ?? null, from_page: pages?.from ?? null, to_page: pages?.to ?? null, sources: [], actions: [] },
+        { conversation_id: convId, role: 'assistant', body: out.answer, file_id: null, from_page: null, to_page: null, sources, actions: out.actions },
       ]) : null;
       return { conversation_id: convId, title, saved: Boolean(rows), answer: out.answer, sources, actions: out.actions, off_topic: out.offTopic === true, truncated, cost_micros: cost, model, coins: coin !== null, messages: rows ?? [] };
     }

@@ -37,7 +37,14 @@ function net(over = {}) {
     if (u.includes('/rest/v1/ai_messages?')) return over.history ?? reply(200, [{ role: 'assistant', body: 'Start with the lab report.' }, { role: 'user', body: 'What first?' }]);
     if (u.includes('/rest/v1/ai_conversations?')) return over.conv ?? reply(200, [{ id: CONV }]);
     if (u.endsWith('/rest/v1/ai_conversations')) return over.newConv ?? reply(201, [{ id: CONV, title: JSON.parse(init.body).title }]);
-    if (u.endsWith('/rest/v1/ai_messages')) return over.saved ?? reply(201, JSON.parse(init.body).map((m, i) => ({ id: `m-${i}`, ...m })));
+    if (u.endsWith('/rest/v1/ai_messages')) {
+      // 14A-3: like PostgREST (PGRST102), an array is saved only when every row has the SAME keys
+      const rows = JSON.parse(init.body);
+      const keys = (r) => Object.keys(r).sort().join(',');
+      if (Array.isArray(rows) && rows.some((r) => keys(r) !== keys(rows[0]))) return reply(400, { code: 'PGRST102', message: 'All object keys must match' });
+      return over.saved ?? reply(201, rows.map((m, i) => ({ id: `m-${i}`, ...m })));
+    }
+    if (u.endsWith('/rpc/my_address_as')) return over.address ?? reply(200, null);
     if (u.includes('/storage/v1/object/library/')) return over.storage ?? new Response('missing', { status: 404 });
     if (u.includes('/rest/v1/lectures?')) return over.lectures ?? reply(200, [{ title: 'Lecture 3', notes: 'قانون أوم: الجهد يساوي التيار في المقاومة.' }]);
     if (u === 'https://api.anthropic.com/v1/messages') {
@@ -815,6 +822,38 @@ await test('14E/14F photo: a picture taken now OR one of her files; a question o
   assert.ok(!n2.calls.some((c) => /\/rest\/v1\/(timetable_entries|courses|exams|tasks)$/.test(c.url)), 'nothing added by the server');
   const rs = n2.calls.find((c) => c.url.endsWith('/rpc/ai_reserve')).body;
   assert.deepEqual([rs.p_kind, rs.p_coin_kind], ['chat', 'photo']);
+});
+
+await test('14A-3: a chat turn is SAVED — both rows have the same keys (the PostgREST rule), so the conversation remembers', async () => {
+  const n = net({ provider: answerWith('Hello.\n<<<META>>>{"sources":[],"actions":[]}') });
+  const r = await call('chat', { n, extra: { message: 'كيف الحال اليوم' } });
+  const body = await r.json();
+  assert.equal(r.status, 200);
+  assert.equal(body.saved, true, 'saved');
+  const save = n.calls.find((c) => c.url.endsWith('/rest/v1/ai_messages'));
+  assert.equal(Object.keys(save.body[0]).sort().join(), Object.keys(save.body[1]).sort().join());
+});
+
+await test('14A-3: greetings are small (free), explanations are big — the client rule equals the server rule', async () => {
+  const tier = await import('../../product/student/assistant/tier.ts');
+  for (const m of ['كيف الحال اليوم', 'كيف حالك؟', 'مرحبا', 'السلام عليكم', 'شكرًا كتير', 'how are you', 'hello', 'شو عندي بكرة؟', 'كيف أحل هذه المسألة', 'اشرحلي قانون أوم', 'how does KVL work', 'كيف الحال، واشرحلي قانون كيرشوف بالتفصيل مع مثال محلول من فضلك لأنو عندي امتحان بكرة']) {
+    assert.equal(tier.chatTier(m, false, false), core.chatTier(m, false, false), m);
+  }
+  assert.equal(core.chatTier('كيف الحال اليوم', false, false), 'small');
+  assert.equal(core.chatTier('مرحبا', false, false), 'small');
+  assert.equal(core.chatTier('كيف أحل هذه المسألة', false, false), 'big');
+});
+
+await test('14A-3 (P-12): the assistant addresses the student as he/she chose — masculine when nothing is chosen', async () => {
+  const sys = async (address) => {
+    const n = net({ ...(address === undefined ? {} : { address: reply(200, address) }), provider: answerWith('ok\n<<<META>>>{"sources":[],"actions":[]}') });
+    await call('chat', { n, extra: { message: 'رتّب أولوياتي' } });
+    return n.calls.find((c) => c.url === 'https://api.anthropic.com/v1/messages').body.system;
+  };
+  assert.match(await sys(undefined), /MALE\. In Arabic address him/);
+  assert.match(await sys('m'), /MALE\. In Arabic address him/);
+  assert.match(await sys('f'), /FEMALE\. In Arabic address her/);
+  assert.match(core.addressLine('en', 'f'), /"you"/);
 });
 
 const failed = results.filter(([, ok]) => !ok).length;
