@@ -7,8 +7,8 @@ import { formatDate, formatNumber } from '../../../src/lib/format';
 import { AcademicProvider, announceAcademicChange, useAcademic } from '../courses/AcademicProvider';
 import { AcademicGate } from '../courses/parts';
 import {
-  AiError, createTask, deleteConversation, loadConversations, loadFileTexts, loadMessages, streamChat, zoneOf,
-  type AcademicData, type ChatAction, type ChatMessage, type ChatSource, type Conversation, type FileTextInfo,
+  AiError, createTask, deleteConversation, loadConversations, loadFileTexts, loadMessages, loadNotebook, streamChat, zoneOf,
+  type AcademicData, type NotebookPage, type ChatAction, type ChatMessage, type ChatSource, type Conversation, type FileTextInfo,
 } from '../courses/api';
 import { draftDue } from '../planning/model';
 import { useInsights } from '../insights/InsightsPages';
@@ -18,6 +18,7 @@ import { ATTACH_IMAGE_MAX, ATTACH_IMAGES, chatError, cleanStored, pageRange } fr
 import { chatTier } from './tier';
 import { CoinIcon } from './CoinIcon';
 import { Markdown } from './Markdown';
+import { Rate, useRatings } from './Rate';
 
 /** 13N-B: pages sent at most in one turn (the server keeps the same limit). */
 const MAX_PAGES = 30;
@@ -80,6 +81,18 @@ function Chat({ data, onUsed, onMake, ask, coinPrice, smallOnly }: { data: Acade
   const [attachOpen, setAttachOpen] = useState(false);
   // 13N-C (the owner 19:43): one tap and the conversation takes the whole screen, like a chat app; Esc or the button returns
   const [full, setFull] = useState(false);
+  // 14H: how deep the explanation goes, English with Arabic; batch 3 (B3-3 b): «use my notes»
+  const [level, setLevel] = useState<'simple' | 'normal' | 'advanced'>('normal');
+  const [bilingual, setBilingual] = useState(false);
+  const [notePages, setNotePages] = useState<string[]>([]);
+  const [notebook, setNotebook] = useState<NotebookPage[] | null>(null);
+  const [notesOpen, setNotesOpen] = useState(false);
+  const openNotes = async () => {
+    setNotesOpen((o) => !o);
+    if (notebook === null) { try { setNotebook((await loadNotebook()).pages); } catch { setNotebook([]); } }
+  };
+  const styled = !smallOnly && (level !== 'normal' || bilingual || notePages.length > 0);
+  const ratings = useRatings('chat', useMemo(() => msgs.filter((x) => x.role === 'assistant').map((x) => x.id), [msgs]));
   useEffect(() => {
     if (!full) return;
     const root = document.documentElement;
@@ -141,7 +154,8 @@ function Chat({ data, onUsed, onMake, ask, coinPrice, smallOnly }: { data: Acade
     try {
       // 14B: a question sent from a page with its file: the whole file (the server keeps ≤ 30 pages)
       const file = smallOnly ? null : forceFile ? { id: forceFile, from: null, to: null } : chosen ? { id: chosen.f.id, from: range.from, to: chosen.pdf && chosen.pages ? sentTo : range.to } : null;
-      const r = await streamChat({ conversationId: convId, message: m, lang: settings.language === 'en' ? 'en' : 'ar', file, warnings, light },
+      const r = await streamChat({ conversationId: convId, message: m, lang: settings.language === 'en' ? 'en' : 'ar', file, warnings, light,
+        level: smallOnly ? 'normal' : level, bilingual: !smallOnly && bilingual, notes: smallOnly ? [] : notePages },
         (x) => { written += x; setLive(written); }, ctrl.signal);
       setMsgs((l) => [...l, r.user, r.answer]);
       if (r.truncated) setCut((s) => new Set(s).add(r.answer.id));
@@ -270,6 +284,7 @@ function Chat({ data, onUsed, onMake, ask, coinPrice, smallOnly }: { data: Acade
                   </details>
                 : <p className="st-small st-muted" data-testid="chat-no-sources">{t(`${C}.noSources`)}</p>}
               <p className="as-draft-note"><Badge tone="gold">{t(`${C}.generated`)}</Badge> <span className="st-small st-muted">{t(`${C}.mayErr`)}</span></p>
+              <Rate feature="chat" target={m.id} initial={ratings.get(m.id) ?? null} />
               <div className="as-msg__tools" role="group" aria-label={t(`${C}.tools`)}>
                 <Button size="sm" variant="ghost" icon="layers" onClick={() => { void copy(cleanStored(m.body)); }} data-testid="chat-copy">{t(`${C}.copy`)}</Button>
                 <Button size="sm" variant="ghost" icon="spark" disabledReason={busy ? t(`${C}.thinking`) : undefined} onClick={() => { void send(t(`${C}.simplerAsk`)); }} data-testid="chat-simpler">{t(`${C}.simpler`)}</Button>
@@ -306,6 +321,40 @@ function Chat({ data, onUsed, onMake, ask, coinPrice, smallOnly }: { data: Acade
       {err && <p className="as-stop" role="alert" data-testid="chat-error" data-code={err}>{t(`${C}.errors.${chatError(err)}`)}</p>}
 
       <form className="as-composer" onSubmit={submit}>
+        {!smallOnly && (
+          <div className="as-style" data-testid="chat-style" data-level={level} data-bilingual={bilingual} data-notes={notePages.length}>
+            <div className="as-chips" role="radiogroup" aria-label={t(`${C}.level.label`)}>
+              {(['simple', 'normal', 'advanced'] as const).map((lv) => (
+                <button key={lv} type="button" role="radio" aria-checked={level === lv} className="as-chip as-chip--sm" data-on={level === lv}
+                  onClick={() => setLevel(lv)} data-testid={`chat-level-${lv}`}>{t(`${C}.level.${lv}`)}</button>
+              ))}
+            </div>
+            <button type="button" className="as-chip as-chip--sm" aria-pressed={bilingual} data-on={bilingual} onClick={() => setBilingual((b) => !b)}
+              title={t(`${C}.bilingualHint`)} data-testid="chat-bilingual">🌐 {t(`${C}.bilingual`)}</button>
+            <button type="button" className="as-chip as-chip--sm" aria-expanded={notesOpen} data-on={notePages.length > 0} onClick={() => { void openNotes(); }}
+              data-testid="chat-notes">📒 {notePages.length ? t(`${C}.notesN`, { n: n(notePages.length) }) : t(`${C}.notes`)}</button>
+            {notesOpen && (
+              <div className="as-notes-pick" data-testid="chat-notes-pick">
+                {notebook === null ? <p className="st-small st-muted">{t(`${C}.loading`)}</p>
+                  : notebook.length === 0 ? <p className="st-small st-muted">{t(`${C}.notesEmpty`)} <a href={appHref('library', 'notebook')}>{t(`${C}.notesOpen`)}</a></p>
+                  : <>
+                    <p className="st-small st-muted">{t(`${C}.notesHint`, { n: n(5) })}</p>
+                    <ul className="as-notes-list">{[...notebook].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt.localeCompare(a.updatedAt)).slice(0, 60).map((pg) => {
+                      const on = notePages.includes(pg.id);
+                      const course = pg.courseId ? data.courses.find((c) => c.id === pg.courseId)?.name : null;
+                      return (
+                        <li key={pg.id}><label className="as-notes-item">
+                          <input type="checkbox" checked={on} disabled={!on && notePages.length >= 5}
+                            onChange={(e) => setNotePages((l) => (e.target.checked ? [...l, pg.id] : l.filter((x) => x !== pg.id)))} data-testid="chat-note-page" />
+                          <span dir="auto">{pg.title}</span>{course && <span className="st-small st-muted"> · {course}</span>}
+                        </label></li>
+                      );
+                    })}</ul>
+                  </>}
+              </div>
+            )}
+          </div>
+        )}
         <details className="as-chat__attach" hidden={smallOnly} open={attachOpen} onToggle={(e) => setAttachOpen((e.currentTarget as HTMLDetailsElement).open)}>
           <summary className="as-attach-btn">📎 {chosen ? chosen.f.name : t(`${C}.attach`)}</summary>
           <div className="as-attach-panel">
@@ -342,7 +391,7 @@ function Chat({ data, onUsed, onMake, ask, coinPrice, smallOnly }: { data: Acade
             : t(`${C}.sentFile`, { name: chosen.f.name, from: n(range.from ?? 1), to: n(range.to ?? chosen.pages) })
           : t(`${C}.sentRecords`)}{warnings.length ? ` ${t(`${C}.sentWarnings`, { n: n(warnings.length) })}` : ''} · {t(`${C}.enterHint`)}</p>
         {/* 14A-2: say before sending whether this question costs coins (the same rule as the server) */}
-        {coinPrice && !smallOnly && text.trim() && (chatTier(text, Boolean(chosen), false) === 'big'
+        {coinPrice && !smallOnly && text.trim() && (styled || chatTier(text, Boolean(chosen), false) === 'big'
           ? <p className="st-small as-composer__tier" data-tier="big" data-testid="chat-tier"><CoinIcon size="1em" /> {t(`${C}.tierBig`, { n: n(coinPrice) })}</p>
           : <p className="st-small st-muted as-composer__tier" data-tier="small" data-testid="chat-tier">{t(`${C}.tierSmall`)}</p>)}
       </form>

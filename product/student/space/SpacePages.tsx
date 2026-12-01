@@ -9,7 +9,8 @@ import { EmptyState, ErrorState, Skeleton } from '../../../src/components/states
 import { formatDate, formatTime } from '../../../src/lib/format';
 import { PageHeader, useAccess } from '../../../src/features/app/common';
 import { GROUPS, appHref } from '../../../src/features/app/nav';
-import { announceAcademicChange } from '../courses/AcademicProvider';
+import { AcademicProvider, announceAcademicChange } from '../courses/AcademicProvider';
+import { AcademicGate } from '../courses/parts';
 import {
   NOTE_BODY_MAX, createQuickNote, createTask, deleteQuickNote, loadQuickNotes, toAcademicError, updateQuickNote, zoneOf,
   type AcademicErrorCode, type QuickNote,
@@ -21,6 +22,7 @@ import { useSpace } from './SpaceProvider';
 import { Avatar, SP, toAvatarBlob } from './parts';
 import { CAL_VIEWS, HOME_WIDGETS, MOTIVATION_MAX, NAV_IDS, TASK_VIEWS, move, orderIn, sortGroup } from './model';
 import './space.css';
+import { UniLinks } from '../notebook/UniLinks';
 
 /**
  * The personal space (§7). Phase 8B: the ideas box (Q-61 a) — notes and ideas written in a second
@@ -34,6 +36,8 @@ export function ProductSpace({ rest }: { rest: string[] }) {
     <div className="st-page" data-page="space" data-testid="product-space">
       <PageHeader title={t('student.nav.space')} description={t(`${SP}.desc`)} />
       <ProfileCard />
+      {/* 14J: her university links (general, and every course's) */}
+      <AcademicProvider><AcademicGate>{(data) => <UniLinks courses={data.courses} />}</AcademicGate></AcademicProvider>
       <Personalize />
       <IdeasBox />
     </div>

@@ -101,7 +101,7 @@ export function PasswordField(props: PasswordFieldProps) {
   );
 }
 
-export interface TextAreaProps extends Common, Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'required'> {}
+export interface TextAreaProps extends Common, Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'required'> { ref?: Ref<HTMLTextAreaElement> }
 
 export function TextArea({ label, hint, error, required, disabledReason, className, ...area }: TextAreaProps) {
   return (

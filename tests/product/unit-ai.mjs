@@ -29,6 +29,7 @@ function net(over = {}) {
     if (u.endsWith('/auth/v1/user')) return over.user ?? reply(200, { id: 'u1' });
     if (u.endsWith('/rpc/ai_reserve')) return over.reserve ?? reply(200, 42);
     if (u.endsWith('/rpc/ai_settle')) return over.settle ?? new Response(null, { status: 204 });
+    if (u.includes('/rest/v1/notebook_pages?')) return over.notebook ?? reply(200, []);
     if (u.includes('/rest/v1/file_texts?')) return over.texts ?? reply(200, [{ status: 'ok', pages: ['Intro to circuits', 'Ohm law: V = I R', 'Kirchhoff voltage law', 'Thevenin'] }]);
     if (u.includes('/rest/v1/files?')) return over.files ?? reply(200, [{ name: 'circuits.pdf' }]);
     if (u.includes('/rest/v1/courses?')) return over.courses ?? reply(200, [{ id: 'c-1', name: 'Circuits', code: 'EE201' }]);
@@ -900,6 +901,81 @@ await test('14I plan: the body is checked (days, candidates, exams, tasks); the 
   assert.equal((await call('plan', { extra: { today: '2026-12-01' } })).status, 400);
   const empty = await call('plan', { n: net({ provider: answerWith({ items: [{ ref: 'x:zz', day: '2026-12-01', minutes: 5 }] }) }), extra: body });
   assert.equal((await empty.json()).error, 'provider_format');
+});
+
+await test('14H levels and English+Arabic: the rules get the level line; a styled question is an explanation (Sonnet, coins) unless she is on the free plan (light); bad notes are refused', async () => {
+  assert.equal(core.styleLines('normal', false), '');
+  assert.match(core.styleLines('simple', false), /LEVEL: SIMPLE/);
+  assert.match(core.styleLines('advanced', true), /ADVANCED[\s\S]*Arabic translation/);
+  const sysOf = async (extra) => {
+    const n = net({ provider: answerWith('ok\n<<<META>>>{"sources":[],"actions":[]}') });
+    await call('chat', { n, extra: { message: 'وين المحاضرة؟', ...extra } });
+    const p = n.calls.find((c) => c.url === 'https://api.anthropic.com/v1/messages')?.body;
+    const r = n.calls.find((c) => c.url.endsWith('/rpc/ai_reserve'))?.body;
+    return { sys: p.system, model: p.model, coin: r.p_coin_kind ?? null };
+  };
+  const plain = await sysOf({});
+  assert.doesNotMatch(plain.sys, /LEVEL:/); assert.equal(plain.model, core.MODEL);
+  const simple = await sysOf({ level: 'simple' });
+  assert.match(simple.sys, /LEVEL: SIMPLE/); assert.equal(simple.model, core.MODEL_BIG); assert.equal(simple.coin, 'chat');
+  const bi = await sysOf({ bilingual: true });
+  assert.match(bi.sys, /LANGUAGE: write the explanation in ENGLISH/);
+  const free = await sysOf({ level: 'advanced', light: true });
+  assert.doesNotMatch(free.sys, /LEVEL:/); assert.equal(free.model, core.MODEL);
+  assert.equal((await call('chat', { extra: { message: 'x', notes: ['not-an-id'] } })).status, 400);
+  assert.equal((await call('chat', { extra: { message: 'x', notes: Array(6).fill(FILE) } })).status, 400);
+});
+
+await test('B3-3 «use my notes»: only the pages she chose are read WITH HER TOKEN and sent as information (pictures left out); a page she cannot read is not_found', async () => {
+  const P = '77777777-2222-4333-8444-555555555555';
+  const n = net({ notebook: reply(200, [{ id: P, title: 'قانون أوم', body: 'V = I·R ![لوحة](file:abc) مهم' }]), provider: answerWith('ok\n<<<META>>>{"sources":[],"actions":[]}') });
+  const res = await call('chat', { n, extra: { message: 'لخص ملاحظاتي', notes: [P] } });
+  assert.equal(res.status, 200);
+  const read = n.calls.find((c) => c.url.includes('/rest/v1/notebook_pages?'));
+  assert.ok(read && read.headers.Authorization === TOKEN, 'read with her token');
+  const body = JSON.stringify(n.calls.find((c) => c.url === 'https://api.anthropic.com/v1/messages').body.messages);
+  assert.match(body, /notebook page/); assert.match(body, /V = I·R/); assert.doesNotMatch(body, /file:abc/);
+  const gone = await call('chat', { n: net({ notebook: reply(200, []) }), extra: { message: 'x', notes: [P] } });
+  assert.equal((await gone.json()).error, 'not_found');
+});
+
+await test('14H mind map: a lecture or her files → a tree within the limits (≤ 3 levels below the root, ≤ 60 nodes, short labels); generate coins; nothing stored', async () => {
+  const deep = { label: 'دارات', children: [{ label: 'أوم', children: [{ label: 'V=IR', children: [{ label: 'مثال', children: [{ label: 'too deep' }] }] }] }, { label: '   ', children: [] }, { label: 'x'.repeat(200) }] };
+  const t = core.parseMindmap(deep, 'T');
+  assert.equal(t.children.length, 2); assert.equal(t.children[1].label.length, 80);
+  assert.equal(t.children[0].children[0].children[0].label, 'مثال'); assert.equal(t.children[0].children[0].children[0].children.length, 0);
+  const wide = { label: 'r', children: Array.from({ length: 12 }, (_, i) => ({ label: `b${i}`, children: Array.from({ length: 12 }, (_, j) => ({ label: `c${j}` })) })) };
+  const count = (n) => 1 + n.children.reduce((s, c) => s + count(c), 0);
+  assert.equal(count(core.parseMindmap(wide, 'r')), 60);
+  assert.equal(core.parseMindmap({ label: 'only root' }, 'T'), null);
+  const n = net({ provider: answerWith(deep) });
+  const res = await call('mindmap', { n, extra: { title: 'المحاضرة 3', files: [{ id: FILE, from: 1, to: 2 }] } });
+  assert.equal(res.status, 200);
+  const out = await res.json(); assert.equal(out.tree.label, 'دارات');
+  assert.equal(n.calls.find((c) => c.url.endsWith('/rpc/ai_reserve')).body.p_coin_kind, 'generate');
+  assert.ok(!n.calls.some((c) => /\/rest\/v1\/mind_maps/.test(c.url)));
+  assert.equal((await call('mindmap', { extra: { title: '' } })).status, 400);
+});
+
+await test('14H mind map layout: columns by depth, a leaf per row, a parent in the middle of its children, folding hides branches, Arabic mirrored; relabel copies', async () => {
+  const ml = await import('../../product/student/assistant/mindLayout.ts');
+  assert.deepEqual(ml.wrap('قانون أوم للدارات الكهربائية البسيطة جدا جدا في الحياة اليومية', 18).length <= 3, true);
+  assert.deepEqual(ml.wrap('', 18), ['']);
+  const tree = { label: 'دارات', children: [{ label: 'أوم', children: [{ label: 'V=IR', children: [] }, { label: 'مثال', children: [] }] }, { label: 'كيرشوف', children: [] }] };
+  const L = ml.layout(tree, new Set(), false);
+  assert.equal(L.nodes.length, 5); assert.equal(L.links.length, 4);
+  const at = (p) => L.nodes.find((n) => n.path === p);
+  assert.ok(at('0.0').x > at('0').x + at('0').w && at('0.0.0').x > at('0.0').x + at('0.0').w, 'columns go outward');
+  const mid = (n) => n.y + n.h / 2;
+  assert.ok(Math.abs(mid(at('0.0')) - (mid(at('0.0.0')) + mid(at('0.0.1'))) / 2) < 0.01, 'parent centred on its children');
+  assert.ok(at('0.0.1').y >= at('0.0.0').y + at('0.0.0').h, 'leaves do not overlap');
+  assert.equal(at('0.1').branch, 1); assert.equal(at('0.0.0').branch, 0);
+  const F = ml.layout(tree, new Set(['0.0']), false);
+  assert.equal(F.nodes.length, 3); assert.equal(F.nodes.find((n) => n.path === '0.0').folded, true);
+  const R = ml.layout(tree, new Set(), true);
+  assert.ok(R.nodes.find((n) => n.path === '0').x > R.nodes.find((n) => n.path === '0.0').x, 'Arabic: the root on the right');
+  const t2 = ml.relabel(tree, '0.0.1', 'مثال محلول');
+  assert.equal(t2.children[0].children[1].label, 'مثال محلول'); assert.equal(tree.children[0].children[1].label, 'مثال');
 });
 
 const failed = results.filter(([, ok]) => !ok).length;

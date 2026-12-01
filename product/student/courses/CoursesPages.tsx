@@ -10,6 +10,9 @@ import { formatNumber } from '../../../src/lib/format';
 import { PageHeader } from '../../../src/features/app/common';
 import { AskBar, courseAsk, firstFile } from '../assistant/AskBar';
 import { GuidePanel } from '../assistant/Guide';
+import { MindMapPanel } from '../assistant/MindMap';
+import { Notebook } from '../notebook/Notebook';
+import { UniLinks } from '../notebook/UniLinks';
 import { useAssistantVisible } from '../assistant/visibility';
 import { RoutedTabs } from '../../../src/features/app/RoutedTabs';
 import { appHref } from '../../../src/features/app/nav';
@@ -155,7 +158,7 @@ function CoursesList({ data }: { data: AcademicData }) {
 
 // ------------------------------------------------------------------ detail
 
-const TABS = ['overview', 'notes', 'lectures', 'tasks', 'exams', 'files', 'grades', 'review', 'guide'] as const;
+const TABS = ['overview', 'notes', 'notebook', 'lectures', 'tasks', 'exams', 'files', 'grades', 'review', 'guide'] as const;
 // Phase 3B-1: lectures are live; Phase 3B-2: tasks and exams are live; Phase 5A: grades are live.
 const PLANNED: Record<string, string> = {};
 
@@ -250,15 +253,18 @@ function CourseDetail({ id, tab, data }: { id: string; tab?: string; data: Acade
   }
   const archive = (on: boolean) => act(() => updateCourse(c.id, { archivedAt: on ? new Date().toISOString() : null }), t(on ? `${P}.toast.archived` : `${P}.toast.unarchived`));
   const content: Record<(typeof TABS)[number], ReactNode> = {
-    overview: <><AskBar items={courseAsk(t, c.name, appHref('courses', c.id, 'guide'), firstFile(data.files, data.fileLinks, 'course', c.id), c.id)} /><Overview c={c} data={data} /></>,
+    overview: <><AskBar items={courseAsk(t, c.name, appHref('courses', c.id, 'guide'), firstFile(data.files, data.fileLinks, 'course', c.id), c.id)} /><Overview c={c} data={data} />
+      <div className="st-mt"><UniLinks courses={data.courses} courseId={c.id} title={t('product.student.links.courseTitle')} /></div></>,
     notes: <NotesTab c={c} />,
+    // batch 3: the course's notebook pages
+    notebook: <Notebook data={data} courseId={c.id} />,
     lectures: <LecturesTab c={c} data={data} />,
     tasks: <div data-testid="course-tasks"><TaskList data={data} courseId={c.id} /></div>,
     exams: <div data-testid="course-exams"><ExamList data={data} courseId={c.id} /></div>,
     files: <LinkedFiles data={data} kind="course" targetId={c.id} />, grades: <CourseGrades c={c} data={data} />,
     review: <CourseReview courseId={c.id} data={data} />,
     // 14C: the course's study guide (the assistant builds it from the course's files)
-    guide: <GuidePanel data={data} courseId={c.id} />,
+    guide: <div className="st-stack"><GuidePanel data={data} courseId={c.id} /><MindMapPanel data={data} courseId={c.id} /></div>,
   };
   for (const k of Object.keys(PLANNED) as Array<keyof typeof content>) {
     content[k] = <PlannedNotice title={t(`${P}.detail.plannedTitle`, { n: PLANNED[k] })} description={t(`${P}.detail.planned.${k}`)} />;

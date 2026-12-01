@@ -23,6 +23,7 @@ import { parseLadder } from './reviews';
 import { itemOf, planBody, type AiPlanItem } from './aiPlan';
 import { useAssistantVisible } from '../assistant/visibility';
 import { chatError } from '../assistant/model';
+import { Rate } from '../assistant/Rate';
 
 const FACTORS = [100, 125, 150, 200, 250, 300];
 
@@ -192,7 +193,7 @@ function WeekDraft({ data, week, onClose }: { data: AcademicData; week: Range; o
   const [busy, setBusy] = useState(false);
   // 14I: the assistant's arrangement of the week (null = the rule-based draft)
   const aiOn = useAssistantVisible() === true;
-  const [ai, setAi] = useState<{ items: AiPlanItem[]; advice: string } | null>(null);
+  const [ai, setAi] = useState<{ items: AiPlanItem[]; advice: string; id: string } | null>(null);
   const [aiNote, setAiNote] = useState('');
   const [aiBusy, setAiBusy] = useState(false);
   const [aiErr, setAiErr] = useState<string | null>(null);
@@ -227,7 +228,7 @@ function WeekDraft({ data, week, onClose }: { data: AcademicData; week: Range; o
     try {
       const body = planBody({ draft, today, to: week.to, timeZone: settings.timeZone, note: aiNote, courses: data.courses, lectures: data.lectures, exams: data.exams, tasks: data.tasks, label: name });
       const r = await aiPlan({ ...body, lang: settings.language === 'en' ? 'en' : 'ar' }, ctrl.signal);
-      setAi(r);
+      setAi({ ...r, id: `plan-${Date.now().toString(36)}` });
       setPicked(Object.fromEntries(r.items.map((a, i) => [aiKey(i), { on: true, day: a.day }])));
     } catch (e) { setAiErr(e instanceof AiError ? e.code : 'failed'); } finally { setAiBusy(false); stopper.current = null; }
   };
@@ -290,6 +291,7 @@ function WeekDraft({ data, week, onClose }: { data: AcademicData; week: Range; o
                 <p className="st-small st-muted">{t(`${W}.ai.cost`)}</p>
                 {aiErr && <p className="ui-field__error" role="alert" data-testid="ai-plan-error" data-code={aiErr}>{aiErr === 'failed' ? t(`${W}.ai.failed`) : aiErr === 'provider_format' ? t(`${W}.ai.format`) : t(`product.student.assistant.chat.errors.${chatError(aiErr)}`)}</p>}
                 {ai?.advice && <p className="pw-ai__advice" data-testid="ai-plan-advice">{ai.advice}</p>}
+                {ai && <Rate feature="plan" target={ai.id} />}
               </div>
             )}
             {ai ? (

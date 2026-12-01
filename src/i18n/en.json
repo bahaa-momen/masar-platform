@@ -2254,7 +2254,8 @@
             "files": "Files",
             "grades": "Grades",
             "review": "Review",
-            "guide": "📘 Guide"
+            "guide": "📘 Guide",
+            "notebook": "📒 Notebook"
           },
           "info": "Course details",
           "semester": "Semester",
@@ -4351,7 +4352,8 @@
           "courses": "By course",
           "favorites": "Favourites",
           "public": "Public library",
-          "saved": "Saved from public"
+          "saved": "Saved from public",
+          "notebook": "📒 Notebook"
         },
         "linkCount": "linked to {n}",
         "search": {
@@ -5584,7 +5586,20 @@
           "deep": "Deep explanation (Sonnet)",
           "deepCost": "Deep explanation (Sonnet) · by cost, up to {n} coins",
           "tierBig": "📘 An explanation question: charged at its real cost (up to {n} coins)",
-          "tierSmall": "💬 A small question: from your daily allowance"
+          "tierSmall": "💬 A small question: from your daily allowance",
+          "level": {
+            "label": "Explanation level",
+            "simple": "Simple",
+            "normal": "Normal",
+            "advanced": "Advanced"
+          },
+          "bilingual": "English + translation",
+          "bilingualHint": "The explanation in English (the course language), each paragraph followed by its Arabic translation",
+          "notes": "Use my notes",
+          "notesN": "My notes ({n})",
+          "notesEmpty": "Your notebook is empty.",
+          "notesOpen": "Open the notebook",
+          "notesHint": "Pick up to {n} pages of your notebook for the assistant to read with your question. This makes the question larger, so it costs coins."
         },
         "tabs": {
           "label": "Assistant sections",
@@ -5884,6 +5899,60 @@
             "exam": "E.g. \"focus on chapter 3\" or \"like the professor's exams\". Up to 300 characters.",
             "guide": "E.g. \"focus on the laws and examples\" or \"explain simply\". Up to 300 characters."
           }
+        },
+        "rate": {
+          "question": "Was this helpful?",
+          "up": "Helpful",
+          "down": "Not helpful",
+          "why": "What was wrong? (optional)",
+          "thanks": "Thanks, your rating was saved.",
+          "failed": "The rating could not be saved.",
+          "reason": {
+            "wrong": "Has a mistake",
+            "unclear": "Unclear",
+            "long": "Too long",
+            "short": "Too short",
+            "other": "Something else"
+          }
+        },
+        "mind": {
+          "title": "🧠 Mind map",
+          "list": "Maps",
+          "defaultTitle": "Map of {name}",
+          "saved": "The map was drawn and saved.",
+          "deleted": "The map was deleted.",
+          "failed": "Could not save. Try again.",
+          "meta": "Drawn {date}",
+          "new": "New map",
+          "delete": "Delete",
+          "desc": "The assistant draws the main ideas and their branches from the lecture's files and notes, as a map you can fold, unfold and save as a picture.",
+          "titleLabel": "Map title",
+          "sources": "Files (up to {n})",
+          "noFiles": "No linked files yet.",
+          "useNotes": "Use the lecture notes",
+          "cost": "Charged in coins at the real cost (usually 100–300 coins).",
+          "build": "Draw the map",
+          "cancel": "Cancel",
+          "drawing": "The assistant is drawing the map…",
+          "pickSource": "Pick a file or the notes first.",
+          "noSource": "No source: link a file or write notes for the lecture.",
+          "deleteTitle": "Delete the map?",
+          "deleteDesc": "This map is deleted from your account for good.",
+          "tools": "Map tools",
+          "zoomMin": "Smallest size",
+          "zoomMax": "Largest size",
+          "zoomOut": "Zoom out",
+          "zoomIn": "Zoom in",
+          "unfold": "Open all",
+          "fold": "Fold branches",
+          "png": "Save picture",
+          "canvas": "The mind map",
+          "nodeLabel": "Text of the chosen branch",
+          "nodeEmpty": "Write some text",
+          "rename": "Change text",
+          "renamed": "The text was changed.",
+          "howTo": "Click a branch to fold or open it and edit its text.",
+          "pngFailed": "The picture could not be saved in this browser."
         }
       },
       "weekly": {
@@ -6311,6 +6380,106 @@
             "q": "Who sees my data?",
             "a": "Your study content is yours alone; the team does not see it.\nYou can export all your data or request account deletion from “Settings” → “My data and privacy”."
           }
+        }
+      },
+      "notebook": {
+        "title": "📒 Notebook",
+        "openAll": "Whole notebook",
+        "offline": "You are reading the copy of your notebook kept on this device. Editing needs a connection.",
+        "offlineWrite": "Editing needs a connection",
+        "loading": "Loading the notebook…",
+        "loadFailed": "The notebook could not be loaded.",
+        "pages": "Notebook pages",
+        "new": "New page",
+        "search": "Search the notebook",
+        "course": "Course",
+        "allCourses": "All courses",
+        "noHits": "No page has these words.",
+        "empty": "No pages yet. Write your first page: headings, points, equations and pictures.",
+        "pinned": "Pinned",
+        "updated": "Edited {date}",
+        "edit": "Edit",
+        "pin": "Pin",
+        "unpin": "Unpin",
+        "delete": "Delete",
+        "pick": "Pick a page from the list.",
+        "deleteTitle": "Delete the page?",
+        "deleteDesc": "The page is deleted for good. Its pictures stay in your library.",
+        "cancel": "Cancel",
+        "imageGone": "The picture is no longer in your library.",
+        "titleRequired": "Write a title for the page.",
+        "saved": "The page was saved.",
+        "deleted": "The page was deleted.",
+        "imageType": "The picture must be PNG, JPG, WebP or GIF.",
+        "imageBig": "The picture is larger than 8 MB.",
+        "folder": "Notebook pictures",
+        "titleLabel": "Page title",
+        "noCourse": "No course",
+        "lecture": "Lecture",
+        "courseFirst": "Pick the course first",
+        "noLecture": "No lecture",
+        "tools": "Writing tools",
+        "tool": {
+          "h": "Heading",
+          "list": "Bullets",
+          "num": "Numbers",
+          "bold": "Bold",
+          "math": "Inline equation",
+          "block": "Equation on its own line",
+          "quote": "Quote",
+          "image": "Picture"
+        },
+        "toolIcon": {
+          "h": "H",
+          "list": "•",
+          "num": "1.",
+          "bold": "B",
+          "math": "∑",
+          "block": "∫",
+          "quote": "❝"
+        },
+        "uploading": "Uploading the picture…",
+        "write": "Write",
+        "preview": "Preview",
+        "body": "The page",
+        "mdHint": "Heading: ## · points: - · bold: **text** · equation: $V=IR$ or between $$ and $$ on their own lines. Pictures go to your library and count in your space.",
+        "save": "Save the page"
+      },
+      "links": {
+        "title": "🔗 My university links",
+        "courseTitle": "🔗 Course links",
+        "general": "General links",
+        "loading": "Loading…",
+        "empty": "Add your university links: the portal, mail, Moodle, teachers' pages… all in one place.",
+        "emptyCourse": "No links for this course yet (Moodle, the course group, the teacher's page…).",
+        "add": "Add a link",
+        "edit": "Edit",
+        "delete": "Delete",
+        "editTitle": "Edit the link",
+        "addTitle": "New link",
+        "cancel": "Cancel",
+        "save": "Save",
+        "name": "Name",
+        "url": "Link",
+        "kind": "Kind",
+        "course": "Course",
+        "kinds": {
+          "portal": "University portal",
+          "email": "Mail",
+          "lms": "Learning platform (Moodle…)",
+          "drive": "Files / drive",
+          "meet": "Meeting room",
+          "teacher": "Teacher's page",
+          "other": "Other"
+        },
+        "deleteTitle": "Delete the link?",
+        "deleteDesc": "The link “{name}” is removed from your list.",
+        "saved": "The link was saved.",
+        "deleted": "The link was deleted.",
+        "v": {
+          "required": "This field is required",
+          "tooLong": "Too long",
+          "bad": "Write a valid link starting with https://"
         }
       }
     },
@@ -6915,7 +7084,11 @@
           "weekly_plans": "Weekly plans",
           "trash_batches": "Deleted batches",
           "trash_rows": "Copies of deleted items",
-          "reviews": "Her public review"
+          "reviews": "Her public review",
+          "mind_maps": "Mind maps",
+          "notebook_pages": "Notebook pages",
+          "uni_links": "University links",
+          "ai_feedback": "Assistant ratings"
         },
         "groups": {
           "study": "Studies",
@@ -7418,6 +7591,33 @@
           "paid": "Paid this month"
         },
         "spendNote": "\"Paid this month\" = approved payments in the month (plan or pack). Sorted by highest cost."
+      },
+      "aiFeedback": {
+        "title": "Assistant ratings (👍 / 👎)",
+        "desc": "Numbers only: how often students rated each feature, and the reasons picked with 👎. No student and no text is shown.",
+        "period": "Period",
+        "days": "Last {n} days",
+        "loading": "Loading…",
+        "error": "The numbers could not be loaded.",
+        "empty": "No ratings in this period.",
+        "feature": "Feature",
+        "up": "👍 Helpful",
+        "down": "👎 Not helpful",
+        "share": "Satisfaction",
+        "reasons": "👎 reasons",
+        "none": "—",
+        "features": {
+          "chat": "Chat",
+          "guide": "Study guide",
+          "exam": "Mock exam",
+          "grade": "Answer marking",
+          "photo": "From the camera",
+          "plan": "Week arrangement",
+          "mindmap": "Mind map",
+          "summary": "Summary",
+          "cards": "Cards",
+          "questions": "Questions"
+        }
       }
     },
     "mfa": {
