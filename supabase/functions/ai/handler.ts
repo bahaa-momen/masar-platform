@@ -3,6 +3,7 @@ import {
   readAnswer, readGenerate, estimateMicros, serverKeys, serviceHeaders, sourceText, statusOf, testRequest,
   type Content, type Doc, feedStream, isImage, isPdf, newStream, toBase64, visibleText,
   LAB_MODELS, costFor, readLab, cleanAnswer, MODEL_BIG, chatTier, type CoinKind, GUIDE, guideRequest, readGuide,
+  EXAM, examRequest, parseExam, readExam, gradeRequest, parseGrade, readGrade, photoRequest, readPhoto, parseTimetable, parseSyllabus,
 } from './core.ts';
 import { slicePdf, type PdfLib } from './pdf.ts';
 
@@ -59,7 +60,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   const asHer = { apikey: k.anon, Authorization: auth };
 
   if (op === 'health') return json(200, { configured: k.ai.length > 0 && k.service.length > 0, model: MODEL });
-  if (op !== 'test' && op !== 'generate' && op !== 'chat' && op !== 'lab' && op !== 'guide') return fail('invalid:op');
+  if (op !== 'test' && op !== 'generate' && op !== 'chat' && op !== 'lab' && op !== 'guide' && op !== 'exam' && op !== 'grade' && op !== 'photo') return fail('invalid:op');
   if (!k.ai || !k.service) return fail('not_configured');
 
   /** Reserve with her token (her limits, consent and subscription apply); the id, or an error Response. */
@@ -189,8 +190,10 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
           await settle(id, st.output > 0, input, st.output, st.output > 0 ? cost : 0);
           send({ t: 'error', error: st.error === 'timeout' ? 'provider_timeout' : 'provider' });
         } else {
-          await settle(id, true, input, st.output, cost);
-          send({ t: 'done', ...(await finish(st.text, cost, st.stop === 'max_tokens' || st.error !== null)) });
+          const result = await finish(st.text, cost, st.stop === 'max_tokens' || st.error !== null);
+          // 14D: an answer that cannot be used (finish says error) gives her coins back; its real cost is still counted
+          await settle(id, !('error' in result), input, st.output, cost);
+          send('error' in result ? { t: 'error', error: result.error } : { t: 'done', ...result });
         }
         ctrl.close();
       },
@@ -242,8 +245,121 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     return pipe(id, request, async (out, cost, truncated) => ({ title: gi.title, body: cleanAnswer(out), sources, truncated, cost_micros: cost, model: MODEL_BIG }));
   }
 
+  /**
+   * 14D — her files (as they are, ≤ maxPages together) and lectures' notes as material: the documents,
+   * the text of files the PDF library cannot read, and the sources list. An error Response when one is not hers.
+   */
+  async function material(files: Array<{ id: string; from: number | null; to: number | null }>, lectureIds: string[], maxPages: number):
+    Promise<{ docs: Doc[]; text: string; pages: number; sources: Array<Record<string, unknown>> } | Response> {
+    const docs: Doc[] = []; const sources: Array<Record<string, unknown>> = [];
+    let text = ''; let pages = 0;
+    for (const f of files) {
+      const d = await fileDoc(f.id, f.from, f.to);
+      if (d instanceof Response) return d;
+      if ('doc' in d) {
+        docs.push(d.doc);
+        if (d.doc.kind === 'pdf') { pages += d.doc.to - d.doc.from + 1; sources.push({ kind: 'file', id: f.id, name: d.doc.name, from: d.doc.from, to: d.doc.to }); }
+        else { pages += 1; sources.push({ kind: 'file', id: f.id, name: d.doc.name }); }
+      } else {
+        const t = await get(`file_texts?select=pages,status&file_id=eq.${f.id}`);
+        if (!t) return fail('server');
+        if (!t[0] || t[0].status !== 'ok' || !Array.isArray(t[0].pages)) continue;
+        const st = sourceText(t[0].pages as string[], f.from, f.to);
+        if (!st.text.trim()) continue;
+        text += `\n[[file "${d.name}"]]\n${st.text}`;
+        sources.push({ kind: 'file', id: f.id, name: d.name, from: st.from, to: st.to });
+      }
+    }
+    if (pages > maxPages) return fail('invalid:tooLong', { max_pages: maxPages, pages });
+    if (lectureIds.length) {
+      const l = await get(`lectures?select=id,title,notes&id=in.(${lectureIds.join(',')})`);
+      if (!l) return fail('server');
+      if (l.length !== lectureIds.length) return fail('not_found');
+      for (const r of l) {
+        const notes = String(r.notes ?? '').trim();
+        if (notes) { text += `\n[[lecture notes "${String(r.title ?? '')}"]]\n${notes}`; sources.push({ kind: 'lecture', id: String(r.id), name: String(r.title ?? '') }); }
+      }
+    }
+    if (!docs.length && !text.trim()) return fail('invalid:noText');
+    if (text.length > MAX_SOURCE_CHARS) return fail('invalid:tooLong', { max_chars: MAX_SOURCE_CHARS, chars: text.length });
+    return { docs, text, pages, sources };
+  }
+
+  /** 14D — a mock exam (Sonnet, the coins of cards/questions), streamed: the questions go back to her browser; she sits it there. */
+  async function exam(): Promise<Response> {
+    const x = readExam(body);
+    if (!x) return fail('invalid:request');
+    const m = await material(x.files, x.lectureIds, EXAM.maxPages);
+    if (m instanceof Response) return m;
+    const request = examRequest(x, m.docs, m.text, MODEL_BIG);
+    const id = await reserve('generate', estimateMicros(request, m.pages ? { kind: 'pdf', name: '', base64: '', from: 1, to: m.pages } : null), MODEL_BIG, 'generate');
+    if (id instanceof Response) return id;
+    // streamed so a long exam is not cut by a timeout; her browser counts the questions as they come
+    return pipe(id, request, async (out, cost, truncated) => {
+      const questions = parseExam(jsonOf(out), x);
+      return questions.length
+        ? { title: x.title, difficulty: x.difficulty, questions, sources: m.sources, truncated, cost_micros: cost, model: MODEL_BIG }
+        : { error: 'provider_format' };
+    });
+  }
+
+  /** 14D (P-4 a) — her written answers marked against the model answers (Sonnet, the coins of a chat): an estimate. */
+  async function grade(): Promise<Response> {
+    const x = readGrade(body);
+    if (!x) return fail('invalid:request');
+    const r = await callAi('chat', gradeRequest(x, MODEL_BIG), null, 'chat');
+    if (r instanceof Response) return r;
+    const g = parseGrade(jsonOf(r.text), x.items);
+    if (!g.marks.length) return fail('provider_format');
+    return json(200, { ...g, cost_micros: r.cost, model: MODEL_BIG });
+  }
+
+  /**
+   * 14E / 14F — a picture taken now (or one of her files): a question explained step by step, a board
+   * turned into notes (both streamed, the coins of a chat), or a timetable / syllabus read into a preview
+   * (JSON; nothing is added here — her browser shows it and she approves each item, P-6 a).
+   */
+  async function photo(): Promise<Response> {
+    const x = readPhoto(body);
+    if (!x) return fail('invalid:request');
+    let doc: Doc | null = null; let text = '';
+    if (x.image) doc = { kind: 'image', name: 'photo', base64: x.image.base64, mediaType: x.image.mediaType };
+    else if (x.file) {
+      const d = await fileDoc(x.file.id, x.file.from, x.file.to);
+      if (d instanceof Response) return d;
+      if ('doc' in d) doc = d.doc;
+      else {
+        const t = await get(`file_texts?select=pages,status&file_id=eq.${x.file.id}`);
+        if (!t) return fail('server');
+        if (!t[0] || t[0].status !== 'ok' || !Array.isArray(t[0].pages)) return fail('invalid:noText');
+        text = sourceText(t[0].pages as string[], x.file.from, x.file.to).text;
+        if (!text.trim()) return fail('invalid:noText');
+      }
+    }
+    const request = photoRequest(x, doc, text, MODEL_BIG);
+    if (x.mode === 'question' || x.mode === 'board') {
+      const id = await reserve('chat', estimateMicros(request, doc), MODEL_BIG, 'chat');
+      if (id instanceof Response) return id;
+      return pipe(id, request, async (out, cost, truncated) => ({ mode: x.mode, body: cleanAnswer(out), truncated, cost_micros: cost, model: MODEL_BIG }));
+    }
+    const r = await callAi('chat', request, doc, 'chat');
+    if (r instanceof Response) return r;
+    const o = jsonOf(r.text);
+    if (x.mode === 'timetable') {
+      const t = parseTimetable(o);
+      if (!t.entries.length) return fail('provider_format', { unclear: t.unclear });
+      return json(200, { mode: x.mode, ...t, cost_micros: r.cost, model: MODEL_BIG });
+    }
+    const sy = parseSyllabus(o);
+    if (!sy.course.name && !sy.exams.length && !sy.deadlines.length && !sy.grading.length) return fail('provider_format', { unclear: sy.unclear });
+    return json(200, { mode: x.mode, syllabus: sy, cost_micros: r.cost, model: MODEL_BIG });
+  }
+
   if (op === 'chat') return chat();
   if (op === 'guide') return guide();
+  if (op === 'exam') return exam();
+  if (op === 'grade') return grade();
+  if (op === 'photo') return photo();
 
   // ---------------------------------------------------------------- generate (9C)
   const g = readGenerate(body);

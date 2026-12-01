@@ -127,6 +127,8 @@ jobs:
         run: node tests/product/unit-filetext.mjs
       - name: Unit tests (9B AI function and assistant rules)
         run: node tests/product/unit-ai.mjs
+      - name: Unit tests (14D mock exam, 14E/14F timetable and syllabus previews)
+        run: node tests/product/unit-exam.mjs
       - name: Unit tests (12C the owner's read-only view of a student's pages)
         run: node tests/product/unit-viewas.mjs
       - name: Unit tests (13E the client error log)

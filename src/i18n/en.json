@@ -5569,7 +5569,9 @@
         "tabs": {
           "label": "Assistant sections",
           "chat": "💬 Conversation",
-          "make": "🃏 Cards, questions and summaries"
+          "make": "🃏 Cards, questions and summaries",
+          "exam": "🎯 Mock exam",
+          "camera": "📷 From the camera"
         },
         "study": {
           "front": "Front",
@@ -5627,7 +5629,10 @@
             "splitTask": "Split my task “{title}” ({due}) into small steps, and suggest each step as a task with a date before it is due.",
             "courseSummary": "Summarise the course “{name}” for me: what we covered so far, what comes next, and what to focus on.",
             "reviewToday": "What should I review today? Order my priorities from my cards, lectures and coming exams."
-          }
+          },
+          "mockExam": "Mock exam",
+          "syllabus": "Syllabus from a photo",
+          "timetablePhoto": "Timetable from a photo"
         },
         "guide": {
           "title": "📘 Study guide",
@@ -5663,6 +5668,165 @@
           "empty": "A title and a text are needed.",
           "deleteTitle": "Delete the guide?",
           "deleteDesc": "This guide is removed from your account. Your files and lectures are not touched."
+        },
+        "exam": {
+          "title": "🎯 Mock exam",
+          "desc": "A full exam from your lectures and files, at the difficulty you pick, timed if you want. Instant marking; written answers are marked by the assistant as an estimate; then a report of your strengths and weaknesses.",
+          "new": "New exam",
+          "loading": "Loading…",
+          "none": "No mock exams yet.",
+          "notSat": "Not taken",
+          "report": "Report",
+          "sit": "Take it",
+          "delete": "Delete",
+          "cancel": "Cancel",
+          "failed": "Could not save. Try again.",
+          "deleted": "Exam deleted.",
+          "deleteTitle": "Delete the exam?",
+          "deleteDesc": "This exam and its result are deleted from your account. Questions you kept in the question bank stay.",
+          "course": "Course",
+          "titleLabel": "Exam title",
+          "defaultTitle": "Mock exam — {name}",
+          "sources": "Questions from? (up to {files} files and {lectures} lectures with notes)",
+          "noSource": "No files or lecture notes in this course yet. Link a file to the course from the library, or write lecture notes.",
+          "levelLabel": "Difficulty",
+          "level": {
+            "easy": "Easy",
+            "medium": "Medium",
+            "hard": "Hard"
+          },
+          "kindsLabel": "Question kinds",
+          "kind": {
+            "mcq": "Multiple choice",
+            "true_false": "True or false",
+            "short": "Short answer",
+            "essay": "Essay",
+            "problem": "Calculation problem"
+          },
+          "count": "Number of questions (5–25)",
+          "duration": "Time",
+          "minutes": "{n} minutes",
+          "noLimit": "No limit",
+          "cost": "Written by the assistant's deep mode (Sonnet) for the coins of «cards or questions»; marking written answers costs the coins of «explanation».",
+          "writing": "Writing the exam… ({n} of {total} questions)",
+          "stop": "Stop",
+          "build": "Write the exam",
+          "err": {
+            "pickSource": "Pick at least one file or lecture.",
+            "pickKind": "Pick at least one question kind.",
+            "count": "Between 5 and 25 questions."
+          },
+          "ready": "{n} questions, {points} marks in total.",
+          "timed": "{n} minutes, starting when you press «Start»; the exam is handed in automatically when time is up.",
+          "untimed": "No time limit.",
+          "start": "Start",
+          "back": "Back",
+          "answered": "Answered {n} of {total}",
+          "points": "{n} marks",
+          "true": "True",
+          "false": "False",
+          "yourAnswer": "Your answer",
+          "tryAgain": "Your answers are saved — try handing in again.",
+          "marking": "The assistant is marking your written answers…",
+          "handIn": "Hand in",
+          "later": "Continue later",
+          "confirmTitle": "Hand in the exam?",
+          "confirmDesc": "{n} questions have no answer and count as zero.",
+          "keepGoing": "Keep going",
+          "percent": "{n}%",
+          "estimate": "Marks for written answers are the assistant's estimate and may differ from your teacher's.",
+          "weak": "Needs review",
+          "strong": "Your strengths",
+          "advice": "The assistant's advice",
+          "keep": "Keep my mistakes in the question bank ({n})",
+          "keptBtn": "Kept in the question bank",
+          "kept": "{n} questions kept in the question bank — they show in weak topics and the review plan.",
+          "another": "Another exam",
+          "verdict": {
+            "correct": "Correct",
+            "partial": "Partial",
+            "wrong": "Wrong"
+          },
+          "page": "p. {n}",
+          "yours": "Your answer:",
+          "blank": "(no answer)",
+          "right": "Correct answer:",
+          "feedback": "The assistant's note:"
+        },
+        "camera": {
+          "title": "📷 From the camera",
+          "modeLabel": "What are you photographing?",
+          "mode": {
+            "question": "❓ A question",
+            "board": "🧑‍🏫 A board or page",
+            "timetable": "🗓️ My timetable",
+            "syllabus": "📑 A syllabus"
+          },
+          "hint": {
+            "question": "Photograph a question or problem and the assistant explains the solution step by step.",
+            "board": "Photograph the board or a page of notes and the assistant turns it into organised notes you can keep in your course.",
+            "timetable": "Photograph your university timetable (or pick its file) and the assistant reads it. You see it first and choose what is added.",
+            "syllabus": "Photograph the course syllabus or pick its file: it extracts the exams, deadlines and grading. You see it first and choose what is added."
+          },
+          "take": "📸 Take a photo",
+          "gallery": "🖼️ From gallery",
+          "orFile": "Or pick a file from your library",
+          "noFile": "— no file —",
+          "previewAlt": "The chosen picture",
+          "note": "Note for the assistant (optional)",
+          "noteHint": "E.g. only the second question, or the course name.",
+          "cost": "Read by the assistant's deep mode (Sonnet) for the coins of «explanation». The picture is not stored.",
+          "stop": "Stop",
+          "working": "The assistant is reading the picture…",
+          "go": {
+            "question": "Explain the solution",
+            "board": "Turn into notes",
+            "timetable": "Read the timetable",
+            "syllabus": "Read the syllabus"
+          },
+          "err": {
+            "pick": "Take a photo or pick a file first.",
+            "image": "Could not open the picture. Try another one.",
+            "failed": "That did not work. Try again."
+          },
+          "unclear": "The assistant could not read: {text}",
+          "copy": "Copy",
+          "copied": "Copied.",
+          "copyFailed": "Could not copy.",
+          "keepIn": "Keep in course",
+          "keep": "Keep as study guide",
+          "keptBtn": "Kept",
+          "kept": "Notes kept in the course's study guides.",
+          "keepFailed": "Could not save.",
+          "notesTitle": "Notes from the board",
+          "photoSource": "Photo",
+          "sep": ", ",
+          "tt": {
+            "title": "The assistant read {n} sessions — choose what to add",
+            "noSemester": "No current semester. Add one from «Courses» first.",
+            "exists": "Already there",
+            "newCourse": "New course",
+            "clash": "Overlaps a session",
+            "fresh": "New courses will be created in the current semester: {names}",
+            "lectures": "The semester's lectures are created from today, as when you add a slot by hand.",
+            "add": "Add {n} sessions",
+            "added": "Sessions added to your timetable."
+          },
+          "sy": {
+            "title": "Syllabus: {name}",
+            "course": "For which course?",
+            "info": "Complete the course details: {what}",
+            "grading": "Grading",
+            "addParts": "Add the grading to the GPA calculator",
+            "hasParts": "This course already has a grading breakdown; it is not changed.",
+            "weights": "The weights do not add up to 100%, so it is not added. Edit it by hand on the course page.",
+            "exams": "Exams",
+            "deadlines": "Deadlines",
+            "noDate": "No date",
+            "topics": "Topics ({n})",
+            "add": "Add selected ({n})",
+            "added": "The selected items from the syllabus were added."
+          }
         }
       },
       "weekly": {
@@ -6630,6 +6794,7 @@
           "ai_messages": "Ai messages",
           "ai_summaries": "Ai summaries",
           "study_guides": "Study guides",
+          "mock_exams": "Mock exams",
           "attempt_answers": "Attempt answers",
           "calendar_events": "Calendar events",
           "card_reviews": "Card reviews",

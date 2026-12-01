@@ -17,7 +17,7 @@ export const GROUPS: ReadonlyArray<{ id: string; tables: readonly string[] }> = 
   { id: 'grades', tables: ['grading_systems', 'grade_components', 'course_results', 'gpa_targets', 'grade_scenarios'] },
   { id: 'library', tables: ['library_folders', 'files', 'file_links', 'file_texts', 'public_library_saves'] },
   { id: 'review', tables: ['flashcard_decks', 'flashcards', 'card_reviews', 'practice_questions', 'practice_attempts', 'attempt_answers'] },
-  { id: 'assistant', tables: ['ai_conversations', 'ai_messages', 'ai_summaries', 'study_guides'] },
+  { id: 'assistant', tables: ['ai_conversations', 'ai_messages', 'ai_summaries', 'study_guides', 'mock_exams'] },
   { id: 'settings', tables: ['focus_settings', 'insight_settings', 'insight_responses', 'notification_settings', 'notification_states', 'personal_space', 'review_settings', 'reviews'] },
   // Phase 13A: what she deleted, for 7 days (the copies of the deleted rows are inside trash_rows)
   { id: 'bin', tables: ['trash_batches', 'trash_rows'] },

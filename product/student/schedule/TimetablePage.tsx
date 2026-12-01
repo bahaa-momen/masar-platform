@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { HelpLink } from '../help/HelpPage';
+import { AskBar, cameraHref } from '../assistant/AskBar';
 import type { ChangeEvent, CSSProperties } from 'react';
 import { useApp } from '../../../src/i18n/I18nProvider';
 import { Badge, Button, Modal, RadioGroup, Segmented, Select } from '../../../src/components/ui';
@@ -186,6 +187,8 @@ export function TimetablePage({ data }: { data: AcademicData }) {
   return (
     <>
       {header}
+      {/* 14E: the timetable from a photo (a preview she approves) */}
+      <AskBar testid="tt-askbar" items={[{ key: 'photo', icon: '📷', label: t('product.student.assistant.bar.timetablePhoto'), href: cameraHref('timetable') }]} />
       <div className="st-filters">
         <Select name="tt-semester" label={t(`${T}.semester`)} value={semesterId} onChange={(e: ChangeEvent<HTMLSelectElement>) => setSemesterId(e.target.value)}
           options={data.semesters.map((s) => ({ value: s.id, label: s.isCurrent ? t('product.student.courses.filters.currentMark', { name: s.name }) : s.name }))} />

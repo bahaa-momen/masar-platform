@@ -8,10 +8,10 @@ const t = (name, fn) => { fn(); n += 1; console.log(`PASS  ${name}`); };
 const ar = JSON.parse(fs.readFileSync('src/i18n/ar.json', 'utf8')).product.admin.exceptional;
 const en = JSON.parse(fs.readFileSync('src/i18n/en.json', 'utf8')).product.admin.exceptional;
 
-t('every academic table of the schema is in exactly one section (49, P-17; 13A bin + 13B reviews + 14C guides)', () => {
+t('every academic table of the schema is in exactly one section (50, P-17; 13A bin + 13B reviews + 14C guides + 14D mock exams)', () => {
   const all = a.GROUPS.flatMap((g) => g.tables);
-  assert.equal(all.length, 49);
-  assert.equal(new Set(all).size, 49);
+  assert.equal(all.length, 50);
+  assert.equal(new Set(all).size, 50);
   // every table created with an `owner` column in the migrations is known here
   const sql = fs.readdirSync('supabase/migrations').map((f) => fs.readFileSync(`supabase/migrations/${f}`, 'utf8')).join('\n');
   const made = [...sql.matchAll(/create table (?:if not exists )?public\.(\w+) \(([\s\S]*?)\n\);/g)]

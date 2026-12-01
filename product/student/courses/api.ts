@@ -1762,6 +1762,111 @@ export async function streamGuide(p: { title: string; lang: 'ar' | 'en'; lecture
   return { title: String(d.title ?? p.title), body: String(d.body ?? ''), sources: toGuide({ sources: d.sources } as Row).sources, truncated: d.truncated === true, model: d.model == null ? null : String(d.model) };
 }
 
+// ------------------------------------------------------------------ 14D: the mock exam
+
+export type ExamQKind = 'mcq' | 'true_false' | 'short' | 'essay' | 'problem';
+export type Difficulty = 'easy' | 'medium' | 'hard';
+export interface ExamQ { kind: ExamQKind; prompt: string; options: string[]; correct: number | null; answer: string; explanation: string; topic: string; points: number; page: number | null }
+/** Her answer to one question: the option (mcq/true_false) or what she wrote. */
+export interface ExamAnswer { chosen: number | null; response: string }
+/** A written answer's mark (P-4 a: an estimate by the assistant) or her own for an objective one. */
+export interface ExamMark { score: number; verdict: 'correct' | 'partial' | 'wrong'; feedback: string }
+export interface MockExam {
+  id: string; courseId: string | null; title: string; difficulty: Difficulty; durationMinutes: number | null; questions: ExamQ[];
+  answers: Record<string, ExamAnswer>; marks: { items?: Record<string, ExamMark>; advice?: string }; sources: StudyGuide['sources'];
+  score: number | null; maxScore: number | null; model: string | null; startedAt: string | null; finishedAt: string | null; createdAt: string;
+}
+const MOCK_COLS = 'id,course_id,title,difficulty,duration_minutes,questions,answers,marks,sources,score,max_score,model,started_at,finished_at,created_at';
+const KINDS: ExamQKind[] = ['mcq', 'true_false', 'short', 'essay', 'problem'];
+export const toExamQ = (r: Row): ExamQ => ({
+  kind: KINDS.includes(r.kind as ExamQKind) ? r.kind as ExamQKind : 'short', prompt: String(r.prompt ?? ''), options: Array.isArray(r.options) ? (r.options as unknown[]).map(String) : [],
+  correct: r.correct == null ? null : Number(r.correct), answer: String(r.answer ?? ''), explanation: String(r.explanation ?? ''), topic: String(r.topic ?? ''),
+  points: Number.isFinite(Number(r.points)) && Number(r.points) > 0 ? Number(r.points) : 1, page: r.page == null ? null : Number(r.page),
+});
+const toMockExam = (r: Row): MockExam => ({
+  id: String(r.id), courseId: strOrNull(r.course_id), title: String(r.title ?? ''), difficulty: r.difficulty === 'easy' || r.difficulty === 'hard' ? r.difficulty : 'medium',
+  durationMinutes: r.duration_minutes == null ? null : Number(r.duration_minutes), questions: Array.isArray(r.questions) ? (r.questions as Row[]).map(toExamQ) : [],
+  answers: (r.answers && typeof r.answers === 'object' ? r.answers : {}) as MockExam['answers'], marks: (r.marks && typeof r.marks === 'object' ? r.marks : {}) as MockExam['marks'],
+  sources: toGuide({ sources: r.sources } as Row).sources, score: r.score == null ? null : Number(r.score), maxScore: r.max_score == null ? null : Number(r.max_score),
+  model: strOrNull(r.model), startedAt: strOrNull(r.started_at), finishedAt: strOrNull(r.finished_at), createdAt: String(r.created_at),
+});
+export async function loadMockExams(courseId?: string): Promise<MockExam[]> {
+  let q = browserClient().from('mock_exams').select(MOCK_COLS).order('created_at', { ascending: false }).limit(100);
+  if (courseId) q = q.eq('course_id', courseId);
+  return ((await run(q)) as unknown as Row[]).map(toMockExam);
+}
+export async function saveMockExam(e: { courseId: string | null; title: string; difficulty: Difficulty; durationMinutes: number | null; questions: ExamQ[]; sources: StudyGuide['sources']; model: string | null }): Promise<MockExam> {
+  return toMockExam(await run(browserClient().from('mock_exams').insert({ course_id: e.courseId, title: e.title.trim().slice(0, 200), difficulty: e.difficulty, duration_minutes: e.durationMinutes, questions: e.questions, sources: e.sources, model: e.model }).select(MOCK_COLS).single()) as unknown as Row);
+}
+export async function updateMockExam(id: string, p: { answers?: MockExam['answers']; marks?: MockExam['marks']; score?: number | null; maxScore?: number | null; startedAt?: string | null; finishedAt?: string | null }): Promise<void> {
+  const patch: Row = {};
+  if (p.answers !== undefined) patch.answers = p.answers;
+  if (p.marks !== undefined) patch.marks = p.marks;
+  if (p.score !== undefined) patch.score = p.score;
+  if (p.maxScore !== undefined) patch.max_score = p.maxScore;
+  if (p.startedAt !== undefined) patch.started_at = p.startedAt;
+  if (p.finishedAt !== undefined) patch.finished_at = p.finishedAt;
+  one(await run(browserClient().from('mock_exams').update(patch).eq('id', id).select('id')) as Row[]);
+}
+export async function deleteMockExam(id: string): Promise<void> {
+  one(await run(browserClient().from('mock_exams').delete().eq('id', id).select('id')) as Row[]);
+}
+const aiToken = async (): Promise<string> => { try { return (await browserClient().auth.getSession()).data.session?.access_token ?? ''; } catch { return ''; } };
+/** 14D: an exam written by the assistant (Sonnet, coins of cards/questions); onCount gets the number of questions written so far. Nothing saved until saveMockExam. */
+export async function streamExam(p: { title: string; lang: 'ar' | 'en'; difficulty: Difficulty; count: number; kinds: ExamQKind[]; lectureIds: string[]; files: Array<{ id: string; from: number | null; to: number | null }> },
+  onCount: (n: number) => void, signal?: AbortSignal): Promise<{ questions: ExamQ[]; sources: StudyGuide['sources']; truncated: boolean; model: string | null }> {
+  const res = await postFunction('ai', { op: 'exam', title: p.title, lang: p.lang, difficulty: p.difficulty, count: p.count, kinds: p.kinds, lecture_ids: p.lectureIds, files: p.files }, await aiToken(), signal);
+  if (!res) throw new AiError(signal?.aborted ? 'stopped' : 'unreachable');
+  let written = '';
+  const d = await readStream(res, (x) => { written += x; onCount((written.match(/"prompt"\s*:/g) ?? []).length); }, signal);
+  const questions = Array.isArray(d.questions) ? (d.questions as Row[]).map(toExamQ) : [];
+  if (!questions.length) throw new AiError('provider_format');
+  return { questions, sources: toGuide({ sources: d.sources } as Row).sources, truncated: d.truncated === true, model: d.model == null ? null : String(d.model) };
+}
+/** 14D (P-4 a): her written answers marked by the assistant (an estimate) + advice. */
+export async function gradeAnswers(p: { lang: 'ar' | 'en'; items: Array<{ kind: 'short' | 'essay' | 'problem'; prompt: string; answer: string; points: number; response: string }>; topics: Array<{ topic: string; right: number; total: number }> }, signal?: AbortSignal):
+  Promise<{ marks: Array<{ n: number } & ExamMark>; advice: string }> {
+  const res = await postFunction('ai', { op: 'grade', lang: p.lang, items: p.items, topics: p.topics }, await aiToken(), signal);
+  if (!res) throw new AiError(signal?.aborted ? 'stopped' : 'unreachable');
+  let b: Row = {};
+  try { b = await res.json() as Row; } catch { /* not JSON */ }
+  if (!res.ok) throw new AiError(typeof b.error === 'string' ? b.error : 'unreachable', b);
+  const marks = Array.isArray(b.marks) ? (b.marks as Row[]).map((m) => ({ n: Number(m.n), score: Number(m.score), verdict: (m.verdict === 'correct' || m.verdict === 'partial' ? m.verdict : 'wrong') as ExamMark['verdict'], feedback: String(m.feedback ?? '') })) : [];
+  return { marks, advice: String(b.advice ?? '') };
+}
+
+// ------------------------------------------------------------------ 14E / 14F: from the camera, the syllabus
+
+export type PhotoMode = 'question' | 'board' | 'timetable' | 'syllabus';
+export type PhotoSource = { image: { type: 'image/jpeg' | 'image/png' | 'image/webp'; base64: string } } | { file: { id: string; from: number | null; to: number | null } };
+export interface ReadSession { course: string; code: string; weekday: number; start: string; end: string; room: string; instructor: string; kind: 'lecture' | 'lab' | 'tutorial' }
+export interface ReadSyllabus {
+  course: { name: string; code: string; instructor: string; credits: number | null };
+  grading: Array<{ name: string; weight: number }>;
+  exams: Array<{ title: string; kind: 'quiz' | 'midterm' | 'final' | 'practical' | 'other'; date: string | null; time: string | null; weight: number | null }>;
+  deadlines: Array<{ title: string; due: string | null; weight: number | null }>;
+  topics: string[]; unclear: string;
+}
+/** 14E: a question explained step by step, or a board turned into notes — written as it comes (Sonnet, coins of a chat). */
+export async function streamPhoto(p: { mode: 'question' | 'board'; lang: 'ar' | 'en'; note: string } & PhotoSource, onDelta: (piece: string) => void, signal?: AbortSignal): Promise<{ body: string; truncated: boolean }> {
+  const res = await postFunction('ai', { op: 'photo', ...p }, await aiToken(), signal);
+  if (!res) throw new AiError(signal?.aborted ? 'stopped' : 'unreachable');
+  const d = await readStream(res, onDelta, signal);
+  return { body: String(d.body ?? ''), truncated: d.truncated === true };
+}
+/** 14E / 14F: a timetable or a syllabus read into a preview (nothing added: she approves each item, P-6 a). */
+export async function readPhoto(p: { mode: 'timetable'; lang: 'ar' | 'en'; note: string } & PhotoSource, signal?: AbortSignal): Promise<{ entries: ReadSession[]; unclear: string }>;
+export async function readPhoto(p: { mode: 'syllabus'; lang: 'ar' | 'en'; note: string } & PhotoSource, signal?: AbortSignal): Promise<ReadSyllabus>;
+export async function readPhoto(p: { mode: 'timetable' | 'syllabus'; lang: 'ar' | 'en'; note: string } & PhotoSource, signal?: AbortSignal): Promise<{ entries: ReadSession[]; unclear: string } | ReadSyllabus> {
+  const res = await postFunction('ai', { op: 'photo', ...p }, await aiToken(), signal);
+  if (!res) throw new AiError(signal?.aborted ? 'stopped' : 'unreachable');
+  let b: Row = {};
+  try { b = await res.json() as Row; } catch { /* not JSON */ }
+  if (!res.ok) throw new AiError(typeof b.error === 'string' ? b.error : 'unreachable', b);
+  if (p.mode === 'timetable') return { entries: Array.isArray(b.entries) ? b.entries as ReadSession[] : [], unclear: String(b.unclear ?? '') };
+  return b.syllabus as ReadSyllabus;
+}
+
 // ------------------------------------------------------------------ Phase 6C: the public library
 
 const PUBLIC_COLS = 'id,title,description,university,specialization,course_name,course_code,tags,author,file_name,mime_type,size_bytes,storage_path,status,created_at,updated_at,published_at';
