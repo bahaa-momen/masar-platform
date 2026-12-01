@@ -5343,7 +5343,11 @@
             "month": "You reached this month's limit. The assistant stops until {date}; all your data and what you created stay.",
             "day": "You reached today's limit. The assistant returns on {date}.",
             "budget": "The assistant is paused for every student this month: the platform's budget is used up. It returns on {date} or when the admin raises it."
-          }
+          },
+          "small": "Small questions today",
+          "smallOf": "{used} of {total}",
+          "smallFree": "On the free plan: small questions about your timetable, tasks and exams only, renewed every day.",
+          "smallPaid": "Small questions are free up to this number a day, then one coin each. Explanations, files and exams use coins."
         },
         "features": {
           "title": "Assistant features",
@@ -5412,8 +5416,9 @@
             "pages": "Enter two valid page numbers within the file (from ≤ to).",
             "other": "Couldn't make the draft.",
             "ai_plan": "Your current plan does not include the assistant. Ask for the \"With the assistant\" plan on \"My subscription\".",
-            "ai_free": "You used this month's free assistant uses. They renew on the 1st, or upgrade from “My subscription”.",
-            "ai_coins": "Not enough coins for this. Buy coins from the “Assistant coins” card, or ask a small question for free."
+            "ai_free": "Explanations, files, guides, mock exams and the camera are for paid plans. On the free plan you can ask small questions about your timetable, tasks and exams. Upgrade from «My subscription».",
+            "ai_coins": "Not enough coins for this. Buy coins from the “Assistant coins” card, or ask a small question for free.",
+            "ai_small": "You have used today's small questions. They renew tomorrow, or upgrade from «My subscription»."
           },
           "draftBadge": "Draft",
           "draftNote": "Nothing is saved yet. Edit what you like, untick what you don't want, then save.",
@@ -5535,9 +5540,10 @@
             "loadMessages": "Could not load this conversation.",
             "other": "Could not send the question.",
             "ai_plan": "Your current plan does not include the assistant. Ask for the \"With the assistant\" plan on \"My subscription\".",
-            "ai_free": "You used this month's free assistant uses. They renew on the 1st, or upgrade from “My subscription”.",
+            "ai_free": "Explanations, files, guides, mock exams and the camera are for paid plans. On the free plan you can ask small questions about your timetable, tasks and exams. Upgrade from «My subscription».",
             "stopped": "You stopped the answer.",
-            "ai_coins": "Not enough coins for this. Buy coins from the “Assistant coins” card, or ask a small question for free."
+            "ai_coins": "Not enough coins for this. Buy coins from the “Assistant coins” card, or ask a small question for free.",
+            "ai_small": "You have used today's small questions. They renew tomorrow, or upgrade from «My subscription»."
           },
           "stop": "Stop",
           "stopped": "You stopped the answer before it finished — not saved.",
@@ -5827,6 +5833,13 @@
             "add": "Add selected ({n})",
             "added": "The selected items from the syllabus were added."
           }
+        },
+        "locked": {
+          "title": "🔒 For paid plans",
+          "make": "Making cards, questions and summaries from your files is in «MADAR Plus» and «MADAR Pro».",
+          "exam": "The mock exam with marking and a report is in «MADAR Plus» and «MADAR Pro».",
+          "camera": "Photographing questions, the board, your timetable and syllabus is in «MADAR Plus» and «MADAR Pro».",
+          "note": "On the free plan you keep small questions in «Chat» about your timetable, tasks and exams."
         }
       },
       "weekly": {
@@ -7264,11 +7277,14 @@
         "loadError": "Could not load the coin settings.",
         "pricesTitle": "Coins per operation",
         "kind": {
-          "chat": "An explanation or a question about a file",
-          "generate": "Cards or questions",
-          "summary": "A summary or a guide"
+          "chat": "Explanation or a question about a file",
+          "generate": "Cards, questions or a summary",
+          "summary": "Study guide",
+          "photo": "A photo (question, board, timetable, syllabus)",
+          "exam": "Mock exam (marking at the explanation price)",
+          "small": "A small question past the daily limit"
         },
-        "lightNote": "Small questions (“what do I have today?”) cost no coins.",
+        "lightNote": "One coin ≈ one cent of our cost. Coins are a student's only limit: what she has, she can spend. The platform's monthly budget (assistant settings) stays as the last safety.",
         "plansTitle": "Monthly coins of each plan",
         "noAi": "no assistant",
         "plansNote": "A plan without the assistant does not use its coins. The free plan keeps its number of uses.",
@@ -7313,7 +7329,11 @@
         "student": "Coins: {month} left of the month ({allowance}) + {extra} extra · spent this month {spent}.",
         "grant": "Give coins",
         "granted": "Coins added.",
-        "reason": "Reason (recorded)"
+        "reason": "Reason (recorded)",
+        "smallTitle": "Small questions a day",
+        "smallFree": "Free plan",
+        "smallPaid": "Paid plans",
+        "smallNote": "«What do I have today?» questions on the small model. Free up to this number a day; then a subscriber pays the «small question past the limit» price, and a free student stops. 0 = none."
       }
     },
     "mfa": {
@@ -8185,10 +8205,12 @@
         "resets": "The month’s coins start again on {date}",
         "pricesLabel": "Prices",
         "price": {
-          "chat": "An explanation or a question about a file: {n} coins",
-          "generate": "Cards or questions: {n} coins",
-          "summary": "A summary or a guide: {n} coins",
-          "light": "Small questions (“what do I have today?”): free"
+          "chat": "Explanation or a question about a file: {n} coins",
+          "generate": "Cards, questions or a summary: {n} coins",
+          "summary": "Study guide: {n} coins",
+          "light": "Small questions («what do I have today?»): free up to the daily limit",
+          "photo": "A photo (question, board, timetable, syllabus): {n} coins",
+          "exam": "Mock exam: {n} coins"
         },
         "buy": "Buy coins",
         "packsTitle": "Choose a coin pack",

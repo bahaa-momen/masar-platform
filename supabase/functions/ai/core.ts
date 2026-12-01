@@ -9,7 +9,8 @@ export const MODEL = 'claude-haiku-5-5';
 /** 14A (P-1, the owner 2026-11-30): Sonnet 5.5 for explanations, files, exams and guides. */
 export const MODEL_BIG = 'claude-sonnet-5-5';
 /** 14A (P-2): the operation kinds that cost coins (prices are the owner's, in platform_settings.coin_prices). */
-export type CoinKind = 'chat' | 'generate' | 'summary';
+/** 14A-2: the price keys (owner's list; 'small' is charged by the database itself past the day's free small questions). */
+export type CoinKind = 'chat' | 'generate' | 'summary' | 'exam' | 'photo';
 /**
  * 14A (P-1): which model answers a chat turn. Sonnet for anything with a file, any explanation, problem,
  * example or "simpler"; Haiku only for the small questions about her own records ("what do I have today?",
@@ -98,7 +99,7 @@ export function corsHeaders(origin: string | null): Record<string, string> {
 /** HTTP status for an error code the database or the handler raises. */
 export function statusOf(code: string): number {
   if (code === 'auth') return 401;
-  if (code === 'ai:month' || code === 'ai:day' || code === 'ai:budget' || code === 'ai:free' || code === 'ai:coins') return 429;
+  if (code === 'ai:month' || code === 'ai:day' || code === 'ai:budget' || code === 'ai:free' || code === 'ai:coins' || code === 'ai:small') return 429;
   if (code === 'ai:off' || code === 'ai:plan' || code === 'ai:consent' || code === 'ai:readonly' || code === 'forbidden' || code === 'mfa_required') return 403;
   if (code === 'not_configured') return 503;
   if (code === 'provider' || code === 'provider_timeout' || code === 'provider_format') return 502;
@@ -108,7 +109,7 @@ export function statusOf(code: string): number {
 }
 
 /** The known error codes only: anything else from the database becomes 'server' (no internal text leaks). */
-const KNOWN = /^(ai:(off|plan|consent|readonly|month|day|budget|free|coins)|forbidden|mfa_required|invalid:[A-Za-z]+|not_found)$/;
+const KNOWN = /^(ai:(off|plan|consent|readonly|month|day|budget|free|coins|small)|forbidden|mfa_required|invalid:[A-Za-z]+|not_found)$/;
 export function pgCode(body: unknown): string {
   const m = typeof body === 'object' && body !== null ? String((body as { message?: unknown }).message ?? '') : '';
   return KNOWN.test(m) ? m : 'server';

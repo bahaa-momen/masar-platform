@@ -47,9 +47,7 @@ export function CoinsCard({ coins, onChanged }: { coins: MyCoins | null; onChang
         <p className="st-small st-muted">{t(`${K}.split`, { month: n(coins.monthLeft), allowance: n(coins.allowance), extra: n(coins.extra) })}
           {coins.resetsAt && ` · ${t(`${K}.resets`, { date: formatDate(new Date(coins.resetsAt), fmt) })}`}</p>
         <ul className="as-coins__prices" aria-label={t(`${K}.pricesLabel`)}>
-          <li>{t(`${K}.price.chat`, { n: n(coins.prices.chat) })}</li>
-          <li>{t(`${K}.price.generate`, { n: n(coins.prices.generate) })}</li>
-          <li>{t(`${K}.price.summary`, { n: n(coins.prices.summary) })}</li>
+          {(['chat', 'generate', 'photo', 'exam', 'summary'] as const).map((k) => <li key={k}>{t(`${K}.price.${k}`, { n: n(coins.prices[k]) })}</li>)}
           <li>{t(`${K}.price.light`)}</li>
         </ul>
         <PayStatus req={req} onChanged={() => { readReq(); onChanged(); }} />

@@ -11,7 +11,9 @@ create temp table t14a (k text primary key, u uuid, j jsonb);
 grant all on t14a to authenticated, service_role;
 
 reset role;
-select tests.ok((select coin_prices = '{"chat": 4, "generate": 6, "summary": 8}'::jsonb from public.platform_settings where id = 1), '14A: default prices chat 4, cards/questions 6, summary 8');
+select tests.ok((select coin_prices = '{"chat": 10, "generate": 10, "photo": 5, "exam": 20, "summary": 30, "small": 1}'::jsonb from public.platform_settings where id = 1), '14A-2: the prices are the owner''s list (chat 10, cards/questions 10, photo 5, exam 20, guide 30, small 1)');
+-- the mechanics below were written with the 14A prices: set them for this test (restored at the end)
+update public.platform_settings set coin_prices = '{"chat": 4, "generate": 6, "summary": 8}'::jsonb where id = 1;
 select tests.ok(not has_table_privilege('authenticated', 'public.coin_ledger', 'select') and not has_table_privilege('authenticated', 'public.coin_ledger', 'insert'), '14A: the ledger is closed to the app');
 
 -- a student on a paid plan with the assistant and 10 coins a month
@@ -98,13 +100,13 @@ update public.subscriptions set expires_at = now() + interval '30 days' where st
 select tests.login('owner', 'aal2');
 set role authenticated;
 select tests.throws($$select public.admin_coins_settings_set('{"chat": -1}'::jsonb, '{}'::jsonb)$$, 'invalid:prices', '14A: a price is 0–1000');
-select tests.throws($$select public.admin_coins_settings_set('{"exam": 3}'::jsonb, '{}'::jsonb)$$, 'invalid:prices', '14A: only known kinds');
+select tests.throws($$select public.admin_coins_settings_set('{"poem": 3}'::jsonb, '{}'::jsonb)$$, 'invalid:prices', '14A: only known kinds');
 select tests.throws(format('select public.admin_coins_settings_set(%L::jsonb, %L::jsonb)', '{"chat": 5}', json_build_object(gen_random_uuid()::text, 5)), 'invalid:plans', '14A: only existing plans');
 select public.admin_coins_settings_set('{"chat": 5, "generate": 7, "summary": 9}'::jsonb, jsonb_build_object((select u from t14a where k = 'plan')::text, 200));
 insert into t14a (k, j) values ('costs', public.admin_ai_costs());
 insert into t14a (k, j) values ('stu', public.admin_student_coins(tests.id('samiCO')));
 reset role;
-select tests.ok((select coin_prices = '{"chat": 5, "generate": 7, "summary": 9}'::jsonb from public.platform_settings where id = 1)
+select tests.ok((select coin_prices = '{"chat": 5, "generate": 7, "summary": 9, "exam": 0, "photo": 0, "small": 0}'::jsonb from public.platform_settings where id = 1)
   and (select ai_coins_month from public.plans where id = (select u from t14a where k = 'plan')) = 200, '14A: the owner sets prices and a plan''s coins');
 select tests.ok(exists (select 1 from public.audit_log where action = 'settings.coins'), '14A: the settings change is audited');
 select tests.ok((select jsonb_typeof(j -> 'tiers') = 'array' and jsonb_array_length(j -> 'models') >= 1 and (j -> 'tiers' -> 0 ->> 'micros') is not null from t14a where k = 'costs'), '14A: the cost card: tiers and models, numbers only');
@@ -123,5 +125,5 @@ select tests.login('samiCO');
 set role authenticated;
 select tests.ok(public.ai_reserve('chat', 1000, 'claude-haiku-5-5') > 0, '14A: the 3-argument reserve still works');
 reset role;
-update public.platform_settings set ai_enabled = false, ai_monthly_cents = 100, ai_budget_cents = 3000, coin_prices = '{"chat": 4, "generate": 6, "summary": 8}'::jsonb where id = 1;
+update public.platform_settings set ai_enabled = false, ai_monthly_cents = 100, ai_budget_cents = 3000, coin_prices = '{"chat": 10, "generate": 10, "photo": 5, "exam": 20, "summary": 30, "small": 1}'::jsonb where id = 1;
 select tests.ok((select 1) = 1, '14A: done');

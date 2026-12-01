@@ -1505,6 +1505,8 @@ export interface AiStatus {
   monthUsed: number; monthCap: number; dayUsed: number; dayCap: number; monthResetsAt: string; dayResetsAt: string;
   /** 13L: on the free plan, a number of uses a month (counted by the database). */
   free?: boolean; freeUsed?: number | null; freeLimit?: number | null;
+  /** 14A-2: heavy work allowed (a paid plan with the assistant); small questions of today and their limit. */
+  heavy?: boolean; smallUsed?: number; smallLimit?: number;
 }
 export async function loadAiStatus(): Promise<AiStatus> {
   const r = await run(browserClient().rpc('my_ai_status')) as unknown as Row;
@@ -1513,6 +1515,7 @@ export async function loadAiStatus(): Promise<AiStatus> {
     monthUsed: Number(r.month_used_micros ?? 0), monthCap: Number(r.month_cap_micros ?? 0), dayUsed: Number(r.day_used_micros ?? 0), dayCap: Number(r.day_cap_micros ?? 0),
     monthResetsAt: String(r.month_resets_at), dayResetsAt: String(r.day_resets_at),
     free: r.free === true, freeUsed: r.free_used == null ? null : Number(r.free_used), freeLimit: r.free_limit == null ? null : Number(r.free_limit),
+    heavy: r.heavy === undefined ? r.free !== true : r.heavy === true, smallUsed: Number(r.small_used ?? 0), smallLimit: Number(r.small_limit ?? 0),
   };
 }
 export async function setAiConsent(on: boolean): Promise<void> {

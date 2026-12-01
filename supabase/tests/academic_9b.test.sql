@@ -14,9 +14,10 @@ select tests.ok((select not ai_enabled and ai_monthly_cents = 75 and ai_budget_c
 
 select tests.login('dana');
 set role authenticated;
-select tests.ok((select (s->>'enabled')::boolean = false and (s->>'consented')::boolean = false and (s->>'month_cap_micros')::bigint = 750000
-  and (s->>'day_cap_micros')::bigint = 150000 and (s->>'month_used_micros')::bigint = 0 and (s->>'can_use')::boolean from (select public.my_ai_status() s) x),
-  'status 9B: Dana sees off, no consent, 0.75 $ a month and a fifth of it a day, nothing used');
+-- 14A-2 (P-9): no per-student dollar limit any more (the caps read 0); the coins and the small-question day limit decide
+select tests.ok((select (s->>'enabled')::boolean = false and (s->>'consented')::boolean = false and (s->>'month_cap_micros')::bigint = 0
+  and (s->>'day_cap_micros')::bigint = 0 and (s->>'month_used_micros')::bigint = 0 and (s->>'can_use')::boolean from (select public.my_ai_status() s) x),
+  'status 9B (14A-2): Dana sees off, no consent, no dollar limit, nothing used');
 select tests.throws($$select public.ai_reserve('chat', 1000, 'claude-haiku-5-5')$$, 'ai:off', 'reserve 9B: refused while the assistant is off');
 reset role;
 
@@ -82,7 +83,7 @@ reset role;
 select tests.login('dana');
 set role authenticated;
 insert into r9b select public.ai_reserve('generate', 149000, 'claude-haiku-5-5');
-select tests.throws($$select public.ai_reserve('chat', 1000, 'claude-haiku-5-5')$$, 'ai:day', 'limit 9B: over a fifth of the month in one day');
+select tests.ok((select public.ai_reserve('chat', 1000, 'claude-haiku-5-5')) > 0, 'limit 9B (14A-2): no daily dollar limit for a student any more');
 reset role;
 -- earlier this month (moved to the first minute of the month) still counts for the month
 update public.ai_usage set created_at = private.ai_month_start() where user_id = tests.id('dana');
@@ -90,7 +91,7 @@ insert into public.ai_usage (user_id, kind, model, status, reserved_micros, cost
   values (tests.id('dana'), 'chat', 'claude-haiku-5-5', 'done', 0, 600000, private.ai_month_start());
 select tests.login('dana');
 set role authenticated;
-select tests.throws($$select public.ai_reserve('chat', 100000, 'claude-haiku-5-5')$$, 'ai:month', 'limit 9B: over her monthly limit');
+select tests.ok((select public.ai_reserve('chat', 100000, 'claude-haiku-5-5')) > 0, 'limit 9B (14A-2): no monthly dollar limit for a student any more');
 reset role;
 -- last month's use does not count
 update public.ai_usage set created_at = private.ai_month_start() - interval '1 hour' where user_id = tests.id('dana');
@@ -109,8 +110,8 @@ reset role;
 select tests.ok(exists (select 1 from public.audit_log where action = 'student.ai_cap' and target_id = tests.id('dana')::text), 'audit 9B: her own limit is in the audit log');
 select tests.login('dana');
 set role authenticated;
-select tests.ok((public.my_ai_status()->>'month_cap_micros')::bigint = 50000, 'override 9B: she sees her own limit');
-select tests.throws($$select public.ai_reserve('chat', 60000, 'claude-haiku-5-5')$$, 'ai:month', 'override 9B: and it applies');
+select tests.ok((public.my_ai_status()->>'month_cap_micros')::bigint = 0, 'override 9B (14A-2): her own dollar limit is kept but no longer shown');
+select tests.ok((select public.ai_reserve('chat', 60000, 'claude-haiku-5-5')) > 0, 'override 9B (14A-2): nor applied (the coins decide)');
 reset role;
 select tests.login('owner', 'aal2');
 set role authenticated;

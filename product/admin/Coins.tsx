@@ -8,7 +8,7 @@ import { useProductAuth } from '../auth/ProductAuth';
 import { formatMoney } from '../pricing/money';
 import {
   deleteCoinPack, grantCoins, loadAiCosts, loadCoinSettings, loadStudentCoins, saveCoinPack, saveCoinSettings,
-  type AiCosts, type CoinPack, type CoinSettings, type StudentCoins,
+  type AiCosts, type CoinPack, type CoinSettings, type StudentCoins, COIN_KINDS,
 } from '../pricing/api';
 
 /**
@@ -23,7 +23,7 @@ import {
  * Texts: product.admin.coins.*
  */
 const K = 'product.admin.coins';
-const KINDS = ['chat', 'generate', 'summary'] as const;
+const KINDS = COIN_KINDS;
 const usd = (micros: number) => `$${(micros / 1e6).toFixed(micros < 100000 ? 4 : 2)}`;
 const intIn = (v: string, lo: number, hi: number): number | null => (/^\d{1,6}$/.test(v.trim()) && Number(v) >= lo && Number(v) <= hi ? Number(v) : null);
 
@@ -37,6 +37,7 @@ export function CoinsAdminCard() {
   const [failed, setFailed] = useState(false);
   const [prices, setPrices] = useState<Record<string, string>>({});
   const [plans, setPlans] = useState<Record<string, string>>({});
+  const [small, setSmall] = useState<{ free: string; paid: string }>({ free: '', paid: '' });
   const [busy, setBusy] = useState(false);
   const [bad, setBad] = useState<string | null>(null);
   const [edit, setEdit] = useState<{ id: string | null; nameAr: string; nameEn: string; coins: string; price: string; enabled: boolean; sort: string } | null>(null);
@@ -46,6 +47,7 @@ export function CoinsAdminCard() {
       setS(x); setFailed(false);
       setPrices(Object.fromEntries(KINDS.map((k) => [k, String(x.prices[k])])));
       setPlans(Object.fromEntries(x.plans.map((p) => [p.id, String(p.coins)])));
+      setSmall({ free: String(x.smallFree), paid: String(x.smallPaid) });
     } catch { setFailed(true); }
   }, [client]);
   useEffect(() => { void read(); }, [read]);
@@ -54,8 +56,10 @@ export function CoinsAdminCard() {
     for (const k of KINDS) { const v = intIn(prices[k] ?? '', 0, 1000); if (v === null) { setBad(`price-${k}`); return; } pr[k] = v; }
     const pl: Record<string, number> = {};
     for (const p of s?.plans ?? []) { const v = intIn(plans[p.id] ?? '', 0, 100000); if (v === null) { setBad(`plan-${p.id}`); return; } pl[p.id] = v; }
+    const sf = intIn(small.free, 0, 200); if (sf === null) { setBad('small-free'); return; }
+    const sp = intIn(small.paid, 0, 1000); if (sp === null) { setBad('small-paid'); return; }
     setBad(null); setBusy(true);
-    try { await saveCoinSettings(client, pr as CoinSettings['prices'], pl); toast.show(t(`${K}.saved`), 'success'); await read(); reset(); }
+    try { await saveCoinSettings(client, pr as CoinSettings['prices'], pl, { free: sf, paid: sp }); toast.show(t(`${K}.saved`), 'success'); await read(); reset(); }
     catch { toast.show(t(`${K}.failed`), 'error'); }
     setBusy(false);
   };
@@ -88,6 +92,15 @@ export function CoinsAdminCard() {
             ))}
           </div>
           <p className="ad-small ad-muted">{t(`${K}.lightNote`)}</p>
+          {/* 14A-2 (P-11): small questions a day — free / paid; past the limit a paid student pays the "small" price */}
+          <h3 className="ad-ai-subtitle">{t(`${K}.smallTitle`)}</h3>
+          <div className="ad-coins-grid">
+            <TextField name="coin-small-free" inputMode="numeric" dir="ltr" label={t(`${K}.smallFree`)} value={small.free} error={bad === 'small-free' ? t(`${K}.range`, { lo: 0, hi: 200 }) : undefined}
+              onChange={(e: ChangeEvent<HTMLInputElement>) => { const v = e.currentTarget.value; setSmall((x) => ({ ...x, free: v })); }} data-testid="coins-small-free" />
+            <TextField name="coin-small-paid" inputMode="numeric" dir="ltr" label={t(`${K}.smallPaid`)} value={small.paid} error={bad === 'small-paid' ? t(`${K}.range`, { lo: 0, hi: 1000 }) : undefined}
+              onChange={(e: ChangeEvent<HTMLInputElement>) => { const v = e.currentTarget.value; setSmall((x) => ({ ...x, paid: v })); }} data-testid="coins-small-paid" />
+          </div>
+          <p className="ad-small ad-muted">{t(`${K}.smallNote`)}</p>
           <h3 className="ad-ai-subtitle">{t(`${K}.plansTitle`)}</h3>
           <div className="ad-coins-grid">
             {s.plans.map((p) => (

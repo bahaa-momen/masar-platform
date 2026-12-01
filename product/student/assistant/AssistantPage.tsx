@@ -4,7 +4,7 @@ import { Button, Card, Progress, useToast } from '../../../src/components/ui';
 import { ErrorState, Skeleton } from '../../../src/components/states';
 import { PageHeader } from '../../../src/features/app/common';
 import { appHref } from '../../../src/features/app/nav';
-import { formatDate, formatNumber, formatPercent } from '../../../src/lib/format';
+import { formatDate, formatNumber } from '../../../src/lib/format';
 import { aiConfigured, loadAiStatus, setAiConsent, type AiStatus } from '../courses/api';
 import { assistantState, type AssistantState } from './model';
 import { GenerateCard, type GenPreset } from './Generate';
@@ -127,16 +127,18 @@ export function ProductAssistant({ rest = [] }: { rest?: string[] }) {
             ))}
           </div>
           <div role="tabpanel" id="as-panel-chat" aria-labelledby="as-tab-chat" hidden={tab !== 'chat'}>
-            <ChatCard onUsed={() => { void refresh(); }} ask={ask} coinPrice={coins && !coins.free ? coins.prices.chat : null} onMake={(m) => { setPreset({ key: Date.now(), what: m.what, kind: 'file', fileId: m.fileId, from: m.from, to: m.to }); setTab('make'); }} />
+            <ChatCard onUsed={() => { void refresh(); }} ask={ask} coinPrice={coins && !coins.free ? coins.prices.chat : null} smallOnly={load.st.free === true} onMake={(m) => { setPreset({ key: Date.now(), what: m.what, kind: 'file', fileId: m.fileId, from: m.from, to: m.to }); setTab('make'); }} />
           </div>
           <div role="tabpanel" id="as-panel-make" aria-labelledby="as-tab-make" hidden={tab !== 'make'}>
-            <GenerateCard onUsed={() => { void refresh(); }} preset={preset} onAsk={(text) => { setAsk({ key: Date.now(), text }); setTab('chat'); }} />
+            {load.st.free === true ? <Locked what="make" /> : <GenerateCard onUsed={() => { void refresh(); }} preset={preset} onAsk={(text) => { setAsk({ key: Date.now(), text }); setTab('chat'); }} />}
           </div>
           <div role="tabpanel" id="as-panel-exam" aria-labelledby="as-tab-exam" hidden={tab !== 'exam'}>
-            {tab === 'exam' && <ExamCard key={examCourse ?? '-'} onUsed={() => { void refresh(); }} courseId={examCourse} />}
+            {tab === 'exam' && load.st.free === true && <Locked what="exam" />}
+            {tab === 'exam' && load.st.free !== true && <ExamCard key={examCourse ?? '-'} onUsed={() => { void refresh(); }} courseId={examCourse} />}
           </div>
           <div role="tabpanel" id="as-panel-camera" aria-labelledby="as-tab-camera" hidden={tab !== 'camera'}>
-            {tab === 'camera' && <CameraCard key={camMode ?? '-'} onUsed={() => { void refresh(); }} mode={camMode} />}
+            {tab === 'camera' && load.st.free === true && <Locked what="camera" />}
+            {tab === 'camera' && load.st.free !== true && <CameraCard key={camMode ?? '-'} onUsed={() => { void refresh(); }} mode={camMode} />}
           </div>
           <CoinsCard coins={coins} onChanged={reloadCoins} />
           <Usage st={load.st} busy={busy} onWithdraw={() => { void consent(false); }} />
@@ -161,26 +163,30 @@ export function ProductAssistant({ rest = [] }: { rest?: string[] }) {
   );
 }
 
+/** 14A-2 (P-11): the small questions of today (the coins card shows the rest); the platform budget's stop. */
 function Usage({ st, busy, onWithdraw }: { st: AiStatus; busy: boolean; onWithdraw: () => void }) {
   const { t, fmt } = useApp();
-  const pct = (used: number, cap: number) => (cap > 0 ? Math.min(1, used / cap) : 1);
-  const month = pct(st.monthUsed, st.monthCap);
-  const day = pct(st.dayUsed, st.dayCap);
-  const when = (iso: string) => formatDate(new Date(iso), fmt, 'long');
-  const stop = st.budgetReached ? 'budget' : month >= 1 ? 'month' : day >= 1 ? 'day' : null;
+  const used = st.smallUsed ?? 0; const limit = st.smallLimit ?? 0;
+  const share = limit > 0 ? Math.min(1, used / limit) : 1;
   return (
-    <Card title={t(`${AS}.usage.title`)} headingLevel={2} data-testid="ai-usage" data-month={Math.round(month * 100)} data-day={Math.round(day * 100)} data-stop={stop ?? ''}>
-      {/* 13L: on the free plan the database counts uses, not cost */}
-      {st.free && st.freeLimit != null && (
-        <p data-testid="ai-free-uses">{t('product.pricing.free.aiLine', { used: formatNumber(st.freeUsed ?? 0, fmt), total: formatNumber(st.freeLimit, fmt) })}
-          {' '}<a href="#app/subscription">{t('product.pricing.free.upgrade')}</a> · <WhyPaid /></p>
-      )}
-      <Progress value={month * 100} label={t(`${AS}.usage.month`)} valueText={formatPercent(month, fmt)} tone={month >= 0.8 ? 'gold' : 'brand'} />
-      <Progress value={day * 100} label={t(`${AS}.usage.day`)} valueText={formatPercent(day, fmt)} tone={day >= 0.8 ? 'gold' : 'brand'} />
-      <p className="st-small st-muted">{t(`${AS}.usage.resets`, { month: when(st.monthResetsAt), day: when(st.dayResetsAt) })}</p>
-      {stop && <p className="as-stop" role="status" data-testid="ai-stop">{t(`${AS}.usage.stop.${stop}`, { date: when(stop === 'day' ? st.dayResetsAt : st.monthResetsAt) })}</p>}
-      <p className="st-small st-muted">{t(`${AS}.usage.note`)}</p>
+    <Card title={t(`${AS}.usage.title`)} headingLevel={2} data-testid="ai-usage" data-small={used} data-limit={limit} data-stop={st.budgetReached ? 'budget' : ''}>
+      <Progress value={share * 100} label={t(`${AS}.usage.small`)} valueText={t(`${AS}.usage.smallOf`, { used: formatNumber(used, fmt), total: formatNumber(limit, fmt) })} tone={share >= 0.8 ? 'gold' : 'brand'} />
+      <p className="st-small st-muted">{t(st.free ? `${AS}.usage.smallFree` : `${AS}.usage.smallPaid`)}</p>
+      {st.free && <p data-testid="ai-free-uses"><a href="#app/subscription">{t('product.pricing.free.upgrade')}</a> · <WhyPaid /></p>}
+      {st.budgetReached && <p className="as-stop" role="status" data-testid="ai-stop">{t(`${AS}.usage.stop.budget`, { date: formatDate(new Date(st.monthResetsAt), fmt, 'long') })}</p>}
       <div className="as-actions"><Button size="sm" loading={busy} onClick={onWithdraw} data-testid="ai-withdraw">{t(`${AS}.consent.withdraw`)}</Button></div>
+    </Card>
+  );
+}
+
+/** 14A-2 (P-10): heavy work on the free plan — what it is, and the way to a plan that has it. */
+function Locked({ what }: { what: 'make' | 'exam' | 'camera' }) {
+  const { t } = useApp();
+  return (
+    <Card title={t(`${AS}.locked.title`)} headingLevel={2} data-testid="ai-locked" data-what={what}>
+      <p>{t(`${AS}.locked.${what}`)}</p>
+      <p className="st-small st-muted">{t(`${AS}.locked.note`)}</p>
+      <div className="as-actions"><a className="ui-btn ui-btn--primary" href="#app/subscription" data-testid="ai-locked-upgrade">{t('product.pricing.free.upgrade')}</a> <WhyPaid /></div>
     </Card>
   );
 }
