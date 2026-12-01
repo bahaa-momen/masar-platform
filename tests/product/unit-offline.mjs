@@ -128,4 +128,19 @@ t('Q-96 a: PDF and images only, 200 MB in total on the device', () => {
   assert.equal(r.offlineKind('application/pdf'), 'pdf');
   assert.equal(r.offlineKind('image/webp'), 'image');
 });
+t('batch 3: notebook pages offline — an edit of a page written offline joins its create; two edits merge keeping the first base; the pages show what waits; remap after sending', () => {
+  let o = r.enqueue([], { kind: 'page.create', tempId: 'local-p1', input: { title: 'أوم', body: 'V=IR', courseId: 'c1', lectureId: null }, at }, 1);
+  o = r.enqueue(o, { kind: 'page.update', id: 'local-p1', patch: { body: 'V = I·R' }, base: '', at }, 2);
+  assert.equal(o.length, 1); assert.equal(o[0].input.body, 'V = I·R');
+  o = r.enqueue(o, { kind: 'page.update', id: 'p2', patch: { title: 'x' }, base: 'v1', at }, 2);
+  o = r.enqueue(o, { kind: 'page.update', id: 'p2', patch: { pinned: true }, base: 'v2', at: '2026-11-16T11:00:00.000Z' }, 3);
+  assert.equal(o.length, 2); assert.deepEqual(o[1].patch, { title: 'x', pinned: true }); assert.equal(o[1].base, 'v1');
+  const pages = [{ id: 'p2', courseId: null, lectureId: null, title: 'old', body: '', pinned: false, createdAt: at, updatedAt: 'v1' }];
+  const shown = r.overlayPages(pages, o);
+  assert.deepEqual(shown.map((p) => [p.id, p.title, p.pinned]), [['local-p1', 'أوم', false], ['p2', 'x', true]]);
+  assert.deepEqual(r.waitingIds(o).sort(), ['local-p1', 'p2']);
+  const m = r.remap([...o, { seq: 9, kind: 'page.update', id: 'local-p1', patch: { title: 'y' }, base: '', at }], 'local-p1', 'real-1', 'v9');
+  assert.equal(m[2].id, 'real-1'); assert.equal(m[2].base, 'v9');
+  assert.equal(r.overlayPages(pages, [{ ...o[1], problem: 'conflict' }])[0].title, 'old', 'an op with a problem is not applied');
+});
 console.log(`${n}/${n} offline unit tests passed`);

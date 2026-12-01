@@ -18,7 +18,9 @@ import { ProductSubscriptionPage } from './ProductSubscriptionPage';
 import { useIsClosed, useMyLimits } from '../pricing/FreeLimits';
 import { pingUsage } from '../usage';
 import { initialsOf } from '../account/avatar';
-import { GROUPS, appHref, parseAppHash, sectionById, type AppPath, type SectionId } from '../../src/features/app/nav';
+import { appHref, parseAppHash, type AppPath, type SectionDef } from '../../src/features/app/nav';
+import { PRODUCT_GROUPS, productSection, type ProductSectionId } from './nav';
+import { ProductNotebook } from './notebook/NotebookPage';
 import { ProductPlanned, PRODUCT_LIVE } from './ProductPlanned';
 import { ProductAssistant } from './assistant/AssistantPage';
 import { AssistantVisibilityProvider, sectionShown, useAssistantVisible } from './assistant/visibility';
@@ -72,9 +74,9 @@ function useAppPath(): AppPath | null {
   return path;
 }
 
-function NavLink({ id, current, onNavigate, tile = false }: { id: SectionId; current: boolean; onNavigate?: () => void; tile?: boolean }) {
+function NavLink({ id, current, onNavigate, tile = false }: { id: ProductSectionId; current: boolean; onNavigate?: () => void; tile?: boolean }) {
   const { t } = useApp();
-  const s = sectionById(id)!;
+  const s = productSection(id)!;
   return (
     <a href={appHref(id)} className={cx('st-nav__link', current && 'is-current')} aria-current={current ? 'page' : undefined}
       onClick={onNavigate} data-section={id}>
@@ -91,7 +93,7 @@ function NavGroups({ current, onNavigate, idPrefix, tiles = false }: { current: 
   const assistantOn = useAssistantVisible(); // 11H: off = no menu entry
   return (
     <>
-      {GROUPS.map((g) => (
+      {PRODUCT_GROUPS.map((g) => (
         <div key={g.id} className="st-nav__group" data-group={g.id} role="group" aria-labelledby={`${idPrefix}-${g.id}`}>
           <p id={`${idPrefix}-${g.id}`} className="st-nav__group-title">{t(`student.groups.${g.id}`)}</p>
           <ul className="st-nav__list">
@@ -161,7 +163,7 @@ function Banners() {
   return null;
 }
 
-const BOTTOM: SectionId[] = ['home', 'timetable', 'tasks', 'settings'];
+const BOTTOM: ProductSectionId[] = ['home', 'timetable', 'tasks', 'settings'];
 
 function Shell({ current, children }: { current: string; children: ReactNode }) {
   const { t, brandName, settings, update, resolvedTheme } = useApp();
@@ -212,7 +214,7 @@ function Shell({ current, children }: { current: string; children: ReactNode }) 
           {BOTTOM.map((b) => (
             <li key={b}>
               <a href={appHref(b)} className={cx('st-bottombar__item', current === b && 'is-current')} aria-current={current === b ? 'page' : undefined}>
-                <Icon name={sectionById(b)!.icon} size={22} /><span>{t(`student.shell.bottom.${b}`)}</span>
+                <Icon name={productSection(b)!.icon} size={22} /><span>{t(`student.shell.bottom.${b}`)}</span>
               </a>
             </li>
           ))}
@@ -234,8 +236,9 @@ function Shell({ current, children }: { current: string; children: ReactNode }) 
 }
 
 function pageFor(path: AppPath): { id: string; node: ReactNode } {
-  const s = sectionById(path.section);
+  const s = productSection(path.section);
   if (!s) return { id: 'notFound', node: <AppNotFound /> };
+  if (s.id === 'notebook') return { id: s.id, node: <ProductNotebook /> };
   // Phase 11C: "export my data" lives under the settings (#app/settings/export).
   // Phase 13A: "deleted items" also lives under the settings (#app/settings/trash).
   if (s.id === 'settings') return { id: s.id, node: path.rest[0] === 'export' ? <ExportPage /> : path.rest[0] === 'trash' ? <TrashPage /> : path.rest[0] === 'help' ? <HelpPage topic={path.rest[1]} /> : <ProductSettingsPage /> };
@@ -256,7 +259,7 @@ function pageFor(path: AppPath): { id: string; node: ReactNode } {
   if (s.id === 'notifications') return { id: s.id, node: <ProductNotifications rest={path.rest} /> };
   if (s.id === 'space') return { id: s.id, node: <ProductSpace rest={path.rest} /> };
   if (s.id === 'assistant') return { id: s.id, node: <AssistantGate rest={path.rest} /> };
-  return { id: s.id, node: <ProductPlanned section={s} /> };
+  return { id: s.id, node: <ProductPlanned section={s as SectionDef} /> };
 }
 
 /** 11H (decision B): the assistant's page exists only while the owner keeps it on. */

@@ -29,7 +29,8 @@
       "space": "My space",
       "settings": "Settings and privacy",
       "subscription": "Subscription and support",
-      "soon": "Coming"
+      "soon": "Coming",
+      "notebook": "Notebook"
     },
     "shell": {
       "sidebar": "App menu",
@@ -6385,7 +6386,7 @@
       "notebook": {
         "title": "📒 Notebook",
         "openAll": "Whole notebook",
-        "offline": "You are reading the copy of your notebook kept on this device. Editing needs a connection.",
+        "offline": "You are reading the copy of your notebook kept on this device. What you write now is kept and sent when the connection is back (pictures need a connection).",
         "offlineWrite": "Editing needs a connection",
         "loading": "Loading the notebook…",
         "loadFailed": "The notebook could not be loaded.",
@@ -6443,7 +6444,10 @@
         "preview": "Preview",
         "body": "The page",
         "mdHint": "Heading: ## · points: - · bold: **text** · equation: $V=IR$ or between $$ and $$ on their own lines. Pictures go to your library and count in your space.",
-        "save": "Save the page"
+        "save": "Save the page",
+        "pageDesc": "Your notes in your own words: pages per course and lecture, with headings, equations and pictures. Works offline.",
+        "waiting": "Waiting for a connection",
+        "imageOffline": "Adding pictures needs a connection"
       },
       "links": {
         "title": "🔗 My university links",
@@ -7940,7 +7944,8 @@
         "close": "Close",
         "kind": {
           "task": "Task",
-          "note": "Idea"
+          "note": "Idea",
+          "page": "Notebook page"
         },
         "reason": {
           "conflict": "Changed elsewhere",
