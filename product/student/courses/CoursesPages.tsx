@@ -250,7 +250,7 @@ function CourseDetail({ id, tab, data }: { id: string; tab?: string; data: Acade
   }
   const archive = (on: boolean) => act(() => updateCourse(c.id, { archivedAt: on ? new Date().toISOString() : null }), t(on ? `${P}.toast.archived` : `${P}.toast.unarchived`));
   const content: Record<(typeof TABS)[number], ReactNode> = {
-    overview: <><AskBar items={courseAsk(t, c.name, appHref('courses', c.id, 'guide'), firstFile(data.files, data.fileLinks, 'course', c.id))} /><Overview c={c} data={data} /></>,
+    overview: <><AskBar items={courseAsk(t, c.name, appHref('courses', c.id, 'guide'), firstFile(data.files, data.fileLinks, 'course', c.id), c.id)} /><Overview c={c} data={data} /></>,
     notes: <NotesTab c={c} />,
     lectures: <LecturesTab c={c} data={data} />,
     tasks: <div data-testid="course-tasks"><TaskList data={data} courseId={c.id} /></div>,

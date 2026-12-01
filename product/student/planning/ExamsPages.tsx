@@ -136,7 +136,7 @@ function ExamDetail({ id, data }: { id: string; data: AcademicData }) {
           <Button icon="edit" disabledReason={writeReason} onClick={() => setEditing(true)} data-testid="edit-exam">{t(`${PX}.detail.edit`)}</Button>
           <Button icon="trash" variant="danger" disabledReason={writeReason} onClick={() => setDeleting(true)} data-testid="delete-exam">{t(`${PX}.detail.delete`)}</Button>
         </div>} />
-      {phase === 'upcoming' && <AskBar items={examAsk(t, title, c?.name ?? '', formatWhen(x.startsAt, fmt))} />}
+      {phase === 'upcoming' && <AskBar items={examAsk(t, title, c?.name ?? '', formatWhen(x.startsAt, fmt), x.courseId)} />}
       <p className={phase === 'upcoming' ? 'st-countdown num' : 'pc-banner'} data-testid="exam-countdown" data-phase={phase}>
         <span aria-hidden="true">{text}</span><span className="visually-hidden">{t(`${PX}.countdown.sr`, { v: text })}</span>
       </p>

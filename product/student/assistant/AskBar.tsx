@@ -62,16 +62,24 @@ export function lectureAsk(t: T, l: { id: string; notes: string }, title: string
   if (!file) out.push({ key: 'ask', icon: '💬', label: t(`${B}.askLecture`), href: askHref(t(`${B}.q.askLecture`, { title })) });
   return out;
 }
-export function examAsk(t: T, title: string, course: string, date: string): AskItem[] {
-  return [{ key: 'prep', icon: '🎯', label: t(`${B}.prepExam`), href: askHref(t(`${B}.q.prepExam`, { title, course, date })) }];
+/** 14D: a mock exam on a course (the exam page opens the form with its course chosen). */
+export const mockHref = (courseId: string): string => appHref('assistant', 'exam', 'course', courseId);
+/** 14E / 14F: the camera on a mode (a timetable or a syllabus). */
+export const cameraHref = (mode: 'question' | 'board' | 'timetable' | 'syllabus'): string => appHref('assistant', 'camera', mode);
+export function examAsk(t: T, title: string, course: string, date: string, courseId?: string): AskItem[] {
+  const out: AskItem[] = [{ key: 'prep', icon: '🎯', label: t(`${B}.prepExam`), href: askHref(t(`${B}.q.prepExam`, { title, course, date })) }];
+  if (courseId) out.push({ key: 'mock', icon: '📝', label: t(`${B}.mockExam`), href: mockHref(courseId) });
+  return out;
 }
 export function taskAsk(t: T, title: string, due: string): AskItem[] {
   return [{ key: 'split', icon: '🧩', label: t(`${B}.splitTask`), href: askHref(t(`${B}.q.splitTask`, { title, due }), null, true) }];
 }
-export function courseAsk(t: T, name: string, guideHref: string, file: FileLite | null): AskItem[] {
+export function courseAsk(t: T, name: string, guideHref: string, file: FileLite | null, courseId?: string): AskItem[] {
   const out: AskItem[] = [
     { key: 'summary', icon: '📌', label: t(`${B}.courseSummary`), href: askHref(t(`${B}.q.courseSummary`, { name }), file?.id ?? null) },
     { key: 'guide', icon: '📘', label: t(`${B}.guide`), href: guideHref },
   ];
+  if (courseId) out.push({ key: 'mock', icon: '📝', label: t(`${B}.mockExam`), href: mockHref(courseId) });
+  out.push({ key: 'syllabus', icon: '📑', label: t(`${B}.syllabus`), href: cameraHref('syllabus') });
   return out;
 }

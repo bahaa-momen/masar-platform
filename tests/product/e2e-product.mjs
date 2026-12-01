@@ -4290,6 +4290,95 @@ await test('Chat (9D): a quick prompt sends her warnings (and no file); the answ
   }
 });
 
+await test('Mock exam (14D) and camera (14E): from the course\'s exam button the form opens on the course; the exam is written (streamed), saved, sat, the written answer marked by the assistant as an estimate; the report shows the score and weak topics; mistakes kept in the question bank; a timetable photo read into a preview, a new course and its slot added only on "Add"; axe', async () => {
+  aiReset();
+  sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`);
+  sql(`update public.platform_settings set ai_enabled = true where id = 1; insert into public.ai_consents (user_id, version) values ('${studentId}', 2)`);
+  const sem = sql(`select semester_id from public.courses where id = '${courseA}'`);
+  const wasCurrent = sql(`select is_current from public.semesters where id = '${sem}'`);
+  sql(`update public.semesters set is_current = true where id = '${sem}'`);
+  const lecId = sql(`insert into public.lectures (owner, course_id, title, starts_at, notes) values ('${studentId}', '${courseA}', 'محاضرة 14D', now() - interval '2 days', 'قانون أوم: الجهد يساوي التيار في المقاومة.') returning id`).split('\n')[0];
+  const sent = [];
+  const QS = [
+    { kind: 'mcq', prompt: 'ما قانون أوم؟', options: ['V = I·R', 'P = V·I', 'Q = C·V', 'F = m·a'], correct: 0, answer: '', explanation: 'تعريف', topic: 'أوم', points: 1, page: null },
+    { kind: 'true_false', prompt: 'المقاومة تزيد التيار.', options: [], correct: 0, answer: '', explanation: 'تقلله', topic: 'المقاومة', points: 1, page: null },
+    { kind: 'problem', prompt: 'احسب التيار إذا V = 10 وR = 5.', options: [], correct: null, answer: 'I = V/R = 2 A', explanation: 'قانون أوم', topic: 'أوم', points: 4, page: null },
+  ];
+  const nd = (lines) => lines.map((l) => JSON.stringify(l)).join('\n') + '\n';
+  const { page, ctx, logs } = await newPage();
+  const found = [];
+  await page.route('**/functions/v1/ai', async (r) => {
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: AI_CORS });
+    const b = JSON.parse(r.request().postData() || '{}');
+    if (b.op === 'health') return r.fulfill({ status: 200, contentType: 'application/json', headers: AI_CORS, body: JSON.stringify({ configured: true }) });
+    sent.push(b);
+    if (b.op === 'exam') return r.fulfill({ status: 200, contentType: 'application/x-ndjson', headers: AI_CORS, body: nd([{ t: 'delta', x: '{"questions":[{"prompt":' }, { t: 'done', title: b.title, difficulty: b.difficulty, questions: QS, sources: [{ kind: 'lecture', id: lecId, name: 'محاضرة 14D' }], truncated: false, model: 'claude-sonnet-5-5' }]) });
+    if (b.op === 'grade') return r.fulfill({ status: 200, contentType: 'application/json', headers: AI_CORS, body: JSON.stringify({ marks: [{ n: 1, score: 2.5, verdict: 'partial', feedback: 'الطريقة صحيحة لكن الوحدة ناقصة.' }], advice: 'راجعي المقاومة.' }) });
+    if (b.op === 'photo') return r.fulfill({ status: 200, contentType: 'application/json', headers: AI_CORS, body: JSON.stringify({ mode: 'timetable', entries: [{ course: 'فيزياء 14E', code: 'PH14', weekday: 2, start: '10:00', end: '11:30', room: 'B2', instructor: '', kind: 'lecture' }], unclear: '' }) });
+    return r.fulfill({ status: 400, contentType: 'application/json', headers: AI_CORS, body: JSON.stringify({ error: 'invalid:op' }) });
+  });
+  try {
+    await login(page, STUDENT);
+    await page.waitForFunction(() => location.hash === '#account');
+    await go(page, `#app/assistant/exam/course/${courseA}`);
+    await waitNamed(page, '[data-testid=ai-exam] [data-testid=exam-form] [data-testid=exam-lecture]', { timeout: 20000 });
+    assert(await page.locator('[data-testid=exam-course]').inputValue() === courseA, 'the course from the address not chosen');
+    const lec = page.locator('[data-testid=exam-lecture]').first();
+    if (!(await lec.isChecked())) await lec.check();
+    await page.click('[data-testid=exam-level-hard]');
+    await page.fill('[data-testid=exam-count]', '5');
+    await page.selectOption('[data-testid=exam-duration]', '0');
+    await axeScan(page, 'mock-exam-form', found);
+    await page.click('[data-testid=exam-build]');
+    await waitNamed(page, '[data-testid=exam-ready]', { timeout: 20000 });
+    const ex = sent.find((x) => x.op === 'exam');
+    assert(ex && ex.difficulty === 'hard' && ex.count === 5 && ex.lecture_ids.includes(lecId) && ex.kinds.includes('problem'), `exam request ${JSON.stringify(ex).slice(0, 300)}`);
+    assert(sql(`select count(*) from public.mock_exams where owner = '${studentId}' and difficulty = 'hard' and jsonb_array_length(questions) = 3`) === '1', 'exam not saved');
+    await page.click('[data-testid=exam-start]');
+    await waitNamed(page, '[data-testid=exam-sit]');
+    await page.locator('[data-testid=exam-q]').nth(0).locator('[data-testid=exam-opt]').nth(0).check();
+    await page.locator('[data-testid=exam-q]').nth(1).locator('[data-testid=exam-tf]').nth(0).check(); // "true": wrong
+    await page.locator('[data-testid=exam-q]').nth(2).locator('textarea').fill('I = 10 / 5 = 2');
+    await axeScan(page, 'mock-exam-sit', found);
+    await page.click('[data-testid=exam-handin]');
+    await waitNamed(page, '[data-testid=exam-result]', { timeout: 20000 });
+    const gr = sent.find((x) => x.op === 'grade');
+    assert(gr && gr.items.length === 1 && gr.items[0].kind === 'problem' && gr.items[0].response === 'I = 10 / 5 = 2' && gr.topics.some((t) => t.topic === 'المقاومة' && t.right === 0), `grade request ${JSON.stringify(gr).slice(0, 300)}`);
+    assert(await page.locator('[data-testid=exam-result]').getAttribute('data-score') === '3.5' && await page.locator('[data-testid=exam-result]').getAttribute('data-max') === '6', 'score shown');
+    assert(await page.locator('[data-testid=exam-estimate]').count() === 1, 'the "estimate" note');
+    assert((await page.locator('[data-testid=exam-topics]').textContent()).includes('المقاومة'), 'weak topic not shown');
+    assert(sql(`select score || '|' || max_score || '|' || (finished_at is not null) from public.mock_exams where owner = '${studentId}'`) === '3.50|6.00|true', 'result not saved');
+    await axeScan(page, 'mock-exam-result', found);
+    await page.click('[data-testid=exam-keep]');
+    await waitSql(`select count(*) from public.practice_questions where owner = '${studentId}' and course_id = '${courseA}' and topic in ('المقاومة','أوم') and prompt in ('المقاومة تزيد التيار.', 'احسب التيار إذا V = 10 وR = 5.')`, '2', 'mistakes not kept in the question bank');
+    // the camera: a timetable photo → a preview; added only on "Add"
+    await go(page, '#app/assistant/camera/timetable');
+    await waitNamed(page, '[data-testid=camera][data-mode=timetable]', { timeout: 20000 });
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+    await page.setInputFiles('[data-testid=camera-gallery]', [{ name: 'timetable.png', mimeType: 'image/png', buffer: png }]);
+    await waitNamed(page, '[data-testid=camera-preview]');
+    await page.click('[data-testid=camera-go]');
+    await waitNamed(page, '[data-testid=tt-preview] [data-testid=tt-row]', { timeout: 20000 });
+    const ph = sent.find((x) => x.op === 'photo');
+    assert(ph && ph.mode === 'timetable' && ph.image.type === 'image/jpeg' && ph.image.base64.length > 10 && !ph.file, `photo request ${JSON.stringify({ ...ph, image: undefined })}`);
+    assert(sql(`select count(*) from public.courses where owner = '${studentId}' and name = 'فيزياء 14E'`) === '0', 'added before "Add"');
+    await axeScan(page, 'camera-timetable', found);
+    await page.click('[data-testid=tt-add]');
+    await waitSql(`select count(*) from public.timetable_entries e join public.courses c on c.id = e.course_id where c.owner = '${studentId}' and c.name = 'فيزياء 14E' and c.code = 'PH14' and e.weekday = 2 and e.start_time = '10:00'`, '1', 'slot and new course not added');
+    assert(!logs.filter((l) => !/Failed to load resource/.test(l)).length, logs.join(' | '));
+    const bad = found.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    assert(!bad.length, `axe: ${bad.length} serious/critical: ${[...new Set(bad.map((v) => `${v.screen}:${v.id}`))].join(', ')}`);
+  } finally {
+    await ctx.close();
+    sql(`delete from public.mock_exams where owner = '${studentId}'; delete from public.practice_questions where owner = '${studentId}' and course_id = '${courseA}' and prompt in ('المقاومة تزيد التيار.', 'احسب التيار إذا V = 10 وR = 5.');
+      delete from public.lectures where owner = '${studentId}' and course_id in (select id from public.courses where owner = '${studentId}' and name = 'فيزياء 14E');
+      delete from public.timetable_entries where course_id in (select id from public.courses where owner = '${studentId}' and name = 'فيزياء 14E');
+      delete from public.courses where owner = '${studentId}' and name = 'فيزياء 14E'; delete from public.lectures where id = '${lecId}';
+      update public.semesters set is_current = ${wasCurrent === 't' ? 'true' : 'false'} where id = '${sem}'`);
+    aiReset();
+  }
+});
+
 await test('Weekly study (L-2A): course taught "recorded" (new lectures start recorded); the week inbox — links numbered after the last lecture, the title on the line kept, a duplicate (another form of a saved link), a repeat and a line without link shown and not added, added in one step with the publish day and its academic week; watching saved apart (study status untouched, W-3); "my study week" counts watched and studied apart; English; axe', async () => {
   sql(`update public.student_preferences set language = 'ar', week_starts_on = 6, time_zone = 'Asia/Hebron' where user_id = '${studentId}'`);
   const sem = sql(`select semester_id from public.courses where id = '${courseA}'`);

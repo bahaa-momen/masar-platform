@@ -12,6 +12,9 @@ import { ChatCard, type AskIn } from './Chat';
 import './assistant.css';
 import { WhyPaid } from '../../pricing/WhyPaid';
 import { CoinsCard, useMyCoins } from './Coins';
+import { ExamCard } from './MockExam';
+import { CameraCard } from './Camera';
+import type { PhotoMode } from '../courses/api';
 
 /**
  * Phase 9B (plan docs/phase9-plan.md §9B; D-07 a, C-7 a) — the assistant page. It never pretends:
@@ -25,6 +28,9 @@ import { CoinsCard, useMyCoins } from './Coins';
  * Texts: product.student.assistant.*
  */
 const AS = 'product.student.assistant';
+const TABS = ['chat', 'make', 'exam', 'camera'] as const;
+type Tab = (typeof TABS)[number];
+const CAM_MODES: PhotoMode[] = ['question', 'board', 'timetable', 'syllabus'];
 
 type Load = { status: 'loading' } | { status: 'error' } | { status: 'ready'; st: AiStatus; configured: boolean | null };
 
@@ -34,7 +40,10 @@ export function ProductAssistant({ rest = [] }: { rest?: string[] }) {
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [busy, setBusy] = useState(false);
   // 13N-C: two tabs — the conversation (first) and "cards, questions and summaries"; each moves to the other
-  const [tab, setTab] = useState<'chat' | 'make'>(rest[0] === 'make' ? 'make' : 'chat');
+  // 14D / 14E: the mock exam (#app/assistant/exam[/course/<id>]) and the camera (#app/assistant/camera[/<mode>])
+  const [tab, setTab] = useState<Tab>(rest[0] === 'make' || rest[0] === 'exam' || rest[0] === 'camera' ? rest[0] : 'chat');
+  const [examCourse] = useState<string | null>(() => (rest[0] === 'exam' && rest[1] === 'course' && rest[2] ? rest[2] : null));
+  const [camMode] = useState<PhotoMode | null>(() => (rest[0] === 'camera' && (CAM_MODES as string[]).includes(rest[1] ?? '') ? rest[1] as PhotoMode : null));
   // 14B: a question or a draft asked from another page (#app/assistant/ask/<file|->/<light>/<text…>,
   // #app/assistant/make/<cards|questions>/<file|lecture>/<id>); the address is cleaned so a reload sends nothing again
   const [preset, setPreset] = useState<GenPreset | null>(() => (rest[0] === 'make' && (rest[1] === 'cards' || rest[1] === 'questions') && (rest[2] === 'file' || rest[2] === 'lecture') && rest[3]
@@ -42,7 +51,7 @@ export function ProductAssistant({ rest = [] }: { rest?: string[] }) {
   const [ask, setAsk] = useState<AskIn | null>(() => (rest[0] === 'ask' && rest[1]
     ? { key: Date.now(), fileId: rest[1] === '-' ? null : rest[1], light: rest[2] === '1', text: rest.length > 3 ? rest.slice(3).join('/') : '' } : null));
   useEffect(() => {
-    if (rest[0] === 'ask' || rest[0] === 'make') { try { history.replaceState(null, '', '#app/assistant'); } catch { /* the address stays */ } }
+    if (rest[0] === 'ask' || rest[0] === 'make' || rest[0] === 'exam' || rest[0] === 'camera') { try { history.replaceState(null, '', '#app/assistant'); } catch { /* the address stays */ } }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const read = useCallback(async () => {
@@ -98,7 +107,7 @@ export function ProductAssistant({ rest = [] }: { rest?: string[] }) {
         )}
         {state === 'ready' && <>
           <div className="as-tabs" role="tablist" aria-label={t(`${AS}.tabs.label`)}>
-            {(['chat', 'make'] as const).map((k) => (
+            {TABS.map((k) => (
               <button key={k} type="button" role="tab" id={`as-tab-${k}`} aria-selected={tab === k} aria-controls={`as-panel-${k}`} className="as-tab" data-testid={`as-tab-${k}`} onClick={() => setTab(k)}>
                 {t(`${AS}.tabs.${k}`)}
               </button>
@@ -109,6 +118,12 @@ export function ProductAssistant({ rest = [] }: { rest?: string[] }) {
           </div>
           <div role="tabpanel" id="as-panel-make" aria-labelledby="as-tab-make" hidden={tab !== 'make'}>
             <GenerateCard onUsed={() => { void refresh(); }} preset={preset} onAsk={(text) => { setAsk({ key: Date.now(), text }); setTab('chat'); }} />
+          </div>
+          <div role="tabpanel" id="as-panel-exam" aria-labelledby="as-tab-exam" hidden={tab !== 'exam'}>
+            {tab === 'exam' && <ExamCard onUsed={() => { void refresh(); }} courseId={examCourse} />}
+          </div>
+          <div role="tabpanel" id="as-panel-camera" aria-labelledby="as-tab-camera" hidden={tab !== 'camera'}>
+            {tab === 'camera' && <CameraCard onUsed={() => { void refresh(); }} mode={camMode} />}
           </div>
           <CoinsCard coins={coins} onChanged={reloadCoins} />
           <Usage st={load.st} busy={busy} onWithdraw={() => { void consent(false); }} />
