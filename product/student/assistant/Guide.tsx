@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { ChangeEvent } from 'react';
 import { useApp } from '../../../src/i18n/I18nProvider';
 import { Badge, Button, Card, Checkbox, Modal, TextArea, TextField, useToast } from '../../../src/components/ui';
@@ -97,14 +98,24 @@ export function GuidePanel({ data, courseId, lectureId }: { data: AcademicData; 
     try { await deleteGuide(guide.id); setSel(null); setConfirm(false); toast.show(t(`${G}.deleted`), 'success'); await read(); }
     catch { toast.show(t(`${G}.failed`), 'error'); }
   };
-  const print = () => {
-    const root = document.documentElement;
-    root.dataset.print = 'guide';
-    const done = () => { delete root.dataset.print; window.removeEventListener('afterprint', done); };
+  // 14A-3: the guide printed / saved as PDF from a designed print-only copy under <body> (the 13I report's
+  // way: .rp-print-root is the only thing a print shows), mounted only while printing.
+  const [printing, setPrinting] = useState(false);
+  const [host, setHost] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!printing) return undefined;
+    const el = document.createElement('div');
+    el.className = 'rp-print-root gd-print-root';
+    el.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(el);
+    setHost(el);
+    const done = () => { setPrinting(false); };
     window.addEventListener('afterprint', done);
-    window.print();
-    setTimeout(done, 60000);
-  };
+    const go = window.setTimeout(() => { window.print(); }, 50);
+    const safety = window.setTimeout(done, 120000);
+    return () => { window.clearTimeout(go); window.clearTimeout(safety); window.removeEventListener('afterprint', done); el.remove(); setHost(null); };
+  }, [printing]);
+  const print = () => setPrinting(true);
 
   return (
     <Card title={t(`${G}.title`)} headingLevel={2} data-testid="guide-panel" data-count={list?.length ?? 0}>
@@ -136,6 +147,7 @@ export function GuidePanel({ data, courseId, lectureId }: { data: AcademicData; 
               <div className="gd-doc" data-testid="guide-doc">
                 <Markdown text={guide.body} />
               </div>
+              {host && createPortal(<GuidePaper guide={guide} course={course?.name ?? ''} />, host)}
               <p className="st-small st-muted">
                 <Badge tone="gold">{t('product.student.assistant.chat.generated')}</Badge>{' '}
                 {t(`${G}.meta`, { date: formatDate(new Date(guide.updatedAt), fmt), n: formatNumber(guide.sources.length, fmt) })}
@@ -181,5 +193,26 @@ export function GuidePanel({ data, courseId, lectureId }: { data: AcademicData; 
         <p>{t(`${G}.deleteDesc`)}</p>
       </Modal>
     </Card>
+  );
+}
+
+/** 14A-3: the designed paper of a guide (fixed light colours, A4): a title band, the guide, a footer. */
+function GuidePaper({ guide, course }: { guide: StudyGuide; course: string }) {
+  const { t, fmt } = useApp();
+  const P = `${G}.paper`;
+  return (
+    <article className="gd-paper" data-testid="guide-paper">
+      <header className="gd-paper__head">
+        <p className="gd-paper__kicker">{t(`${P}.kicker`)}</p>
+        <h1 className="gd-paper__title">{guide.title}</h1>
+        <dl className="gd-paper__meta">
+          {course && <div><dt>{t(`${P}.course`)}</dt><dd>{course}</dd></div>}
+          <div><dt>{t(`${P}.date`)}</dt><dd>{formatDate(new Date(guide.updatedAt), fmt)}</dd></div>
+          {guide.sources.length > 0 && <div><dt>{t(`${P}.sources`)}</dt><dd>{guide.sources.map((x) => x.name).filter(Boolean).join(t('student.common.listSep'))}</dd></div>}
+        </dl>
+      </header>
+      <Markdown text={guide.body.replace(/^\s*#\s+[^\n]*\n/, '')} className="gd-paper__body" />
+      <footer className="gd-paper__foot">{t(`${P}.footer`)}</footer>
+    </article>
   );
 }

@@ -11,7 +11,7 @@ import { GenerateCard, type GenPreset } from './Generate';
 import { ChatCard, type AskIn } from './Chat';
 import './assistant.css';
 import { WhyPaid } from '../../pricing/WhyPaid';
-import { CoinsCard, useMyCoins } from './Coins';
+import { CoinsCard, useMyCoins, AddressCard } from './Coins';
 import { ExamCard } from './MockExam';
 import { CameraCard } from './Camera';
 import type { PhotoMode } from '../courses/api';
@@ -134,13 +134,14 @@ export function ProductAssistant({ rest = [] }: { rest?: string[] }) {
           </div>
           <div role="tabpanel" id="as-panel-exam" aria-labelledby="as-tab-exam" hidden={tab !== 'exam'}>
             {tab === 'exam' && load.st.free === true && <Locked what="exam" />}
-            {tab === 'exam' && load.st.free !== true && <ExamCard key={examCourse ?? '-'} onUsed={() => { void refresh(); }} courseId={examCourse} />}
+            {tab === 'exam' && load.st.free !== true && <ExamCard key={examCourse ?? '-'} onUsed={() => { void refresh(); }} courseId={examCourse} gradePrice={coins && !coins.free ? coins.prices.chat : null} />}
           </div>
           <div role="tabpanel" id="as-panel-camera" aria-labelledby="as-tab-camera" hidden={tab !== 'camera'}>
             {tab === 'camera' && load.st.free === true && <Locked what="camera" />}
             {tab === 'camera' && load.st.free !== true && <CameraCard key={camMode ?? '-'} onUsed={() => { void refresh(); }} mode={camMode} />}
           </div>
           <CoinsCard coins={coins} onChanged={reloadCoins} />
+          <AddressCard />
           <Usage st={load.st} busy={busy} onWithdraw={() => { void consent(false); }} />
         </>}
         {state === 'consent' && (

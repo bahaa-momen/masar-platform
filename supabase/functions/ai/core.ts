@@ -17,10 +17,24 @@ export type CoinKind = 'chat' | 'generate' | 'summary' | 'exam' | 'photo';
  * "split this task") — the quick buttons say so (light), or a short message without explaining words.
  */
 const EXPLAIN = /(اشرح|شرح|فهّم|فهم|وضّح|وضح|بسّط|أبسط|ابسط|حل |حلّ|مسأل|مسائل|مثال|أمثلة|لماذا|ليش|ليه|كيف|ازاي|قانون|برهن|اثبت|أثبت|احسب|قارن|ترجم|explain|why|how|solve|example|prove|derive|calculate|compare|translate|simpler|define|what is|summar)/i;
+/**
+ * 14A-3 (P-12, owner "6 أ"): how the assistant speaks to the student. The rules below say "her" only to mean
+ * "the student"; the student chooses in the assistant page (male, female); nothing chosen = masculine.
+ */
+export function addressLine(lang: 'ar' | 'en', as: 'm' | 'f' | null): string {
+  if (lang === 'en') return 'ADDRESSING: speak to the student directly as "you".';
+  return as === 'f'
+    ? 'ADDRESSING: the student is FEMALE. In Arabic address her with feminine forms (ركّزي، تعلّمي، اعرفي، أنتِ، لديكِ).'
+    : 'ADDRESSING: the student is MALE. In Arabic address him with masculine forms only (ركّز، تعلّم، اعرف، أنتَ، لديك) — never feminine forms. ("her" in these rules only means "the student".)';
+}
+/** Greetings and small talk ("كيف الحال", "شكرًا", "how are you") are always small, even with "كيف" in them. */
+const SMALL_TALK = /^\s*(السلام عليكم|سلام|مرحبا|مرحبًا|أهلا|أهلًا|اهلا|هلا|هاي|صباح|مساء|كيف الحال|كيف حالك|كيفك|كيف الوضع|كيف اليوم|شو الأخبار|شو الاخبار|شكرا|شكرًا|يعطيك العافية|تسلم|hi\b|hello|hey|good (morning|evening)|how are you|thanks|thank you)/i;
 export function chatTier(message: string, hasFile: boolean, light: boolean): 'big' | 'small' {
   if (hasFile) return 'big';
   if (light) return 'small';
-  return EXPLAIN.test(message) || message.length > 160 ? 'big' : 'small';
+  const m = message.trim();
+  if (m.length <= 60 && SMALL_TALK.test(m)) return 'small';
+  return EXPLAIN.test(m) || m.length > 160 ? 'big' : 'small';
 }
 /**
  * Price per token in micro-dollars (Haiku 5.5, prompts up to 100 000 tokens: 0.10 $ in / 0.50 $ out

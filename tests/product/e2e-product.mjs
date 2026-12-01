@@ -4302,7 +4302,7 @@ await test('Mock exam (14D) and camera (14E): from the course\'s exam button the
   const lecId = sql(`insert into public.lectures (owner, course_id, title, starts_at, notes) values ('${studentId}', '${courseA}', 'محاضرة 14D', now() - interval '2 days', 'قانون أوم: الجهد يساوي التيار في المقاومة.') returning id`).split('\n')[0];
   const sent = [];
   const QS = [
-    { kind: 'mcq', prompt: 'ما قانون أوم؟', options: ['V = I·R', 'P = V·I', 'Q = C·V', 'F = m·a'], correct: 0, answer: '', explanation: 'تعريف', topic: 'أوم', points: 1, page: null },
+    { kind: 'mcq', prompt: 'ما قانون أوم؟', options: ['$V = I·R$', 'P = V·I', 'Q = C·V', 'F = m·a'], correct: 0, answer: '', explanation: 'تعريف', topic: 'أوم', points: 1, page: null },
     { kind: 'true_false', prompt: 'المقاومة تزيد التيار.', options: [], correct: 0, answer: '', explanation: 'تقلله', topic: 'المقاومة', points: 1, page: null },
     { kind: 'problem', prompt: 'احسب التيار إذا V = 10 وR = 5.', options: [], correct: null, answer: 'I = V/R = 2 A', explanation: 'قانون أوم', topic: 'أوم', points: 4, page: null },
   ];
@@ -4322,6 +4322,21 @@ await test('Mock exam (14D) and camera (14E): from the course\'s exam button the
   try {
     await login(page, STUDENT);
     await page.waitForFunction(() => location.hash === '#account');
+    // 14A-3: a guide saved as PDF: the designed paper is the only thing a print shows, with its text
+    sql(`insert into public.study_guides (owner, course_id, title, body, sources) values ('${studentId}', '${courseA}', 'دليل 14A-3', E'# دليل 14A-3\\n\\n## نظرة عامة\\nقانون أوم للدارات.\\n\\n$$V = I·R$$', '[]')`);
+    await go(page, `#app/courses/${courseA}/guide`);
+    await waitNamed(page, '[data-testid=guide-doc]', { timeout: 20000 });
+    await page.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; }; });
+    await page.click('[data-testid=guide-print]');
+    await page.waitForFunction(() => window.__printed === 1);
+    await page.emulateMedia({ media: 'print' });
+    const shownG = await page.evaluate(() => [...document.body.children].filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.className));
+    assert(shownG.length === 1 && shownG[0].includes('gd-print-root'), `only the guide prints: ${shownG.join(',')}`);
+    const paper = await page.locator('.gd-print-root [data-testid=guide-paper]').innerText();
+    assert(paper.includes('دليل 14A-3') && paper.includes('قانون أوم للدارات') && paper.includes('V = I·R'), `the printed guide has its text: ${paper.slice(0, 120)}`);
+    await page.emulateMedia({ media: 'screen' });
+    await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+    await page.waitForFunction(() => !document.querySelector('.gd-print-root'));
     await go(page, `#app/assistant/exam/course/${courseA}`);
     await waitNamed(page, '[data-testid=ai-exam] [data-testid=exam-form] [data-testid=exam-lecture]', { timeout: 20000 });
     assert(await page.locator('[data-testid=exam-course]').inputValue() === courseA, 'the course from the address not chosen');
@@ -4339,6 +4354,10 @@ await test('Mock exam (14D) and camera (14E): from the course\'s exam button the
     assert(sql(`select count(*) from public.mock_exams where owner = '${studentId}' and difficulty = 'hard' and jsonb_array_length(questions) = 3`) === '1', 'exam not saved');
     await page.click('[data-testid=exam-start]');
     await waitNamed(page, '[data-testid=exam-sit]');
+    // 14A-3: an option's formula is drawn like the question's (no raw $ signs)
+    const opt0 = await page.locator('[data-testid=exam-q]').nth(0).locator('.as-exam-opt').nth(0).innerText();
+    assert(!opt0.includes('$') && opt0.includes('V = I·R'), `the option shows its formula without $: ${opt0}`);
+    assert(await page.locator('[data-testid=exam-q]').nth(0).locator('.as-exam-opt .md-math').count() >= 1, 'the option formula is a math span');
     await page.locator('[data-testid=exam-q]').nth(0).locator('[data-testid=exam-opt]').nth(0).check();
     await page.locator('[data-testid=exam-q]').nth(1).locator('[data-testid=exam-tf]').nth(0).check(); // "true": wrong
     await page.locator('[data-testid=exam-q]').nth(2).locator('textarea').fill('I = 10 / 5 = 2');
