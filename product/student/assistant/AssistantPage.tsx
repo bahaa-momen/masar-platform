@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AddressCard } from '../AddressChoice';
 import { useApp } from '../../../src/i18n/I18nProvider';
 import { Button, Card, Progress, useToast } from '../../../src/components/ui';
 import { ErrorState, Skeleton } from '../../../src/components/states';
@@ -11,7 +12,7 @@ import { GenerateCard, type GenPreset } from './Generate';
 import { ChatCard, type AskIn } from './Chat';
 import './assistant.css';
 import { WhyPaid } from '../../pricing/WhyPaid';
-import { CoinsCard, useMyCoins, AddressCard } from './Coins';
+import { CoinsCard, useMyCoins } from './Coins';
 import { ExamCard } from './MockExam';
 import { CameraCard } from './Camera';
 import type { PhotoMode } from '../courses/api';

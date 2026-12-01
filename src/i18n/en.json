@@ -1341,7 +1341,8 @@
         "settings.coins": "Coin prices and plan coins",
         "settings.coin_pack": "Coin pack (add/edit)",
         "settings.coin_pack_delete": "Coin pack deleted",
-        "student.coins": "Coins for a student (grant)"
+        "student.coins": "Coins for a student (grant)",
+        "settings.coin_value": "Coin value in dollars"
       }
     },
     "settings": {
@@ -1353,15 +1354,15 @@
       "remindersHint": "One to five. The longest sets “ending soon” in the dashboard. Sending the reminders comes in Phase 10.",
       "daysBefore": "{n} days before",
       "saved": "Settings saved.",
-      "fixed": "Fixed values and pending decisions",
+      "fixed": "Platform rules",
       "readOnly": "Read-only period after expiry",
       "readOnlyValue": "{n} hours — fixed by decision D-04, not a setting (D-04c)",
       "quota": "Storage limit per student",
       "quotaPending": "Waiting for decision D-06",
       "twofa": "Two-step verification for staff",
-      "twofaPending": "Waiting for decision D-09",
+      "twofaPending": "On and required: the team signs in with two steps (D-09).",
       "prices": "Prices",
-      "pricesPending": "Waiting for decision D-11"
+      "pricesPending": "Managed on the \"Prices and plans\" page; coins in its coins section."
     },
     "later": {
       "title": "Built in phase {n}",
@@ -1932,7 +1933,10 @@
       "checkTitle": "Check your e-mail",
       "checkDesc": "We sent you a message. Open the link in it to confirm your address, then log in. Your account then stays \"pending activation\" until a supervisor activates it. If the message doesn't arrive within a few minutes, check your spam folder.",
       "invite": "Invite code (optional)",
-      "inviteHint": "If a friend invited you, type their code (6 letters and digits)."
+      "inviteHint": "If a friend invited you, type their code (6 letters and digits).",
+      "addressAs": "How should the assistant address you? (optional)",
+      "addressM": "Male student",
+      "addressF": "Female student"
     },
     "forgot": {
       "title": "Reset your password",
@@ -5347,7 +5351,7 @@
           "small": "Small questions today",
           "smallOf": "{used} of {total}",
           "smallFree": "On the free plan: small questions about your timetable, tasks and exams only, renewed every day.",
-          "smallPaid": "Small questions are free up to this number a day, then one coin each. Explanations, files and exams use coins."
+          "smallPaid": "Small questions are free up to this number a day, then a few coins depending on the question. Explanations, files and exams cost their real cost in coins."
         },
         "features": {
           "title": "Assistant features",
@@ -5570,8 +5574,8 @@
           "fullOn": "Full screen",
           "fullOff": "Exit full screen",
           "deep": "Deep explanation (Sonnet)",
-          "deepCost": "Deep explanation (Sonnet) · {n} coins",
-          "tierBig": "📘 An explanation question: {n} coins when sent",
+          "deepCost": "Deep explanation (Sonnet) · by cost, up to {n} coins",
+          "tierBig": "📘 An explanation question: charged at its real cost (up to {n} coins)",
           "tierSmall": "💬 A small question: from your daily allowance"
         },
         "tabs": {
@@ -5651,7 +5655,7 @@
           "noFiles": "No files are linked to this course yet. Link one from",
           "toLibrary": "the library",
           "useNotes": "Use the lecture notes too",
-          "cost": "Built with the deep explanation (Sonnet), at the coins of “a summary or a guide”.",
+          "cost": "Built with the deep model and charged at its real cost: fewer files and pages = fewer coins.",
           "build": "Build the guide",
           "noSource": "Choose a file or notes first",
           "pickSource": "Choose at least one file (or the lecture notes).",
@@ -5722,7 +5726,7 @@
           "duration": "Time",
           "minutes": "{n} minutes",
           "noLimit": "No limit",
-          "cost": "Written by the assistant's deep mode (Sonnet) for the coins of «cards or questions»; marking written answers costs the coins of «explanation».",
+          "cost": "Written by the assistant with the deep model and charged at its real cost, and so is marking written answers. Multiple-choice and true/false are marked free.",
           "writing": "Writing the exam… ({n} of {total} questions)",
           "stop": "Stop",
           "build": "Write the exam",
@@ -5744,7 +5748,7 @@
           "tryAgain": "Your answers are saved — try handing in again.",
           "marking": "The assistant is marking your written answers…",
           "handIn": "Hand in",
-          "gradeCost": "✍️ Marking your written answers with the assistant costs {n} coins when you hand in.",
+          "gradeCost": "✍️ Marking your written answers is charged at its real cost when you hand in (up to {n} coins). Multiple-choice is marked free.",
           "later": "Continue later",
           "confirmTitle": "Hand in the exam?",
           "confirmDesc": "{n} questions have no answer and count as zero.",
@@ -5791,7 +5795,7 @@
           "previewAlt": "The chosen picture",
           "note": "Note for the assistant (optional)",
           "noteHint": "E.g. only the second question, or the course name.",
-          "cost": "Read by the assistant's deep mode (Sonnet) for the coins of «explanation». The picture is not stored.",
+          "cost": "Reads the photo with the deep model and is charged at its real cost. The photo is not saved.",
           "stop": "Stop",
           "working": "The assistant is reading the picture…",
           "go": {
@@ -5858,6 +5862,20 @@
           "saved": "Saved.",
           "failed": "Could not save, try again.",
           "hint": "If you don't choose, it uses the masculine form (Arabic)."
+        },
+        "out": {
+          "lang": {
+            "exam": "Questions language",
+            "guide": "Guide language"
+          },
+          "same": "As the file",
+          "ar": "Arabic",
+          "en": "English",
+          "note": "Your note to the assistant (optional)",
+          "noteHint": {
+            "exam": "E.g. \"focus on chapter 3\" or \"like the professor's exams\". Up to 300 characters.",
+            "guide": "E.g. \"focus on the laws and examples\" or \"explain simply\". Up to 300 characters."
+          }
         }
       },
       "weekly": {
@@ -7290,10 +7308,10 @@
       },
       "coins": {
         "title": "Coins",
-        "desc": "Heavy operations (Sonnet) cost coins; small questions (Haiku) are free within the monthly limit. Each plan gives monthly coins; students buy packs with a receipt.",
+        "desc": "Every assistant operation costs its real cost in coins (you set what a coin is worth in dollars below), up to a ceiling per operation. Small questions are free within the daily limit. Each plan has a monthly allowance, and students buy packs with a receipt.",
         "loading": "Loading…",
         "loadError": "Could not load the coin settings.",
-        "pricesTitle": "Coins per operation",
+        "pricesTitle": "Ceiling per operation (coins)",
         "kind": {
           "chat": "Explanation or a question about a file",
           "generate": "Cards, questions or a summary",
@@ -7302,7 +7320,7 @@
           "exam": "Mock exam (marking at the explanation price)",
           "small": "A small question past the daily limit"
         },
-        "lightNote": "One coin ≈ one cent of our cost. Coins are a student's only limit: what she has, she can spend. The platform's monthly budget (assistant settings) stays as the last safety.",
+        "lightNote": "No single operation costs more than its ceiling, and at least one coin. Coins are the student's only limit. The platform's monthly budget (in the assistant settings) stays as a last safety.",
         "plansTitle": "Monthly coins of each plan",
         "noAi": "no assistant",
         "plansNote": "A plan without the assistant does not use its coins. The free plan keeps its number of uses.",
@@ -7351,7 +7369,28 @@
         "smallTitle": "Small questions a day",
         "smallFree": "Free plan",
         "smallPaid": "Paid plans",
-        "smallNote": "«What do I have today?» questions on the small model. Free up to this number a day; then a subscriber pays the «small question past the limit» price, and a free student stops. 0 = none."
+        "smallNote": "«What do I have today?» questions on the small model. Free up to this number a day; then a subscriber pays the «small question past the limit» price, and a free student stops. 0 = none.",
+        "valueTitle": "Coin value",
+        "value": "Value of one coin of our cost (US$)",
+        "valueRange": "Between 0.0001 and 1 dollar.",
+        "valueNote": "So {n} coins = one dollar of our cost. Your margin comes from the price of packs and plans.",
+        "spendTitle": "Spending per student",
+        "spendDesc": "Per student and month: operations, coins actually spent, their real cost to us and what they paid. Numbers only, no study content.",
+        "spendMonth": {
+          "0": "This month",
+          "1": "Last month",
+          "2": "Two months ago"
+        },
+        "spendNone": "No spending this month.",
+        "spendTotal": "{n} students · {coins} coins ·",
+        "spendCol": {
+          "student": "Student",
+          "calls": "Operations",
+          "coins": "Coins spent",
+          "cost": "Cost to us",
+          "paid": "Paid this month"
+        },
+        "spendNote": "\"Paid this month\" = approved payments in the month (plan or pack). Sorted by highest cost."
       }
     },
     "mfa": {
@@ -8223,12 +8262,12 @@
         "resets": "The month’s coins start again on {date}",
         "pricesLabel": "Prices",
         "price": {
-          "chat": "Explanation or a question about a file: {n} coins",
-          "generate": "Cards, questions or a summary: {n} coins",
-          "summary": "Study guide: {n} coins",
+          "chat": "Explanation or a question about a file: up to {n} coins",
+          "generate": "Cards, questions or a summary: up to {n} coins",
+          "summary": "Study guide: up to {n} coins",
           "light": "Small questions («what do I have today?»): free up to the daily limit",
-          "photo": "A photo (question, board, timetable, syllabus): {n} coins",
-          "exam": "Mock exam: {n} coins"
+          "photo": "Photo (question, board, timetable, syllabus): up to {n} coins",
+          "exam": "Mock exam: up to {n} coins"
         },
         "buy": "Buy coins",
         "packsTitle": "Choose a coin pack",
@@ -8254,7 +8293,8 @@
         "pool": {
           "month": "from monthly",
           "extra": "from bought"
-        }
+        },
+        "metered": "Each operation costs only its real cost, usually far below its ceiling. Shorter files and clearer questions = fewer coins."
       }
     },
     "landing": {

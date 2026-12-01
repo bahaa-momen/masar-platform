@@ -253,7 +253,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     }
     if (!docs.length && !text.trim()) return fail('invalid:noText');
     if (text.length > MAX_SOURCE_CHARS) return fail('invalid:tooLong', { max_chars: MAX_SOURCE_CHARS, chars: text.length });
-    const request = await addressed(guideRequest(gi.lang, gi.title, docs, text, MODEL_BIG), gi.lang);
+    const request = await addressed(guideRequest(gi.lang, gi.title, docs, text, MODEL_BIG, gi.out, gi.note), gi.lang);
     const id = await reserve('summary', estimateMicros(request, pages ? { kind: 'pdf', name: '', base64: '', from: 1, to: pages } : null), MODEL_BIG, 'summary');
     if (id instanceof Response) return id;
     return pipe(id, request, async (out, cost, truncated) => ({ title: gi.title, body: cleanAnswer(out), sources, truncated, cost_micros: cost, model: MODEL_BIG }));

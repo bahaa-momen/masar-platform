@@ -186,6 +186,7 @@ export function createSupabaseAuth(client: SupabaseClient, opts: { origin: () =>
         options: {
           emailRedirectTo: callback('account'),
           data: { display_name: input.fullName.trim(), whatsapp: input.phone, language: opts.language(), invite_code: input.inviteCode?.trim().toUpperCase() || null,
+            address_as: input.addressAs === 'm' || input.addressAs === 'f' ? input.addressAs : null,
             // Phase 13C: the consent and the version (date) of the texts she read; the database records them
             terms_accepted: input.acceptedTerms === true, terms_version: LEGAL_VERSION },
         },

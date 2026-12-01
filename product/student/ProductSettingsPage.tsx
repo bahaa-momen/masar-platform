@@ -10,6 +10,7 @@ import { appHref } from '../../src/features/app/nav';
 import { usePrefsSync, type WeekStart } from './PrefsSync';
 import { InstallCard } from '../pwa/InstallCard';
 import { OfflineCard } from '../offline/OfflineUi';
+import { AddressSetting } from './AddressChoice';
 
 /** Same list as the database check on student_preferences.time_zone. */
 const TIME_ZONES = ['Asia/Hebron', 'Asia/Gaza', 'Asia/Amman'] as const;
@@ -32,6 +33,8 @@ export function ProductSettingsPage() {
       <div className="sx-list">
         <Section id="look" icon="sun" title={t('product.settings.sx.look')} desc={t('product.settings.sx.lookDesc')}>
           <div className="sx-row"><DisplaySettings namePrefix="prod-" fields={['lang', 'theme', 'accent']} /></div>
+          {/* 14A-4 (P-12): how the assistant addresses you */}
+          <div className="sx-row"><AddressSetting /></div>
         </Section>
         <Section id="time" icon="calendar" title={t('product.settings.sx.time')} desc={t('product.settings.sx.timeDesc')}>
           <div className="sx-row">

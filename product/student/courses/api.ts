@@ -1755,11 +1755,11 @@ async function readStream(res: Response, onDelta: (piece: string) => void, signa
 }
 
 /** 14C: a guide built by the assistant (Sonnet, coins of a summary), as it is written. Nothing is saved until saveGuide. */
-export async function streamGuide(p: { title: string; lang: 'ar' | 'en'; lectureId: string | null; files: Array<{ id: string; from: number | null; to: number | null }> },
+export async function streamGuide(p: { title: string; lang: 'ar' | 'en'; outLang?: 'ar' | 'en' | 'same'; note?: string; lectureId: string | null; files: Array<{ id: string; from: number | null; to: number | null }> },
   onDelta: (piece: string) => void, signal?: AbortSignal): Promise<{ title: string; body: string; sources: StudyGuide['sources']; truncated: boolean; model: string | null }> {
   let token = '';
   try { token = (await browserClient().auth.getSession()).data.session?.access_token ?? ''; } catch { /* unreachable below */ }
-  const res = await postFunction('ai', { op: 'guide', title: p.title, lang: p.lang, lecture_id: p.lectureId, files: p.files }, token, signal);
+  const res = await postFunction('ai', { op: 'guide', title: p.title, lang: p.lang, out_lang: p.outLang, note: p.note?.trim() || undefined, lecture_id: p.lectureId, files: p.files }, token, signal);
   if (!res) throw new AiError(signal?.aborted ? 'stopped' : 'unreachable');
   const d = await readStream(res, onDelta, signal);
   return { title: String(d.title ?? p.title), body: String(d.body ?? ''), sources: toGuide({ sources: d.sources } as Row).sources, truncated: d.truncated === true, model: d.model == null ? null : String(d.model) };
@@ -1816,9 +1816,9 @@ export async function deleteMockExam(id: string): Promise<void> {
 }
 const aiToken = async (): Promise<string> => { try { return (await browserClient().auth.getSession()).data.session?.access_token ?? ''; } catch { return ''; } };
 /** 14D: an exam written by the assistant (Sonnet, coins of cards/questions); onCount gets the number of questions written so far. Nothing saved until saveMockExam. */
-export async function streamExam(p: { title: string; lang: 'ar' | 'en'; difficulty: Difficulty; count: number; kinds: ExamQKind[]; lectureIds: string[]; files: Array<{ id: string; from: number | null; to: number | null }> },
+export async function streamExam(p: { title: string; lang: 'ar' | 'en'; outLang?: 'ar' | 'en' | 'same'; note?: string; difficulty: Difficulty; count: number; kinds: ExamQKind[]; lectureIds: string[]; files: Array<{ id: string; from: number | null; to: number | null }> },
   onCount: (n: number) => void, signal?: AbortSignal): Promise<{ questions: ExamQ[]; sources: StudyGuide['sources']; truncated: boolean; model: string | null }> {
-  const res = await postFunction('ai', { op: 'exam', title: p.title, lang: p.lang, difficulty: p.difficulty, count: p.count, kinds: p.kinds, lecture_ids: p.lectureIds, files: p.files }, await aiToken(), signal);
+  const res = await postFunction('ai', { op: 'exam', title: p.title, lang: p.lang, out_lang: p.outLang, note: p.note?.trim() || undefined, difficulty: p.difficulty, count: p.count, kinds: p.kinds, lecture_ids: p.lectureIds, files: p.files }, await aiToken(), signal);
   if (!res) throw new AiError(signal?.aborted ? 'stopped' : 'unreachable');
   let written = '';
   const d = await readStream(res, (x) => { written += x; onCount((written.match(/"prompt"\s*:/g) ?? []).length); }, signal);

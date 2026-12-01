@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../../../src/i18n/I18nProvider';
 import { Badge, Button, Card, Checkbox, Modal, Select, TextArea, TextField, useToast } from '../../../src/components/ui';
+import { OutLangNote } from './OutLangNote';
 import { formatDate, formatNumber } from '../../../src/lib/format';
 import { AcademicProvider, useAcademic } from '../courses/AcademicProvider';
 import { AcademicGate } from '../courses/parts';
@@ -115,6 +116,8 @@ function NewExam({ data, presetCourse, onCancel, onSaved, onUsed }: { data: Acad
   const [pickedF, setPickedF] = useState<Set<string>>(new Set());
   useEffect(() => { setPickedF(new Set(files.slice(0, MAX_FILES).map((f) => f.id))); setPickedL(new Set(lectures.slice(0, files.length ? 0 : MAX_LECTURES).map((l) => l.id))); }, [files, lectures]);
   const [title, setTitle] = useState('');
+  const [outLang, setOutLang] = useState<'same' | 'ar' | 'en'>('same');
+  const [note, setNote] = useState('');
   useEffect(() => { setTitle(t(`${E}.defaultTitle`, { name: course?.name ?? '' })); }, [course?.name, t]);
   const [difficulty, setDifficulty] = useState<Difficulty>('medium');
   const [count, setCount] = useState('10');
@@ -137,7 +140,7 @@ function NewExam({ data, presetCourse, onCancel, onSaved, onUsed }: { data: Acad
     setErr(null); setBusy(true); setWritten(0);
     const ctrl = new AbortController(); stopper.current = ctrl;
     try {
-      const r = await streamExam({ title: title.trim() || t(`${E}.defaultTitle`, { name: '' }), lang: settings.language === 'en' ? 'en' : 'ar', difficulty, count: n, kinds: KINDS.filter((k) => kinds.has(k)),
+      const r = await streamExam({ title: title.trim() || t(`${E}.defaultTitle`, { name: '' }), lang: settings.language === 'en' ? 'en' : 'ar', outLang, note, difficulty, count: n, kinds: KINDS.filter((k) => kinds.has(k)),
         lectureIds: [...pickedL], files: [...pickedF].map((id) => ({ id, from: null, to: null })) }, setWritten, ctrl.signal);
       const saved = await saveMockExam({ courseId: courseId || null, title: title.trim() || t(`${E}.defaultTitle`, { name: '' }), difficulty, durationMinutes: Number(duration) || null, questions: r.questions, sources: r.sources, model: r.model });
       onSaved(saved);
@@ -169,6 +172,8 @@ function NewExam({ data, presetCourse, onCancel, onSaved, onUsed }: { data: Acad
         <TextField label={t(`${E}.count`)} type="number" min={5} max={25} value={count} onChange={(e) => setCount(e.target.value)} data-testid="exam-count" />
         <Select label={t(`${E}.duration`)} value={duration} onChange={(e) => setDuration(e.target.value)} options={DURATIONS.map((m) => ({ value: String(m), label: m ? t(`${E}.minutes`, { n: m }) : t(`${E}.noLimit`) }))} data-testid="exam-duration" />
       </div>
+      {/* 14A-4 (item 8): the language of the questions and her note to the assistant */}
+      <OutLangNote outLang={outLang} setOutLang={setOutLang} note={note} setNote={setNote} prefix="exam" />
       <p className="st-small st-muted">{t(`${E}.cost`)}</p>
       {busy && <p role="status" className="as-writing" data-testid="exam-writing">{t(`${E}.writing`, { n: written, total: n })}</p>}
       {err && <p className="as-stop" role="alert" data-testid="exam-error" data-code={err}>{['pickSource', 'pickKind', 'count'].includes(err) ? t(`${E}.err.${err}`) : t(`product.student.assistant.chat.errors.${chatError(err)}`)}</p>}

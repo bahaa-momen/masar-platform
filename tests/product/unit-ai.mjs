@@ -706,7 +706,7 @@ await test('14C guide: up to 3 of her files as they are + a lecture\'s notes, So
   assert.equal(core.readGuide({ title: '', files: [{ id: FILE }] }), null);
   assert.equal(core.readGuide({ title: 'x', files: [] }), null, 'a source is needed');
   assert.equal(core.readGuide({ title: 'x', files: [{ id: FILE }, { id: CONV }, { id: '22222222-2222-4333-8444-555555555555' }, { id: '33333333-2222-4333-8444-555555555555' }] }), null, 'at most 3 files');
-  assert.deepEqual(core.readGuide({ title: ' دليل ', lecture_id: CONV, files: [{ id: FILE, from: 2, to: 3 }, { id: FILE }] }), { title: 'دليل', lang: 'ar', lectureId: CONV, files: [{ id: FILE, from: 2, to: 3 }] });
+  assert.deepEqual(core.readGuide({ title: ' دليل ', lecture_id: CONV, files: [{ id: FILE, from: 2, to: 3 }, { id: FILE }] }), { title: 'دليل', lang: 'ar', out: 'ar', note: '', lectureId: CONV, files: [{ id: FILE, from: 2, to: 3 }] });
   const r0 = core.guideRequest('ar', 'دليل', [], 'ملاحظات');
   assert.match(r0.system, /STUDY GUIDE/); assert.match(r0.system, /أسئلة مراجعة/); assert.equal(r0.model, 'claude-sonnet-5-5'); assert.equal(r0.max_tokens, 12000);
   const bytes = await makePdf(6);
@@ -743,7 +743,16 @@ await test('14D exam: the request is checked (title, difficulty, 5–25 question
   assert.equal(core.readExam({ title: 'x', count: 10, kinds: ['mcq', 'poem'], lecture_ids: [CONV] }), null, 'unknown kind');
   assert.equal(core.readExam({ title: 'x', count: 10, kinds: ['mcq'], difficulty: 'insane', lecture_ids: [CONV] }), null);
   assert.deepEqual(core.readExam({ title: ' امتحان ', count: 10, kinds: ['mcq', 'problem'], difficulty: 'hard', lecture_ids: [CONV, CONV, L2] }),
-    { title: 'امتحان', lang: 'ar', difficulty: 'hard', count: 10, kinds: ['mcq', 'problem'], lectureIds: [CONV, L2], files: [] });
+    { title: 'امتحان', lang: 'ar', out: 'ar', note: '', difficulty: 'hard', count: 10, kinds: ['mcq', 'problem'], lectureIds: [CONV, L2], files: [] });
+  // 14A-4 (item 8): her note (≤ 300, one line) and the language of the questions ('same' = the material's)
+  const withNote = core.readExam({ title: 'x', kinds: ['mcq'], lecture_ids: [CONV], out_lang: 'same', note: '  ركّز على\nالفصل الثالث  ' + 'x'.repeat(400) });
+  assert.equal(withNote.out, 'same'); assert.equal(withNote.note.length, 300); assert.ok(withNote.note.startsWith('ركّز على الفصل الثالث'));
+  assert.equal(core.readExam({ title: 'x', kinds: ['mcq'], lecture_ids: [CONV], out_lang: 'fr' }).out, 'ar', 'an unknown language falls back to hers');
+  const er = core.examRequest(withNote, [], 'notes');
+  assert.match(er.system, /language of the material itself/); assert.match(er.messages[0].content.at(-1).text, /<her_request>\nركّز على الفصل الثالث/);
+  assert.match(core.examRequest({ ...withNote, out: 'en', note: '' }, [], 'n').system, /English \(translate/);
+  assert.doesNotMatch(core.examRequest({ ...withNote, note: '' }, [], 'n').messages[0].content.at(-1).text, /her_request/);
+  assert.match(core.guideRequest('ar', 'د', [], 'n', 'm', 'en', 'بالإنجليزي').system, /English \(translate/);
   const q = core.parseExam({ questions: [
     { kind: 'mcq', prompt: 'P1', options: ['a', 'b', 'c', 'd'], correct: 2, explanation: 'e', topic: 'Ohm', points: 1, page: 2 },
     { kind: 'mcq', prompt: 'bad', options: ['a', 'a'], correct: 0 },

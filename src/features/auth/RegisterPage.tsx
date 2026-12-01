@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import { useApp } from '../../i18n/I18nProvider';
-import { Button, Checkbox, PasswordField, TextField } from '../../components/ui';
+import { Button, Checkbox, PasswordField, RadioGroup, TextField } from '../../components/ui';
 import { ErrorState, SuccessState } from '../../components/states';
 import { AppLink, navigate } from '../../components/navigation';
 import { useForm } from '../../components/form/useForm';
@@ -26,6 +26,7 @@ export function RegisterPage() {
   const [legal, setLegal] = useState<'terms' | 'privacy' | null>(null); // Phase 13C: the texts open here (product)
   // Invite codes (product only): a friend's code, filled from the shared link (?invite=CODE)
   const [invite, setInvite] = useState(() => (typeof window === 'undefined' ? '' : (new URLSearchParams(window.location.search).get('invite') ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6)));
+  const [addressAs, setAddressAs] = useState('');
   const schema = useMemo(() => ({
     fullName: [rules.required(), rules.minLength(3), rules.maxLength(80)],
     email: [rules.required(), rules.email()],
@@ -42,7 +43,7 @@ export function RegisterPage() {
   const onSubmit = f.handleSubmit(async (v) => {
     setFailed(false);
     try {
-      const session = await service.signUp({ fullName: v.fullName, email: v.email, password: v.password, phone: normalisePhone(v.phone), acceptedTerms: v.terms === 'true', inviteCode: product && invite ? invite : null });
+      const session = await service.signUp({ fullName: v.fullName, email: v.email, password: v.password, phone: normalisePhone(v.phone), acceptedTerms: v.terms === 'true', inviteCode: product && invite ? invite : null, addressAs: product && (addressAs === 'm' || addressAs === 'f') ? addressAs : null });
       if (session) navigate('account');
       else setCheckEmail(true);
     } catch {
@@ -76,6 +77,11 @@ export function RegisterPage() {
         <PasswordField label={t('auth.register.password')} autoComplete="new-password" hint={product ? undefined : t('auth.register.passwordRules', { n: formatNumber(MIN_PASSWORD, fmt) })} {...bindField(f, t, 'password')} />
           {product && <PasswordHints value={f.values.password} min={MIN_PASSWORD} />}
         <PasswordField label={t('auth.register.confirm')} autoComplete="new-password" {...bindField(f, t, 'confirm')} />
+        {/* 14A-4 (P-12): optional — how the assistant speaks to her/him */}
+        {product && (
+          <RadioGroup legend={t('auth.register.addressAs')} name="address_as" value={addressAs}
+            options={[{ value: 'm', label: t('auth.register.addressM') }, { value: 'f', label: t('auth.register.addressF') }]} onChange={setAddressAs} />
+        )}
         {product && (
           <TextField label={t('auth.register.invite')} name="invite" dir="ltr" autoComplete="off" hint={t('auth.register.inviteHint')} value={invite} maxLength={6}
             onChange={(e: ChangeEvent<HTMLInputElement>) => setInvite(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))} />

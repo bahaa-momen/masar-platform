@@ -7,8 +7,8 @@ import { useAdmin } from '../../src/features/admin/store';
 import { useProductAuth } from '../auth/ProductAuth';
 import { formatMoney } from '../pricing/money';
 import {
-  deleteCoinPack, grantCoins, loadAiCosts, loadCoinSettings, loadStudentCoins, saveCoinPack, saveCoinSettings,
-  type AiCosts, type CoinPack, type CoinSettings, type StudentCoins, COIN_KINDS,
+  deleteCoinPack, grantCoins, loadAiCosts, loadAiSpend, loadCoinSettings, loadStudentCoins, saveCoinPack, saveCoinSettings, saveCoinValue,
+  type AiCosts, type CoinPack, type CoinSettings, type SpendRow, type StudentCoins, COIN_KINDS,
 } from '../pricing/api';
 
 /**
@@ -38,6 +38,7 @@ export function CoinsAdminCard() {
   const [prices, setPrices] = useState<Record<string, string>>({});
   const [plans, setPlans] = useState<Record<string, string>>({});
   const [small, setSmall] = useState<{ free: string; paid: string }>({ free: '', paid: '' });
+  const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
   const [bad, setBad] = useState<string | null>(null);
   const [edit, setEdit] = useState<{ id: string | null; nameAr: string; nameEn: string; coins: string; price: string; enabled: boolean; sort: string } | null>(null);
@@ -48,19 +49,26 @@ export function CoinsAdminCard() {
       setPrices(Object.fromEntries(KINDS.map((k) => [k, String(x.prices[k])])));
       setPlans(Object.fromEntries(x.plans.map((p) => [p.id, String(p.coins)])));
       setSmall({ free: String(x.smallFree), paid: String(x.smallPaid) });
+      setValue(String(x.coinMicros / 1e6));
     } catch { setFailed(true); }
   }, [client]);
   useEffect(() => { void read(); }, [read]);
   const save = async () => {
     const pr: Record<string, number> = {};
-    for (const k of KINDS) { const v = intIn(prices[k] ?? '', 0, 1000); if (v === null) { setBad(`price-${k}`); return; } pr[k] = v; }
+    for (const k of KINDS) { const v = intIn(prices[k] ?? '', 0, 10000); if (v === null) { setBad(`price-${k}`); return; } pr[k] = v; }
     const pl: Record<string, number> = {};
     for (const p of s?.plans ?? []) { const v = intIn(plans[p.id] ?? '', 0, 100000); if (v === null) { setBad(`plan-${p.id}`); return; } pl[p.id] = v; }
     const sf = intIn(small.free, 0, 200); if (sf === null) { setBad('small-free'); return; }
     const sp = intIn(small.paid, 0, 1000); if (sp === null) { setBad('small-paid'); return; }
+    const dollars = Number(value.trim().replace(',', '.'));
+    const micros = Math.round(dollars * 1e6);
+    if (!Number.isFinite(dollars) || micros < 100 || micros > 1000000) { setBad('coin-value'); return; }
     setBad(null); setBusy(true);
-    try { await saveCoinSettings(client, pr as CoinSettings['prices'], pl, { free: sf, paid: sp }); toast.show(t(`${K}.saved`), 'success'); await read(); reset(); }
-    catch { toast.show(t(`${K}.failed`), 'error'); }
+    try {
+      await saveCoinSettings(client, pr as CoinSettings['prices'], pl, { free: sf, paid: sp });
+      if (s && micros !== s.coinMicros) await saveCoinValue(client, micros);
+      toast.show(t(`${K}.saved`), 'success'); await read(); reset();
+    } catch { toast.show(t(`${K}.failed`), 'error'); }
     setBusy(false);
   };
   const savePack = async () => {
@@ -84,10 +92,17 @@ export function CoinsAdminCard() {
       {failed ? <p className="ad-small ad-muted" role="alert">{t(`${K}.loadError`)}</p> : !s ? <p className="ad-small ad-muted">{t(`${K}.loading`)}</p> : (
         <div className="ad-stack">
           <p className="ad-small">{t(`${K}.desc`)}</p>
+          {/* 14A-4 (P-13): what one coin is worth in dollars of our cost; every operation costs its real cost */}
+          <h3 className="ad-ai-subtitle">{t(`${K}.valueTitle`)}</h3>
+          <div className="ad-coins-grid">
+            <TextField name="coin-value" inputMode="decimal" dir="ltr" label={t(`${K}.value`)} value={value} error={bad === 'coin-value' ? t(`${K}.valueRange`) : undefined}
+              onChange={(e: ChangeEvent<HTMLInputElement>) => setValue(e.currentTarget.value)} data-testid="coins-value" />
+          </div>
+          <p className="ad-small ad-muted">{t(`${K}.valueNote`, { n: formatNumber(Math.round(1 / Math.max(Number(value.replace(',', '.')) || 0.01, 0.0001)), fmt) })}</p>
           <h3 className="ad-ai-subtitle">{t(`${K}.pricesTitle`)}</h3>
           <div className="ad-coins-grid">
             {KINDS.map((k) => (
-              <TextField key={k} name={`coin-price-${k}`} inputMode="numeric" dir="ltr" label={t(`${K}.kind.${k}`)} value={prices[k] ?? ''} error={bad === `price-${k}` ? t(`${K}.range`, { lo: 0, hi: 1000 }) : undefined}
+              <TextField key={k} name={`coin-price-${k}`} inputMode="numeric" dir="ltr" label={t(`${K}.kind.${k}`)} value={prices[k] ?? ''} error={bad === `price-${k}` ? t(`${K}.range`, { lo: 0, hi: 10000 }) : undefined}
                 onChange={(e: ChangeEvent<HTMLInputElement>) => { const v = e.currentTarget.value; setPrices((x) => ({ ...x, [k]: v })); }} />
             ))}
           </div>
@@ -207,5 +222,52 @@ export function StudentCoinsBox({ studentId }: { studentId: string }) {
         </div>
       </Modal>
     </div>
+  );
+}
+
+/** 14A-4 (item 11): per student, this month or an earlier one: coins, real cost, paid — numbers only (D-05). */
+export function AiSpendCard() {
+  const { t, fmt } = useApp();
+  const { client } = useProductAuth();
+  const [month, setMonth] = useState(0);
+  const [rows, setRows] = useState<SpendRow[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    setRows(null); setFailed(false);
+    loadAiSpend(client, month).then((r) => { if (live) setRows(r); }).catch(() => { if (live) setFailed(true); });
+    return () => { live = false; };
+  }, [client, month]);
+  const total = (rows ?? []).reduce((a, r) => ({ coins: a.coins + r.coins, cost: a.cost + r.costMicros }), { coins: 0, cost: 0 });
+  return (
+    <Card title={t(`${K}.spendTitle`)} headingLevel={2} data-testid="ai-spend">
+      <div className="ad-stack">
+        <p className="ad-small">{t(`${K}.spendDesc`)}</p>
+        <div className="ad-actions" role="group" aria-label={t(`${K}.spendTitle`)}>
+          {[0, 1, 2].map((m) => (
+            <Button key={m} size="sm" variant={m === month ? 'primary' : 'ghost'} aria-pressed={m === month} onClick={() => setMonth(m)} data-testid={`ai-spend-month-${m}`}>{t(`${K}.spendMonth.${m}`)}</Button>
+          ))}
+        </div>
+        {failed ? <p className="ad-small ad-muted" role="alert">{t(`${K}.loadError`)}</p> : !rows ? <p className="ad-small ad-muted">{t(`${K}.loading`)}</p>
+          : !rows.length ? <p className="ad-small ad-muted">{t(`${K}.spendNone`)}</p> : (
+            <>
+              <p className="ad-small" data-testid="ai-spend-total">{t(`${K}.spendTotal`, { n: formatNumber(rows.length, fmt), coins: formatNumber(total.coins, fmt) })} <bdi dir="ltr">{usd(total.cost)}</bdi></p>
+              <div className="ad-table-wrap"><table className="ad-cost-table">
+                <thead><tr><th>{t(`${K}.spendCol.student`)}</th><th>{t(`${K}.spendCol.calls`)}</th><th>{t(`${K}.spendCol.coins`)}</th><th>{t(`${K}.spendCol.cost`)}</th><th>{t(`${K}.spendCol.paid`)}</th></tr></thead>
+                <tbody>{rows.map((r) => (
+                  <tr key={r.studentId} data-student={r.studentId} data-testid="ai-spend-row">
+                    <td><bdi>{r.name}</bdi><br /><span className="ad-small ad-muted" dir="ltr">{r.email}</span></td>
+                    <td>{formatNumber(r.calls, fmt)}</td>
+                    <td>{formatNumber(r.coins, fmt)}</td>
+                    <td dir="ltr">{usd(r.costMicros)}</td>
+                    <td>{r.paid > 0 ? t('product.pricing.price', { n: formatMoney(r.paid, fmt) }) : '—'}</td>
+                  </tr>
+                ))}</tbody>
+              </table></div>
+            </>
+          )}
+        <p className="ad-small ad-muted">{t(`${K}.spendNote`)}</p>
+      </div>
+    </Card>
   );
 }
