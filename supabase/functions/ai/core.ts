@@ -10,7 +10,7 @@ export const MODEL = 'claude-haiku-5-5';
 export const MODEL_BIG = 'claude-sonnet-5-5';
 /** 14A (P-2): the operation kinds that cost coins (prices are the owner's, in platform_settings.coin_prices). */
 /** 14A-2: the price keys (owner's list; 'small' is charged by the database itself past the day's free small questions). */
-export type CoinKind = 'chat' | 'generate' | 'summary' | 'exam' | 'photo';
+export type CoinKind = 'chat' | 'generate' | 'summary' | 'exam' | 'photo' | 'audio';
 /**
  * 14A (P-1): which model answers a chat turn. Sonnet for anything with a file, any explanation, problem,
  * example or "simpler"; Haiku only for the small questions about her own records ("what do I have today?",

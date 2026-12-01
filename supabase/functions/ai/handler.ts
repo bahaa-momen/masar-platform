@@ -455,7 +455,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
         if (!parts.length) throw new Error('split');
         const texts = await Promise.all(parts.map(async (part, i) => {
           const form = new FormData();
-          form.append('file', new Blob([part], { type: parts.length > 1 ? 'audio/mpeg' : mime }), parts.length > 1 ? `part${i + 1}.mp3` : name);
+          form.append('file', new Blob([part as Uint8Array<ArrayBuffer>], { type: parts.length > 1 ? 'audio/mpeg' : mime }), parts.length > 1 ? `part${i + 1}.mp3` : name);
           form.append('model', model);
           form.append('response_format', 'json');
           form.append('prompt', 'University lecture, Arabic (Levantine dialect) with English technical terms.');
