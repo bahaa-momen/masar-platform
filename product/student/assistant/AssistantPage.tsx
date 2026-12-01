@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from '../../../src/i18n/I18nProvider';
 import { Button, Card, Progress, useToast } from '../../../src/components/ui';
 import { ErrorState, Skeleton } from '../../../src/components/states';
@@ -42,8 +42,21 @@ export function ProductAssistant({ rest = [] }: { rest?: string[] }) {
   // 13N-C: two tabs — the conversation (first) and "cards, questions and summaries"; each moves to the other
   // 14D / 14E: the mock exam (#app/assistant/exam[/course/<id>]) and the camera (#app/assistant/camera[/<mode>])
   const [tab, setTab] = useState<Tab>(rest[0] === 'make' || rest[0] === 'exam' || rest[0] === 'camera' ? rest[0] : 'chat');
-  const [examCourse] = useState<string | null>(() => (rest[0] === 'exam' && rest[1] === 'course' && rest[2] ? rest[2] : null));
-  const [camMode] = useState<PhotoMode | null>(() => (rest[0] === 'camera' && (CAM_MODES as string[]).includes(rest[1] ?? '') ? rest[1] as PhotoMode : null));
+  const examOf = (r: string[]) => (r[0] === 'exam' && r[1] === 'course' && r[2] ? r[2] : null);
+  const camOf = (r: string[]) => (r[0] === 'camera' && (CAM_MODES as string[]).includes(r[1] ?? '') ? r[1] as PhotoMode : null);
+  const [examCourse, setExamCourse] = useState<string | null>(() => examOf(rest));
+  const [camMode, setCamMode] = useState<PhotoMode | null>(() => camOf(rest));
+  // a link to another part of the assistant while it is open (the page is not opened again): follow it
+  const restKey = rest.join('/');
+  const firstKey = useRef(restKey);
+  useEffect(() => {
+    if (restKey === firstKey.current) return;
+    firstKey.current = restKey;
+    if (rest[0] === 'exam' || rest[0] === 'camera' || rest[0] === 'make') setTab(rest[0]);
+    if (rest[0] === 'exam') setExamCourse(examOf(rest));
+    if (rest[0] === 'camera') setCamMode(camOf(rest));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restKey]);
   // 14B: a question or a draft asked from another page (#app/assistant/ask/<file|->/<light>/<text…>,
   // #app/assistant/make/<cards|questions>/<file|lecture>/<id>); the address is cleaned so a reload sends nothing again
   const [preset, setPreset] = useState<GenPreset | null>(() => (rest[0] === 'make' && (rest[1] === 'cards' || rest[1] === 'questions') && (rest[2] === 'file' || rest[2] === 'lecture') && rest[3]
@@ -120,10 +133,10 @@ export function ProductAssistant({ rest = [] }: { rest?: string[] }) {
             <GenerateCard onUsed={() => { void refresh(); }} preset={preset} onAsk={(text) => { setAsk({ key: Date.now(), text }); setTab('chat'); }} />
           </div>
           <div role="tabpanel" id="as-panel-exam" aria-labelledby="as-tab-exam" hidden={tab !== 'exam'}>
-            {tab === 'exam' && <ExamCard onUsed={() => { void refresh(); }} courseId={examCourse} />}
+            {tab === 'exam' && <ExamCard key={examCourse ?? '-'} onUsed={() => { void refresh(); }} courseId={examCourse} />}
           </div>
           <div role="tabpanel" id="as-panel-camera" aria-labelledby="as-tab-camera" hidden={tab !== 'camera'}>
-            {tab === 'camera' && <CameraCard onUsed={() => { void refresh(); }} mode={camMode} />}
+            {tab === 'camera' && <CameraCard key={camMode ?? '-'} onUsed={() => { void refresh(); }} mode={camMode} />}
           </div>
           <CoinsCard coins={coins} onChanged={reloadCoins} />
           <Usage st={load.st} busy={busy} onWithdraw={() => { void consent(false); }} />
