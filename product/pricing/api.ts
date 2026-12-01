@@ -597,13 +597,13 @@ export async function sendCoinRequest(sb: SupabaseClient, v: { packId: string; m
   return String(data);
 }
 
-export interface CoinSettings { prices: Record<CoinKind, number>; smallFree: number; smallPaid: number; plans: Array<{ id: string; nameAr: string; nameEn: string; includesAi: boolean; coins: number }>; packs: CoinPack[] }
+export interface CoinSettings { prices: Record<CoinKind, number>; coinMicros: number; smallFree: number; smallPaid: number; plans: Array<{ id: string; nameAr: string; nameEn: string; includesAi: boolean; coins: number }>; packs: CoinPack[] }
 export async function loadCoinSettings(sb: SupabaseClient): Promise<CoinSettings> {
   const { data, error } = await sb.rpc('admin_coins_settings');
   if (error) throw error;
   const r = (data ?? {}) as Row; const p = (r.prices ?? {}) as Row;
   return {
-    prices: pricesOf(p), smallFree: Number(r.small_free ?? 5), smallPaid: Number(r.small_paid ?? 30),
+    prices: pricesOf(p), coinMicros: Number(r.coin_micros ?? 10000), smallFree: Number(r.small_free ?? 5), smallPaid: Number(r.small_paid ?? 30),
     plans: (Array.isArray(r.plans) ? r.plans as Row[] : []).map((x) => ({ id: String(x.id), nameAr: String(x.name_ar ?? ''), nameEn: String(x.name_en ?? ''), includesAi: x.includes_ai === true, coins: Number(x.coins ?? 0) })),
     packs: (Array.isArray(r.packs) ? r.packs as Row[] : []).map(toPack),
   };
@@ -664,4 +664,19 @@ export async function loadAddressAs(sb: SupabaseClient): Promise<AddressAs> {
 export async function saveAddressAs(sb: SupabaseClient, v: AddressAs): Promise<void> {
   const { error } = await sb.rpc('set_my_address_as', { p_as: v });
   if (error) throw error;
+}
+
+/** 14A-4 (P-13): the value of one coin in µ$ of our cost (owner; audited). */
+export async function saveCoinValue(sb: SupabaseClient, micros: number): Promise<void> {
+  const { error } = await sb.rpc('admin_coin_value_set', { p_micros: micros });
+  if (error) throw error;
+}
+
+/** 14A-4 (item 11): per student, for a month (0 = this one): coins, real cost, calls, paid. Numbers only. */
+export interface SpendRow { studentId: string; name: string; email: string; coins: number; costMicros: number; calls: number; paid: number; currency: string }
+export async function loadAiSpend(sb: SupabaseClient, month = 0): Promise<SpendRow[]> {
+  const { data, error } = await sb.rpc('admin_ai_spend', { p_month: month });
+  if (error) throw error;
+  return ((data ?? []) as Record<string, unknown>[]).map((r) => ({ studentId: String(r.student_id), name: String(r.name ?? ''), email: String(r.email ?? ''), coins: Number(r.coins ?? 0),
+    costMicros: Number(r.cost_micros ?? 0), calls: Number(r.calls ?? 0), paid: Number(r.paid ?? 0), currency: String(r.currency ?? 'ILS') }));
 }

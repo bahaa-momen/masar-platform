@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { OutLangNote } from './OutLangNote';
 import { createPortal } from 'react-dom';
 import type { ChangeEvent } from 'react';
 import { useApp } from '../../../src/i18n/I18nProvider';
@@ -35,6 +36,8 @@ export function GuidePanel({ data, courseId, lectureId }: { data: AcademicData; 
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [notes, setNotes] = useState(true);
   const [title, setTitle] = useState('');
+  const [outLang, setOutLang] = useState<'same' | 'ar' | 'en'>(settings.language === 'en' ? 'en' : 'ar');
+  const [note, setNote] = useState('');
   const [live, setLive] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -69,7 +72,7 @@ export function GuidePanel({ data, courseId, lectureId }: { data: AcademicData; 
     const ctrl = new AbortController(); stopper.current = ctrl;
     let written = '';
     try {
-      const r = await streamGuide({ title: (again?.title ?? title).trim() || t(`${G}.defaultTitle`, { name: '' }), lang: settings.language === 'en' ? 'en' : 'ar',
+      const r = await streamGuide({ title: (again?.title ?? title).trim() || t(`${G}.defaultTitle`, { name: '' }), lang: settings.language === 'en' ? 'en' : 'ar', outLang, note,
         lectureId: withNotes && lectureId ? lectureId : null, files: chosen.slice(0, MAX_FILES).map((id) => ({ id, from: null, to: null })) },
       (x) => { written += x; setLive(written); }, ctrl.signal);
       if (again) {
@@ -179,6 +182,7 @@ export function GuidePanel({ data, courseId, lectureId }: { data: AcademicData; 
               </fieldset>
             ) : <p className="st-small st-muted">{t(`${G}.noFiles`)} <a href={appHref('library')}>{t(`${G}.toLibrary`)}</a></p>}
             {hasNotes && <Checkbox name="guide-notes" label={t(`${G}.useNotes`)} checked={notes} onChange={(e: ChangeEvent<HTMLInputElement>) => setNotes(e.currentTarget.checked)} />}
+            <OutLangNote outLang={outLang} setOutLang={setOutLang} note={note} setNote={setNote} prefix="guide" />
             <p className="st-small st-muted">{t(`${G}.cost`)}</p>
             <div className="as-actions">
               <Button variant="primary" icon="spark" loading={busy} disabledReason={writeReason ?? ((files.length || hasNotes) ? undefined : t(`${G}.noSource`))} onClick={() => { void build(); }} data-testid="guide-build-run">{t(`${G}.build`)}</Button>

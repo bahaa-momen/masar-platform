@@ -246,3 +246,8 @@
 .as-coins__moves li > strong { grid-column: 2; grid-row: 1 / span 2; }
 .as-coins__out { color: var(--color-danger); }
 .as-coins__in { color: var(--color-success); }
+/* 14A-4 (item 9): the coin (brand gold) */
+.coin-icon { --coin-hi: var(--color-gold-soft); --coin-mid: var(--color-gold); --coin-lo: var(--color-gold-line); --coin-edge: var(--color-gold-line); --coin-ink: var(--color-on-gold); --coin-shine: var(--color-ivory);
+  display: inline-block; vertical-align: -0.2em; flex: none; filter: drop-shadow(0 1px 1px var(--color-overlay)); }
+.coin-amount { display: inline-flex; align-items: center; gap: 0.3em; white-space: nowrap; }
+.as-coins__total .coin-icon { width: 1.6em; height: 1.6em; }

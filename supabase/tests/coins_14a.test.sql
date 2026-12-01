@@ -11,9 +11,10 @@ create temp table t14a (k text primary key, u uuid, j jsonb);
 grant all on t14a to authenticated, service_role;
 
 reset role;
-select tests.ok((select coin_prices = '{"chat": 10, "generate": 10, "photo": 5, "exam": 20, "summary": 30, "small": 1}'::jsonb from public.platform_settings where id = 1), '14A-2: the prices are the owner''s list (chat 10, cards/questions 10, photo 5, exam 20, guide 30, small 1)');
--- the mechanics below were written with the 14A prices: set them for this test (restored at the end)
-update public.platform_settings set coin_prices = '{"chat": 4, "generate": 6, "summary": 8}'::jsonb where id = 1;
+select tests.ok((select coin_prices = '{"chat": 30, "generate": 40, "photo": 40, "exam": 100, "summary": 100, "small": 5}'::jsonb and coin_micros = 10000 from public.platform_settings where id = 1), '14A-4: the ceilings per operation and the coin value ($0.01) are the defaults');
+-- the mechanics below were written with the 14A fixed prices: a coin worth 100 µ$ makes every test call
+-- cost its full ceiling, so they hold unchanged (restored at the end; metering itself: metered_14a4.test.sql)
+update public.platform_settings set coin_prices = '{"chat": 4, "generate": 6, "summary": 8}'::jsonb, coin_micros = 100 where id = 1;
 select tests.ok(not has_table_privilege('authenticated', 'public.coin_ledger', 'select') and not has_table_privilege('authenticated', 'public.coin_ledger', 'insert'), '14A: the ledger is closed to the app');
 
 -- a student on a paid plan with the assistant and 10 coins a month
@@ -125,5 +126,5 @@ select tests.login('samiCO');
 set role authenticated;
 select tests.ok(public.ai_reserve('chat', 1000, 'claude-haiku-5-5') > 0, '14A: the 3-argument reserve still works');
 reset role;
-update public.platform_settings set ai_enabled = false, ai_monthly_cents = 100, ai_budget_cents = 3000, coin_prices = '{"chat": 10, "generate": 10, "photo": 5, "exam": 20, "summary": 30, "small": 1}'::jsonb where id = 1;
+update public.platform_settings set ai_enabled = false, ai_monthly_cents = 100, ai_budget_cents = 3000, coin_prices = '{"chat": 30, "generate": 40, "photo": 40, "exam": 100, "summary": 100, "small": 5}'::jsonb, coin_micros = 10000 where id = 1;
 select tests.ok((select 1) = 1, '14A: done');

@@ -16,6 +16,7 @@ import { I, useInsightParams } from '../insights/parts';
 import { viewOf } from '../insights/model';
 import { ATTACH_IMAGE_MAX, ATTACH_IMAGES, chatError, cleanStored, pageRange } from './model';
 import { chatTier } from './tier';
+import { CoinIcon } from './CoinIcon';
 import { Markdown } from './Markdown';
 
 /** 13N-B: pages sent at most in one turn (the server keeps the same limit). */
@@ -342,7 +343,7 @@ function Chat({ data, onUsed, onMake, ask, coinPrice, smallOnly }: { data: Acade
           : t(`${C}.sentRecords`)}{warnings.length ? ` ${t(`${C}.sentWarnings`, { n: n(warnings.length) })}` : ''} · {t(`${C}.enterHint`)}</p>
         {/* 14A-2: say before sending whether this question costs coins (the same rule as the server) */}
         {coinPrice && !smallOnly && text.trim() && (chatTier(text, Boolean(chosen), false) === 'big'
-          ? <p className="st-small as-composer__tier" data-tier="big" data-testid="chat-tier">{t(`${C}.tierBig`, { n: n(coinPrice) })}</p>
+          ? <p className="st-small as-composer__tier" data-tier="big" data-testid="chat-tier"><CoinIcon size="1em" /> {t(`${C}.tierBig`, { n: n(coinPrice) })}</p>
           : <p className="st-small st-muted as-composer__tier" data-tier="small" data-testid="chat-tier">{t(`${C}.tierSmall`)}</p>)}
       </form>
 

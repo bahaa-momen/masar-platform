@@ -41,6 +41,8 @@ export interface SignUpInput {
   acceptedTerms: boolean;
   /** Invite codes (product only): a friend's code, ignored by the database when unknown. */
   inviteCode?: string | null;
+  /** 14A-4 (P-12): how the assistant addresses her/him (product only; null = not chosen = masculine). */
+  addressAs?: 'm' | 'f' | null;
 }
 
 export interface AuthService {
