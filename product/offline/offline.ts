@@ -83,13 +83,13 @@ export async function reachedServer(now = Date.now()): Promise<void> {
   await safe(() => store.set('lastOnlineAt', now), undefined);
   if (state.fromDevice) put({ fromDevice: false });
 }
-export async function keep(key: 'academic' | 'notes', data: unknown, now = Date.now()): Promise<void> {
+export async function keep(key: 'academic' | 'notes' | 'notebook', data: unknown, now = Date.now()): Promise<void> {
   if (!state.enabled) return;
   await safe(() => store.set(key, { data, savedAt: now }), undefined);
   if (key === 'academic') put({ savedAt: now });
 }
 /** The kept copy; reading it means the pages now show the device copy. */
-export async function kept<T>(key: 'academic' | 'notes'): Promise<{ data: T; savedAt: number } | null> {
+export async function kept<T>(key: 'academic' | 'notes' | 'notebook'): Promise<{ data: T; savedAt: number } | null> {
   if (!state.enabled) return null;
   const v = await safe(() => store.get<{ data: T; savedAt: number }>(key), undefined);
   if (!v) return null;

@@ -12,12 +12,12 @@ export interface CardView { title: string | null; main: Cell[]; more: Cell[] }
 /** The sections of the picker, in the order the student's own menu has them. */
 export const GROUPS: ReadonlyArray<{ id: string; tables: readonly string[] }> = [
   { id: 'study', tables: ['semesters', 'specializations', 'courses', 'timetable_entries', 'lectures', 'lecture_reviews'] },
-  { id: 'work', tables: ['tasks', 'exams', 'calendar_events', 'recurrence_series', 'reminders', 'quick_notes'] },
+  { id: 'work', tables: ['tasks', 'exams', 'calendar_events', 'recurrence_series', 'reminders', 'quick_notes', 'notebook_pages', 'uni_links'] },
   { id: 'plan', tables: ['weekly_plans', 'plan_items', 'semester_goals', 'study_sessions', 'session_pauses', 'study_rhythm', 'user_templates'] },
   { id: 'grades', tables: ['grading_systems', 'grade_components', 'course_results', 'gpa_targets', 'grade_scenarios'] },
   { id: 'library', tables: ['library_folders', 'files', 'file_links', 'file_texts', 'public_library_saves'] },
   { id: 'review', tables: ['flashcard_decks', 'flashcards', 'card_reviews', 'practice_questions', 'practice_attempts', 'attempt_answers'] },
-  { id: 'assistant', tables: ['ai_conversations', 'ai_messages', 'ai_summaries', 'study_guides', 'mock_exams'] },
+  { id: 'assistant', tables: ['ai_conversations', 'ai_messages', 'ai_summaries', 'study_guides', 'mock_exams', 'mind_maps', 'ai_feedback'] },
   { id: 'settings', tables: ['focus_settings', 'insight_settings', 'insight_responses', 'notification_settings', 'notification_states', 'personal_space', 'review_settings', 'reviews'] },
   // Phase 13A: what she deleted, for 7 days (the copies of the deleted rows are inside trash_rows)
   { id: 'bin', tables: ['trash_batches', 'trash_rows'] },

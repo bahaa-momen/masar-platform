@@ -1,4 +1,5 @@
 import type { PostgrestError } from '@supabase/supabase-js';
+import type { AiPlanBody, AiPlanItem } from '../weekly/aiPlan';
 import { refreshLimits } from '../../pricing/limitsEvent';
 import { browserClient } from '../../supabase/client';
 import { dropTemp, isTemp, keep, kept, keptFile, newTempId, offlineOn, outbox, queue, reachedServer } from '../../offline/offline';
@@ -1649,12 +1650,12 @@ export async function sendChat(p: { conversationId: string | null; message: stri
  * sendChat reads it. `signal` stops it (what was written so far stays on her screen, not saved).
  */
 export async function streamChat(
-  p: { conversationId: string | null; message: string; lang: 'ar' | 'en'; file: ChatFile | null; warnings: string[]; light?: boolean },
+  p: { conversationId: string | null; message: string; lang: 'ar' | 'en'; file: ChatFile | null; warnings: string[]; light?: boolean; level?: 'simple' | 'normal' | 'advanced'; bilingual?: boolean; notes?: string[] },
   onDelta: (piece: string) => void, signal?: AbortSignal,
 ): Promise<{ conversationId: string | null; title: string | null; saved: boolean; truncated: boolean; coins: boolean; user: ChatMessage; answer: ChatMessage }> {
   let token = '';
   try { token = (await browserClient().auth.getSession()).data.session?.access_token ?? ''; } catch { /* unreachable below */ }
-  const res = await postFunction('ai', { op: 'chat', stream: true, conversation_id: p.conversationId, message: p.message, lang: p.lang, file: p.file, warnings: p.warnings, light: p.light === true }, token, signal);
+  const res = await postFunction('ai', { op: 'chat', stream: true, conversation_id: p.conversationId, message: p.message, lang: p.lang, file: p.file, warnings: p.warnings, light: p.light === true, level: p.level ?? 'normal', bilingual: p.bilingual === true, notes: p.notes?.length ? p.notes : undefined }, token, signal);
   if (!res) throw new AiError(signal?.aborted ? 'stopped' : 'unreachable');
   let d: Row | null = null;
   if (/ndjson/.test(res.headers.get('content-type') ?? '') && res.body) {
@@ -1868,6 +1869,132 @@ export async function readPhoto(p: { mode: 'timetable' | 'syllabus'; lang: 'ar' 
   if (!res.ok) throw new AiError(typeof b.error === 'string' ? b.error : 'unreachable', b);
   if (p.mode === 'timetable') return { entries: Array.isArray(b.entries) ? b.entries as ReadSession[] : [], unclear: String(b.unclear ?? '') };
   return b.syllabus as ReadSyllabus;
+}
+
+// ------------------------------------------------------------------ 14I: the smart weekly plan
+
+/** 14I: her week arranged by the assistant (Sonnet, coins of a generate) — a preview; she accepts each item (P-6 a). */
+export async function aiPlan(p: AiPlanBody & { lang: 'ar' | 'en' }, signal?: AbortSignal): Promise<{ items: AiPlanItem[]; advice: string }> {
+  const res = await postFunction('ai', { op: 'plan', ...p }, await aiToken(), signal);
+  if (!res) throw new AiError(signal?.aborted ? 'stopped' : 'unreachable');
+  let b: Row = {};
+  try { b = await res.json() as Row; } catch { /* not JSON */ }
+  if (!res.ok) throw new AiError(typeof b.error === 'string' ? b.error : 'unreachable', b);
+  const items = Array.isArray(b.items) ? (b.items as Row[]).map((r) => ({ ref: String(r.ref), day: String(r.day), minutes: Number(r.minutes), title: String(r.title ?? ''), why: String(r.why ?? '') })) : [];
+  return { items, advice: String(b.advice ?? '') };
+}
+
+// ------------------------------------------------------------------ Batch 3: mind maps, the notebook, my links, ratings (migration batch3_14h)
+
+/** 14H: a mind map of hers (P-17). tree: a label and its branches (≤ 3 levels below the root). */
+export interface MindNode { label: string; children: MindNode[] }
+export interface MindMap { id: string; courseId: string | null; lectureId: string | null; title: string; tree: MindNode; sources: StudyGuide['sources']; model: string | null; createdAt: string; updatedAt: string }
+const MAP_COLS = 'id,course_id,lecture_id,title,tree,sources,model,created_at,updated_at';
+const toNode = (v: unknown, depth = 0): MindNode => {
+  const o = (v ?? {}) as Row;
+  return { label: String(o.label ?? '').slice(0, 80), children: depth >= 3 || !Array.isArray(o.children) ? [] : (o.children as unknown[]).slice(0, 12).map((c) => toNode(c, depth + 1)) };
+};
+const toMap = (r: Row): MindMap => ({
+  id: String(r.id), courseId: strOrNull(r.course_id), lectureId: strOrNull(r.lecture_id), title: String(r.title ?? ''), tree: toNode(r.tree),
+  sources: toGuide({ sources: r.sources } as Row).sources, model: strOrNull(r.model), createdAt: String(r.created_at), updatedAt: String(r.updated_at),
+});
+export async function loadMindMaps(where: { courseId?: string; lectureId?: string }): Promise<MindMap[]> {
+  let q = browserClient().from('mind_maps').select(MAP_COLS).order('updated_at', { ascending: false }).limit(200);
+  if (where.lectureId) q = q.eq('lecture_id', where.lectureId); else if (where.courseId) q = q.eq('course_id', where.courseId);
+  return ((await run(q)) as unknown as Row[]).map(toMap);
+}
+export async function saveMindMap(m: { courseId: string | null; lectureId: string | null; title: string; tree: MindNode; sources: StudyGuide['sources']; model: string | null }): Promise<MindMap> {
+  return toMap(await run(browserClient().from('mind_maps').insert({ course_id: m.courseId, lecture_id: m.lectureId, title: m.title.trim().slice(0, 200), tree: m.tree, sources: m.sources, model: m.model }).select(MAP_COLS).single()) as unknown as Row);
+}
+export async function updateMindMap(id: string, patch: { title?: string; tree?: MindNode }): Promise<void> {
+  one(await run(browserClient().from('mind_maps').update({ ...patch, ...(patch.title !== undefined ? { title: patch.title.trim().slice(0, 200) } : {}) }).eq('id', id).select('id')) as Row[]);
+}
+export async function deleteMindMap(id: string): Promise<void> {
+  one(await run(browserClient().from('mind_maps').delete().eq('id', id).select('id')) as Row[]);
+}
+/** 14H: a mind map drawn by the assistant (Sonnet, coins of a generate) from a lecture's notes and/or up to 3 files. Nothing saved until saveMindMap. */
+export async function makeMindMap(p: { title: string; lang: 'ar' | 'en'; outLang?: 'ar' | 'en' | 'same'; note?: string; lectureId: string | null; files: Array<{ id: string; from: number | null; to: number | null }> }, signal?: AbortSignal): Promise<{ tree: MindNode; sources: StudyGuide['sources']; model: string | null }> {
+  const res = await postFunction('ai', { op: 'mindmap', title: p.title, lang: p.lang, out_lang: p.outLang, note: p.note?.trim() || undefined, lecture_id: p.lectureId, files: p.files }, await aiToken(), signal);
+  if (!res) throw new AiError(signal?.aborted ? 'stopped' : 'unreachable');
+  let b: Row = {};
+  try { b = await res.json() as Row; } catch { /* not JSON */ }
+  if (!res.ok) throw new AiError(typeof b.error === 'string' ? b.error : 'unreachable', b);
+  return { tree: toNode(b.tree), sources: toGuide({ sources: b.sources } as Row).sources, model: b.model == null ? null : String(b.model) };
+}
+
+/** Batch 3 (B3-4 a, B3-6 a): a page of her notebook; pictures are her own files, written in the body as ![name](file:<id>). */
+export interface NotebookPage { id: string; courseId: string | null; lectureId: string | null; title: string; body: string; pinned: boolean; createdAt: string; updatedAt: string }
+export const PAGE_BODY_MAX = 100000;
+const PAGE_COLS = 'id,course_id,lecture_id,title,body,pinned,created_at,updated_at';
+const toPage = (r: Row): NotebookPage => ({ id: String(r.id), courseId: strOrNull(r.course_id), lectureId: strOrNull(r.lecture_id), title: String(r.title ?? ''), body: String(r.body ?? ''), pinned: r.pinned === true, createdAt: String(r.created_at), updatedAt: String(r.updated_at) });
+/** Her notebook; with the offline mode on, the last copy is kept on the device and read when there is no connection (writing needs one). */
+export async function loadNotebook(): Promise<{ pages: NotebookPage[]; offline: boolean }> {
+  const online = async () => (await loadAll('notebook_pages', PAGE_COLS, 3100)).map(toPage);
+  if (!offlineOn()) return { pages: await online(), offline: false };
+  try {
+    const pages = await online();
+    await reachedServer();
+    await keep('notebook', pages);
+    return { pages, offline: false };
+  } catch (e) {
+    if (toAcademicError(e).code !== 'network') throw e;
+    const copy = await kept<NotebookPage[]>('notebook');
+    if (!copy) throw e;
+    return { pages: copy.data, offline: true };
+  }
+}
+export async function createPage(p: { courseId: string | null; lectureId: string | null; title: string; body?: string }): Promise<NotebookPage> {
+  return toPage(await run(browserClient().from('notebook_pages').insert({ course_id: p.courseId, lecture_id: p.lectureId, title: p.title.trim().slice(0, 200), body: (p.body ?? '').slice(0, PAGE_BODY_MAX) }).select(PAGE_COLS).single()) as unknown as Row);
+}
+export async function updatePage(id: string, patch: Partial<Pick<NotebookPage, 'courseId' | 'lectureId' | 'title' | 'body' | 'pinned'>>): Promise<NotebookPage> {
+  const r: Row = {};
+  if (patch.courseId !== undefined) r.course_id = patch.courseId;
+  if (patch.lectureId !== undefined) r.lecture_id = patch.lectureId;
+  if (patch.title !== undefined) r.title = patch.title.trim().slice(0, 200);
+  if (patch.body !== undefined) r.body = patch.body.slice(0, PAGE_BODY_MAX);
+  if (patch.pinned !== undefined) r.pinned = patch.pinned;
+  return toPage(one(await run(browserClient().from('notebook_pages').update(r).eq('id', id).select(PAGE_COLS)) as Row[]));
+}
+export async function deletePage(id: string): Promise<void> {
+  one(await run(browserClient().from('notebook_pages').delete().eq('id', id).select('id')) as Row[]);
+}
+
+/** 14J: her university links (general when courseId is null). */
+export const LINK_KINDS = ['portal', 'email', 'lms', 'drive', 'meet', 'teacher', 'other'] as const;
+export type UniLinkKind = (typeof LINK_KINDS)[number];
+export interface UniLink { id: string; courseId: string | null; title: string; url: string; kind: UniLinkKind; position: number }
+const ULINK_COLS = 'id,course_id,title,url,kind,position';
+const toULink = (r: Row): UniLink => ({ id: String(r.id), courseId: strOrNull(r.course_id), title: String(r.title ?? ''), url: String(r.url ?? ''), kind: (LINK_KINDS as readonly string[]).includes(String(r.kind)) ? r.kind as UniLinkKind : 'other', position: Number(r.position ?? 0) });
+export async function loadUniLinks(): Promise<UniLink[]> {
+  return (await loadAll('uni_links', ULINK_COLS, 250)).map(toULink).sort((a, b) => a.position - b.position || a.title.localeCompare(b.title));
+}
+export async function saveUniLink(id: string | null, l: Omit<UniLink, 'id'>): Promise<UniLink> {
+  const row = { course_id: l.courseId, title: l.title.trim().slice(0, 80), url: l.url.trim(), kind: l.kind, position: Math.max(0, Math.min(999, Math.round(l.position))) };
+  if (id) return toULink(one(await run(browserClient().from('uni_links').update(row).eq('id', id).select(ULINK_COLS)) as Row[]));
+  return toULink(await run(browserClient().from('uni_links').insert(row).select(ULINK_COLS).single()) as unknown as Row);
+}
+export async function deleteUniLink(id: string): Promise<void> {
+  one(await run(browserClient().from('uni_links').delete().eq('id', id).select('id')) as Row[]);
+}
+
+/** 14K: her 👍/👎 on an answer (only the feature, the id of what she rated, the vote and an optional reason — never the content). */
+export type AiFeature = 'chat' | 'guide' | 'exam' | 'grade' | 'photo' | 'plan' | 'mindmap' | 'summary' | 'cards' | 'questions';
+export type AiReason = 'wrong' | 'unclear' | 'long' | 'short' | 'other';
+export interface AiRating { rating: 1 | -1; reason: AiReason | null }
+export async function loadRatings(feature: AiFeature, targets: string[]): Promise<Map<string, AiRating>> {
+  const ids = targets.filter((x) => /^[A-Za-z0-9:_-]{1,80}$/.test(x)).slice(0, 200);
+  if (!ids.length) return new Map();
+  const rows = await run(browserClient().from('ai_feedback').select('target,rating,reason').eq('feature', feature).in('target', ids)) as unknown as Row[];
+  return new Map(rows.map((r) => [String(r.target), { rating: Number(r.rating) === 1 ? 1 : -1, reason: (r.reason as AiReason | null) ?? null }]));
+}
+export async function rateAi(feature: AiFeature, target: string, r: AiRating): Promise<void> {
+  const reason = r.rating === -1 ? r.reason : null;
+  // a second vote on the same answer changes the first (one rating per answer); the target and feature never change
+  let ins: { error: PostgrestError | null };
+  try { ins = await browserClient().from('ai_feedback').insert({ feature, target, rating: r.rating, reason }).select('target'); } catch (e) { throw toAcademicError(e); }
+  if (!ins.error) return;
+  if (ins.error.code !== '23505') throw toAcademicError(ins.error);
+  one(await run(browserClient().from('ai_feedback').update({ rating: r.rating, reason }).eq('feature', feature).eq('target', target).select('target')) as Row[]);
 }
 
 // ------------------------------------------------------------------ Phase 6C: the public library

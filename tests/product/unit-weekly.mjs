@@ -18,6 +18,7 @@ const m = await import('../../product/student/weekly/model.ts');
 const s = await import('../../product/student/schedule/model.ts');
 const pl = await import('../../product/student/weekly/planner.ts');
 const rv = await import('../../product/student/weekly/reviews.ts');
+const ap = await import('../../product/student/weekly/aiPlan.ts');
 
 const results = [];
 const test = (name, fn) => { try { fn(); results.push([name, true]); console.log(`PASS  ${name}`); } catch (e) { results.push([name, false]); console.log(`FAIL  ${name}\n      ${e.message.split('\n')[0]}`); } };
@@ -246,6 +247,32 @@ test('L-2D lecturesFor: a slot with its own dates only produces lectures inside 
   assert.deepEqual(s.validateEntry({ ...d, validFrom: '2026-12-01', validTo: '2026-11-01', building: 'x'.repeat(41) }), { validTo: 'dateOrder', building: 'tooLong' });
   assert.deepEqual(s.validateEntry({ ...d, validFrom: '2026-13-01' }), { validFrom: 'date' });
   assert.deepEqual(s.validateEntry({ ...d, validFrom: '', validTo: '' }), {});
+});
+
+test('14I smart plan: what is sent (open days with free minutes, the draft items with their earliest day, exams of 4 weeks, open tasks soonest first) and each returned item turned back into a plan item', () => {
+  const draft = { days: [{ day: '2026-11-30', capacity: 120, fixed: 0, planned: 0, suggested: 0 }, { day: '2026-12-01', capacity: 120, fixed: 30, planned: 20, suggested: 60 }, { day: '2026-12-02', capacity: 60, fixed: 90, planned: 0, suggested: 0 }],
+    suggestions: [{ key: 'l:L1', day: '2026-12-01', courseId: 'c1', lectureId: 'L1', kind: 'study', minutes: 60, reason: 'thisWeek' }],
+    unplaced: [{ key: 'r:c1', courseId: 'c1', lectureId: null, kind: 'review', minutes: 30, reason: 'review', why: 'noRoom' }], stale: [] };
+  const lectures = [{ id: 'L1', courseId: 'c1', startsAt: '2026-12-01T08:00:00Z', publishedOn: null }];
+  const exams = [{ id: 'E1', courseId: 'c1', title: '', startsAt: '2026-12-10T08:00:00Z', readiness: 20, topics: 'Ch 1-3' }, { id: 'E2', courseId: 'c1', title: 'Final', startsAt: '2027-02-10T08:00:00Z', readiness: null, topics: '' }];
+  const tasks = [
+    { id: 'T2', courseId: null, title: 'B', dueAt: null, status: 'todo', archivedAt: null, priority: 'low' },
+    { id: 'T1', courseId: 'c1', title: 'A', dueAt: '2026-12-03T10:00:00Z', status: 'in_progress', archivedAt: null, priority: 'high' },
+    { id: 'T3', courseId: 'c1', title: 'done', dueAt: null, status: 'done', archivedAt: null, priority: 'low' },
+    { id: 'T4', courseId: 'c1', title: 'late', dueAt: '2026-11-20T10:00:00Z', status: 'todo', archivedAt: null, priority: 'low' }];
+  const label = (c) => `label ${c.key}`;
+  const b = ap.planBody({ draft, today: '2026-12-01', to: '2026-12-06', timeZone: HEB, note: '  hi ', courses: [course({})], lectures, exams, tasks, label });
+  assert.deepEqual(b.days, [{ day: '2026-12-01', free: 70 }, { day: '2026-12-02', free: 0 }]);
+  assert.deepEqual(b.candidates.map((c) => [c.key, c.earliest, c.course]), [['l:L1', '2026-12-01', 'Circuits'], ['r:c1', null, 'Circuits']]);
+  assert.deepEqual(b.exams.map((e) => [e.id, e.date, e.title, e.readiness]), [['E1', '2026-12-10', 'Circuits', 20]]);
+  assert.deepEqual(b.tasks.map((x) => x.id), ['T1', 'T2']);
+  assert.equal(b.note, 'hi');
+  const p = { draft, exams, tasks, label };
+  assert.deepEqual(ap.itemOf({ ref: 'l:L1', day: '2026-12-02', minutes: 45, title: 'x', why: '' }, p), { day: '2026-12-02', plannedMinutes: 45, lectureId: 'L1', taskId: null, examId: null, courseId: 'c1', title: '', kind: 'study' });
+  assert.equal(ap.itemOf({ ref: 'r:c1', day: '2026-12-02', minutes: 30, title: '', why: '' }, p).title, 'label r:c1');
+  assert.deepEqual(ap.itemOf({ ref: 'exam:E1', day: '2026-12-02', minutes: 9999, title: 'حل أسئلة', why: '' }, p), { day: '2026-12-02', plannedMinutes: 720, lectureId: null, taskId: null, examId: 'E1', courseId: 'c1', title: 'حل أسئلة', kind: 'study' });
+  assert.equal(ap.itemOf({ ref: 'task:T1', day: '2026-12-02', minutes: 20, title: '', why: '' }, p).taskId, 'T1');
+  assert.equal(ap.itemOf({ ref: 'task:gone', day: '2026-12-02', minutes: 20, title: '', why: '' }, p), null);
 });
 
 const passed = results.filter(([, ok]) => ok).length;

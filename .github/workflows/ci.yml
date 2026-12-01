@@ -135,6 +135,8 @@ jobs:
         run: node tests/product/unit-errors.mjs
       - name: Unit tests (L-2A weekly study rules)
         run: node tests/product/unit-weekly.mjs
+      - name: Unit tests (batch 3 notebook rules)
+        run: node tests/product/unit-notebook.mjs
       - name: Unit tests (10C support rules)
         run: node tests/product/unit-support.mjs
       - name: Unit tests (11A install rules and service worker)

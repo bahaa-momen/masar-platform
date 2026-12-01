@@ -11,6 +11,7 @@ import { AiError, deleteGuide, loadGuides, saveGuide, streamGuide, updateGuide, 
 import { Markdown } from './Markdown';
 import { chatError } from './model';
 import { useAssistantVisible } from './visibility';
+import { Rate, useRatings } from './Rate';
 
 /**
  * 14C (plan: phase 14, P-3 a) — the study guide of a course or a lecture. The
@@ -61,6 +62,7 @@ export function GuidePanel({ data, courseId, lectureId }: { data: AcademicData; 
   useEffect(() => { setPicked(new Set(files.slice(0, MAX_FILES).map((f) => f.id))); }, [files]);
   useEffect(() => { setTitle(t(`${G}.defaultTitle`, { name: lecture?.title || course?.name || '' })); }, [course?.name, lecture?.title, t]);
 
+  const ratings = useRatings('guide', useMemo(() => (list ?? []).map((g) => g.id), [list]));
   if (on !== true) return null;
   const guide = list?.find((g) => g.id === sel) ?? null;
 
@@ -156,6 +158,7 @@ export function GuidePanel({ data, courseId, lectureId }: { data: AcademicData; 
                 {t(`${G}.meta`, { date: formatDate(new Date(guide.updatedAt), fmt), n: formatNumber(guide.sources.length, fmt) })}
                 {guide.sources.length > 0 && <> · {guide.sources.map((x) => x.name).filter(Boolean).join(t('student.common.listSep'))}</>}
               </p>
+              <Rate feature="guide" target={guide.id} initial={ratings.get(guide.id) ?? null} />
               <div className="as-actions">
                 <Button icon="download" onClick={print} data-testid="guide-print">{t(`${G}.print`)}</Button>
                 <Button icon="edit" disabledReason={writeReason} onClick={() => setEditing({ title: guide.title, body: guide.body })} data-testid="guide-edit">{t(`${G}.edit`)}</Button>

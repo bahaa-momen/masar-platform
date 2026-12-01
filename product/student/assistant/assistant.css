@@ -250,3 +250,46 @@
 .coin-icon { display: inline-block; vertical-align: -0.22em; flex: none; border-radius: 50%; object-fit: contain; filter: drop-shadow(0 1px 1.5px var(--color-overlay)); }
 .coin-amount { display: inline-flex; align-items: center; gap: 0.3em; white-space: nowrap; }
 .as-coins__total .coin-icon { width: 1.9em !important; height: 1.9em !important; vertical-align: -0.5em; }
+
+/* 14H — level / English+Arabic / «use my notes» above the composer */
+.as-style { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-block-end: var(--space-2); }
+.as-style > .as-chips { gap: 4px; }
+.as-chip--sm { padding: 4px 10px; font-size: var(--text-xs); }
+.as-chip[data-on="true"] { background: var(--color-brand); color: var(--color-on-brand); border-color: var(--color-brand); }
+.as-notes-pick { flex-basis: 100%; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface); }
+.as-notes-list { list-style: none; margin: var(--space-1) 0 0; padding: 0; max-block-size: 200px; overflow: auto; display: flex; flex-direction: column; gap: 2px; }
+.as-notes-item { display: flex; align-items: center; gap: var(--space-2); padding: 4px; border-radius: var(--radius-sm); cursor: pointer; }
+.as-notes-item:hover { background: var(--color-surface-2); }
+
+/* 14K — 👍 / 👎 */
+.as-rate { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+.as-rate__btn { border: 1px solid var(--color-line); background: var(--color-surface); border-radius: var(--radius-pill); min-inline-size: 36px; min-block-size: 32px; cursor: pointer; font-size: 15px; line-height: 1; }
+.as-rate__btn:hover { border-color: var(--color-brand); }
+.as-rate__btn[aria-pressed="true"] { background: var(--color-brand-soft); border-color: var(--color-brand); }
+.as-rate__why { display: flex; flex-wrap: wrap; gap: 4px; flex-basis: 100%; }
+
+/* 14H — the mind map */
+.mm { display: flex; flex-direction: column; gap: var(--space-3); }
+.mm-view { display: flex; flex-direction: column; gap: var(--space-2); }
+.mm-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+.mm-canvas { overflow: auto; max-block-size: 70vh; border: 1px solid var(--color-line); border-radius: var(--radius-lg); background: var(--color-surface-2); }
+.mm-canvas:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.mm-svg { display: block; font-family: var(--font-body, inherit); }
+.mm-bg { fill: var(--color-surface-2); }
+.mm-link { fill: none; stroke-width: 2.2; stroke: var(--mm-c); opacity: 0.75; }
+.mm-node { cursor: pointer; --mm-c: var(--color-brand); }
+.mm-b0 { --mm-c: var(--color-brand); } .mm-b1 { --mm-c: var(--swatch-sapphire); } .mm-b2 { --mm-c: var(--color-gold-line); }
+.mm-b3 { --mm-c: var(--swatch-plum); } .mm-b4 { --mm-c: var(--swatch-emerald); } .mm-b5 { --mm-c: var(--swatch-sand); }
+.mm-link.mm-b0 { stroke: var(--color-brand); } .mm-link.mm-b1 { stroke: var(--swatch-sapphire); } .mm-link.mm-b2 { stroke: var(--color-gold-line); }
+.mm-link.mm-b3 { stroke: var(--swatch-plum); } .mm-link.mm-b4 { stroke: var(--swatch-emerald); } .mm-link.mm-b5 { stroke: var(--swatch-sand); }
+.mm-box { fill: var(--color-surface); stroke: var(--mm-c); stroke-width: 1.6; }
+.mm-text { fill: var(--color-ink); font-size: 13px; font-weight: 500; }
+.mm-d0 .mm-box { fill: var(--color-hero); stroke: var(--color-hero-gold); stroke-width: 2.5; }
+.mm-d0 .mm-text { fill: var(--color-hero-ink); font-size: 15px; font-weight: 700; }
+.mm-d1 .mm-box { fill: var(--mm-c); stroke: var(--mm-c); }
+.mm-d1 .mm-text { fill: var(--color-on-brand); font-weight: 700; }
+.mm-node:hover .mm-box, .mm-node:focus-visible .mm-box, .mm-node.is-picked .mm-box { stroke: var(--color-focus); stroke-width: 3; }
+.mm-node:focus { outline: none; }
+.mm-more circle { fill: var(--mm-c); }
+.mm-more text { fill: var(--color-on-brand); font-size: 14px; font-weight: 700; }
+.mm-edit { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-2); }
