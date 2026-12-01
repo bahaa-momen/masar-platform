@@ -84,32 +84,38 @@ update public.plans set includes_ai = false where visible;
 select tests.login('nourFL');
 set role authenticated;
 select public.ai_consent_set(true);
-select tests.ok((public.my_ai_status() ->> 'free')::boolean and (public.my_ai_status() ->> 'free_limit')::int = 3 and (public.my_ai_status() ->> 'plan_allows')::boolean,
-  '13L: my_ai_status shows the free uses');
+-- 14A-2 (P-10, P-11; owner 2026-12-01): the free plan keeps only small questions, a number a day (small_daily_free);
+-- heavy work (summary, generate, a coin-priced chat) is refused. Replaces the 13L count of 3 uses a month.
+select tests.ok((public.my_ai_status() ->> 'free')::boolean and (public.my_ai_status() ->> 'small_limit')::int = 5 and not (public.my_ai_status() ->> 'heavy')::boolean,
+  '13L/14A-2: my_ai_status shows the small questions of the day and no heavy work');
+select tests.throws($$select public.ai_reserve('summary', 1000, 'claude-haiku-5-5')$$, 'ai:free', '14A-2: a free student has no heavy work (summary)');
+select tests.throws($$select public.ai_reserve('chat', 1000, 'claude-sonnet-5-5', 'chat')$$, 'ai:free', '14A-2: nor a coin-priced explanation');
 insert into t13l (k, j) values ('ai1', to_jsonb(public.ai_reserve('chat', 1000, 'claude-haiku-5-5')));
-insert into t13l (k, j) values ('ai2', to_jsonb(public.ai_reserve('summary', 1000, 'claude-haiku-5-5')));
+insert into t13l (k, j) values ('ai2', to_jsonb(public.ai_reserve('chat', 1000, 'claude-haiku-5-5')));
 reset role;
 -- a call that failed does not count
 update public.ai_usage set status = 'failed' where id = (select (j #>> '{}')::bigint from t13l where k = 'ai2');
+update public.platform_settings set small_daily_free = 3 where id = 1;
 select tests.login('nourFL');
 set role authenticated;
-insert into t13l (k, j) values ('ai3', to_jsonb(public.ai_reserve('generate', 1000, 'claude-haiku-5-5')));
+insert into t13l (k, j) values ('ai3', to_jsonb(public.ai_reserve('chat', 1000, 'claude-haiku-5-5')));
 insert into t13l (k, j) values ('ai4', to_jsonb(public.ai_reserve('chat', 1000, 'claude-haiku-5-5')));
-select tests.ok((public.my_limits() ->> 'ai_used')::int = 3, '13L: three uses counted (the failed one not)');
-select tests.throws($$select public.ai_reserve('chat', 1000, 'claude-haiku-5-5')$$, 'ai:free', '13L: the 4th use this month is refused');
+select tests.ok((public.my_ai_status() ->> 'small_used')::int = 3, '14A-2: three small questions today (the failed one not)');
+select tests.throws($$select public.ai_reserve('chat', 1000, 'claude-haiku-5-5')$$, 'ai:small', '14A-2: past the day''s limit a free student is stopped');
 reset role;
--- last month's uses do not count
-update public.ai_usage set created_at = private.ai_month_start() - interval '1 day' where user_id = tests.id('nourFL');
+-- yesterday's questions do not count
+update public.ai_usage set created_at = private.ai_day_start() - interval '1 hour' where user_id = tests.id('nourFL');
 select tests.login('nourFL');
 set role authenticated;
-select tests.ok((public.my_limits() ->> 'ai_used')::int = 0, '13L: the uses renew with the month');
+select tests.ok((public.my_ai_status() ->> 'small_used')::int = 0, '14A-2: the small questions renew every day');
 reset role;
 -- the owner sets 0: no assistant at all on the free plan
-update public.platform_settings set free_ai_uses = 0 where id = 1;
+update public.platform_settings set small_daily_free = 0 where id = 1;
 select tests.login('nourFL');
 set role authenticated;
-select tests.throws($$select public.ai_reserve('chat', 1000, 'claude-haiku-5-5')$$, 'ai:free', '13L: with 0 uses the free plan has no assistant');
+select tests.throws($$select public.ai_reserve('chat', 1000, 'claude-haiku-5-5')$$, 'ai:small', '14A-2: with 0 the free plan has no assistant');
 reset role;
+update public.platform_settings set small_daily_free = 5 where id = 1;
 update public.platform_settings set free_ai_uses = 3, ai_enabled = false where id = 1;
 select tests.login('nourFL');
 set role authenticated;

@@ -36,18 +36,19 @@ const QUICK = ['today', 'warnings', 'exam'] as const;
 export type MakeFrom = { what: 'cards' | 'questions'; fileId: string; from: number | null; to: number | null };
 export type AskIn = { key: number; text: string; fileId?: string | null; light?: boolean };
 
-export function ChatCard({ onUsed, onMake, ask, coinPrice = null }: { onUsed: () => void; onMake?: (m: MakeFrom) => void; ask?: AskIn | null; coinPrice?: number | null }) {
+/** 14A-2 (P-10): `smallOnly` — the free plan: every question is a small one (no file, no deep explanation). */
+export function ChatCard({ onUsed, onMake, ask, coinPrice = null, smallOnly = false }: { onUsed: () => void; onMake?: (m: MakeFrom) => void; ask?: AskIn | null; coinPrice?: number | null; smallOnly?: boolean }) {
   const { t } = useApp();
   return (
     <Card title={t(`${C}.title`)} headingLevel={2} data-testid="ai-chat" className="as-chat-card">
       <AcademicProvider>
-        <AcademicGate>{(data) => <Chat data={data} onUsed={onUsed} onMake={onMake} ask={ask ?? null} coinPrice={coinPrice} />}</AcademicGate>
+        <AcademicGate>{(data) => <Chat data={data} onUsed={onUsed} onMake={onMake} ask={ask ?? null} coinPrice={coinPrice} smallOnly={smallOnly} />}</AcademicGate>
       </AcademicProvider>
     </Card>
   );
 }
 
-function Chat({ data, onUsed, onMake, ask, coinPrice }: { data: AcademicData; onUsed: () => void; onMake?: (m: MakeFrom) => void; ask: AskIn | null; coinPrice: number | null }) {
+function Chat({ data, onUsed, onMake, ask, coinPrice, smallOnly }: { data: AcademicData; onUsed: () => void; onMake?: (m: MakeFrom) => void; ask: AskIn | null; coinPrice: number | null; smallOnly: boolean }) {
   const { t, fmt, settings } = useApp();
   const toast = useToast();
   const { writeReason } = useAcademic();
@@ -123,18 +124,21 @@ function Chat({ data, onUsed, onMake, ask, coinPrice }: { data: AcademicData; on
     try { setMsgs(await loadMessages(id)); } catch { setErr('loadMessages'); } finally { setLoadingMsgs(false); }
   };
 
-  const send = async (message: string, light = false, forceFile: string | null = null) => {
+  const send = async (message: string, lightIn = false, forceFileIn: string | null = null) => {
+    // 14A-2: on the free plan every question is a small one, never with a file
+    const light = smallOnly || lightIn;
+    const forceFile = smallOnly ? null : forceFileIn;
     const m = message.trim();
     if (!m || busy) return;
     if (m.length > 2000) { setErr('tooLong'); return; }
-    if (!forceFile && fileId && (!chosen || !range.ok)) { setErr('pages'); return; }
+    if (!smallOnly && !forceFile && fileId && (!chosen || !range.ok)) { setErr('pages'); return; }
     setErr(null); setBusy(true); setStoppedText(null); setPending(m); setLive('');
     const ctrl = new AbortController();
     stopper.current = ctrl;
     let written = '';
     try {
       // 14B: a question sent from a page with its file: the whole file (the server keeps ≤ 30 pages)
-      const file = forceFile ? { id: forceFile, from: null, to: null } : chosen ? { id: chosen.f.id, from: range.from, to: chosen.pdf && chosen.pages ? sentTo : range.to } : null;
+      const file = smallOnly ? null : forceFile ? { id: forceFile, from: null, to: null } : chosen ? { id: chosen.f.id, from: range.from, to: chosen.pdf && chosen.pages ? sentTo : range.to } : null;
       const r = await streamChat({ conversationId: convId, message: m, lang: settings.language === 'en' ? 'en' : 'ar', file, warnings, light },
         (x) => { written += x; setLive(written); }, ctrl.signal);
       setMsgs((l) => [...l, r.user, r.answer]);
@@ -300,7 +304,7 @@ function Chat({ data, onUsed, onMake, ask, coinPrice }: { data: AcademicData; on
       {err && <p className="as-stop" role="alert" data-testid="chat-error" data-code={err}>{t(`${C}.errors.${chatError(err)}`)}</p>}
 
       <form className="as-composer" onSubmit={submit}>
-        <details className="as-chat__attach" open={attachOpen} onToggle={(e) => setAttachOpen((e.currentTarget as HTMLDetailsElement).open)}>
+        <details className="as-chat__attach" hidden={smallOnly} open={attachOpen} onToggle={(e) => setAttachOpen((e.currentTarget as HTMLDetailsElement).open)}>
           <summary className="as-attach-btn">📎 {chosen ? chosen.f.name : t(`${C}.attach`)}</summary>
           <div className="as-attach-panel">
             {readable.length ? <>

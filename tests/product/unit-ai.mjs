@@ -728,7 +728,7 @@ await test('14C guide: up to 3 of her files as they are + a lecture\'s notes, So
   assert.equal((await r2.json()).error, 'invalid:tooLong');
 });
 
-await test('14D exam: the request is checked (title, difficulty, 5–25 questions, known kinds, ≤ 3 files, ≤ 6 lectures, a source); Sonnet at the coins of cards/questions, streamed; only fitting questions kept', async () => {
+await test('14D exam: the request is checked (title, difficulty, 5–25 questions, known kinds, ≤ 3 files, ≤ 6 lectures, a source); Sonnet at the coins of an exam, streamed; only fitting questions kept', async () => {
   const L2 = '44444444-2222-4333-8444-555555555555';
   assert.equal(core.readExam({ title: 'x', count: 10, kinds: ['mcq'], files: [] }), null, 'a source is needed');
   assert.equal(core.readExam({ title: 'x', count: 4, kinds: ['mcq'], lecture_ids: [CONV] }), null, 'at least 5');
@@ -755,7 +755,7 @@ await test('14D exam: the request is checked (title, difficulty, 5–25 question
   const done = ls.at(-1);
   assert.equal(done.t, 'done'); assert.equal(done.questions.length, 1); assert.equal(done.questions[0].topic, 'أوم');
   const rs = n.calls.find((c) => c.url.endsWith('/rpc/ai_reserve')).body;
-  assert.deepEqual([rs.p_kind, rs.p_model, rs.p_coin_kind], ['generate', 'claude-sonnet-5-5', 'generate']);
+  assert.deepEqual([rs.p_kind, rs.p_model, rs.p_coin_kind], ['generate', 'claude-sonnet-5-5', 'exam']);
   assert.equal(n.calls.find((c) => c.url.startsWith('https://api.anthropic.com')).body.stream, true);
   assert.ok(n.calls.find((c) => c.url.endsWith('/rpc/ai_settle')).body.p_ok);
   // an answer without usable questions: an error line and the coins given back (settled as failed)
@@ -814,7 +814,7 @@ await test('14E/14F photo: a picture taken now OR one of her files; a question o
   assert.equal(r2.status, 200); assert.equal(b2.entries.length, 1);
   assert.ok(!n2.calls.some((c) => /\/rest\/v1\/(timetable_entries|courses|exams|tasks)$/.test(c.url)), 'nothing added by the server');
   const rs = n2.calls.find((c) => c.url.endsWith('/rpc/ai_reserve')).body;
-  assert.deepEqual([rs.p_kind, rs.p_coin_kind], ['chat', 'chat']);
+  assert.deepEqual([rs.p_kind, rs.p_coin_kind], ['chat', 'photo']);
 });
 
 const failed = results.filter(([, ok]) => !ok).length;

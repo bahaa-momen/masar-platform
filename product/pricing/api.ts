@@ -555,7 +555,11 @@ export async function removeOldReceipts(sb: SupabaseClient): Promise<number> {
 /** A pack of coins the owner sells (bought with a receipt, like a plan). */
 export interface CoinPack { id: string; nameAr: string; nameEn: string; coins: number; price: number; currency: string; enabled: boolean; sort: number }
 /** Her coins: the plan's monthly allowance (what is left of it) and the extra coins she keeps until spent. */
-export interface MyCoins { free: boolean; allowance: number; monthLeft: number; extra: number; total: number; resetsAt: string; prices: Record<'chat' | 'generate' | 'summary', number>; packs: CoinPack[] }
+/** 14A-2: the price keys (owner's list). */
+export const COIN_KINDS = ['chat', 'generate', 'photo', 'exam', 'summary', 'small'] as const;
+export type CoinKind = (typeof COIN_KINDS)[number];
+const pricesOf = (p: Row): Record<CoinKind, number> => Object.fromEntries(COIN_KINDS.map((k) => [k, Number(p[k] ?? 0)])) as Record<CoinKind, number>;
+export interface MyCoins { free: boolean; allowance: number; monthLeft: number; extra: number; total: number; resetsAt: string; prices: Record<CoinKind, number>; packs: CoinPack[] }
 const toPack = (r: Row): CoinPack => ({
   id: String(r.id), nameAr: String(r.name_ar ?? ''), nameEn: String(r.name_en ?? ''), coins: Number(r.coins ?? 0), price: Number(r.price ?? 0),
   currency: String(r.currency ?? 'ILS'), enabled: r.enabled !== false, sort: Number(r.sort ?? 0),
@@ -564,7 +568,7 @@ export function parseCoins(r: Row): MyCoins {
   const p = (r.prices ?? {}) as Row;
   return {
     free: r.free === true, allowance: Number(r.allowance ?? 0), monthLeft: Number(r.month_left ?? 0), extra: Number(r.extra ?? 0), total: Number(r.total ?? 0),
-    resetsAt: String(r.resets_at ?? ''), prices: { chat: Number(p.chat ?? 0), generate: Number(p.generate ?? 0), summary: Number(p.summary ?? 0) },
+    resetsAt: String(r.resets_at ?? ''), prices: pricesOf(p),
     packs: (Array.isArray(r.packs) ? r.packs as Row[] : []).map(toPack),
   };
 }
@@ -593,19 +597,19 @@ export async function sendCoinRequest(sb: SupabaseClient, v: { packId: string; m
   return String(data);
 }
 
-export interface CoinSettings { prices: Record<'chat' | 'generate' | 'summary', number>; plans: Array<{ id: string; nameAr: string; nameEn: string; includesAi: boolean; coins: number }>; packs: CoinPack[] }
+export interface CoinSettings { prices: Record<CoinKind, number>; smallFree: number; smallPaid: number; plans: Array<{ id: string; nameAr: string; nameEn: string; includesAi: boolean; coins: number }>; packs: CoinPack[] }
 export async function loadCoinSettings(sb: SupabaseClient): Promise<CoinSettings> {
   const { data, error } = await sb.rpc('admin_coins_settings');
   if (error) throw error;
   const r = (data ?? {}) as Row; const p = (r.prices ?? {}) as Row;
   return {
-    prices: { chat: Number(p.chat ?? 0), generate: Number(p.generate ?? 0), summary: Number(p.summary ?? 0) },
+    prices: pricesOf(p), smallFree: Number(r.small_free ?? 5), smallPaid: Number(r.small_paid ?? 30),
     plans: (Array.isArray(r.plans) ? r.plans as Row[] : []).map((x) => ({ id: String(x.id), nameAr: String(x.name_ar ?? ''), nameEn: String(x.name_en ?? ''), includesAi: x.includes_ai === true, coins: Number(x.coins ?? 0) })),
     packs: (Array.isArray(r.packs) ? r.packs as Row[] : []).map(toPack),
   };
 }
-export async function saveCoinSettings(sb: SupabaseClient, prices: CoinSettings['prices'], plans: Record<string, number>): Promise<void> {
-  const { error } = await sb.rpc('admin_coins_settings_set', { p_prices: prices, p_plans: plans });
+export async function saveCoinSettings(sb: SupabaseClient, prices: CoinSettings['prices'], plans: Record<string, number>, small: { free: number; paid: number }): Promise<void> {
+  const { error } = await sb.rpc('admin_coins_settings_set', { p_prices: prices, p_plans: plans, p_small_free: small.free, p_small_paid: small.paid });
   if (error) throw error;
 }
 export async function saveCoinPack(sb: SupabaseClient, id: string | null, k: Omit<CoinPack, 'id' | 'currency'>): Promise<string> {

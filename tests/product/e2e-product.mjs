@@ -4012,22 +4012,24 @@ await test('Assistant (9B): off by default (no input, no AI button, what works w
     assert(await page.locator('[data-testid=ai-features] [data-feature]').count() === 4 && await page.locator('[data-testid=ai-features] button').count() === 0, 'the four features listed before consent, without a button');
     await axeScan(page, 'assistant-consent', found);
     await page.click('[data-testid=ai-agree]');
-    await waitNamed(page, '[data-testid=product-assistant][data-state=ready] [data-testid=ai-usage][data-month="0"]', { timeout: 20000 });
+    await waitNamed(page, '[data-testid=product-assistant][data-state=ready] [data-testid=ai-usage][data-small="0"][data-limit="30"]', { timeout: 20000 });
     assert(sql(`select version from public.ai_consents where user_id = '${studentId}'`) === '2', 'consent not stored (version 2 since 10D: D-05 named)');
-    // her use, from the database: 80 % of 0.75 $ this month, then over it
-    sql(`insert into public.ai_usage (user_id, kind, model, status, reserved_micros, cost_micros, created_at) values ('${studentId}', 'chat', 'claude-haiku-5-5', 'done', 0, 600000, now())`);
+    // 14A-2 (P-11): the small questions of today, from the database (no dollar bars any more)
+    sql(`insert into public.ai_usage (user_id, kind, model, status, reserved_micros, cost_micros, created_at, small) values ('${studentId}', 'chat', 'claude-haiku-5-5', 'done', 0, 600, now(), true), ('${studentId}', 'chat', 'claude-haiku-5-5', 'failed', 0, 0, now(), true)`);
     await page.reload();
-    await waitNamed(page, '[data-testid=ai-usage][data-month="80"]', { timeout: 20000 });
-    assert(await page.locator('[data-testid=ai-usage] [role=progressbar]').count() === 2, 'month and day bars');
-    sql(`insert into public.ai_usage (user_id, kind, model, status, reserved_micros, cost_micros, created_at) values ('${studentId}', 'chat', 'claude-haiku-5-5', 'reserved', 200000, 0, now())`);
+    await waitNamed(page, '[data-testid=ai-usage][data-small="1"][data-limit="30"]', { timeout: 20000 });
+    assert(await page.locator('[data-testid=ai-usage] [role=progressbar]').count() === 1, 'one bar: the small questions of today');
+    // the platform budget's stop
+    sql(`update public.platform_settings set ai_budget_cents = 0 where id = 1`);
     await page.reload();
-    await waitNamed(page, '[data-testid=ai-usage][data-month="100"][data-stop=month] [data-testid=ai-stop]', { timeout: 20000 });
+    await waitNamed(page, '[data-testid=ai-usage][data-stop=budget] [data-testid=ai-stop]', { timeout: 20000 });
+    sql(`update public.platform_settings set ai_budget_cents = 3000 where id = 1`);
     await axeScan(page, 'assistant-ready', found);
     // English
     sql(`update public.student_preferences set language = 'en' where user_id = '${studentId}'`);
     await page.reload();
     await waitNamed(page, '[data-testid=ai-usage]', { timeout: 20000 });
-    assert((await page.locator('[data-testid=ai-usage]').innerText()).includes('This month'), 'English');
+    assert((await page.locator('[data-testid=ai-usage]').innerText()).includes('Small questions today'), 'English');
     sql(`update public.student_preferences set language = 'ar' where user_id = '${studentId}'`);
     await page.reload();
     // withdraw
@@ -4099,7 +4101,7 @@ await test('Assistant (9B, owner): settings — on/off, monthly limit and budget
     await waitNamed(s.page, '[data-testid=product-assistant][data-state=consent]', { timeout: 20000 });
     sql(`insert into public.ai_consents (user_id, version) values ('${studentId}', 2)`);
     await s.page.reload();
-    await waitNamed(s.page, '[data-testid=ai-usage][data-month="10"]', { timeout: 20000 });
+    await waitNamed(s.page, '[data-testid=ai-usage][data-limit="30"]', { timeout: 20000 });
   } finally {
     await s.ctx.close();
     aiReset();

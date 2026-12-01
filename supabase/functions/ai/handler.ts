@@ -285,14 +285,14 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     return { docs, text, pages, sources };
   }
 
-  /** 14D — a mock exam (Sonnet, the coins of cards/questions), streamed: the questions go back to her browser; she sits it there. */
+  /** 14D — a mock exam (Sonnet, the coins of an exam), streamed: the questions go back to her browser; she sits it there. */
   async function exam(): Promise<Response> {
     const x = readExam(body);
     if (!x) return fail('invalid:request');
     const m = await material(x.files, x.lectureIds, EXAM.maxPages);
     if (m instanceof Response) return m;
     const request = examRequest(x, m.docs, m.text, MODEL_BIG);
-    const id = await reserve('generate', estimateMicros(request, m.pages ? { kind: 'pdf', name: '', base64: '', from: 1, to: m.pages } : null), MODEL_BIG, 'generate');
+    const id = await reserve('generate', estimateMicros(request, m.pages ? { kind: 'pdf', name: '', base64: '', from: 1, to: m.pages } : null), MODEL_BIG, 'exam');
     if (id instanceof Response) return id;
     // streamed so a long exam is not cut by a timeout; her browser counts the questions as they come
     return pipe(id, request, async (out, cost, truncated) => {
@@ -338,11 +338,11 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     }
     const request = photoRequest(x, doc, text, MODEL_BIG);
     if (x.mode === 'question' || x.mode === 'board') {
-      const id = await reserve('chat', estimateMicros(request, doc), MODEL_BIG, 'chat');
+      const id = await reserve('chat', estimateMicros(request, doc), MODEL_BIG, 'photo');
       if (id instanceof Response) return id;
       return pipe(id, request, async (out, cost, truncated) => ({ mode: x.mode, body: cleanAnswer(out), truncated, cost_micros: cost, model: MODEL_BIG }));
     }
-    const r = await callAi('chat', request, doc, 'chat');
+    const r = await callAi('chat', request, doc, 'photo');
     if (r instanceof Response) return r;
     const o = jsonOf(r.text);
     if (x.mode === 'timetable') {
