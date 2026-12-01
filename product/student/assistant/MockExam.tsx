@@ -34,7 +34,7 @@ export function ExamCard({ onUsed, courseId, gradePrice = null }: { onUsed: () =
   return (
     <Card title={t(`${E}.title`)} headingLevel={2} data-testid="ai-exam">
       <AcademicProvider>
-        <AcademicGate>{(data) => <ExamPanel data={data} onUsed={onUsed} presetCourse={courseId ?? null} />}</AcademicGate>
+        <AcademicGate>{(data) => <ExamPanel data={data} onUsed={onUsed} presetCourse={courseId ?? null} gradePrice={gradePrice} />}</AcademicGate>
       </AcademicProvider>
     </Card>
   );
@@ -42,7 +42,7 @@ export function ExamCard({ onUsed, courseId, gradePrice = null }: { onUsed: () =
 
 type View = { v: 'list' } | { v: 'new' } | { v: 'sit'; id: string } | { v: 'result'; id: string };
 
-function ExamPanel({ data, onUsed, presetCourse }: { data: AcademicData; onUsed: () => void; presetCourse: string | null }) {
+function ExamPanel({ data, onUsed, presetCourse, gradePrice }: { data: AcademicData; onUsed: () => void; presetCourse: string | null; gradePrice: number | null }) {
   const { t, fmt } = useApp();
   const toast = useToast();
   const [list, setList] = useState<MockExam[] | null>(null);
