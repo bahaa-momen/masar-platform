@@ -2034,6 +2034,48 @@ export async function rateAi(feature: AiFeature, target: string, r: AiRating): P
   one(await run(browserClient().from('ai_feedback').update({ rating: r.rating, reason }).eq('feature', feature).eq('target', target).select('target')) as Row[]);
 }
 
+// ------------------------------------------------------------------ 14G: a lecture recording → text → notes
+
+export type SttProvider = 'openai' | 'elevenlabs';
+/** The same safe prices as the Edge Function (supabase/functions/ai/core.ts STT), µ$ per minute — for the estimate shown before. */
+export const STT_MICROS_PER_MINUTE: Record<SttProvider, number> = { openai: 6000, elevenlabs: 6667 };
+export interface SttSettings { providers: SttProvider[]; maxMinutes: number; ceiling: number; coinMicros: number }
+export async function loadSttSettings(): Promise<SttSettings> {
+  const r = await run(browserClient().rpc('my_stt_settings')) as unknown as Row | null;
+  const providers = Array.isArray(r?.providers) ? (r?.providers as string[]).filter((x): x is SttProvider => x === 'openai' || x === 'elevenlabs') : [];
+  return { providers: providers.length ? providers : ['elevenlabs'], maxMinutes: Number(r?.max_minutes ?? 120), ceiling: Number(r?.ceiling ?? 2500), coinMicros: Number(r?.coin_micros ?? 500) };
+}
+/** Her own transcript of a recording (P-17). */
+export interface Transcript { id: string; courseId: string | null; lectureId: string | null; fileId: string | null; title: string; body: string; provider: SttProvider; model: string; seconds: number; language: string | null; createdAt: string }
+const TR_COLS = 'id,course_id,lecture_id,file_id,title,body,provider,model,duration_seconds,language,created_at';
+const toTranscript = (r: Row): Transcript => ({
+  id: String(r.id), courseId: strOrNull(r.course_id), lectureId: strOrNull(r.lecture_id), fileId: strOrNull(r.file_id), title: String(r.title ?? ''), body: String(r.body ?? ''),
+  provider: r.provider === 'openai' ? 'openai' : 'elevenlabs', model: String(r.model ?? ''), seconds: Number(r.duration_seconds ?? 0), language: strOrNull(r.language), createdAt: String(r.created_at ?? ''),
+});
+export async function loadTranscripts(lectureId: string): Promise<Transcript[]> {
+  return ((await run(browserClient().from('lecture_transcripts').select(TR_COLS).eq('lecture_id', lectureId).order('created_at', { ascending: false }).limit(50))) as unknown as Row[]).map(toTranscript);
+}
+export async function deleteTranscript(id: string): Promise<void> {
+  one(await run(browserClient().from('lecture_transcripts').delete().eq('id', id).select('id')) as Row[]);
+}
+/** 14G: one recording to text (the owner's engine; coins of «audio» at the real minutes). The text is saved in her account by the server. */
+export async function transcribeFile(p: { fileId: string; lectureId: string | null; title: string; seconds: number; provider: SttProvider | null }, signal?: AbortSignal): Promise<{ transcript: Transcript | null; text: string; provider: SttProvider; seconds: number }> {
+  const res = await postFunction('ai', { op: 'transcribe', file_id: p.fileId, lecture_id: p.lectureId, title: p.title, seconds: Math.max(1, Math.round(p.seconds)), provider: p.provider ?? undefined }, await aiToken(), signal);
+  if (!res) throw new AiError(signal?.aborted ? 'stopped' : 'unreachable');
+  let b: Row = {};
+  try { b = await res.json() as Row; } catch { /* not JSON */ }
+  if (!res.ok) throw new AiError(typeof b.error === 'string' ? b.error : 'unreachable', b);
+  const tr = b.transcript ? toTranscript(b.transcript as Row) : null;
+  return { transcript: tr, text: tr?.body ?? String(b.text ?? ''), provider: b.provider === 'openai' ? 'openai' : 'elevenlabs', seconds: Number(b.seconds ?? p.seconds) };
+}
+/** 14G: the transcript turned into organised notes, written as it comes (Sonnet, coins of a summary). */
+export async function streamAudioNotes(p: { transcriptId: string; title: string; lang: 'ar' | 'en'; outLang?: 'ar' | 'en' | 'same'; note?: string }, onDelta: (piece: string) => void, signal?: AbortSignal): Promise<{ body: string; truncated: boolean }> {
+  const res = await postFunction('ai', { op: 'audio_notes', transcript_id: p.transcriptId, title: p.title, lang: p.lang, out_lang: p.outLang, note: p.note?.trim() || undefined }, await aiToken(), signal);
+  if (!res) throw new AiError(signal?.aborted ? 'stopped' : 'unreachable');
+  const d = await readStream(res, onDelta, signal);
+  return { body: String(d.body ?? ''), truncated: d.truncated === true };
+}
+
 // ------------------------------------------------------------------ Phase 6C: the public library
 
 const PUBLIC_COLS = 'id,title,description,university,specialization,course_name,course_code,tags,author,file_name,mime_type,size_bytes,storage_path,status,created_at,updated_at,published_at';

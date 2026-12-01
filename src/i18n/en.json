@@ -1351,7 +1351,8 @@
         "settings.coin_pack": "Coin pack (add/edit)",
         "settings.coin_pack_delete": "Coin pack deleted",
         "student.coins": "Coins for a student (grant)",
-        "settings.coin_value": "Coin value in dollars"
+        "settings.coin_value": "Coin value in dollars",
+        "settings.stt": "Speech-to-text engines"
       }
     },
     "settings": {
@@ -5954,6 +5955,50 @@
           "renamed": "The text was changed.",
           "howTo": "Click a branch to fold or open it and edit its text.",
           "pngFailed": "The picture could not be saved in this browser."
+        },
+        "audio": {
+          "title": "Lecture recording → notes",
+          "desc": "Pick an audio recording of the lecture from your library. We turn it into text, then the assistant writes organised notes from it into your notebook. The text stays in your account only.",
+          "noFiles": "No audio recordings in your library. Upload the recording first from",
+          "file": "Recording",
+          "measuring": "Reading the recording length…",
+          "noDuration": "Couldn't read this recording's length. Try another file (mp3, m4a or wav).",
+          "length": "Length: {n} min (limit {max} min).",
+          "tooLongNow": "The recording is longer than the limit ({max} min).",
+          "pickFile": "Pick a recording first.",
+          "agreeFirst": "Agree to send the recording first.",
+          "free": "Turning recordings into text is for paid plans only.",
+          "engine": "Transcription service",
+          "engines": {
+            "openai": "OpenAI",
+            "elevenlabs": "ElevenLabs"
+          },
+          "cost": "Approximate cost to transcribe: {n} coins, then the coins of a summary for the notes.",
+          "agree": "I agree to send this recording to the external transcription service only to turn it into text.",
+          "dropAfter": "Delete the recording from my library afterwards (the text and notes stay).",
+          "run": "Transcribe and write notes",
+          "working": "Turning the recording into text… this can take a minute or more.",
+          "writing": "The assistant is writing the notes…",
+          "notesSaved": "The notes were saved in this lecture's notebook.",
+          "audioDeleted": "The recording was deleted from your library.",
+          "audioKeepFailed": "Couldn't delete the recording. Delete it from the library.",
+          "defaultTitle": "Notes: {name}",
+          "past": "Earlier transcripts",
+          "meta": "{n} min · {date}",
+          "delete": "Delete",
+          "cancel": "Cancel",
+          "deleted": "Transcript deleted.",
+          "failed": "That didn't work.",
+          "deleteTitle": "Delete this transcript?",
+          "deleteDesc": "The recording's text will be deleted for good. Notes in the notebook are not deleted.",
+          "errors": {
+            "invalid_notAudio": "This file isn't a supported audio recording.",
+            "invalid_tooBig": "The file is over 24 MB for this service. Use mp3 or choose ElevenLabs.",
+            "invalid_tooLong": "The recording is longer than the limit ({max} min).",
+            "not_configured": "The transcription service isn't set up yet.",
+            "noDuration": "Couldn't read the recording length.",
+            "notSaved": "Transcribed, but the text couldn't be saved. Try again."
+          }
         }
       },
       "weekly": {
@@ -7092,7 +7137,8 @@
           "mind_maps": "Mind maps",
           "notebook_pages": "Notebook pages",
           "uni_links": "University links",
-          "ai_feedback": "Assistant ratings"
+          "ai_feedback": "Assistant ratings",
+          "lecture_transcripts": "Lecture transcripts"
         },
         "groups": {
           "study": "Studies",
@@ -7622,6 +7668,24 @@
           "cards": "Cards",
           "questions": "Questions"
         }
+      },
+      "stt": {
+        "title": "Recordings to text",
+        "desc": "The services students may use. With both on, the student chooses, so you can compare them from the test student account.",
+        "engines": "Allowed services",
+        "engine": {
+          "openai": "OpenAI (gpt-4o-transcribe) — up to 24 MB for non-mp3",
+          "elevenlabs": "ElevenLabs (Scribe) — usually more accurate for Arabic"
+        },
+        "keySet": "The key is set on the server.",
+        "keyMissing": "The key is missing. Add it in Supabase as {name}.",
+        "keyUnknown": "Couldn't check the key.",
+        "max": "Longest recording (minutes, 10–240)",
+        "range": "Enter a whole number from 10 to 240.",
+        "pickOne": "Turn on at least one service.",
+        "save": "Save",
+        "saved": "Recording settings saved.",
+        "failed": "Couldn't save."
       }
     },
     "mfa": {

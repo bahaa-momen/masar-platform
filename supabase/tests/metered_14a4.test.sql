@@ -80,7 +80,7 @@ set role anon;
 select tests.throws($$select * from public.admin_ai_spend(0)$$, 'permission denied', '14A-4: a visitor reads nothing');
 reset role;
 update public.platform_settings set ai_enabled = false, ai_budget_cents = 3000, coin_micros = 500,
-  coin_prices = '{"chat": 300, "generate": 400, "photo": 400, "exam": 1000, "summary": 1000, "small": 50}'::jsonb where id = 1;
+  coin_prices = '{"chat": 300, "generate": 400, "photo": 400, "exam": 1000, "summary": 1000, "small": 50, "audio": 2500}'::jsonb where id = 1;
 
 -- P-12 at registration: the choice lands on the profile; anything else is ignored
 insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data) values (gen_random_uuid(), 'hala.14a4@test.local', '{"display_name":"Hala","address_as":"f"}', '{}');
@@ -97,4 +97,4 @@ select public.admin_coins_settings_set('{"exam": 10000}'::jsonb, '{}'::jsonb, 5,
 select tests.throws($$select public.admin_coins_settings_set('{"exam": 10001}'::jsonb, '{}'::jsonb, 5, 30)$$, 'invalid:prices', '14A-4 (P-14): a ceiling up to 10 000');
 reset role;
 update public.platform_settings set ai_enabled = false, ai_budget_cents = 3000,
-  coin_prices = '{"chat": 300, "generate": 400, "photo": 400, "exam": 1000, "summary": 1000, "small": 50}'::jsonb where id = 1;
+  coin_prices = '{"chat": 300, "generate": 400, "photo": 400, "exam": 1000, "summary": 1000, "small": 50, "audio": 2500}'::jsonb where id = 1;

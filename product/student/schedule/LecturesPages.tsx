@@ -12,6 +12,7 @@ import { AskBar, firstFile, lectureAsk } from '../assistant/AskBar';
 import { GuidePanel } from '../assistant/Guide';
 import { MindMapPanel } from '../assistant/MindMap';
 import { Notebook } from '../notebook/Notebook';
+import { LectureAudio } from '../assistant/LectureAudio';
 import { appHref } from '../../../src/features/app/nav';
 import { useAcademic } from '../courses/AcademicProvider';
 import { ConfirmDelete } from '../courses/parts';
@@ -211,6 +212,7 @@ function LectureDetail({ id, data }: { id: string; data: AcademicData }) {
       {/* Batch 3: the lecture's notebook pages and its mind map */}
       {c && <div className="gd-wrap"><Notebook data={data} courseId={c.id} lectureId={l.id} /></div>}
       {c && <div className="gd-wrap"><MindMapPanel data={data} courseId={c.id} lectureId={l.id} /></div>}
+      {c && <div className="gd-wrap"><LectureAudio data={data} courseId={c.id} lectureId={l.id} /></div>}
       <LectureForm open={editing} onClose={() => setEditing(false)} data={data} lecture={l} />
       <ConfirmDelete open={deleting} onClose={() => setDeleting(false)} title={t(`${L}.delete.title`, { name: title })} description={t(`${L}.delete.desc`)}
         onArchive={l.cancelledAt ? undefined : () => { void act(() => updateLecture(l.id, { cancelledAt: new Date().toISOString() }), t(`${L}.toast.cancelled`)); }}
