@@ -6,7 +6,7 @@ import { Badge, Button, Card, IconButton, Modal, Progress, Select, TextField, us
 import { EmptyState } from '../../../src/components/states';
 import { Icon, type IconName } from '../../../src/components/icons/Icon';
 import { formatDate, localeTag } from '../../../src/lib/format';
-import { useIsFree, useMyLimits } from '../../pricing/FreeLimits';
+import { useFreeTool, useIsFree, useMyLimits } from '../../pricing/FreeLimits';
 import { PageHeader } from '../../../src/features/app/common';
 import { appHref } from '../../../src/features/app/nav';
 import { AcademicProvider, useAcademic } from '../courses/AcademicProvider';
@@ -90,6 +90,7 @@ function Library({ data, folderId: asked, view, open }: { data: AcademicData; fo
   // 13L: her plan's limits (the file limit is 10 MB on the free plan by default)
   const limits = useMyLimits();
   const free = useIsFree();
+  const libraryOn = useFreeTool('library');
   const maxFile = limits?.fileMax ?? 52428800;
   const { writeReason, reload } = useAcademic();
   const toast = useToast();
@@ -185,14 +186,14 @@ function Library({ data, folderId: asked, view, open }: { data: AcademicData; fo
         ))}
       </nav>
       {/* 13L (owner, 19:11): the official library is for subscribers only */}
-      {free && (view === 'public' || view === 'saved') && (
+      {!libraryOn && (view === 'public' || view === 'saved') && (
         <Card title={t('product.pricing.free.libraryTitle')} headingLevel={2} data-testid="library-paid-only">
           <p>{t('product.pricing.free.libraryDesc')}</p>
           <div className="st-mt"><a className="ui-btn ui-btn--primary ui-btn--sm ui-btn-link" href="#app/subscription"><span className="ui-btn__label">{t('product.pricing.free.upgrade')}</span></a> <WhyPaid /></div>
         </Card>
       )}
-      {!free && view === 'public' && <PublicView data={data} />}
-      {!free && view === 'saved' && <SavedView data={data} />}
+      {libraryOn && view === 'public' && <PublicView data={data} />}
+      {libraryOn && view === 'saved' && <SavedView data={data} />}
       {own && view !== 'courses' && <SearchBar q={query} onChange={setQuery} tags={allTags(data.files)} hideFav={view === 'favorites'} />}
       {/* batch 3: the whole notebook (search, every course) */}
       {view === 'notebook' && <NotebookMoved />}

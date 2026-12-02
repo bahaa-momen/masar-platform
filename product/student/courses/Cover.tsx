@@ -6,6 +6,7 @@ import { Icon } from '../../../src/components/icons/Icon';
 import { cx } from '../../../src/lib/cx';
 import { COURSE_COVERS, COVER_MAX_BYTES, coverUrl, updateCourse, uploadCover, type Course, type CourseCover } from './api';
 import { useAcademic } from './AcademicProvider';
+import { useFreeTool } from '../../pricing/FreeLimits';
 import './cover.css';
 
 /**
@@ -63,6 +64,7 @@ export async function toCoverBlob(file: File): Promise<Blob> {
 
 export function CoverDialog({ open, onClose, c }: { open: boolean; onClose: () => void; c: Course }) {
   const { t } = useApp();
+  const uploadOn = useFreeTool('cover_upload'); // the owner's «cover upload» tool for the free plan
   const { act, writeReason } = useAcademic();
   const [pick, setPick] = useState<CourseCover>(c.cover ?? '');
   const [busy, setBusy] = useState(false);
@@ -112,10 +114,11 @@ export function CoverDialog({ open, onClose, c }: { open: boolean; onClose: () =
         <div className="pc-fieldset">
           <p className="ui-field__label">{t(`${P}.own`)}</p>
           {c.coverFileId && <CourseCoverView c={c} size="pick" />}
-          <label className={cx('ui-btn ui-btn--secondary ui-btn--sm pc-cover-upload', (busy || writeReason) && 'is-unavailable')}>
+          {!uploadOn && <p className="ui-field__hint" data-testid="cover-upload-off">{t('product.student.courses.errors.featureOff')}</p>}
+          {uploadOn && <label className={cx('ui-btn ui-btn--secondary ui-btn--sm pc-cover-upload', (busy || writeReason) && 'is-unavailable')}>
             <Icon name="upload" size={16} /><span className="ui-btn__label">{t(c.coverFileId ? `${P}.replace` : `${P}.upload`)}</span>
             <input type="file" accept="image/jpeg,image/png,image/webp" className="visually-hidden" disabled={busy || Boolean(writeReason)} onChange={(e) => { void upload(e); }} data-testid="cover-file" />
-          </label>
+          </label>}
           <p className="ui-field__hint">{t(`${P}.ownHint`)}</p>
           {problem && <p className="ui-field__error" role="alert"><Icon name="alert" size={15} /> {problem}</p>}
         </div>

@@ -6,7 +6,7 @@ import { Icon, type IconName } from '../../src/components/icons/Icon';
 import { ButtonLink } from '../../src/components/navigation';
 import { ContactChannels } from '../../src/features/public/ContactChannels';
 import { HeroWhatsApp } from './WhatsAppQuick';
-import { formatNumber } from '../../src/lib/format';
+import { formatDate, formatNumber } from '../../src/lib/format';
 import { useAuth } from '../../src/services/auth';
 import { brand } from '../../src/config/brand';
 import { browserClient } from '../supabase/client';
@@ -100,7 +100,7 @@ function CompareTable({ pricing, lang }: { pricing: PublicPricing; lang: Lang })
             <tr><th scope="row">{t(`${L}.compare.courses`)}</th>{fc(t(`${L}.compare.upTo`, { n: formatNumber(free.courses, fmt) }))}{plans.map((p) => <td key={p.id}>{t(`${L}.compare.unlimited`)}</td>)}</tr>
             <tr><th scope="row">{t(`${L}.compare.storage`)}</th>{fc(t('product.pricing.free.f.storage', { size: size(free.storageMb), file: size(free.fileMb) }))}
               {plans.map((p) => <td key={p.id}>{t('product.pricing.free.f.storage', { size: size(free.paidStorageMb), file: size(50) })}</td>)}</tr>
-            <tr><th scope="row">{t(`${L}.compare.ai`)}</th>{fc(<>{free.aiUses > 0 ? t(`${L}.compare.uses`, { n: formatNumber(free.aiUses, fmt) }) : no}{free.aiUses > 0 && !pricing.aiEnabled && <> <Badge tone="gold">{t(`${L}.soon.badge`)}</Badge></>}</>)}{plans.map((p) => <td key={p.id}>{p.includesAi ? (p.available ? yes : <Badge tone="gold">{t(`${L}.soon.badge`)}</Badge>) : no}</td>)}</tr>
+            <tr><th scope="row">{t(`${L}.compare.ai`)}</th>{fc(pricing.aiEnabled && free.smallDaily > 0 ? t('product.pricing.free.f.aiSmallShort', { n: formatNumber(free.smallDaily, fmt) }) : no)}{plans.map((p) => <td key={p.id}>{p.includesAi ? (p.available ? yes : <Badge tone="gold">{t(`${L}.soon.badge`)}</Badge>) : no}</td>)}</tr>
           </tbody>
         </table>
       </div>
@@ -128,7 +128,13 @@ export function ProductLanding() {
   const description = brand.product.description[lang];
   const startTo = session ? 'account' : 'register';
   const freeSize = (mb: number) => (mb >= 1024 && mb % 1024 === 0 ? t('product.pricing.free.gb', { n: formatNumber(mb / 1024, fmt) }) : t('product.pricing.free.mb', { n: formatNumber(mb, fmt) }));
-  const trialLine = pricing?.trialEnabled ? t(`${L}.pricing.trial`, { n: formatNumber(pricing.trialDays, fmt) }) : null;
+  // the launch offer replaces the trial (2026-12-02): the owner's own text, with {to} {days} {plan}
+  const offer = pricing?.offer ?? null;
+  const trialLine = offer
+    ? (fmt.lang === 'en' ? offer.textEn : offer.textAr)
+        .replace(/\{to\}/g, formatDate(new Date(offer.to), fmt)).replace(/\{days\}/g, formatNumber(offer.days, fmt))
+        .replace(/\{plan\}/g, fmt.lang === 'en' ? offer.planEn : offer.planAr)
+    : pricing?.trialEnabled ? t(`${L}.pricing.trial`, { n: formatNumber(pricing.trialDays, fmt) }) : null;
 
   return (
     <div className="lp" data-testid="product-landing">
@@ -266,7 +272,8 @@ export function ProductLanding() {
                   <li><Icon name="check" size={16} />{t('product.pricing.free.f.organise')}</li>
                   <li><Icon name="check" size={16} />{t('product.pricing.free.f.courses', { n: formatNumber(pricing.free.courses, fmt) })}</li>
                   <li><Icon name="check" size={16} />{t('product.pricing.free.f.storage', { size: freeSize(pricing.free.storageMb), file: freeSize(pricing.free.fileMb) })}</li>
-                  {pricing.free.aiUses > 0 && <li><Icon name="spark" size={16} />{t(pricing.aiEnabled ? 'product.pricing.free.f.ai' : 'product.pricing.free.f.aiSoon', { n: formatNumber(pricing.free.aiUses, fmt) })}</li>}
+                  {pricing.aiEnabled && pricing.free.smallDaily > 0 && <li><Icon name="spark" size={16} />{t('product.pricing.free.f.aiSmall', { n: formatNumber(pricing.free.smallDaily, fmt) })}</li>}
+                  {pricing.aiEnabled && pricing.free.tools.coins && <li><Icon name="spark" size={16} />{pricing.free.welcomeCoins > 0 ? t('product.pricing.free.f.aiCoinsWelcome', { n: formatNumber(pricing.free.welcomeCoins, fmt) }) : t('product.pricing.free.f.aiCoins')}</li>}
                   <li><Icon name="shield" size={16} />{t('product.pricing.free.f.keep')}</li>
                 </ul>
                 <ButtonLink to={session ? 'app' : 'register'} variant="secondary" fullWidth data-testid="plan-free-start">{t(session ? `${L}.pricing.openApp` : 'product.pricing.free.start')}</ButtonLink>

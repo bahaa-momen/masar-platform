@@ -341,7 +341,7 @@ export type AcademicErrorCode =
   | 'duplicateDeck' | 'cardLecture' | 'deckLectures' | 'stale'
   | 'questionLecture' | 'attemptClosed' | 'makeup'
   // 13M-1: the free plan's running-course limit, and an archived course (read-only on the free plan)
-  | 'courseLimit' | 'courseArchived'
+  | 'courseLimit' | 'courseArchived' | 'featureOff'
   // 13M-2: the picture chosen as a cover is not one of her ready images
   | 'coverInvalid';
 
@@ -384,6 +384,7 @@ export function toAcademicError(e: PostgrestError | Error | unknown): AcademicEr
       if (msg.includes('limit:file')) return new AcademicError('fileTooBig', msg);
       if (msg.includes('limit:courses')) return new AcademicError('courseLimit', msg);
       if (msg.includes('limit:archived')) return new AcademicError('courseArchived', msg);
+      if (msg.includes('limit:feature')) return new AcademicError('featureOff', msg);
       if (msg.includes('invalid:cover')) return new AcademicError('coverInvalid', msg);
       if (msg.includes('invalid:folder_depth')) return new AcademicError('folderDepth', msg);
       if (msg.includes('invalid:folder_cycle')) return new AcademicError('folderCycle', msg);

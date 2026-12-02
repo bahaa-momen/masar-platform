@@ -328,6 +328,8 @@ export interface MyLimits {
   coursesRunning: number; coursesLimit: number | null;
   /** 13M-1: the owner switched the free plan off; it stops at this time (null otherwise). */
   freeEndsAt: string | null;
+  /** Unified free plan (2026-12-02): the owner's tools for the free plan (null = she pays: everything). */
+  tools: Record<string, boolean> | null;
 }
 export async function loadMyLimits(sb: SupabaseClient): Promise<MyLimits> {
   const { data, error } = await sb.rpc('my_limits');
@@ -340,6 +342,7 @@ export async function loadMyLimits(sb: SupabaseClient): Promise<MyLimits> {
     aiResetsAt: d.ai_resets_at ? String(d.ai_resets_at) : null,
     coursesRunning: Number(d.courses_running ?? 0), coursesLimit: d.courses_limit == null ? null : Number(d.courses_limit),
     freeEndsAt: d.free_ends_at ? String(d.free_ends_at) : null,
+    tools: d.tools && typeof d.tools === 'object' ? Object.fromEntries(Object.entries(d.tools as Row).map(([k, v]) => [k, v === true])) : null,
   };
 }
 
@@ -393,7 +396,9 @@ export function parseFree(v: { storageMb: string; fileMb: string; aiUses: string
 export interface PublicPricing {
   aiEnabled: boolean; trialEnabled: boolean; trialDays: number;
   /** 13L: the free plan's limits (the owner's settings) and the paid storage, for the "Free forever" card. 13M-1: `on` = open to new students. */
-  free: FreeSettings & { paidStorageMb: number; on: boolean };
+  free: FreeSettings & { paidStorageMb: number; on: boolean; smallDaily: number; welcomeCoins: number; tools: Record<string, boolean> };
+  /** Unified free plan (2026-12-02): the launch offer while it runs (null otherwise). */
+  offer: { to: string; days: number; planAr: string; planEn: string; textAr: string; textEn: string } | null;
   /** Phase 13B (Q-143): the plan with the most current paying subscribers (≥ 5, strictly ahead), or null. */
   popularPlanId: string | null;
   plans: Array<{ id: string; nameAr: string; nameEn: string; price: number; durationDays: number; includesAi: boolean; available: boolean }>;
@@ -406,7 +411,10 @@ export async function loadPublicPricing(sb: SupabaseClient): Promise<PublicPrici
   const d = (data ?? {}) as Row;
   return {
     aiEnabled: d.ai_enabled === true, trialEnabled: d.trial_enabled === true, trialDays: Number(d.trial_days ?? 7),
-    free: { ...toFree((d.free ?? {}) as Row), paidStorageMb: Number(((d.free ?? {}) as Row).paid_storage_mb ?? 1024), on: ((d.free ?? {}) as Row).on !== false },
+    free: { ...toFree((d.free ?? {}) as Row), paidStorageMb: Number(((d.free ?? {}) as Row).paid_storage_mb ?? 1024), on: ((d.free ?? {}) as Row).on !== false,
+            smallDaily: Number(((d.free ?? {}) as Row).small_daily ?? 0), welcomeCoins: Number(((d.free ?? {}) as Row).welcome_coins ?? 0),
+            tools: Object.fromEntries(Object.entries((((d.free ?? {}) as Row).tools ?? {}) as Row).map(([k, v]) => [k, v === true])) },
+    offer: d.offer && typeof d.offer === 'object' ? (() => { const o = d.offer as Row; return { to: String(o.to ?? ''), days: Number(o.days ?? 0), planAr: String(o.plan_ar ?? ''), planEn: String(o.plan_en ?? ''), textAr: String(o.text_ar ?? ''), textEn: String(o.text_en ?? '') }; })() : null,
     popularPlanId: d.popular_plan_id ? String(d.popular_plan_id) : null,
     plans: ((d.plans ?? []) as Row[]).map((x) => ({
       id: String(x.id), nameAr: String(x.name_ar ?? ''), nameEn: String(x.name_en ?? ''), price: Number(x.price ?? 0),

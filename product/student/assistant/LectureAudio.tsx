@@ -9,7 +9,7 @@ import {
   AiError, STT_MICROS_PER_MINUTE, createPage, deleteFiles, deleteTranscript, loadSttSettings, loadTranscripts, signedLink, streamAudioNotes, transcribeFile,
   type AcademicData, type LibFile, type SttProvider, type SttSettings, type Transcript,
 } from '../courses/api';
-import { useIsFree } from '../../pricing/FreeLimits';
+import { useFreeTool } from '../../pricing/FreeLimits';
 import { OutLangNote } from './OutLangNote';
 import { chatError } from './model';
 import { useAssistantVisible } from './visibility';
@@ -47,7 +47,7 @@ export function LectureAudio({ data, courseId, lectureId }: { data: AcademicData
   const toast = useToast();
   const { writeReason, reload } = useAcademic();
   const on = useAssistantVisible();
-  const free = useIsFree();
+  const free = !useFreeTool('audio'); // the owner's «recordings» tool for the free plan
   const lecture = data.lectures.find((l) => l.id === lectureId);
   const [stt, setStt] = useState<SttSettings | null>(null);
   const [list, setList] = useState<Transcript[] | null>(null);
