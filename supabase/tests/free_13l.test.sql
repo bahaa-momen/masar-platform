@@ -86,10 +86,10 @@ set role authenticated;
 select public.ai_consent_set(true);
 -- 14A-2 (P-10, P-11; owner 2026-12-01): the free plan keeps only small questions, a number a day (small_daily_free);
 -- heavy work (summary, generate, a coin-priced chat) is refused. Replaces the 13L count of 3 uses a month.
-select tests.ok((public.my_ai_status() ->> 'free')::boolean and (public.my_ai_status() ->> 'small_limit')::int = 5 and not (public.my_ai_status() ->> 'heavy')::boolean,
-  '13L/14A-2: my_ai_status shows the small questions of the day and no heavy work');
+select tests.ok((public.my_ai_status() ->> 'free')::boolean and (public.my_ai_status() ->> 'small_limit')::int = 5 and (public.my_ai_status() ->> 'heavy')::boolean and not (public.my_ai_status() ->> 'audio')::boolean,
+  'FU (2026-12-02): my_ai_status shows the small questions of the day; heavy work with coins (the owner''s «coins» tool), no recordings');
 select tests.throws($$select public.ai_reserve('summary', 1000, 'claude-haiku-5-5')$$, 'ai:free', '14A-2: a free student has no heavy work (summary)');
-select tests.throws($$select public.ai_reserve('chat', 1000, 'claude-sonnet-5-5', 'chat')$$, 'ai:free', '14A-2: nor a coin-priced explanation');
+select tests.throws($$select public.ai_reserve('chat', 1000, 'claude-sonnet-5-5', 'chat')$$, 'ai:coins', 'FU (2026-12-02, P-10 changed): a coin-priced explanation needs coins (she has none here)');
 insert into t13l (k, j) values ('ai1', to_jsonb(public.ai_reserve('chat', 1000, 'claude-haiku-5-5')));
 insert into t13l (k, j) values ('ai2', to_jsonb(public.ai_reserve('chat', 1000, 'claude-haiku-5-5')));
 reset role;
