@@ -5,4 +5,5 @@
 // SUPABASE_SERVICE_ROLE_KEY are provided by Supabase; the signing keys are made on the first run.
 import { handle } from './handler.ts';
 
-Deno.serve((req: Request) => handle(req, { env: (k) => Deno.env.get(k), fetch }));
+// W-7: the warning e-mails go over SMTP with TLS; SMTP_USER / SMTP_PASS are set by the owner (optional).
+Deno.serve((req: Request) => handle(req, { env: (k) => Deno.env.get(k), fetch, connectTls: (o) => Deno.connectTls(o) }));

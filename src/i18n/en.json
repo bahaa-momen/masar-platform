@@ -1248,7 +1248,9 @@
           "invite_join": "Signed up with an invite code",
           "invite_reward": "Invite reward",
           "invite_capped": "Invite reward above the monthly limit",
-          "whatsapp": "Change a student's WhatsApp number"
+          "whatsapp": "Change a student's WhatsApp number",
+          "delete_auto_cancel": "Deletion request cancelled by itself (the student signed in)",
+          "delete_request_auto": "Automatic deletion request (12 months without sign-in)"
         },
         "sub": {
           "create": "Subscription created",
@@ -1352,7 +1354,8 @@
         "settings.coin_pack_delete": "Coin pack deleted",
         "student.coins": "Coins for a student (grant)",
         "settings.coin_value": "Coin value in dollars",
-        "settings.stt": "Speech-to-text engines"
+        "settings.stt": "Speech-to-text engines",
+        "settings.retention": "Deleting unused accounts"
       }
     },
     "settings": {
@@ -7405,7 +7408,8 @@
         "started": "The deletion request started. It waits {days} days, and the student can cancel it.",
         "errOpen": "This student already has an open deletion request.",
         "errStaff": "Staff accounts are not deleted from here.",
-        "errStart": "Could not start the request. Try again."
+        "errStart": "Could not start the request. Try again.",
+        "inactive": "Automatic: the student has not signed in for the whole period set in «Deleting unused accounts» (12 months unless you changed it), and two warnings were sent 60 and 7 days before. Nothing is deleted without your approval."
       },
       "reviews": {
         "title": "Students' public reviews",
@@ -7686,6 +7690,18 @@
         "save": "Save",
         "saved": "Recording settings saved.",
         "failed": "Couldn't save."
+      },
+      "retention": {
+        "title": "Deleting unused accounts",
+        "desc": "As the terms say: an account nobody signs in to for this long gets two warnings (60 and 7 days before, by e-mail and phone), then a deletion request appears here waiting for your approval. Any sign-in by the student cancels it by itself.",
+        "on": "On",
+        "months": "Months (12–36)",
+        "range": "Write a whole number from 12 to 36.",
+        "save": "Save",
+        "saved": "Saved.",
+        "failed": "Could not save.",
+        "numbers": "Notices waiting: {notices} · e-mails that failed: {failed} · requests waiting for you: {waiting}",
+        "mailHow": "E-mail needs two secrets, once, in Supabase → Edge Functions → Secrets: SMTP_USER (the platform's address) and SMTP_PASS (a Gmail app password). The phone notice works without them."
       }
     },
     "mfa": {
@@ -8112,6 +8128,33 @@
       "test": {
         "title": "Notifications test",
         "body": "It arrived! Notifications work on this device."
+      },
+      "pay_approved": {
+        "title": "Your payment was accepted ✅",
+        "body": "Your subscription is active. Open the app to see your plan."
+      },
+      "pay_rejected": {
+        "title": "We could not accept your receipt",
+        "body": "Open the subscription page to see why and send it again."
+      },
+      "retention_60": {
+        "title": "You have not signed in for a long time",
+        "body": "Your account and all its content will be deleted in {n} days unless you sign in. Any sign-in cancels it."
+      },
+      "retention_7": {
+        "title": "Last notice: your account will be deleted",
+        "body": "In {n} days your account and all its content are deleted. Sign in now to keep it, or export your data from «My data»."
+      },
+      "retention_mail": {
+        "subject60": "MADAR: your account will be deleted in {n} days unless you sign in",
+        "subject7": "MADAR: last notice — your account will be deleted in {n} days",
+        "hello": "Hello {name},",
+        "line1": "You have not signed in to your MADAR account for a long time. Under the terms of use, an account nobody signs in to for 12 months in a row is deleted for good, with all its content.",
+        "line2": "Deletion date: {date} (in {n} days).",
+        "line3": "To keep your account: sign in once before that date. The deletion is cancelled and the count starts again.",
+        "line4": "If you want a copy of your data: sign in, open «My data» and choose export.",
+        "link": "Sign in to MADAR: {url}",
+        "footer": "You received this because you have a MADAR account. An ended subscription alone never deletes anything."
       }
     },
     "footer": {

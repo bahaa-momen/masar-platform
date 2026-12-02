@@ -7,6 +7,7 @@ import { formatNumber } from '../../src/lib/format';
 import { useApp } from '../../src/i18n/I18nProvider';
 import { useProductAuth } from '../auth/ProductAuth';
 import { adminApi } from './api';
+import { RetentionSettings } from './RetentionSettings';
 import { daysLeft, loadRequests, reasonOk, rejectDeletion, type StaffRequest } from '../privacy/api';
 import '../privacy/privacy.css';
 
@@ -78,6 +79,8 @@ export function DeletionRequests() {
   const open = (rows ?? []).filter((r) => r.status === 'pending' || r.status === 'executing');
   const closed = (rows ?? []).filter((r) => r.status === 'done' || r.status === 'cancelled' || r.status === 'rejected').slice(0, 10);
   return (
+    <>
+    <RetentionSettings />
     <Card title={t(`${D}.title`)} headingLevel={2} meta={rows ? <Badge tone={open.length ? 'warning' : 'neutral'}>{formatNumber(open.length, fmt)}</Badge> : undefined}>
       <div className="md-stack" data-testid="deletion-requests">
         <p className="ad-small ad-muted">{t(`${D}.desc`)}</p>
@@ -95,6 +98,7 @@ export function DeletionRequests() {
                     <Badge tone={TONE[r.status]}>{t(`${D}.status.${r.status}`)}</Badge>
                   </div>
                   <p className="ad-small">{t(`${D}.asked`, { at: when(r.requestedAt) })} · {left > 0 ? t(`${D}.waits`, { days: formatNumber(left, fmt), at: when(r.graceUntil) }) : t(`${D}.ready`)}</p>
+                  {r.kind === 'inactive' && <p className="ad-small" data-testid="deletion-inactive">{t(`${D}.inactive`)}</p>}
                   {r.byStaff && <p className="ad-small" data-testid="deletion-by-staff"><span className="ad-muted">{t(`${D}.byStaff`)}</span> {r.staffReason}</p>}
                   {r.note && <p className="ad-small"><span className="ad-muted">{t(`${D}.note`)}</span> {r.note}</p>}
                   <div className="ad-actions">
@@ -155,5 +159,6 @@ export function DeletionRequests() {
         </div>
       </Modal>
     </Card>
+    </>
   );
 }
