@@ -162,5 +162,61 @@
   {
     "name": "13N-E lab: the owner compares Haiku / Sonnet / Opus (never Fable) on one question and one PDF of her own; each reserved as \"test\" under its model and settled at its real price; the answer cleaned",
     "ok": true
+  },
+  {
+    "name": "14A (P-1, P-2): Sonnet with coins for files and explanations, Haiku without coins for the small questions; drafts are Sonnet at their coin kind; a database without coins_14a still answers (the 3-argument reserve)",
+    "ok": true
+  },
+  {
+    "name": "14C guide: up to 3 of her files as they are + a lecture's notes, Sonnet at the coins of a summary, streamed; ≤ 45 pages; a file without text is skipped; nothing stored by the server",
+    "ok": true
+  },
+  {
+    "name": "14D exam: the request is checked (title, difficulty, 5–25 questions, known kinds, ≤ 3 files, ≤ 6 lectures, a source); Sonnet at the coins of an exam, streamed; only fitting questions kept",
+    "ok": true
+  },
+  {
+    "name": "14D grade (P-4 a): her written answers marked against the model answers — scores kept within 0…points in steps of 0.5, the verdict follows the score; her answer is data inside tags; Sonnet at the coins of a chat",
+    "ok": true
+  },
+  {
+    "name": "14E/14F photo: a picture taken now OR one of her files; a question or a board streamed as Markdown; a timetable or a syllabus read into a checked preview — nothing added by the server",
+    "ok": true
+  },
+  {
+    "name": "14A-3: a chat turn is SAVED — both rows have the same keys (the PostgREST rule), so the conversation remembers",
+    "ok": true
+  },
+  {
+    "name": "14A-3: greetings are small (free), explanations are big — the client rule equals the server rule",
+    "ok": true
+  },
+  {
+    "name": "14A-3 (P-12): the assistant addresses the student as he/she chose — masculine when nothing is chosen",
+    "ok": true
+  },
+  {
+    "name": "14I plan: the body is checked (days, candidates, exams, tasks); the model plan keeps only what fits — known refs once, open days, earliest/due/exam days, a day never past its free minutes",
+    "ok": true
+  },
+  {
+    "name": "14H levels and English+Arabic: the rules get the level line; a styled question is an explanation (Sonnet, coins) unless she is on the free plan (light); bad notes are refused",
+    "ok": true
+  },
+  {
+    "name": "B3-3 «use my notes»: only the pages she chose are read WITH HER TOKEN and sent as information (pictures left out); a page she cannot read is not_found",
+    "ok": true
+  },
+  {
+    "name": "14H mind map: a lecture or her files → a tree within the limits (≤ 3 levels below the root, ≤ 60 nodes, short labels); generate coins; nothing stored",
+    "ok": true
+  },
+  {
+    "name": "14H mind map layout: columns by depth, a leaf per row, a parent in the middle of its children, folding hides branches, Arabic mirrored; relabel copies",
+    "ok": true
+  },
+  {
+    "name": "14G speech to text: MP3 frames (length in seconds, cut on frames ≤ max), the request checked, ElevenLabs by a signed link, OpenAI by pieces, coins «audio» at the real minutes, the text saved with HER token",
+    "ok": true
   }
 ]

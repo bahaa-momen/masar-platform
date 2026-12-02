@@ -3,7 +3,7 @@ import type { AiPlanBody, AiPlanItem } from '../weekly/aiPlan';
 import { refreshLimits } from '../../pricing/limitsEvent';
 import { browserClient } from '../../supabase/client';
 import { dropTemp, isTemp, keep, kept, keptFile, newTempId, offlineOn, outbox, queue, reachedServer } from '../../offline/offline';
-import { overlayNotes, overlayTasks, type NoteFields, type TaskFields } from '../../offline/rules';
+import { overlayNotes, overlayPages, overlayTasks, type NoteFields, type PageFields, type TaskFields } from '../../offline/rules';
 import { getText, postFunction, putObject } from '../../supabase/storage';
 import type { PublicItem, PublicSave } from '../../library/shared';
 import { addDaysKey } from '../../../src/lib/tz';
@@ -1927,35 +1927,72 @@ export interface NotebookPage { id: string; courseId: string | null; lectureId: 
 export const PAGE_BODY_MAX = 100000;
 const PAGE_COLS = 'id,course_id,lecture_id,title,body,pinned,created_at,updated_at';
 const toPage = (r: Row): NotebookPage => ({ id: String(r.id), courseId: strOrNull(r.course_id), lectureId: strOrNull(r.lecture_id), title: String(r.title ?? ''), body: String(r.body ?? ''), pinned: r.pinned === true, createdAt: String(r.created_at), updatedAt: String(r.updated_at) });
-/** Her notebook; with the offline mode on, the last copy is kept on the device and read when there is no connection (writing needs one). */
+/** Her notebook; with the offline mode on, the last copy is kept on the device and read when there is no connection; pages written offline wait in the outbox. */
+const pageVersions = new Map<string, string>();
 export async function loadNotebook(): Promise<{ pages: NotebookPage[]; offline: boolean }> {
-  const online = async () => (await loadAll('notebook_pages', PAGE_COLS, 3100)).map(toPage);
+  const online = async () => seen(pageVersions, (await loadAll('notebook_pages', PAGE_COLS, 3100)).map(toPage));
   if (!offlineOn()) return { pages: await online(), offline: false };
   try {
     const pages = await online();
     await reachedServer();
     await keep('notebook', pages);
-    return { pages, offline: false };
+    return { pages: overlayPages(pages, outbox()), offline: false };
   } catch (e) {
     if (toAcademicError(e).code !== 'network') throw e;
     const copy = await kept<NotebookPage[]>('notebook');
     if (!copy) throw e;
-    return { pages: copy.data, offline: true };
+    return { pages: overlayPages(copy.data, outbox()), offline: true };
   }
 }
-export async function createPage(p: { courseId: string | null; lectureId: string | null; title: string; body?: string }): Promise<NotebookPage> {
-  return toPage(await run(browserClient().from('notebook_pages').insert({ course_id: p.courseId, lecture_id: p.lectureId, title: p.title.trim().slice(0, 200), body: (p.body ?? '').slice(0, PAGE_BODY_MAX) }).select(PAGE_COLS).single()) as unknown as Row);
-}
-export async function updatePage(id: string, patch: Partial<Pick<NotebookPage, 'courseId' | 'lectureId' | 'title' | 'body' | 'pinned'>>): Promise<NotebookPage> {
+const pageRow = (p: PageFields): Row => {
   const r: Row = {};
-  if (patch.courseId !== undefined) r.course_id = patch.courseId;
-  if (patch.lectureId !== undefined) r.lecture_id = patch.lectureId;
-  if (patch.title !== undefined) r.title = patch.title.trim().slice(0, 200);
-  if (patch.body !== undefined) r.body = patch.body.slice(0, PAGE_BODY_MAX);
-  if (patch.pinned !== undefined) r.pinned = patch.pinned;
-  return toPage(one(await run(browserClient().from('notebook_pages').update(r).eq('id', id).select(PAGE_COLS)) as Row[]));
+  if (p.courseId !== undefined) r.course_id = p.courseId;
+  if (p.lectureId !== undefined) r.lecture_id = p.lectureId;
+  if (p.title !== undefined) r.title = p.title.trim().slice(0, 200);
+  if (p.body !== undefined) r.body = p.body.slice(0, PAGE_BODY_MAX);
+  if (p.pinned !== undefined) r.pinned = p.pinned;
+  return r;
+};
+export async function sendPageCreate(p: PageFields): Promise<NotebookPage> {
+  return toPage(await run(browserClient().from('notebook_pages').insert(pageRow(p)).select(PAGE_COLS).single()) as unknown as Row);
+}
+/** Like sendNoteUpdate: only over the version the student saw (Q-97 a). */
+export async function sendPageUpdate(id: string, p: PageFields, base: string | null): Promise<SendResult<NotebookPage>> {
+  let q = browserClient().from('notebook_pages').update(pageRow(p)).eq('id', id);
+  if (base !== null) q = q.eq('updated_at', base);
+  const rows = await run(q.select(PAGE_COLS)) as unknown as Row[];
+  if (rows.length) return { done: toPage(rows[0]) };
+  const cur = await run(browserClient().from('notebook_pages').select(PAGE_COLS).eq('id', id)) as unknown as Row[];
+  return cur.length ? { conflict: toPage(cur[0]) } : { gone: true };
+}
+export async function createPage(p: { courseId: string | null; lectureId: string | null; title: string; body?: string }): Promise<NotebookPage> {
+  const input: PageFields = { courseId: p.courseId, lectureId: p.lectureId, title: p.title.trim().slice(0, 200), body: (p.body ?? '').slice(0, PAGE_BODY_MAX) };
+  try {
+    const made = await sendPageCreate(input);
+    pageVersions.set(made.id, made.updatedAt);
+    return made;
+  } catch (e) {
+    if (!mayWait(e)) throw e;
+    const tempId = newTempId();
+    const at = nowIso();
+    await queue({ kind: 'page.create', tempId, input, at });
+    return { id: tempId, courseId: p.courseId, lectureId: p.lectureId, title: input.title ?? '', body: input.body ?? '', pinned: false, createdAt: at, updatedAt: at };
+  }
+}
+export async function updatePage(id: string, patch: Partial<Pick<NotebookPage, 'courseId' | 'lectureId' | 'title' | 'body' | 'pinned'>>): Promise<void> {
+  const p: PageFields = { ...patch };
+  const wait = () => queue({ kind: 'page.update', id, patch: p, base: pageVersions.get(id) ?? '', at: nowIso() });
+  if (offlineOn() && (isTemp(id) || outbox().some((o) => !o.problem && o.kind === 'page.update' && o.id === id))) return wait();
+  try {
+    const r = await sendPageUpdate(id, p, null);
+    if ('done' in r) pageVersions.set(id, r.done.updatedAt); else throw new AcademicError('notFound');
+  } catch (e) {
+    if (!mayWait(e)) throw e;
+    await wait();
+  }
 }
 export async function deletePage(id: string): Promise<void> {
+  if (isTemp(id)) { if (!(await dropTemp(id))) throw new AcademicError('notFound'); return; }
   one(await run(browserClient().from('notebook_pages').delete().eq('id', id).select('id')) as Row[]);
 }
 
@@ -1995,6 +2032,48 @@ export async function rateAi(feature: AiFeature, target: string, r: AiRating): P
   if (!ins.error) return;
   if (ins.error.code !== '23505') throw toAcademicError(ins.error);
   one(await run(browserClient().from('ai_feedback').update({ rating: r.rating, reason }).eq('feature', feature).eq('target', target).select('target')) as Row[]);
+}
+
+// ------------------------------------------------------------------ 14G: a lecture recording → text → notes
+
+export type SttProvider = 'openai' | 'elevenlabs';
+/** The same safe prices as the Edge Function (supabase/functions/ai/core.ts STT), µ$ per minute — for the estimate shown before. */
+export const STT_MICROS_PER_MINUTE: Record<SttProvider, number> = { openai: 6000, elevenlabs: 6667 };
+export interface SttSettings { providers: SttProvider[]; maxMinutes: number; ceiling: number; coinMicros: number }
+export async function loadSttSettings(): Promise<SttSettings> {
+  const r = await run(browserClient().rpc('my_stt_settings')) as unknown as Row | null;
+  const providers = Array.isArray(r?.providers) ? (r?.providers as string[]).filter((x): x is SttProvider => x === 'openai' || x === 'elevenlabs') : [];
+  return { providers: providers.length ? providers : ['elevenlabs'], maxMinutes: Number(r?.max_minutes ?? 120), ceiling: Number(r?.ceiling ?? 2500), coinMicros: Number(r?.coin_micros ?? 500) };
+}
+/** Her own transcript of a recording (P-17). */
+export interface Transcript { id: string; courseId: string | null; lectureId: string | null; fileId: string | null; title: string; body: string; provider: SttProvider; model: string; seconds: number; language: string | null; createdAt: string }
+const TR_COLS = 'id,course_id,lecture_id,file_id,title,body,provider,model,duration_seconds,language,created_at';
+const toTranscript = (r: Row): Transcript => ({
+  id: String(r.id), courseId: strOrNull(r.course_id), lectureId: strOrNull(r.lecture_id), fileId: strOrNull(r.file_id), title: String(r.title ?? ''), body: String(r.body ?? ''),
+  provider: r.provider === 'openai' ? 'openai' : 'elevenlabs', model: String(r.model ?? ''), seconds: Number(r.duration_seconds ?? 0), language: strOrNull(r.language), createdAt: String(r.created_at ?? ''),
+});
+export async function loadTranscripts(lectureId: string): Promise<Transcript[]> {
+  return ((await run(browserClient().from('lecture_transcripts').select(TR_COLS).eq('lecture_id', lectureId).order('created_at', { ascending: false }).limit(50))) as unknown as Row[]).map(toTranscript);
+}
+export async function deleteTranscript(id: string): Promise<void> {
+  one(await run(browserClient().from('lecture_transcripts').delete().eq('id', id).select('id')) as Row[]);
+}
+/** 14G: one recording to text (the owner's engine; coins of «audio» at the real minutes). The text is saved in her account by the server. */
+export async function transcribeFile(p: { fileId: string; lectureId: string | null; title: string; seconds: number; provider: SttProvider | null }, signal?: AbortSignal): Promise<{ transcript: Transcript | null; text: string; provider: SttProvider; seconds: number }> {
+  const res = await postFunction('ai', { op: 'transcribe', file_id: p.fileId, lecture_id: p.lectureId, title: p.title, seconds: Math.max(1, Math.round(p.seconds)), provider: p.provider ?? undefined }, await aiToken(), signal);
+  if (!res) throw new AiError(signal?.aborted ? 'stopped' : 'unreachable');
+  let b: Row = {};
+  try { b = await res.json() as Row; } catch { /* not JSON */ }
+  if (!res.ok) throw new AiError(typeof b.error === 'string' ? b.error : 'unreachable', b);
+  const tr = b.transcript ? toTranscript(b.transcript as Row) : null;
+  return { transcript: tr, text: tr?.body ?? String(b.text ?? ''), provider: b.provider === 'openai' ? 'openai' : 'elevenlabs', seconds: Number(b.seconds ?? p.seconds) };
+}
+/** 14G: the transcript turned into organised notes, written as it comes (Sonnet, coins of a summary). */
+export async function streamAudioNotes(p: { transcriptId: string; title: string; lang: 'ar' | 'en'; outLang?: 'ar' | 'en' | 'same'; note?: string }, onDelta: (piece: string) => void, signal?: AbortSignal): Promise<{ body: string; truncated: boolean }> {
+  const res = await postFunction('ai', { op: 'audio_notes', transcript_id: p.transcriptId, title: p.title, lang: p.lang, out_lang: p.outLang, note: p.note?.trim() || undefined }, await aiToken(), signal);
+  if (!res) throw new AiError(signal?.aborted ? 'stopped' : 'unreachable');
+  const d = await readStream(res, onDelta, signal);
+  return { body: String(d.body ?? ''), truncated: d.truncated === true };
 }
 
 // ------------------------------------------------------------------ Phase 6C: the public library

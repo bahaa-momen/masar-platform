@@ -5,7 +5,7 @@ import { PageHeader } from '../../src/features/app/common';
 import type { SectionDef, SectionId } from '../../src/features/app/nav';
 
 /** Sections that already work for a real student: Phase 2 (P2-2), Phase 3A (courses), Phase 3B-1, Phase 3B-2, 4A, 4B, 5A (grades), 5B, 6A (library), 7A (review), 8A (notifications), 8B (space: the ideas box), 9B (assistant: its state, consent and limits — the AI features themselves come in 9C/9D). */
-export const PRODUCT_LIVE = new Set<SectionId>(['settings', 'subscription', 'courses', 'timetable', 'lectures', 'calendar', 'home', 'tasks', 'exams', 'focus', 'planner', 'grades', 'progress', 'library', 'review', 'notifications', 'space', 'assistant']);
+export const PRODUCT_LIVE = new Set<string>(['notebook', 'settings', 'subscription', 'courses', 'timetable', 'lectures', 'calendar', 'home', 'tasks', 'exams', 'focus', 'planner', 'grades', 'progress', 'library', 'review', 'notifications', 'space', 'assistant']);
 
 /** Roadmap phase that builds each section (Phase 0 roadmap, D-12 split of Phase 3). */
 export const PRODUCT_PHASE: Record<SectionId, string> = {

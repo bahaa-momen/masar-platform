@@ -293,3 +293,15 @@
 .mm-more circle { fill: var(--mm-c); }
 .mm-more text { fill: var(--color-on-brand); font-size: 14px; font-weight: 700; }
 .mm-edit { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-2); }
+
+/* 14G — a lecture recording → text → notes */
+.la { display: flex; flex-direction: column; gap: var(--space-3); }
+.la-engines { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.la-engine { display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-pill); cursor: pointer; }
+.la-engine:has(input:checked) { border-color: var(--color-brand); background: var(--color-brand-soft); }
+.la-draft, .la-text { white-space: pre-wrap; font-family: inherit; font-size: var(--text-sm); max-block-size: 40vh; overflow: auto; margin: 0; padding: var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface-2); }
+.la-list { display: flex; flex-direction: column; gap: var(--space-2); border-block-start: 1px solid var(--color-line); padding-block-start: var(--space-3); }
+.la-h { margin: 0; font-size: var(--text-md); font-weight: var(--weight-semibold); }
+.la-item { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.la-open { background: none; border: 0; padding: 0; color: var(--color-brand); font-weight: var(--weight-semibold); cursor: pointer; text-align: start; }
+.la-open:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }

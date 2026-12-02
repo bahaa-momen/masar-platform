@@ -29,7 +29,7 @@ import { searchSaved, type PublicItem } from '../../library/shared';
 import '../../library/preview.css';
 import './library.css';
 import { WhyPaid } from '../../pricing/WhyPaid';
-import { Notebook } from '../notebook/Notebook';
+import { NotebookMoved } from '../notebook/NotebookPage';
 
 export { LB };
 export const KIND_ICON: Record<FileKind, IconName> = { pdf: 'book', image: 'eye', doc: 'edit', slides: 'grid', sheet: 'chart', text: 'log', audio: 'play', video: 'play' };
@@ -177,7 +177,7 @@ function Library({ data, folderId: asked, view, open }: { data: AcademicData; fo
       </Card>
 
       <nav className="lb-views" aria-label={t(`${LB}.views.label`)}>
-        {(['folders', 'courses', 'favorites', 'notebook', 'public', 'saved'] as const).map((v) => (
+        {(['folders', 'courses', 'favorites', 'public', 'saved'] as const).map((v) => (
           <a key={v} className={`ui-btn ui-btn--sm ui-btn-link ${view === v ? 'ui-btn--primary' : 'ui-btn--ghost'}`} aria-current={view === v ? 'page' : undefined}
             href={v === 'folders' ? appHref('library') : appHref('library', v)} data-testid={`view-${v}`}>
             <span className="ui-btn__label">{t(`${LB}.views.${v}`)}</span>
@@ -195,7 +195,7 @@ function Library({ data, folderId: asked, view, open }: { data: AcademicData; fo
       {!free && view === 'saved' && <SavedView data={data} />}
       {own && view !== 'courses' && <SearchBar q={query} onChange={setQuery} tags={allTags(data.files)} hideFav={view === 'favorites'} />}
       {/* batch 3: the whole notebook (search, every course) */}
-      {view === 'notebook' && <Notebook data={data} full />}
+      {view === 'notebook' && <NotebookMoved />}
       {view === 'courses' && <ByCourseView data={data} lectureName={lectureName} onOpen={(f) => setDialog({ kind: 'preview', file: f })} />}
       {searching && <Results files={results} data={data} locale={locale} onOpen={(f) => setDialog({ kind: 'preview', file: f })} onDetails={(f) => setDialog({ kind: 'details', file: f })} onDownload={(f) => { void download(f); }} fav={view === 'favorites'} />}
       {searching && view === 'folders' && q.text.trim() && <ContentHits q={q.text} files={data.files} />}

@@ -8,6 +8,7 @@ import { useProductAuth } from '../auth/ProductAuth';
 import './ai.css';
 import { AiLab } from './AiLab';
 import { AiCostsCard, StudentCoinsBox } from './Coins';
+import { SttSettings } from './SttSettings';
 
 /**
  * Phase 9B — the AI assistant for the owner (plan docs/phase9-plan.md §9B; D-07 a, Q-72 a).
@@ -130,6 +131,7 @@ export function AiSettings() {
     </Card>
     {/* 13N-E: the owner's model lab */}
     {s && <AiCostsCard />}
+    {s && <SttSettings />}
     {s && health === 'set' && <AiLab />}
     </>
   );

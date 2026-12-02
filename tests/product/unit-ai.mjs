@@ -25,7 +25,7 @@ function net(over = {}) {
   const calls = [];
   const fetch = async (url, init = {}) => {
     const u = String(url);
-    calls.push({ url: u, headers: { ...(init.headers ?? {}) }, body: init.body ? JSON.parse(init.body) : null });
+    calls.push({ url: u, headers: { ...(init.headers ?? {}) }, body: typeof init.body === 'string' ? JSON.parse(init.body) : init.body ?? null });
     if (u.endsWith('/auth/v1/user')) return over.user ?? reply(200, { id: 'u1' });
     if (u.endsWith('/rpc/ai_reserve')) return over.reserve ?? reply(200, 42);
     if (u.endsWith('/rpc/ai_settle')) return over.settle ?? new Response(null, { status: 204 });
@@ -45,6 +45,12 @@ function net(over = {}) {
       if (Array.isArray(rows) && rows.some((r) => keys(r) !== keys(rows[0]))) return reply(400, { code: 'PGRST102', message: 'All object keys must match' });
       return over.saved ?? reply(201, rows.map((m, i) => ({ id: `m-${i}`, ...m })));
     }
+    if (u.endsWith('/rpc/my_stt_settings')) return over.stt ?? reply(200, { providers: ['openai', 'elevenlabs'], max_minutes: 120 });
+    if (u.includes('/storage/v1/object/sign/library/')) return over.sign ?? reply(200, { signedURL: '/object/sign/library/u1/rec.mp3?token=abc' });
+    if (u === 'https://api.elevenlabs.io/v1/speech-to-text') return over.eleven ?? reply(200, { text: 'الشحنة الكهربائية', language_code: 'ara', words: [{ end: 3.2 }, { end: 2101.4 }] });
+    if (u === 'https://api.openai.com/v1/audio/transcriptions') return over.openai ?? reply(200, { text: 'جزء' });
+    if (u.endsWith('/rest/v1/lecture_transcripts')) return over.savedTranscript ?? reply(201, [{ id: 'tr-1', ...JSON.parse(init.body) }]);
+    if (u.includes('/rest/v1/lecture_transcripts?')) return over.transcripts ?? reply(200, [{ body: 'المحاضر: اليوم نتكلم عن قانون أوم… V = I R' }]);
     if (u.endsWith('/rpc/my_address_as')) return over.address ?? reply(200, null);
     if (u.includes('/storage/v1/object/library/')) return over.storage ?? new Response('missing', { status: 404 });
     if (u.includes('/rest/v1/lectures?')) return over.lectures ?? reply(200, [{ title: 'Lecture 3', notes: 'قانون أوم: الجهد يساوي التيار في المقاومة.' }]);
@@ -113,7 +119,7 @@ await test('health: signed-in only; says whether the key is set — true or fals
   r = await call('health');
   const body = await r.text();
   assert.equal(r.status, 200);
-  assert.deepEqual(JSON.parse(body), { configured: true, model: 'claude-haiku-5-5' });
+  assert.deepEqual(JSON.parse(body), { configured: true, model: 'claude-haiku-5-5', stt: { openai: false, elevenlabs: false } });
   assert.ok(!body.includes('sk-ant'), 'no key in the answer');
   r = await call('health', { env: { ...ENV, ANTHROPIC_API_KEY: '' } });
   assert.equal((await r.json()).configured, false);
@@ -976,6 +982,61 @@ await test('14H mind map layout: columns by depth, a leaf per row, a parent in t
   assert.ok(R.nodes.find((n) => n.path === '0').x > R.nodes.find((n) => n.path === '0.0').x, 'Arabic: the root on the right');
   const t2 = ml.relabel(tree, '0.0.1', 'مثال محلول');
   assert.equal(t2.children[0].children[1].label, 'مثال محلول'); assert.equal(tree.children[0].children[1].label, 'مثال');
+});
+
+await test('14G speech to text: MP3 frames (length in seconds, cut on frames ≤ max), the request checked, ElevenLabs by a signed link, OpenAI by pieces, coins «audio» at the real minutes, the text saved with HER token', async () => {
+  const frame = () => { const f = new Uint8Array(417); f[0] = 0xff; f[1] = 0xfb; f[2] = 0x90; f[3] = 0x64; return f; };
+  const mp3 = (n) => { const b = new Uint8Array(417 * n); for (let i = 0; i < n; i++) b.set(frame(), i * 417); return b; };
+  const b = mp3(1000); // 417 000 bytes at 128 kbps ≈ 26 s
+  assert.equal(core.mp3Seconds(b), 26);
+  assert.equal(core.mp3Seconds(new Uint8Array(5000)), null);
+  const parts = core.mp3Parts(b, 100000);
+  assert.ok(parts.length >= 4 && parts.every((p) => p.length <= 100000 + 417 && p[0] === 0xff), 'pieces start on a frame');
+  assert.equal(parts.reduce((s, p) => s + p.length, 0), b.length);
+  const id3 = new Uint8Array(20 + b.length); id3.set([0x49, 0x44, 0x33, 3, 0, 0, 0, 0, 0, 10]); id3.set(b, 20);
+  assert.equal(core.mp3Parts(id3, 1e9)[0][0], 0xff, 'the ID3 tag is skipped');
+  assert.equal(core.readTranscribe({ file_id: FILE, title: 'L1', seconds: 2100 }).provider, null);
+  assert.equal(core.readTranscribe({ file_id: FILE, title: 'L1', seconds: 99999 }), null);
+  assert.equal(core.readTranscribe({ file_id: FILE, title: 'L1', seconds: 60, provider: 'whisper' }), null);
+  assert.equal(core.sttMicros('openai', 60), 6000);
+  const ENV2 = { ...ENV, ELEVENLABS_API_KEY: 'el-key', OPENAI_API_KEY: 'sk-oa' };
+  const audioRow = [{ id: FILE, name: 'rec.mp3', mime_type: 'audio/mpeg', size_bytes: 33000000, storage_path: 'u1/rec.mp3', status: 'ready' }];
+  // ElevenLabs (the owner allowed both; she picked it)
+  let n = net({ files: reply(200, audioRow), lectures: reply(200, [{ id: CONV, course_id: 'c-1' }]) });
+  let res = await call('transcribe', { env: ENV2, n, extra: { file_id: FILE, lecture_id: CONV, title: 'المحاضرة 1', seconds: 2100, provider: 'elevenlabs' } });
+  let out = await res.json();
+  assert.equal(res.status, 200, JSON.stringify(out));
+  assert.equal(out.saved, true); assert.equal(out.seconds, 2102); assert.equal(out.cost_micros, core.sttMicros('elevenlabs', 2102));
+  const el = n.calls.find((c) => c.url === 'https://api.elevenlabs.io/v1/speech-to-text');
+  assert.equal(el.headers['xi-api-key'], 'el-key'); assert.match(el.body.get('source_url'), /\/storage\/v1\/object\/sign\/library\//);
+  assert.equal(n.calls.find((c) => c.url.includes('/object/sign/')).headers.Authorization, TOKEN, 'the link is signed with her token');
+  assert.equal(n.calls.find((c) => c.url.endsWith('/rpc/ai_reserve')).body.p_coin_kind, 'audio');
+  const saved = n.calls.find((c) => c.url.endsWith('/rest/v1/lecture_transcripts'));
+  assert.equal(saved.headers.Authorization, TOKEN); assert.equal(saved.body.provider, 'elevenlabs'); assert.equal(saved.body.course_id, 'c-1'); assert.equal(saved.body.language, 'ara');
+  assert.equal(n.calls.find((c) => c.url.endsWith('/rpc/ai_settle')).body.p_cost, out.cost_micros);
+  // OpenAI with a long MP3: frame-aligned pieces, the length from the file itself (not her browser)
+  const big = mp3(70000); // 29.19 MB, ≈ 1824 s
+  n = net({ files: reply(200, audioRow), storage: new Response(big, { status: 200 }) });
+  res = await call('transcribe', { env: ENV2, n, extra: { file_id: FILE, title: 'L', seconds: 60, provider: 'openai' } });
+  out = await res.json();
+  assert.equal(res.status, 200, JSON.stringify(out)); assert.equal(out.seconds, core.mp3Seconds(big));
+  const oa = n.calls.filter((c) => c.url === 'https://api.openai.com/v1/audio/transcriptions');
+  assert.equal(oa.length, 2); assert.equal(oa[0].headers.Authorization, 'Bearer sk-oa');
+  assert.equal(n.calls.find((c) => c.url.endsWith('/rest/v1/lecture_transcripts')).body.body, 'جزء\n\nجزء');
+  // refusals: no key, too long for the owner's limit, not audio, a failed engine refunds
+  assert.equal((await (await call('transcribe', { env: { ...ENV, ELEVENLABS_API_KEY: 'x' }, n: net({ files: reply(200, audioRow), stt: reply(200, { providers: ['openai'], max_minutes: 120 }) }), extra: { file_id: FILE, title: 'L', seconds: 60 } })).json()).error, 'not_configured');
+  assert.equal((await (await call('transcribe', { env: ENV2, n: net({ files: reply(200, audioRow), stt: reply(200, { providers: ['elevenlabs'], max_minutes: 30 }) }), extra: { file_id: FILE, title: 'L', seconds: 2100 } })).json()).error, 'invalid:tooLong');
+  assert.equal((await (await call('transcribe', { env: ENV2, n: net({ files: reply(200, [{ name: 'a.pdf', mime_type: 'application/pdf', storage_path: 'p', status: 'ready' }]) }), extra: { file_id: FILE, title: 'L', seconds: 60 } })).json()).error, 'invalid:notAudio');
+  n = net({ files: reply(200, audioRow), eleven: reply(500, {}) });
+  assert.equal((await (await call('transcribe', { env: ENV2, n, extra: { file_id: FILE, title: 'L', seconds: 60, provider: 'elevenlabs' } })).json()).error, 'provider');
+  assert.equal(n.calls.find((c) => c.url.endsWith('/rpc/ai_settle')).body.p_ok, false);
+  assert.ok(!n.calls.some((c) => c.url.endsWith('/rest/v1/lecture_transcripts')));
+  // notes from a transcript: read with her token, summary coins, the transcript inside the prompt
+  n = net({ provider: answerWith('# المحاضرة 1\n## ملخص المحاضرة\nقانون أوم') });
+  res = await call('audio_notes', { n, extra: { transcript_id: FILE, title: 'المحاضرة 1', out_lang: 'ar' } });
+  assert.equal(res.status, 200);
+  assert.equal(n.calls.find((c) => c.url.endsWith('/rpc/ai_reserve')).body.p_coin_kind, 'summary');
+  assert.match(JSON.stringify(n.calls.find((c) => c.url === 'https://api.anthropic.com/v1/messages').body.messages), /قانون أوم/);
 });
 
 const failed = results.filter(([, ok]) => !ok).length;

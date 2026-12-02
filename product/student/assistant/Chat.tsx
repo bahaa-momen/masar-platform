@@ -336,7 +336,7 @@ function Chat({ data, onUsed, onMake, ask, coinPrice, smallOnly }: { data: Acade
             {notesOpen && (
               <div className="as-notes-pick" data-testid="chat-notes-pick">
                 {notebook === null ? <p className="st-small st-muted">{t(`${C}.loading`)}</p>
-                  : notebook.length === 0 ? <p className="st-small st-muted">{t(`${C}.notesEmpty`)} <a href={appHref('library', 'notebook')}>{t(`${C}.notesOpen`)}</a></p>
+                  : notebook.length === 0 ? <p className="st-small st-muted">{t(`${C}.notesEmpty`)} <a href={appHref('notebook')}>{t(`${C}.notesOpen`)}</a></p>
                   : <>
                     <p className="st-small st-muted">{t(`${C}.notesHint`, { n: n(5) })}</p>
                     <ul className="as-notes-list">{[...notebook].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt.localeCompare(a.updatedAt)).slice(0, 60).map((pg) => {

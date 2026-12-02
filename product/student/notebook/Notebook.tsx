@@ -14,6 +14,7 @@ import { lectureNumbers } from '../schedule/model';
 import { useLectureName } from '../schedule/parts';
 import { uploadOne } from '../library/upload';
 import { IMAGE_LINE, insertAt, pieces, searchPages } from './model';
+import { useOffline } from '../../offline/offline';
 import './notebook.css';
 
 /**
@@ -47,10 +48,13 @@ export function Notebook({ data, courseId = null, lectureId = null, full = false
   const read = useCallback(async () => {
     try { const r = await loadNotebook(); setLoad({ status: 'ready', ...r }); } catch { setLoad((l) => (l.status === 'ready' ? l : { status: 'error' })); }
   }, []);
-  useEffect(() => { void read(); }, [read]);
 
   const offline = load.status === 'ready' && load.offline;
-  const writeReason = academicReason ?? (offline ? t(`${N}.offlineWrite`) : undefined);
+  // batch 3 (owner 2026-12-01): pages are written offline too — they wait and are sent with a connection
+  const writeReason = academicReason;
+  const { waiting } = useOffline();
+  // what waited was sent (or a new change waits): read again, so the real ids and versions show
+  useEffect(() => { void read(); }, [waiting.size, read]);
   const all = load.status === 'ready' ? load.pages : [];
   const mine = useMemo(() => {
     let l = all;
@@ -69,10 +73,10 @@ export function Notebook({ data, courseId = null, lectureId = null, full = false
     if (!editing.title.trim()) { toast.show(t(`${N}.titleRequired`), 'error'); return; }
     setBusy(true);
     try {
-      const p = editing.id
-        ? await updatePage(editing.id, { title: editing.title, body: editing.body, courseId: editing.courseId, lectureId: editing.lectureId })
-        : await createPage({ title: editing.title, body: editing.body, courseId: editing.courseId, lectureId: editing.lectureId });
-      setSel(p.id); setEditing(null);
+      let id = editing.id;
+      if (id) await updatePage(id, { title: editing.title, body: editing.body, courseId: editing.courseId, lectureId: editing.lectureId });
+      else id = (await createPage({ title: editing.title, body: editing.body, courseId: editing.courseId, lectureId: editing.lectureId })).id;
+      setSel(id); setEditing(null);
       toast.show(t(`${N}.saved`), 'success');
       await read();
     } catch (e) { toast.show(t(`product.student.courses.errors.${toAcademicError(e).code}`), 'error'); }
@@ -93,7 +97,7 @@ export function Notebook({ data, courseId = null, lectureId = null, full = false
       {load.status === 'loading' && <p className="st-small st-muted">{t(`${N}.loading`)}</p>}
       {load.status === 'error' && <p className="ui-field__error" role="alert">{t(`${N}.loadFailed`)}</p>}
       {load.status === 'ready' && (editing ? (
-        <PageEditor data={data} draft={editing} setDraft={setEditing} busy={busy} writeReason={writeReason} onSave={() => { void save(); }} onCancel={() => setEditing(null)} />
+        <PageEditor data={data} draft={editing} setDraft={setEditing} busy={busy} writeReason={writeReason} offline={offline} onSave={() => { void save(); }} onCancel={() => setEditing(null)} />
       ) : (
         <div className="nb-grid">
           <aside className="nb-side" aria-label={t(`${N}.pages`)}>
@@ -113,6 +117,7 @@ export function Notebook({ data, courseId = null, lectureId = null, full = false
                   <li key={p.id}>
                     <button type="button" className="nb-item" aria-current={page?.id === p.id ? 'true' : undefined} onClick={() => setSel(p.id)} data-testid="notebook-item" data-id={p.id}>
                       <span className="nb-item__title" dir="auto">{p.pinned && <span aria-label={t(`${N}.pinned`)}>📌 </span>}{p.title}</span>
+                      {waiting.has(p.id) && <span className="st-small st-muted" data-testid="notebook-waiting">⏳ {t(`${N}.waiting`)}</span>}
                       <span className="nb-item__meta st-small st-muted">{[courseName(p.courseId), formatDate(new Date(p.updatedAt), fmt, 'short')].filter(Boolean).join(' · ')}</span>
                     </button>
                   </li>
@@ -148,7 +153,7 @@ export function Notebook({ data, courseId = null, lectureId = null, full = false
     </div>
   );
   if (full) return body;
-  return <Card title={t(`${N}.title`)} headingLevel={2} data-testid="notebook-card" actions={<a className="st-small" href={appHref('library', 'notebook')}>{t(`${N}.openAll`)}</a>}>{body}</Card>;
+  return <Card title={t(`${N}.title`)} headingLevel={2} data-testid="notebook-card" actions={<a className="st-small" href={appHref('notebook')}>{t(`${N}.openAll`)}</a>}>{body}</Card>;
 }
 
 /** The page: Markdown, and each picture line drawn from her file (a short-lived signed link). */
@@ -181,8 +186,8 @@ function NoteImage({ file, alt }: { file: LibFile | null; alt: string }) {
 
 type Draft = { id: string | null; title: string; body: string; courseId: string | null; lectureId: string | null };
 
-function PageEditor({ data, draft, setDraft, busy, writeReason, onSave, onCancel }: {
-  data: AcademicData; draft: Draft; setDraft: (d: Draft | null) => void; busy: boolean; writeReason?: string; onSave: () => void; onCancel: () => void;
+function PageEditor({ data, draft, setDraft, busy, writeReason, offline, onSave, onCancel }: {
+  data: AcademicData; draft: Draft; setDraft: (d: Draft | null) => void; busy: boolean; writeReason?: string; offline: boolean; onSave: () => void; onCancel: () => void;
 }) {
   const { t } = useApp();
   const toast = useToast();
@@ -235,7 +240,7 @@ function PageEditor({ data, draft, setDraft, busy, writeReason, onSave, onCancel
       </div>
       <div className="nb-tools" role="toolbar" aria-label={t(`${N}.tools`)}>
         {TOOLS.map((x) => <button key={x.k} type="button" className="nb-tool" onClick={() => put(x.snip, x.wrap)} title={t(`${N}.tool.${x.k}`)} data-testid={`notebook-tool-${x.k}`}>{t(`${N}.toolIcon.${x.k}`)}</button>)}
-        <button type="button" className="nb-tool" disabled={uploading || Boolean(writeReason)} onClick={() => picker.current?.click()} title={t(`${N}.tool.image`)} data-testid="notebook-tool-image">🖼️ {uploading ? t(`${N}.uploading`) : t(`${N}.tool.image`)}</button>
+        <button type="button" className="nb-tool" disabled={uploading || Boolean(writeReason) || offline} onClick={() => picker.current?.click()} title={offline ? t(`${N}.imageOffline`) : t(`${N}.tool.image`)} data-testid="notebook-tool-image">🖼️ {uploading ? t(`${N}.uploading`) : t(`${N}.tool.image`)}</button>
         <input ref={picker} type="file" accept={IMG_TYPES.join(',')} className="visually-hidden" tabIndex={-1} aria-hidden="true" onChange={(e) => { void addImage(e); }} data-testid="notebook-image-input" />
         <button type="button" className="nb-tool" aria-pressed={preview} onClick={() => setPreview((p) => !p)} data-testid="notebook-preview">{preview ? t(`${N}.write`) : t(`${N}.preview`)}</button>
       </div>

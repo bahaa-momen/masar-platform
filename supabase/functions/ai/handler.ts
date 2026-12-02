@@ -5,6 +5,7 @@ import {
   LAB_MODELS, costFor, readLab, cleanAnswer, MODEL_BIG, chatTier, addressLine, type CoinKind, GUIDE, guideRequest, readGuide,
   EXAM, examRequest, parseExam, readExam, gradeRequest, parseGrade, readGrade, photoRequest, readPhoto, parseTimetable, parseSyllabus,
   readPlan, planRequest, parsePlan, styleLines, NOTES, readMindmap, mindmapRequest, parseMindmap, MINDMAP,
+  STT, sttMicros, readTranscribe, mp3Seconds, mp3Parts, readAudioNotes, audioNotesRequest, type SttProvider,
 } from './core.ts';
 import { slicePdf, type PdfLib } from './pdf.ts';
 
@@ -60,8 +61,8 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (!who || !who.ok) return fail('auth');
   const asHer = { apikey: k.anon, Authorization: auth };
 
-  if (op === 'health') return json(200, { configured: k.ai.length > 0 && k.service.length > 0, model: MODEL });
-  if (op !== 'test' && op !== 'generate' && op !== 'chat' && op !== 'lab' && op !== 'guide' && op !== 'exam' && op !== 'grade' && op !== 'photo' && op !== 'plan' && op !== 'mindmap') return fail('invalid:op');
+  if (op === 'health') return json(200, { configured: k.ai.length > 0 && k.service.length > 0, model: MODEL, stt: { openai: k.openai.length > 0, elevenlabs: k.eleven.length > 0 } });
+  if (op !== 'test' && op !== 'generate' && op !== 'chat' && op !== 'lab' && op !== 'guide' && op !== 'exam' && op !== 'grade' && op !== 'photo' && op !== 'plan' && op !== 'mindmap' && op !== 'transcribe' && op !== 'audio_notes') return fail('invalid:op');
   if (!k.ai || !k.service) return fail('not_configured');
 
   /** Reserve with her token (her limits, consent and subscription apply); the id, or an error Response. */
@@ -394,7 +395,106 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     return json(200, { tree, sources: m.sources, cost_micros: r.cost, model: MODEL_BIG });
   }
 
+  /**
+   * 14G — one of her recordings to text (another company's engine: OpenAI or ElevenLabs, as the owner
+   * allows; the coins of «audio» at the real cost per minute). The file is read with HER token; ElevenLabs
+   * reads it from a short-lived signed link, OpenAI gets the bytes (an MP3 over 24 MB in frame-aligned
+   * pieces). The text is saved in HER lecture_transcripts with her token; nothing else is kept.
+   */
+  async function transcribe(): Promise<Response> {
+    const x = readTranscribe(body);
+    if (!x) return fail('invalid:request');
+    const st = await deps.fetch(`${k.url}/rest/v1/rpc/my_stt_settings`, { method: 'POST', headers: { ...asHer, 'content-type': 'application/json' }, body: '{}' }).catch(() => null);
+    const cfg = st && st.ok ? await st.json().catch(() => null) as { providers?: string[]; max_minutes?: number } | null : null;
+    if (!cfg || !Array.isArray(cfg.providers) || !cfg.providers.length) return fail('server');
+    const provider = (x.provider && cfg.providers.includes(x.provider) ? x.provider : cfg.providers[0]) as SttProvider;
+    const key = provider === 'openai' ? k.openai : k.eleven;
+    if (!key) return fail('not_configured', { stt: provider });
+    const f = await get(`files?select=id,name,mime_type,size_bytes,storage_path,status&id=eq.${x.fileId}`);
+    if (!f) return fail('server');
+    if (!f.length || f[0].status !== 'ready') return fail('not_found');
+    const mime = String(f[0].mime_type ?? ''); const path = String(f[0].storage_path ?? ''); const name = String(f[0].name ?? 'audio');
+    if (!/^(audio\/|video\/mp4$|video\/webm$)/.test(mime) || !path) return fail('invalid:notAudio');
+    let seconds = x.seconds;
+    let bytes: Uint8Array | null = null;
+    if (provider === 'openai') {
+      const o = await deps.fetch(`${k.url}/storage/v1/object/library/${path.split('/').map(encodeURIComponent).join('/')}`, { headers: asHer }).catch(() => null);
+      if (!o || !o.ok) return fail('server');
+      bytes = new Uint8Array(await o.arrayBuffer());
+      const mp3 = mime === 'audio/mpeg' || /\.mp3$/i.test(name) ? mp3Seconds(bytes) : null;
+      if (mp3) seconds = mp3;
+      if (bytes.length > STT.openaiMaxBytes && mp3 === null) return fail('invalid:tooBig', { max_mb: 24, provider });
+    }
+    const maxMin = Number(cfg.max_minutes ?? 120);
+    if (seconds > maxMin * 60) return fail('invalid:tooLong', { max_minutes: maxMin, minutes: Math.ceil(seconds / 60) });
+    const model = STT.models[provider];
+    const id = await reserve('generate', sttMicros(provider, seconds * 1.05), model, 'audio');
+    if (id instanceof Response) return id;
+    let text = ''; let language: string | null = null; let realSeconds = seconds;
+    try {
+      if (provider === 'elevenlabs') {
+        const sg = await deps.fetch(`${k.url}/storage/v1/object/sign/library/${path.split('/').map(encodeURIComponent).join('/')}`, {
+          method: 'POST', headers: { ...asHer, 'content-type': 'application/json' }, body: JSON.stringify({ expiresIn: 900 }) }).catch(() => null);
+        const signed = sg && sg.ok ? String(((await sg.json().catch(() => ({}))) as { signedURL?: string }).signedURL ?? '') : '';
+        if (!signed) throw new Error('sign');
+        const form = new FormData();
+        form.append('model_id', model);
+        form.append('source_url', `${k.url}/storage/v1${signed}`);
+        form.append('tag_audio_events', 'false');
+        form.append('timestamps_granularity', 'word');
+        const r = await deps.fetch('https://api.elevenlabs.io/v1/speech-to-text', { method: 'POST', headers: { 'xi-api-key': key }, body: form, signal: AbortSignal.timeout(145000) });
+        if (!r.ok) throw new Error(`provider:${r.status}`);
+        const out = await r.json() as { text?: string; language_code?: string; words?: Array<{ end?: number }> };
+        text = String(out.text ?? '').trim();
+        language = typeof out.language_code === 'string' ? out.language_code.slice(0, 3) : null;
+        const end = Array.isArray(out.words) && out.words.length ? Number(out.words[out.words.length - 1]?.end) : NaN;
+        if (Number.isFinite(end) && end > 0) realSeconds = Math.ceil(end);
+      } else {
+        const b = bytes as Uint8Array;
+        const parts = b.length > STT.openaiMaxBytes ? mp3Parts(b, STT.partBytes) : [b];
+        if (!parts.length) throw new Error('split');
+        const texts = await Promise.all(parts.map(async (part, i) => {
+          const form = new FormData();
+          form.append('file', new Blob([part as Uint8Array<ArrayBuffer>], { type: parts.length > 1 ? 'audio/mpeg' : mime }), parts.length > 1 ? `part${i + 1}.mp3` : name);
+          form.append('model', model);
+          form.append('response_format', 'json');
+          form.append('prompt', 'University lecture, Arabic (Levantine dialect) with English technical terms.');
+          const r = await deps.fetch('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: `Bearer ${key}` }, body: form, signal: AbortSignal.timeout(145000) });
+          if (!r.ok) throw new Error(`provider:${r.status}`);
+          return String(((await r.json()) as { text?: string }).text ?? '').trim();
+        }));
+        text = texts.filter(Boolean).join('\n\n');
+      }
+    } catch (e) {
+      await settle(id, false, 0, 0, 0);
+      const m = String((e as Error)?.message ?? '');
+      return fail(/timeout|abort/i.test(m) || (e as Error)?.name === 'TimeoutError' ? 'provider_timeout' : 'provider', { provider: m.slice(0, 40), stt: provider });
+    }
+    if (!text) { await settle(id, false, 0, 0, 0); return fail('provider_format', { stt: provider }); }
+    const cost = sttMicros(provider, realSeconds);
+    await settle(id, true, 0, 0, cost);
+    const lec = x.lectureId ? await get(`lectures?select=id,course_id&id=eq.${x.lectureId}`) : [];
+    const saved = await post('lecture_transcripts', { lecture_id: lec && lec[0] ? x.lectureId : null, course_id: lec && lec[0] ? lec[0].course_id ?? null : null, file_id: x.fileId,
+      title: x.title, body: text.slice(0, STT.maxBody), provider, model, duration_seconds: Math.max(1, Math.min(21600, realSeconds)), language: language && /^[a-z]{2,3}$/.test(language) ? language : null });
+    return json(200, { transcript: saved && saved[0] ? saved[0] : null, text: saved && saved[0] ? undefined : text.slice(0, STT.maxBody), saved: Boolean(saved && saved[0]), provider, model, seconds: realSeconds, cost_micros: cost });
+  }
+
+  /** 14G — the transcript turned into organised notes (Sonnet, the coins of a summary), streamed; her browser saves them as a notebook page. */
+  async function audioNotes(): Promise<Response> {
+    const x = readAudioNotes(body);
+    if (!x) return fail('invalid:request');
+    const t = await get(`lecture_transcripts?select=body&id=eq.${x.transcriptId}`);
+    if (!t) return fail('server');
+    if (!t.length) return fail('not_found');
+    const request = await addressed(audioNotesRequest(x, String(t[0].body ?? ''), MODEL_BIG), x.lang);
+    const id = await reserve('summary', estimateMicros(request, null), MODEL_BIG, 'summary');
+    if (id instanceof Response) return id;
+    return pipe(id, request, async (out, cost, truncated) => ({ title: x.title, body: cleanAnswer(out), truncated, cost_micros: cost, model: MODEL_BIG }));
+  }
+
   if (op === 'chat') return chat();
+  if (op === 'transcribe') return transcribe();
+  if (op === 'audio_notes') return audioNotes();
   if (op === 'mindmap') return mindmap();
   if (op === 'plan') return plan();
   if (op === 'guide') return guide();

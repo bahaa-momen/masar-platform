@@ -65,7 +65,7 @@ export function OfflineStrip() {
   );
 }
 
-const FIELD: Record<string, string> = { title: 'title', description: 'description', dueAt: 'due', priority: 'priority', status: 'status', body: 'body', courseId: 'course', archivedAt: 'archived', allDay: 'due', timeZone: 'due', examId: 'course', detached: 'title', taskId: 'body' };
+const FIELD: Record<string, string> = { title: 'title', description: 'description', dueAt: 'due', priority: 'priority', status: 'status', body: 'body', courseId: 'course', archivedAt: 'archived', allDay: 'due', timeZone: 'due', examId: 'course', detached: 'title', taskId: 'body', lectureId: 'course', pinned: 'other' };
 
 function Problems({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useApp();
@@ -92,9 +92,9 @@ function Problems({ open, onClose }: { open: boolean; onClose: () => void }) {
       <div className="off-stack" data-testid="offline-problems">
         <p className="off-muted">{t(`${P}.problems.desc`)}</p>
         {list.map((op) => {
-          const mine = (op.kind === 'task.update' || op.kind === 'note.update' ? op.patch : op.input) as Record<string, unknown>;
+          const mine = ('patch' in op ? op.patch : op.input) as Record<string, unknown>;
           const server = (op.server ?? {}) as Record<string, unknown>;
-          const what = op.kind.startsWith('task') ? 'task' : 'note';
+          const what = op.kind.startsWith('task') ? 'task' : op.kind.startsWith('page') ? 'page' : 'note';
           return (
             <section key={op.seq} className="off-problem" data-testid="offline-problem" data-problem={op.problem}>
               <h3 className="off-problem__title">{t(`${P}.problems.kind.${what}`)} <Badge tone={op.problem === 'conflict' ? 'warning' : 'neutral'}>{t(`${P}.problems.reason.${op.problem}`)}</Badge></h3>
