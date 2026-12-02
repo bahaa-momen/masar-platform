@@ -1,12 +1,19 @@
 import { b64url, encrypt, newKeyPair, rawOfJwk, vapidHeader } from './webpush.ts';
 import { outcome, words, type Due } from './rules.ts';
+import { daytime, mailConfig, message, send, type Conn, type Notice } from './mail.ts';
 
 /**
  * Phase 11E — one run: take what is due (the database records it as sent first, so nothing goes
  * twice), encrypt it for each device, send it, and report each device's answer. Nothing about the
  * student is kept here; the push service sees only an encrypted message and the device's address.
  */
-export interface Deps { env: (k: string) => string | undefined; fetch: typeof fetch }
+export interface Deps {
+  env: (k: string) => string | undefined;
+  fetch: typeof fetch;
+  /** W-7: an SMTP connection with TLS (Deno.connectTls in the Edge Runtime); absent = no e-mail. */
+  connectTls?: (o: { hostname: string; port: number }) => Promise<Conn>;
+  now?: () => Date;
+}
 type Row = Due & { student_id: string; key: string; endpoint: string; p256dh: string; auth: string };
 const SUBJECT = 'mailto:noreply@masar-bahaa.netlify.app';
 
@@ -54,5 +61,36 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     if (result === 'ok') sent += 1; else if (result === 'gone') gone += 1; else failed += 1;
     await rpc('svc_push_result', { p_token: token, p_endpoint: d.endpoint, p_ok: result === 'ok', p_gone: result === 'gone' }).catch(() => {});
   }
-  return json(200, { due: due.length, sent, gone, failed });
+  // W-7: the 60- and 7-day notices before an inactive account is deleted — a phone notice and an e-mail,
+  // in the daytime only; each is reported back once done (the e-mail is tried up to 5 times).
+  const now = deps.now ? deps.now() : new Date();
+  let notices = 0, mails = 0;
+  if (daytime(now)) {
+    const list = await rpc('svc_retention_take', { p_token: token }).catch(() => []) as (Notice & { push_done: boolean; email_done: boolean; devices: { endpoint: string; p256dh: string; auth: string }[] })[];
+    const cfg = mailConfig(deps.env);
+    for (const n of Array.isArray(list) ? list : []) {
+      notices += 1;
+      let pushOk: boolean = n.push_done || !n.devices.length;
+      if (!pushOk) {
+        const days = Math.max(1, Math.ceil((Date.parse(n.due_at) - now.getTime()) / 864e5));
+        const w = words({ kind: n.stage === 7 ? 'retention_7' : 'retention_60', title: '', n: days, link: '#app/account', language: n.language });
+        for (const d of n.devices) {
+          try {
+            const body = await encrypt(new TextEncoder().encode(JSON.stringify(w)), { p256dh: d.p256dh, auth: d.auth });
+            const r = await deps.fetch(d.endpoint, { method: 'POST', headers: { Authorization: await vapidHeader(d.endpoint, signing, SUBJECT), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: '86400', Urgency: 'normal' }, body: body as BodyInit });
+            if (outcome(r.status) === 'ok') pushOk = true;
+          } catch { /* the next run tries again */ }
+        }
+      }
+      let mailOk: boolean | null = null;
+      if (!n.email_done && cfg && deps.connectTls) {
+        const m = message(n, cfg, now);
+        if (m) {
+          try { await send(await deps.connectTls({ hostname: cfg.host, port: cfg.port }), cfg, m.to, m.data); mailOk = true; mails += 1; } catch { mailOk = false; }
+        }
+      }
+      await rpc('svc_retention_result', { p_token: token, p_id: n.id, p_push: pushOk, p_email: mailOk }).catch(() => {});
+    }
+  }
+  return json(200, { due: due.length, sent, gone, failed, notices, mails });
 }

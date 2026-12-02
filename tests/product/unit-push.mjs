@@ -146,7 +146,7 @@ await t('the run: wrong token refused; first run makes and stores the keys; each
   assert.equal((await h.handle(new Request('https://f/push'), deps)).status, 405);
   const res = await call({ token: TOKEN });
   assert.equal(res.status, 200);
-  assert.deepEqual(await res.json(), { due: 2, sent: 1, gone: 1, failed: 0 });
+  assert.deepEqual(await res.json(), { due: 2, sent: 1, gone: 1, failed: 0, notices: 0, mails: 0 });
   assert.ok(stored && stored.public && stored.private.d && !('key_ops' in stored.private), 'the keys were not stored once');
   const pushes = sent.filter((x) => x[0] === 'push');
   assert.equal(pushes.length, 2);
@@ -160,5 +160,100 @@ await t('the run: wrong token refused; first run makes and stores the keys; each
   const before = stored.public;
   await call({ token: TOKEN });
   assert.equal(stored.public, before);
+});
+
+// ---------------------------------------------------------------- W-7 (the warning e-mails and phone notices)
+const mail = await import('../../supabase/functions/push/mail.ts');
+const CFG = mail.mailConfig((k) => ({ SMTP_USER: 'madar.app.support1@gmail.com', SMTP_PASS: 'abcd efgh ijkl mnop' })[k]);
+await t('W-7 mail: no secrets = no e-mail; the app password loses its spaces; Gmail on 465 by default', async () => {
+  assert.equal(mail.mailConfig(() => undefined), null);
+  assert.equal(mail.mailConfig((k) => ({ SMTP_USER: 'not an address', SMTP_PASS: 'x' })[k]), null);
+  assert.deepEqual(CFG, { host: 'smtp.gmail.com', port: 465, user: 'madar.app.support1@gmail.com', pass: 'abcdefghijklmnop', from: 'madar.app.support1@gmail.com', site: 'https://masar-bahaa.netlify.app' });
+});
+const unb64 = (s) => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s+/g, '')), (c) => c.charCodeAt(0)));
+await t('W-7 mail: the message — Arabic subject as an encoded word, the date, the days left, how to keep and export, the link', async () => {
+  const now = new Date('2027-12-01T10:00:00Z');
+  const m = mail.message({ id: '11111111-1111-1111-1111-111111111111', stage: 60, due_at: '2028-01-30T10:00:00Z', email: 'sara@example.com', name: 'سارة', language: 'ar' }, CFG, now);
+  const [head, body] = m.data.split('\r\n\r\n');
+  assert.equal(m.to, 'sara@example.com');
+  const subj = /Subject: =\?UTF-8\?B\?([^?]+)\?=/.exec(head)[1];
+  assert.equal(unb64(subj), 'مدار: حسابك سيُحذف بعد 60 يومًا إن لم تدخل');
+  assert.match(head, /Content-Transfer-Encoding: base64/);
+  const text = unb64(body);
+  assert.match(text, /مرحبًا سارة،/);
+  assert.match(text, /بعد 60 يومًا/);
+  assert.match(text, /بياناتي/);
+  assert.match(text, /https:\/\/masar-bahaa\.netlify\.app/);
+  assert.ok(body.split('\r\n').every((l) => l.length <= 76), 'lines ≤ 76');
+  const en = mail.message({ id: 'x', stage: 7, due_at: '2027-12-08T10:00:00Z', email: 'a@b.co', name: '', language: 'en' }, CFG, now);
+  assert.equal(unb64(/Subject: =\?UTF-8\?B\?([^?]+)\?=/.exec(en.data)[1]), 'MADAR: last notice — your account will be deleted in 7 days');
+  assert.equal(mail.message({ id: 'x', stage: 7, due_at: '2027-12-08T10:00:00Z', email: 'bad<at>x', name: '', language: 'en' }, CFG, now), null, 'no bad address');
+  assert.equal(mail.message({ id: 'x', stage: 7, due_at: '2027-12-08T10:00:00Z', email: 'a@b.co\r\nBcc: evil@x.com', name: '', language: 'en' }, CFG, now), null, 'no header injection');
+});
+const fakeConn = (replies) => {
+  const enc = new TextEncoder(); const said = []; let queue = [replies.shift()];
+  return { said, closed: false,
+    async read(p) { const r = queue.shift(); if (r === undefined) return null; const b = enc.encode(r); p.set(b); return b.length; },
+    async write(p) { said.push(new TextDecoder().decode(p)); const r = replies.shift(); if (r !== undefined) queue.push(r); return p.length; },
+    close() { this.closed = true; } };
+};
+await t('W-7 mail: the SMTP conversation — EHLO (multi-line), AUTH LOGIN, MAIL, RCPT, DATA, end mark, QUIT', async () => {
+  const c = fakeConn(['220 smtp.gmail.com ESMTP\r\n', '250-smtp.gmail.com\r\n250-AUTH LOGIN PLAIN\r\n250 SMTPUTF8\r\n', '334 VXNlcm5hbWU6\r\n', '334 UGFzc3dvcmQ6\r\n', '235 2.7.0 Accepted\r\n', '250 OK\r\n', '250 OK\r\n', '354 Go ahead\r\n', '250 2.0.0 OK queued\r\n']);
+  await mail.send(c, CFG, 'sara@example.com', 'Subject: x\r\n\r\nYQ==');
+  assert.deepEqual(c.said.map((s) => s.trim().split('\r\n')[0]), ['EHLO gmail.com', 'AUTH LOGIN', btoa('madar.app.support1@gmail.com'), btoa('abcdefghijklmnop'), 'MAIL FROM:<madar.app.support1@gmail.com>', 'RCPT TO:<sara@example.com>', 'DATA', 'Subject: x', 'QUIT']);
+  assert.ok(c.said[7].endsWith('\r\n.\r\n'));
+  assert.ok(c.closed);
+});
+await t('W-7 mail: a refused password stops the conversation (no MAIL FROM) and closes', async () => {
+  const c = fakeConn(['220 hi\r\n', '250 hi\r\n', '334 x\r\n', '334 y\r\n', '535 5.7.8 Username and Password not accepted\r\n']);
+  await assert.rejects(mail.send(c, CFG, 'sara@example.com', 'x'), /smtp:535/);
+  assert.ok(!c.said.some((s) => s.startsWith('MAIL')) && c.closed);
+});
+await t('W-7 mail: daytime in Palestine only (09:00–20:59)', async () => {
+  assert.equal(mail.daytime(new Date('2027-01-10T08:00:00Z')), true);   // 10:00 in winter
+  assert.equal(mail.daytime(new Date('2027-01-10T19:30:00Z')), false);  // 21:30
+  assert.equal(mail.daytime(new Date('2027-01-10T05:00:00Z')), false);  // 07:00
+});
+await t('W-7 run: a notice goes to her phone (once, with the days left) and by e-mail, and both are reported; at night nothing', async () => {
+  const h = await import('../../supabase/functions/push/handler.ts');
+  const device = await subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const dj = await subtle.exportKey('jwk', device.privateKey);
+  const p256dh = w.b64url(w.rawOfJwk(dj));
+  const auth = w.b64url(crypto.getRandomValues(new Uint8Array(16)));
+  const TOKEN = 'c'.repeat(64);
+  const k = await w.newKeyPair();
+  const keys = { public: w.b64url(k.publicRaw), private: { ...k.privateJwk, key_ops: undefined } };
+  const results = []; const pushes = [];
+  const now = new Date('2027-12-01T10:00:00Z');
+  const fakeFetch = async (url, init) => {
+    if (url.includes('/rest/v1/rpc/')) {
+      const fn = url.split('/rpc/')[1]; const args = JSON.parse(init.body);
+      if (fn === 'svc_push_keys') return Response.json(keys);
+      if (fn === 'svc_push_take') return Response.json([]);
+      if (fn === 'svc_retention_take') return Response.json([{ id: 'n1', stage: 7, due_at: '2027-12-08T10:00:00Z', email: 'sara@example.com', name: 'Sara', language: 'en', push_done: false, email_done: false, devices: [{ endpoint: 'https://fcm.googleapis.com/fcm/send/d', p256dh, auth }] }]);
+      if (fn === 'svc_retention_result') { results.push([args.p_id, args.p_push, args.p_email]); return new Response(null, { status: 204 }); }
+      throw new Error(fn);
+    }
+    pushes.push(new Uint8Array(init.body)); return new Response(null, { status: 201 });
+  };
+  let opened = 0;
+  const connectTls = async () => { opened += 1; return fakeConn(['220 a\r\n', '250 a\r\n', '334 a\r\n', '334 a\r\n', '235 a\r\n', '250 a\r\n', '250 a\r\n', '354 a\r\n', '250 a\r\n']); };
+  const env = (x) => ({ SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'k', SMTP_USER: 'madar.app.support1@gmail.com', SMTP_PASS: 'p' })[x];
+  const run = (at) => h.handle(new Request('https://f/push', { method: 'POST', body: JSON.stringify({ token: TOKEN }) }), { env, fetch: fakeFetch, connectTls, now: () => at });
+  const res = await (await run(now)).json();
+  assert.deepEqual(res, { due: 0, sent: 0, gone: 0, failed: 0, notices: 1, mails: 1 });
+  assert.equal(pushes.length, 1); assert.equal(opened, 1);
+  const msg = JSON.parse(await decrypt(pushes[0], p256dh, dj.d, w.unb64url(auth)));
+  assert.deepEqual(msg, { title: 'Last notice: your account will be deleted', body: 'In 7 days your account and all its content are deleted. Sign in now to keep it, or export your data from «My data».', link: '/#app/account', tag: 'retention_7' });
+  assert.deepEqual(results, [['n1', true, true]]);
+  const night = await (await run(new Date('2027-12-01T21:00:00Z'))).json();
+  assert.equal(night.notices, 0);
+  assert.equal(results.length, 1, 'nothing at night');
+});
+await t('W-8: the payment decision has its own words (no more «a notice from the platform»)', async () => {
+  const a = r.words({ kind: 'pay_approved', title: '', n: 0, link: '#app/subscription', language: 'ar' });
+  assert.equal(a.title, 'تم قبول دفعتك ✅');
+  const b = r.words({ kind: 'pay_rejected', title: '', n: 0, link: '#app/subscription', language: 'en' });
+  assert.equal(b.title, 'We could not accept your receipt');
 });
 console.log(`${n}/${n} push unit tests passed`);

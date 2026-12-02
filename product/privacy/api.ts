@@ -8,7 +8,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 export type RequestState = 'pending' | 'cancelled' | 'executing' | 'done' | 'rejected';
 /** 11H: `byStaff` = started by the administration (with its written reason); a rejection carries its reason too. */
 export interface MyRequest { id: string; status: RequestState; requestedAt: string; graceUntil: string; byStaff: boolean; staffReason: string; rejectReason: string; rejectedAt: string | null }
-export interface StaffRequest extends MyRequest { studentId: string; note: string; approvedAt: string | null; doneAt: string | null }
+export interface StaffRequest extends MyRequest { studentId: string; note: string; approvedAt: string | null; doneAt: string | null; /** W-7: 'inactive' = opened by the 12-month rule */ kind: 'student' | 'staff' | 'inactive' }
 /** 11H: a rejection stays visible to the student this many days. */
 export const REJECTION_DAYS = 30;
 export const GRACE_DAYS = 14; // Q-90 a
@@ -54,9 +54,9 @@ export async function cancelDeletion(sb: SupabaseClient): Promise<void> {
 
 /** Staff (users.delete): every request, newest first. */
 export async function loadRequests(sb: SupabaseClient): Promise<StaffRequest[]> {
-  const { data, error } = await sb.from('deletion_requests').select(`${MY_COLS},student_id,note,approved_at,done_at`).order('requested_at', { ascending: false }).limit(200);
+  const { data, error } = await sb.from('deletion_requests').select(`${MY_COLS},student_id,note,approved_at,done_at,kind`).order('requested_at', { ascending: false }).limit(200);
   if (error) throw new Error(errorOf(error.message));
-  return ((data ?? []) as Row[]).map((r) => ({ ...mine(r), studentId: s(r.student_id), note: s(r.note), approvedAt: r.approved_at == null ? null : s(r.approved_at), doneAt: r.done_at == null ? null : s(r.done_at) }));
+  return ((data ?? []) as Row[]).map((r) => ({ ...mine(r), studentId: s(r.student_id), note: s(r.note), approvedAt: r.approved_at == null ? null : s(r.approved_at), doneAt: r.done_at == null ? null : s(r.done_at), kind: r.kind === 'inactive' || r.kind === 'staff' ? r.kind : 'student' }));
 }
 
 /** 11H: staff (users.delete + two-step) start the request for a student — the same 14 days, which the student can cancel. */

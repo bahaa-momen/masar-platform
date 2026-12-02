@@ -88,6 +88,7 @@ export function createSupabaseAuth(client: SupabaseClient, opts: { origin: () =>
   const sessionListeners = new Set<(s: Session | null) => void>();
   const accountListeners = new Set<(a: Account | null) => void>();
   let seq = 0;
+  let lastTouch = 0; // W-7: when touch_seen was last called
 
   const emit = () => {
     sessionListeners.forEach((l) => l(session));
@@ -134,6 +135,8 @@ export function createSupabaseAuth(client: SupabaseClient, opts: { origin: () =>
     const a = acc.data as MyAccount;
     const reason = (prof.data as { suspension_reason: string | null } | null)?.suspension_reason ?? null;
     void keepAccount(uid, { account: a, reason });
+    // W-7: any use of the account counts (not only signing in); at most every 30 minutes, errors ignored
+    if (Date.now() - lastTouch > 30 * 60_000) { lastTouch = Date.now(); void Promise.resolve(client.rpc('touch_seen')).catch(() => {}); }
     set(toSession(a, reason), {
       userId: a.id, access: a.access, staffRole: a.staff_role, aal2: Boolean(a.aal2), permissions: a.permissions ?? [],
     });
