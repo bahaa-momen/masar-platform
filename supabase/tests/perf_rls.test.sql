@@ -9,7 +9,7 @@ set client_min_messages = warning;
 
 select tests.ok(not exists (
   select 1 from pg_policy pol join pg_class c on c.oid = pol.polrelid join pg_namespace n on n.oid = c.relnamespace
-   where n.nspname in ('public', 'storage')
+   where n.nspname = 'public'
      and (coalesce(pg_get_expr(pol.polqual, pol.polrelid), '') ~ '(?<!SELECT )auth\.(uid|role|jwt)\(\)'
        or coalesce(pg_get_expr(pol.polwithcheck, pol.polrelid), '') ~ '(?<!SELECT )auth\.(uid|role|jwt)\(\)')),
   'perf: no policy reads auth.uid() once per row');

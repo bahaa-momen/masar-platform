@@ -4,6 +4,7 @@
 -- (auth_rls_initplan), and many foreign keys have no index (unindexed_foreign_keys). Neither shows with
 -- 6 accounts; with hundreds of students both slow the pages.
 -- NOTHING about who may read or write changes:
+--   * the schema public only (storage.objects belongs to Supabase's own role: its few policies stay as they are);
 --   * every policy keeps its exact condition; only auth.uid() becomes (select auth.uid()) — the same value,
 --     computed once per statement instead of once per row (Supabase's documented fix). Done in place with
 --     ALTER POLICY on the live definition, so no policy is re-typed by hand.
@@ -26,7 +27,7 @@ begin
       from pg_policy pol
       join pg_class c on c.oid = pol.polrelid
       join pg_namespace n on n.oid = c.relnamespace
-     where n.nspname in ('public', 'storage')
+     where n.nspname = 'public'
        and (coalesce(pg_get_expr(pol.polqual, pol.polrelid), '') ~ '(?<!SELECT )auth\.(uid|role|jwt)\(\)'
          or coalesce(pg_get_expr(pol.polwithcheck, pol.polrelid), '') ~ '(?<!SELECT )auth\.(uid|role|jwt)\(\)')
   loop
