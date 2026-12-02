@@ -15,6 +15,7 @@ import {
 import { formatMoney } from '../pricing/money';
 import { PayMethodsCard } from './Payments';
 import { AiSpendCard, CoinsAdminCard } from './Coins';
+import { FreePlanCard, LaunchOfferCard } from './FreePlan';
 
 /**
  * Pricing A — the owner's plans (pricing.manage: the owner, and whoever she grants it to, Q-116 b).
@@ -59,9 +60,11 @@ export function Pricing() {
         <p className="ad-small ad-muted">{t(`${T}.snapshotNote`)}</p>
         <PayMethodsCard />
         <FreeCard />
+        <FreePlanCard />
+        <LaunchOfferCard plans={list ?? []} />
         <CoinsAdminCard />
         <AiSpendCard />
-        <TrialCard />
+        {/* the trial is replaced by the launch offer (2026-12-02); TrialCard stays in the code, unused */}
         <CouponsCard />
         <LaunchAndGroup plans={list ?? []} />
         <InviteAdminCard />
@@ -286,7 +289,7 @@ function FreeCard() {
   );
 }
 
-function TrialCard() {
+export function TrialCard() {
   const { t } = useApp();
   const { client } = useProductAuth();
   const toast = useToast();

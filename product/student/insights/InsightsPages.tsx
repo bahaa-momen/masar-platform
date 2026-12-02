@@ -18,6 +18,7 @@ import { useNow } from '../../../src/lib/useNow';
 import { courseProgress } from '../schedule/model';
 import { HowComputed, useWeekStart } from '../schedule/parts';
 import { useDuration } from '../focus/parts';
+import { useFreeTool } from '../../pricing/FreeLimits';
 import { compare, goalProgress, semesterCourseIds, weekOf, workload } from '../planner/model';
 import { average, semesterLines, systemFor } from '../grades/model';
 import { useScaleText } from '../grades/parts';
@@ -56,7 +57,9 @@ export function ProductProgress({ rest }: { rest: string[] }) {
 
 function ProgressPages({ rest, data }: { rest: string[]; data: AcademicData }) {
   const { t } = useApp();
-  const tab: Tab = (TABS as readonly string[]).includes(rest[0] ?? '') ? (rest[0] as Tab) : 'warnings';
+  const reportOn = useFreeTool('report'); // the owner's «report» tool for the free plan
+  const asked: Tab = (TABS as readonly string[]).includes(rest[0] ?? '') ? (rest[0] as Tab) : 'warnings';
+  const tab: Tab = asked === 'report' && !reportOn ? 'warnings' : asked;
   return (
     <>
       <PageHeader title={t('student.nav.progress')} description={t(`${I}.desc`)} />
@@ -64,7 +67,7 @@ function ProgressPages({ rest, data }: { rest: string[]; data: AcademicData }) {
         items={[
           { id: 'warnings', label: t(`${I}.tabs.warnings`), content: <WarningsTab data={data} /> },
           { id: 'stats', label: t(`${I}.tabs.stats`), content: <StatsTab data={data} /> },
-          { id: 'report', label: t(`${I}.tabs.report`), content: <ReportTab data={data} /> },
+          ...(reportOn ? [{ id: 'report' as const, label: t(`${I}.tabs.report`), content: <ReportTab data={data} /> }] : []),
           { id: 'load', label: t(`${I}.tabs.load`), content: <LoadTab data={data} /> },
           { id: 'settings', label: t(`${I}.tabs.settings`), content: <SettingsTab data={data} /> },
         ]} />

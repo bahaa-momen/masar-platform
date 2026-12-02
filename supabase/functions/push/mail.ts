@@ -35,14 +35,16 @@ export function message(n: Notice, cfg: MailConfig, now: Date): { to: string; da
   const to = (n.email ?? '').trim();
   if (!/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(to)) return null;
   const lang: Lang = n.language === 'en' ? 'en' : 'ar';
-  const t = (k: string) => T[lang][`retention_mail.${k}`] ?? '';
+  // stage 3 = the owner closes the free plan for everyone (in 3 days); 60 / 7 = W-7's deletion notices
+  const group = n.stage === 3 ? 'free_close_mail' : 'retention_mail';
+  const t = (k: string) => T[lang][`${group}.${k}`] ?? T[lang][`retention_mail.${k}`] ?? '';
   const due = new Date(n.due_at);
   const days = String(Math.max(1, Math.ceil((due.getTime() - now.getTime()) / 864e5)));
   const date = new Intl.DateTimeFormat(lang === 'ar' ? 'ar-PS' : 'en-GB', { timeZone: 'Asia/Hebron', day: 'numeric', month: 'long', year: 'numeric' }).format(due);
   const name = (n.name ?? '').replace(/[\r\n<>]/g, ' ').trim().slice(0, 80) || (lang === 'ar' ? 'طالبنا' : 'there');
   const v = { n: days, date, name, url: cfg.site };
   const body = [t('hello'), '', t('line1'), '', t('line2'), '', t('line3'), t('line4'), '', t('link'), '', '—', t('footer')].map((l) => fill(l, v)).join('\r\n');
-  const subject = fill(t(n.stage === 7 ? 'subject7' : 'subject60'), v);
+  const subject = fill(t(n.stage === 3 ? 'subject' : n.stage === 7 ? 'subject7' : 'subject60'), v);
   const id = `<${n.id}.${n.stage}@${cfg.from.split('@')[1]}>`;
   const data = [
     `From: ${word(lang === 'ar' ? 'مدار' : 'MADAR')} <${cfg.from}>`,

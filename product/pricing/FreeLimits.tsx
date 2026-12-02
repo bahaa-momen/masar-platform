@@ -41,6 +41,16 @@ export function useMyLimits(): MyLimits | null {
 }
 
 
+/** Unified free plan: may she use this tool? Always when she pays; on the free plan the owner decides
+ * (until her limits are read, a free student sees the tool closed rather than a button that fails). */
+export type FreeTool = 'coins' | 'library' | 'notebook' | 'audio' | 'report' | 'review' | 'cover_upload';
+export function useFreeTool(tool: FreeTool): boolean {
+  const free = useIsFree();
+  const limits = useMyLimits();
+  if (!free) return true;
+  return limits?.tools?.[tool] === true;
+}
+
 export function useIsFree(): boolean {
   return isFreeAccess(useAccount()?.access);
 }

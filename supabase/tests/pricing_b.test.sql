@@ -11,7 +11,7 @@ grant all on tpb to authenticated, service_role;
 
 -- ---------------------------------------------------------------- the trial
 -- 13M-1 (owner, 2026-11-30): every new sign-up gets 14 full days, then the free plan. The trial's rules below are tested with 7 days.
-select tests.ok((select trial_enabled and trial_days = 14 from public.platform_settings where id = 1), '13M: the trial is on, 14 days');
+select tests.ok((select not trial_enabled and trial_days = 14 from public.platform_settings where id = 1), 'FU (2026-12-02): the trial is off for new sign-ups (the launch offer replaces it); its length stays 14');
 update public.platform_settings set trial_enabled = true, trial_days = 7 where id = 1;
 
 -- a self-registered student: nothing until her e-mail is confirmed

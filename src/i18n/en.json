@@ -1264,7 +1264,8 @@
           "trial": "Free trial started",
           "group": "Group activation",
           "invite_reward": "Invite reward days added",
-          "reduce": "Days taken off a subscription"
+          "reduce": "Days taken off a subscription",
+          "launch_offer": "Launch offer gift subscription"
         },
         "ticket": {
           "reply": "Ticket reply",
@@ -1355,7 +1356,9 @@
         "student.coins": "Coins for a student (grant)",
         "settings.coin_value": "Coin value in dollars",
         "settings.stt": "Speech-to-text engines",
-        "settings.retention": "Deleting unused accounts"
+        "settings.retention": "Deleting unused accounts",
+        "settings.free_plan": "Free plan settings (tools, sign-up, welcome)",
+        "settings.launch_offer": "Launch offer"
       }
     },
     "settings": {
@@ -2366,7 +2369,8 @@
           "fileTooBig": "The file is bigger than your plan's one-file limit. Paid plans take files up to 50 MB.",
           "courseLimit": "The free plan allows a limited number of running courses in the current semester, and you are at or above it. Archive a course to free a place (it stays saved and readable), or subscribe for unlimited courses.",
           "courseArchived": "This course is archived, and on the free plan it is read-only. Bring it back from the archive if you have a place, or subscribe to edit it.",
-          "coverInvalid": "The chosen picture is not a ready image from your library."
+          "coverInvalid": "The chosen picture is not a ready image from your library.",
+          "featureOff": "This feature is not available on the free plan right now. What you wrote stays and you can read it; adding comes back with a subscription."
         },
         "load": {
           "title": "Your courses could not be loaded",
@@ -8155,6 +8159,18 @@
         "line4": "If you want a copy of your data: sign in, open «My data» and choose export.",
         "link": "Sign in to MADAR: {url}",
         "footer": "You received this because you have a MADAR account. An ended subscription alone never deletes anything."
+      },
+      "free_closing": {
+        "title": "The free plan is closing",
+        "body": "In {n} days your account becomes read-only unless you subscribe. Nothing is deleted."
+      },
+      "free_close_mail": {
+        "subject": "MADAR: the free plan closes in {n} days",
+        "line1": "MADAR has decided to close the free plan.",
+        "line2": "Closing date: {date} (in {n} days). After it your account is read-only: you see and export all your data, but add nothing new until you subscribe.",
+        "line3": "Nothing is deleted from your account.",
+        "line4": "To subscribe: sign in and open «Subscription and support».",
+        "footer": "You received this because your MADAR account is on the free plan."
       }
     },
     "footer": {
@@ -8398,16 +8414,58 @@
           "paidNote": "Paid plans keep their limits: the general space in “Settings”, one file up to 50 MB, and the assistant's monthly amount.",
           "saved": "Free plan limits saved.",
           "courses": "Running courses (current semester)",
-          "switchTitle": "The free plan switch",
+          "switchTitle": "Close the free plan for everyone (in 3 days)",
           "switchOn": "The free plan is open to all students.",
           "switchOffAt": "You switched the free plan off: it stops on {date}. Free students see a warning until then.",
           "switchOff": "The free plan is stopped: a student without paid time reads only. Nothing is deleted.",
           "turnOff": "Switch the free plan off (in 3 days)",
           "turnOn": "Switch the free plan on now",
           "confirmOffTitle": "Switch the free plan off?",
-          "confirmOff": "The free plan continues for 3 days with a warning to free students, then every student without paid time becomes read-only. Nothing is deleted, and you can switch it on again at any time (at once). You can allow one student from their page.",
+          "confirmOff": "In 3 days every student without a subscription becomes read-only (nothing deleted). Every free student now gets a phone notice and an e-mail. To hide it from new sign-ups only, use the next card.",
           "confirmOffYes": "Yes, stop it in 3 days",
           "switched": "Done."
+        },
+        "freePlan": {
+          "title": "Free accounts — tools and sign-up",
+          "desc": "Applies to every free student at once, old and new. Switching a tool off deletes nothing: no new additions there; what she wrote stays and she reads it.",
+          "signupOpen": "The free plan is open to new sign-ups",
+          "signupHint": "If you switch it off: the free plan disappears from the site and the sign-up, and today's free students stay as they are. Whoever signs up while it is off is read-only until they subscribe (and read-only again when the subscription ends), and becomes free when you switch it on again. Signed up while off now: {n}.",
+          "toolsTitle": "Free plan tools",
+          "tools": {
+            "coins": "Heavy AI tools with coins (deep explanation, guide, exam, camera, mind map…)",
+            "library": "The public library",
+            "notebook": "The notebook",
+            "audio": "Lecture recordings to notes",
+            "report": "The semester report PDF",
+            "review": "Review (cards and question bank)",
+            "cover_upload": "Uploading a course cover picture"
+          },
+          "toolsHint": "The daily small questions, courses and space are set in the card above. Coins a student bought always work, even when the AI tools are off.",
+          "welcome": "Welcome coins",
+          "welcomeHint": "Given once in the life of the account, the first time it is free. 0 = none.",
+          "welcomeRange": "A whole number from 0 to 5000.",
+          "saved": "Free plan settings saved.",
+          "failed": "Could not save."
+        },
+        "offer": {
+          "title": "Launch offer",
+          "desc": "Whoever signs up between the two dates gets days of a plan as a gift (outside income, no welcome coins). Then back to free by itself. Separate from the «launch price».",
+          "running": "The offer is running. Signed up through it: {n}.",
+          "notRunning": "The offer is not running. Signed up through it: {n}.",
+          "on": "Run the offer",
+          "from": "From",
+          "to": "Until (end of day)",
+          "plan": "Gift plan",
+          "pickPlan": "Choose a plan",
+          "days": "Days (1–90)",
+          "textAr": "Announcement in Arabic",
+          "textEn": "Announcement in English",
+          "textHint": "Variables: {to} {days} {plan}. Shown on the public site and the sign-up page while it runs.",
+          "datesError": "Choose both dates (the end after the start) and the plan.",
+          "daysError": "A whole number from 1 to 90.",
+          "textError": "Write the text.",
+          "saved": "Launch offer saved.",
+          "failed": "Could not save."
         }
       },
       "student": {
@@ -8551,7 +8609,11 @@
           "aiSoon": "AI assistant: {n} uses a month (coming soon)",
           "keep": "Nothing is ever deleted, and you can upgrade any time",
           "noLibrary": "The public library is for subscribers only",
-          "courses": "Up to {n} running courses in the current semester (you choose them)"
+          "courses": "Up to {n} running courses in the current semester (you choose them)",
+          "aiSmall": "The assistant: {n} small questions a day",
+          "aiSmallShort": "{n} small questions a day",
+          "aiCoins": "AI tools with coins (top up any time)",
+          "aiCoinsWelcome": "AI tools with coins, with {n} welcome coins as a gift"
         },
         "storage": "Your file space",
         "storageLine": "{used} of {total} used",

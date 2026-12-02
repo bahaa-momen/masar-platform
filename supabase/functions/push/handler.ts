@@ -73,7 +73,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       let pushOk: boolean = n.push_done || !n.devices.length;
       if (!pushOk) {
         const days = Math.max(1, Math.ceil((Date.parse(n.due_at) - now.getTime()) / 864e5));
-        const w = words({ kind: n.stage === 7 ? 'retention_7' : 'retention_60', title: '', n: days, link: '#app/account', language: n.language });
+        const w = words({ kind: n.stage === 3 ? 'free_closing' : n.stage === 7 ? 'retention_7' : 'retention_60', title: '', n: days, link: n.stage === 3 ? '#app/subscription' : '#app/account', language: n.language });
         for (const d of n.devices) {
           try {
             const body = await encrypt(new TextEncoder().encode(JSON.stringify(w)), { p256dh: d.p256dh, auth: d.auth });
