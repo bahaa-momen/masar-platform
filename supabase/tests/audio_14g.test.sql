@@ -8,7 +8,7 @@
 \pset pager off
 set client_min_messages = warning;
 
-select tests.ok((select stt_providers = '{openai,elevenlabs}' and stt_max_minutes = 120 and (coin_prices ->> 'audio')::int = 2500 from public.platform_settings where id = 1), '14G: both engines allowed, 120 minutes, ceiling 2500');
+select tests.ok((select stt_providers = '{openai}' and stt_max_minutes = 120 and (coin_prices ->> 'audio')::int = 2500 from public.platform_settings where id = 1), '14G: OpenAI only at first, 120 minutes, ceiling 2500');
 
 select tests.login('owner', 'aal2');
 set role authenticated;

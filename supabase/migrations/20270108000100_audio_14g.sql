@@ -4,7 +4,8 @@
 -- OpenAI (gpt-4o-transcribe) and/or ElevenLabs (Scribe), the owner chooses in the admin which may be used
 -- (both now, to compare on a real lecture — the 4A test — then one). Paid plans only (G-4; P-10), coins at
 -- the real cost (P-13) with their own ceiling «audio». N-2: additive only.
---   * platform_settings.stt_providers (which may be used; the first is the default), stt_max_minutes (G-2:
+--   * platform_settings.stt_providers (which may be used; the first is the default; OpenAI only at first —
+--     the owner's ElevenLabs key is postponed (2026-12-02), he adds it from the admin later), stt_max_minutes (G-2:
 --     ≤ 120 by default, the owner may lower or raise it, 10–240).
 --   * coin kind «audio» (ceiling 2500) in ai_reserve and admin_coins_settings_set (copies of 14A-4's with
 --     only that word added).
@@ -13,7 +14,7 @@
 -- =============================================================================
 
 alter table public.platform_settings
-  add column if not exists stt_providers text[] not null default '{openai,elevenlabs}'
+  add column if not exists stt_providers text[] not null default '{openai}'
     check (cardinality(stt_providers) between 1 and 2 and stt_providers <@ array['openai','elevenlabs']::text[]),
   add column if not exists stt_max_minutes smallint not null default 120 check (stt_max_minutes between 10 and 240);
 update public.platform_settings set coin_prices = coin_prices || '{"audio": 2500}'::jsonb where id = 1 and not (coin_prices ? 'audio');
