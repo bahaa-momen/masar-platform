@@ -133,7 +133,7 @@ select tests.ok(tests.count('select * from public.file_links') = 0, 'privacy 6B:
 reset role;
 select tests.ok((select count(*) from pg_policies where schemaname = 'public' and tablename = 'file_links') = 4
   and not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'file_links'
-                    and ((coalesce(qual, '') || coalesce(with_check, '')) !~ 'owner = auth\.uid\(\)' or (coalesce(qual, '') || coalesce(with_check, '')) ~ '(has_perm|is_staff|staff_members)')),
+                    and ((coalesce(qual, '') || coalesce(with_check, '')) !~ 'owner = \( SELECT auth\.uid\(\) AS uid\)' or (coalesce(qual, '') || coalesce(with_check, '')) ~ '(has_perm|is_staff|staff_members)')),
   'catalog 6B: file_links has the 4 fixed policies, none for staff');
 select tests.ok(not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'storage_quota_overrides')
   and not exists (select 1 from information_schema.role_table_grants where table_schema = 'public' and table_name = 'storage_quota_overrides' and grantee in ('anon','authenticated')),

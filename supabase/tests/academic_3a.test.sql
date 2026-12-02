@@ -161,7 +161,7 @@ select tests.ok(not exists (
 select tests.ok(not exists (
   select 1 from pg_policies where schemaname = 'public' and tablename in ('specializations','semesters','courses')
      and (roles <> '{authenticated}'
-          or (coalesce(qual, '') || coalesce(with_check, '')) !~ 'owner = auth\.uid\(\)'
+          or (coalesce(qual, '') || coalesce(with_check, '')) !~ 'owner = \( SELECT auth\.uid\(\) AS uid\)'
           or (cmd = 'SELECT' and qual !~ 'can_read_content')
           or (cmd = 'INSERT' and with_check !~ 'can_write_content')
           or (cmd = 'UPDATE' and (qual !~ 'can_write_content' or with_check !~ 'can_write_content'))

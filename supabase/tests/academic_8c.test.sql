@@ -120,7 +120,7 @@ select tests.ok((select count(*) from pg_policies where schemaname = 'public' an
 select tests.ok(not exists (
   select 1 from pg_policies where schemaname = 'public' and tablename = 'personal_space'
      and ((coalesce(qual, '') || coalesce(with_check, '')) ~ '(has_perm|is_staff|staff_members|perms_of)'
-          or (coalesce(qual, '') || coalesce(with_check, '')) !~ 'owner = auth\.uid\(\)')), 'catalog 8C: owner + content gate, none mentions staff');
+          or (coalesce(qual, '') || coalesce(with_check, '')) !~ 'owner = \( SELECT auth\.uid\(\) AS uid\)')), 'catalog 8C: owner + content gate, none mentions staff');
 select tests.ok((select count(*) from pg_policies where schemaname = 'public' and tablename = 'daily_tips') = 1, 'catalog 8C: tips have one read policy, no write policy');
 select tests.ok(not exists (select 1 from information_schema.role_table_grants where table_schema = 'public' and table_name in ('personal_space','daily_tips') and grantee = 'anon'), 'catalog 8C: anon holds no rights');
 select tests.ok((select not public and file_size_limit = 1048576 from storage.buckets where id = 'avatars'), 'catalog 8C: the avatars bucket is private, 1 MB');

@@ -227,7 +227,7 @@ select tests.throws($$delete from public.audit_log where target_kind = 'library'
 -- ---------------------------------------------------------------- 10. catalog
 select tests.ok((select count(*) from pg_policies where schemaname = 'public' and tablename = 'public_library_saves') = 4
   and not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'public_library_saves'
-                    and ((coalesce(qual, '') || coalesce(with_check, '')) !~ 'owner = auth\.uid\(\)' or (coalesce(qual, '') || coalesce(with_check, '')) ~ '(has_perm|is_staff|staff_members|perms_of)')),
+                    and ((coalesce(qual, '') || coalesce(with_check, '')) !~ 'owner = \( SELECT auth\.uid\(\) AS uid\)' or (coalesce(qual, '') || coalesce(with_check, '')) ~ '(has_perm|is_staff|staff_members|perms_of)')),
   'catalog 6C: the saves have the 4 fixed policies, none for staff');
 select tests.ok((select count(*) from pg_policies where schemaname = 'public' and tablename = 'public_library_items') = 1
   and (select cmd from pg_policies where schemaname = 'public' and tablename = 'public_library_items') = 'SELECT'

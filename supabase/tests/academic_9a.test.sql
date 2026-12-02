@@ -118,7 +118,7 @@ select tests.ok(not exists (
   select 1 from pg_policies where schemaname = 'public' and tablename = 'file_texts'
      and (roles <> '{authenticated}'
           or (coalesce(qual, '') || coalesce(with_check, '')) ~ '(has_perm|is_staff|staff_members|perms_of)'
-          or (coalesce(qual, '') || coalesce(with_check, '')) !~ 'owner = auth\.uid\(\)'
+          or (coalesce(qual, '') || coalesce(with_check, '')) !~ 'owner = \( SELECT auth\.uid\(\) AS uid\)'
           or (cmd = 'SELECT' and qual !~ 'can_read_content')
           or (cmd <> 'SELECT' and (coalesce(qual, '') || coalesce(with_check, '')) !~ 'can_write_content'))), 'catalog 9A: owner + content gate, none mentions staff');
 select tests.ok(not exists (select 1 from information_schema.role_table_grants where table_schema = 'public' and table_name = 'file_texts' and grantee = 'anon'), 'catalog 9A: anon holds no rights');
