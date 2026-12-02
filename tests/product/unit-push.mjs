@@ -256,4 +256,16 @@ await t('W-8: the payment decision has its own words (no more «a notice from th
   const b = r.words({ kind: 'pay_rejected', title: '', n: 0, link: '#app/subscription', language: 'en' });
   assert.equal(b.title, 'We could not accept your receipt');
 });
+
+await t('FU: closing the free plan — its own phone words and e-mail (stage 3), not the deletion ones', async () => {
+  const wds = r.words({ kind: 'free_closing', title: '', n: 3, link: '#app/subscription', language: 'ar' });
+  assert.equal(wds.title, 'الخطة المجانية ستُغلق');
+  assert.match(wds.body, /بعد 3 أيام/);
+  const m = mail.message({ id: 'z', stage: 3, due_at: '2027-12-04T10:00:00Z', email: 'sara@example.com', name: 'سارة', language: 'ar' }, CFG, new Date('2027-12-01T10:00:00Z'));
+  assert.equal(unb64(/Subject: =\?UTF-8\?B\?([^?]+)\?=/.exec(m.data)[1]), 'مدار: الخطة المجانية ستُغلق بعد 3 أيام');
+  const text = unb64(m.data.split('\r\n\r\n')[1]);
+  assert.match(text, /مرحبًا سارة،/);
+  assert.match(text, /لا يُحذف أي شيء/);
+  assert.ok(!/12 شهرًا/.test(text), 'not the deletion e-mail');
+});
 console.log(`${n}/${n} push unit tests passed`);

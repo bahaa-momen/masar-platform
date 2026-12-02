@@ -8159,6 +8159,18 @@
         "line4": "If you want a copy of your data: sign in, open «My data» and choose export.",
         "link": "Sign in to MADAR: {url}",
         "footer": "You received this because you have a MADAR account. An ended subscription alone never deletes anything."
+      },
+      "free_closing": {
+        "title": "The free plan is closing",
+        "body": "In {n} days your account becomes read-only unless you subscribe. Nothing is deleted."
+      },
+      "free_close_mail": {
+        "subject": "MADAR: the free plan closes in {n} days",
+        "line1": "MADAR has decided to close the free plan.",
+        "line2": "Closing date: {date} (in {n} days). After it your account is read-only: you see and export all your data, but add nothing new until you subscribe.",
+        "line3": "Nothing is deleted from your account.",
+        "line4": "To subscribe: sign in and open «Subscription and support».",
+        "footer": "You received this because your MADAR account is on the free plan."
       }
     },
     "footer": {

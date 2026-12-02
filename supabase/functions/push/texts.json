@@ -32,7 +32,15 @@
     "retention_mail.line3": "لإبقاء حسابك: ادخل إليه مرة واحدة قبل هذا الموعد، فيُلغى الحذف ويبدأ العدّ من جديد.",
     "retention_mail.line4": "وإن أردت نسخة من بياناتك: ادخل إلى حسابك ثم افتح «بياناتي» واختر التصدير.",
     "retention_mail.link": "الدخول إلى مدار: {url}",
-    "retention_mail.footer": "وصلتك هذه الرسالة لأن لك حسابًا في مدار. انتهاء الاشتراك وحده لا يحذف شيئًا."
+    "retention_mail.footer": "وصلتك هذه الرسالة لأن لك حسابًا في مدار. انتهاء الاشتراك وحده لا يحذف شيئًا.",
+    "free_closing.title": "الخطة المجانية ستُغلق",
+    "free_closing.body": "بعد {n} أيام يصير حسابك «قراءة فقط» إلا إذا اشتركت. لا يُحذف أي شيء.",
+    "free_close_mail.subject": "مدار: الخطة المجانية ستُغلق بعد {n} أيام",
+    "free_close_mail.line1": "قررت إدارة مدار إغلاق الخطة المجانية.",
+    "free_close_mail.line2": "موعد الإغلاق: {date} (بعد {n} أيام). بعده يصير حسابك «قراءة فقط»: ترى كل بياناتك وتصدّرها، لكن لا تضيف جديدًا حتى تشترك.",
+    "free_close_mail.line3": "لا يُحذف أي شيء من حسابك.",
+    "free_close_mail.line4": "للاشتراك: ادخل إلى حسابك ثم افتح «الاشتراك والدعم».",
+    "free_close_mail.footer": "وصلتك هذه الرسالة لأن حسابك في مدار على الخطة المجانية."
   },
   "en": {
     "generic.title": "A notice from the platform",
@@ -67,6 +75,14 @@
     "retention_mail.line3": "To keep your account: sign in once before that date. The deletion is cancelled and the count starts again.",
     "retention_mail.line4": "If you want a copy of your data: sign in, open «My data» and choose export.",
     "retention_mail.link": "Sign in to MADAR: {url}",
-    "retention_mail.footer": "You received this because you have a MADAR account. An ended subscription alone never deletes anything."
+    "retention_mail.footer": "You received this because you have a MADAR account. An ended subscription alone never deletes anything.",
+    "free_closing.title": "The free plan is closing",
+    "free_closing.body": "In {n} days your account becomes read-only unless you subscribe. Nothing is deleted.",
+    "free_close_mail.subject": "MADAR: the free plan closes in {n} days",
+    "free_close_mail.line1": "MADAR has decided to close the free plan.",
+    "free_close_mail.line2": "Closing date: {date} (in {n} days). After it your account is read-only: you see and export all your data, but add nothing new until you subscribe.",
+    "free_close_mail.line3": "Nothing is deleted from your account.",
+    "free_close_mail.line4": "To subscribe: sign in and open «Subscription and support».",
+    "free_close_mail.footer": "You received this because your MADAR account is on the free plan."
   }
 }
